@@ -85,26 +85,28 @@ if(DKR_RUNTIME_BUILD_GENERATED AND EXISTS "${dkr_prepared_dir}/prepared.json" AN
     set(DKR_PREPARED_DIR "${dkr_prepared_dir}")
     set(DKR_PREPARED_DIR_APPLIED "${dkr_prepared_dir}" CACHE INTERNAL "")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${DKR_PREPARED_DIR}/prepared.json")
-    dkr_prepared_default(
-        DKR_GENERATED_SOURCE_V77
-        "${DKR_PREPARED_DIR}/generated-v77"
-        "N64Recomp-generated CPU source for DKR US v1.0"
-    )
-    dkr_prepared_default(
-        DKR_EXPERIMENTAL_OWNED_GENERATED
-        "${DKR_PREPARED_DIR}/owned-v77"
-        "NEW isolated owned CPU Patch Pipeline output; integration targets only"
-    )
-    dkr_prepared_default(
-        DKR_VISUAL_MODEL_GENERATED_V77
-        "${DKR_PREPARED_DIR}/model-v77"
-        "NEW renderer-only model kernel output for US v1.0"
-    )
-    dkr_prepared_default(
-        DKR_CAMERA_KERNEL_V77
-        "${DKR_PREPARED_DIR}/camera-kernel-v77"
-        "Prepared Camera++ scene kernel for revision 77"
-    )
+    if(EXISTS "${DKR_PREPARED_DIR}/generated-v77")
+        dkr_prepared_default(
+            DKR_GENERATED_SOURCE_V77
+            "${DKR_PREPARED_DIR}/generated-v77"
+            "N64Recomp-generated CPU source for DKR US v1.0"
+        )
+        dkr_prepared_default(
+            DKR_EXPERIMENTAL_OWNED_GENERATED
+            "${DKR_PREPARED_DIR}/owned-v77"
+            "NEW isolated owned CPU Patch Pipeline output; integration targets only"
+        )
+        dkr_prepared_default(
+            DKR_VISUAL_MODEL_GENERATED_V77
+            "${DKR_PREPARED_DIR}/model-v77"
+            "NEW renderer-only model kernel output for US v1.0"
+        )
+        dkr_prepared_default(
+            DKR_CAMERA_KERNEL_V77
+            "${DKR_PREPARED_DIR}/camera-kernel-v77"
+            "Prepared Camera++ scene kernel for revision 77"
+        )
+    endif()
     if(EXISTS "${DKR_PREPARED_DIR}/generated-v80")
         dkr_prepared_default(
             DKR_GENERATED_SOURCE_V80

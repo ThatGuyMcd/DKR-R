@@ -33,6 +33,19 @@ def reviewed_bytes(data: bytes, expected: str) -> bytes | None:
     return None
 
 
+def pinned_newline_form(data: bytes, expected: str) -> bytes | None:
+    """The pinned bytes when data is them with LF, CRLF, or the other ending.
+
+    Some reviewed inputs were recorded from a CRLF Windows checkout, others
+    from an LF checkout; the caller needs the exact pinned bytes back.
+    """
+    lf = data.replace(b"\r\n", b"\n")
+    for candidate in (data, lf, lf.replace(b"\n", b"\r\n")):
+        if hashlib.sha256(candidate).hexdigest() == expected:
+            return candidate
+    return None
+
+
 DEF = re.compile(r"RECOMP_FUNC\s+void\s+(\w+)\s*\([^{};]*\)\s*\{")
 # patches/n64recomp/0003 makes N64Recomp print a null statement before every
 # instruction hook ("    ; <hook>"), so a hook that declares something may
@@ -784,16 +797,10 @@ def audio_rsp_payload(rsp_source=None, dependencies_dir=None):
             else audited_input_path(name, dependencies_dir)
         )
         raw = source_path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != expected:
-            # The reviewed Windows-generated input uses CRLF, whereas a Git
-            # checkout may contain LF. Admit only newline-equivalent bytes
-            # that reconstruct the SAME existing pinned input; never relax
-            # the source-content gate or rewrite a protected input file.
-            pinned_newlines = raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            if hashlib.sha256(pinned_newlines).hexdigest() != expected:
-                raise ValueError(f"Unreviewed private audio RSP input: {name}")
-            raw = pinned_newlines
-        sources[Path(name).name] = raw.decode()
+        pinned = pinned_newline_form(raw, expected)
+        if pinned is None:
+            raise ValueError(f"Unreviewed private audio RSP input: {name}")
+        sources[Path(name).name] = pinned.decode()
     header = sources["rsp.hpp"]
     header = header.replace(
         '#include "ultramodern/ultra64.h"',
@@ -835,8 +842,8 @@ def audio_rsp_payload(rsp_source=None, dependencies_dir=None):
 
 def audio_dispatch(functions, revision, dependencies_dir=None):
     path = audited_input_path(f"extern/dkr-decomp/ver/symbols/symbol_addrs.us.v{revision}.txt", dependencies_dir)
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != AUDIO_SYMBOL_HASH.get(revision):
+    data = reviewed_bytes(path.read_bytes(), AUDIO_SYMBOL_HASH.get(revision, ""))
+    if data is None:
         raise ValueError("Unreviewed retail audio address map")
     symbols = dict(re.findall(r"^(\w+)\s*=\s*(0x[0-9A-Fa-f]+);", data.decode(), re.M))
     dispatch = {}
@@ -859,8 +866,8 @@ def menu_dispatch(functions, revision, dependencies_dir=None):
     ):
         raise ValueError("Unreviewed retail menu indirect-call boundary")
     path = audited_input_path(f"extern/dkr-decomp/ver/symbols/symbol_addrs.us.v{revision}.txt", dependencies_dir)
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != AUDIO_SYMBOL_HASH[revision]:
+    data = reviewed_bytes(path.read_bytes(), AUDIO_SYMBOL_HASH[revision])
+    if data is None:
         raise ValueError("Unreviewed retail menu address map")
     symbols = dict(re.findall(r"^(\w+)\s*=\s*(0x[0-9A-Fa-f]+);", data.decode(), re.M))
     result = {}

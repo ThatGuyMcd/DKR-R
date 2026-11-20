@@ -19,14 +19,14 @@ start a milestone before its predecessor has recorded evidence.
 
 | Field | Value |
 |---|---|
-| Last verified | 2026-11-20 |
+| Last verified | 2026-11-21 |
 | Repository | `D:\Personal\C++\dkr-n64recomp` |
 | Branch | `switch-port` (rebased on `main` after the post-fold `upstream/main` merge, `8c742a0`) |
 | Project version | `1.0.15` (`VERSION`) |
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M0 — Scaffolding (hello build green; Switch primary = US Rev A/v80; device boot blocked)** |
+| Current milestone | **M0 — Scaffolding (hello build + v80 payload prepared; device boot still blocked)** |
 | Phase 1 verdict | Not playable; no game `.nro` built yet |
 
 ### Post-fold rebase (2026-11-20)
@@ -59,7 +59,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 
 | Milestone | Status | One-line state |
 |---|---|---|
-| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; Switch primary is now US Rev A (v80, single-revision path landed); device boot blocked; v80 payload prepare blocked on WSL packages |
+| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; v80 payload + prepared bundle produced (exit 0); Switch configure passes the payload gate and stops at CrashReports/libcurl; device boot still blocked |
 | M1 — CPU bring-up (no GPU) | **NOT STARTED** | No generated payloads, no `DKRPortGame` Switch branch, no platform glue |
 | M2 — Renderer (RT64 + nxvk) | **NOT STARTED** | nxvk checkout present but not built/installed; no Switch window source |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
@@ -226,7 +226,7 @@ N64 recompilation with a different renderer. Read its `switch/` layer for
 platform behaviour, not for game or renderer code. It is GPL-3.0; do not copy
 code from it without deciding the licence deliberately.
 
-### M0 — Scaffolding — IN PROGRESS (hello build green; Switch primary = US Rev A/v80; device boot blocked)
+### M0 — Scaffolding — IN PROGRESS (hello build + v80 payload done; device boot blocked)
 
 **Goal:** `switch/` configures under the devkitA64 toolchain; a hello `.nro`
 boots on device; the existing host prepare pipeline still runs unchanged.
@@ -237,14 +237,11 @@ boots on device; the existing host prepare pipeline still runs unchanged.
 - [x] `DKRSwitchHello` builds and produces `dkr-switch-hello.nro`.
 - [ ] The `.nro` boots on a homebrew-capable Switch and prints the banner.
       **Blocked**: no console reachable from this host (probes below).
-- [ ] Host prepare produces the ELF + N64Recomp payload the Switch build links
-      (US Rev A/v80) + the RSP. **Blocked**: WSL `mips-linux-gnu-ld` and the
-      rest of the decomp toolchain need one operator-run `apt-get` (password).
-      The v80 ROM itself is verified (see below); US v1.0/v77 is no longer
-      required for the Switch build.
+- [x] Host prepare produces the ELF + N64Recomp payload the Switch build links
+      (US Rev A/v80) + the RSP. Produced 2026-11-21; see the evidence below.
 - [x] Scaffolding is committed on `switch-port` (see changelog).
 
-**Verified evidence (2026-11-20, this session):**
+**Verified evidence (2026-11-20/21, this session):**
 
 *Configure and build.* Run from `switch/`:
 
@@ -405,44 +402,68 @@ Implementation landed with this decision:
   single revision resolves one ROM, builds one decomp ELF, composes one payload
   and calls `prepare_payloads.py --input <rev> …`.
 
-Evidence: `cmake --preset switch --fresh` now stops at
-`DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80 to name its generated
-CPU source directory.` (expected until the pipeline runs) and
-`build/switch/CMakeCache.txt` records `DKR_PRIMARY_REVISION:STRING=80`;
-`cmake --preset switch-scaffold --fresh` is still green. `--suite guard` is
-green; `--suite tooling` fails only the unrelated `test_package_ios.py`.
+- Prepare-pipeline host fixes after the first end-to-end attempt:
+  `-Distro` (this host's default WSL distro is `docker-desktop`, so bare
+  `wsl.exe` translated to `/mnt/host/d/…`); CRLF normalisation of the WSL build
+  copy (the decomp checkout has `core.autocrlf=true`; 1,358 CRLF lines in
+  `exceptasm.s`); an HTTPS build of the decomp's pinned binutils 2.46 (its
+  script uses `ftp://ftp.gnu.org:21`, blocked here; distro binutils 2.42 fails
+  to link an IDO object with `bad value`); and newline-equivalent admission for
+  the pinned audio symbol maps and RSP headers (`reviewed_bytes` /
+  `pinned_newline_form`; the emitted bytes are the pinned ones, so
+  `identity_guard.py update --compatible` records no identity change).
+  `PreparedInputs.cmake` now defaults the v77 artifacts only when
+  `generated-v77` exists, and `Camera.cmake` builds only the prepared scene
+  kernels, so a v80-only bundle configures.
 
-Expected output directories once the inputs are complete (per
-`scripts/Prepare-DKR-Runtime.ps1`, `scripts/prepare_payloads.py` and
-`runtime-recomp/cmake/PreparedInputs.cmake`):
+*Host prepare — succeeded (2026-11-21).* Command (from the repo root):
 
-```text
-v80 raw N64Recomp  : D:\Personal\C++\dkr-n64recomp\build\generated\v80\RecompiledFuncs
-prepared CPU v80   : D:\Personal\C++\dkr-n64recomp\build\prepared\generated-v80
-RSP                : D:\Personal\C++\dkr-n64recomp\runtime-recomp\RecompiledRSP
-v77 (not prepared) : build\generated\v77 / build\prepared\generated-v77 (desktop-only, needs the v1.0 dump)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 `
+  -Revisions 80 `
+  -RomV80 "C:\Users\Valencio Hoffman\Downloads\DKR-R-1.0.6-Windows-x64\Diddy Kong Racing (USA) (En,Fr) (Rev 1).z64" `
+  -SkipApt -SkipProbe
 ```
 
-Those directories do **not** exist yet, so no value has been recorded for
-`DKR_GENERATED_SOURCE_V80` beyond its empty cache default. Once prepared,
-`PreparedInputs.cmake` defaults it to `build/prepared/generated-v80`; the
-ignored v77 default (`runtime-recomp/RecompiledFuncs`, absent) does not matter
-while `DKR_PRIMARY_REVISION=80`.
+Result: exit 0, `[OK] Payloads ready …`, `Generated function files (US v80): 45`.
+
+| Artifact | Path | Evidence |
+|---|---|---|
+| decomp ELF | `build\decomp\v80\build\dkr.us.v80.elf` | 12,255,376 B |
+| raw N64Recomp | `build\generated\v80\RecompiledFuncs` | 40 files, 20.3 MB |
+| prepared CPU payload | `build\prepared\generated-v80` | 45 files, 20.2 MB |
+| prepared marker | `build\prepared\prepared.json` | `{"schema": 1, "revisions": [80]}` |
+| state | `runtime-recomp\resolved-runtime-dependencies.json` | revisions `[80]`, `generatedFunctionFiles: 45`, `runtimeProbeBuilt: false` |
+| RSP | `runtime-recomp\RecompiledRSP` | `aspMain.cpp` present, hash gate passes |
+
+The bundle also holds `owned-v80`, `model-v80`, `camera-kernel-v80` and
+`fixtures-v80`. No v77 directories were produced (desktop-only under the
+decision).
+
+*Switch configure after preparing.* `cmake --preset switch --fresh` now passes
+the payload gate and `build\switch\CMakeCache.txt` records
+`DKR_GENERATED_SOURCE_V80:PATH=…\build\prepared\generated-v80` and
+`DKR_PRIMARY_REVISION:STRING=80`; it stops at the next real blocker,
+`Could NOT find CURL (missing: CURL_LIBRARY CURL_INCLUDE_DIR)` from
+`cmake/CrashReports.cmake` (M1 wiring).
+
+*Native probe.* The probe target compiles and archives the generated v80 code:
+`build\dkr-runtime-probe\Release\DKRRecompiledFuncsV80.lib`, 8,031,134 B,
+exit 0, and the probe configure is exit 0 with `DKR_PRIMARY_REVISION=80`. The
+full `DKRRuntimeProbe` build does not complete because
+`DKR_RUNTIME_BUILD_RT64=OFF` leaves pre-existing runtime TUs unbuildable:
+`mod_store_names.cpp`/`overlay_images.cpp` include `common/rt64_filesystem.h`
+and `hle/rt64_application.h`, and `game_main.cpp` misses `camera::`,
+`texture_packs::` and `achievements::` declarations. That is the same M1 wiring
+the Switch build needs, not a payload problem.
 
 **Remaining work (ordered):**
 
 1. Boot `dkr-switch-hello.nro` on the console from the Homebrew Menu in title
    mode, or push it with `nxlink` once the netloader answers; record firmware,
    applet type and the banner.
-2. After the operator-run WSL `apt-get`, prepare the Switch payload:
-   `scripts\Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 "<USA Rev 1>.z64"`
-   (add `-SkipApt` once the packages are installed). Record
-   `build/generated/v80/RecompiledFuncs` and `build/prepared/generated-v80`.
-3. Re-run `cmake --preset switch --fresh` and confirm
-   `DKR_GENERATED_SOURCE_V80` resolves to `build/prepared/generated-v80` while
-   `DKR_PRIMARY_REVISION` stays `80`; then build the `.nro`.
-4. With the device build and payload evidence recorded, M0 is `DONE`; start M1
-   in a new session.
+2. With that on-device observation recorded, M0 is `DONE`; start M1 in a new
+   session (CrashReports/libcurl, nxvk, Switch sources and the RT64-off probe).
 
 **Notes / rulings from the prior run:**
 
@@ -635,26 +656,25 @@ Separate plans after phase 1:
    broadcast/targeted retries get no response (2026-11-20). Needs the console on
    `192.168.0.0/24`, in the Homebrew Menu (title mode) with the netloader, or
    its IP for the FTP deploy path.
-2. **WSL decomp toolchain not installed** — `sudo -n true` fails (password
-   required) and `mips-linux-gnu-ld` is absent, so the pipeline's apt step must
-   be run once by the operator. After that the pipeline can run with `-SkipApt`.
-3. **No generated payloads** — `build/generated` and `build/prepared` are
-   absent. The Switch build now needs only the v80 payload:
-   `Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 <dump>` produces
-   `build/generated/v80/RecompiledFuncs` and
-   `build/prepared/generated-v80`; the RSP payload is already present and passes
-   its content gate. Until then `cmake --preset switch` stops correctly at
-   `DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80`.
-   US v1.0/v77 is a desktop-only revision under the scope decision and is not a
-   Switch blocker.
-4. **nxvk is not installed** — the checkout exists but no portlib. Full
-   configure will next fail at `FindNXVK.cmake`'s `nxvk.pc` existence check.
+2. **Switch configure stops at libcurl/CrashReports** — after the payload gate,
+   `cmake --preset switch --fresh` fails with
+   `Could NOT find CURL (missing: CURL_LIBRARY CURL_INCLUDE_DIR)` from
+   `cmake/CrashReports.cmake`. Decide `switch-curl` or gate CrashReports off on
+   Switch (M1). `FindNXVK.cmake` is the next gate after that.
+3. **RT64-off runtime TUs do not build (probe finding)** — with
+   `DKR_RUNTIME_BUILD_RT64=OFF`, `mod_store_names.cpp`/`overlay_images.cpp`
+   include RT64 headers and `game_main.cpp` misses `camera::`/`texture_packs::`/
+   `achievements::` declarations. The generated payload itself builds
+   (`DKRRecompiledFuncsV80.lib`, 8,031,134 B). M1 must make the RT64-off core
+   compile, for the Switch build and the probe.
+4. **nxvk is not installed** — the checkout exists but no portlib, so the gate
+   after CrashReports will fail at `FindNXVK.cmake`'s `nxvk.pc` check.
 5. **Switch game branch is not wired** — only `BUILD_TESTING` and the
    `SwitchPlatform.cmake` include are gated; `DKRPortGame` has no Switch
    sources or links.
-6. **Committed locally, not pushed** — this session commits the libnx fix, the
-   v80-primary path and this ledger on `switch-port`; `git push` is rejected by
-   GitHub with no cached credential, so the branch stays local.
+6. **Committed locally, not pushed** — the libnx fix, the v80-primary path, the
+   prepare-pipeline host fixes and this ledger are local commits on
+   `switch-port`; `git push` is rejected by GitHub with no cached credential.
    `.opencode/` is untracked local tooling and is not part of the port.
 
 ## Immediate next actions
@@ -665,30 +685,23 @@ Ordered so each step produces evidence for the ledger.
    Provide a reachable console in the Homebrew Menu (title mode) with the
    netloader, then `nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro`, or
    copy it to `sd:/switch/` and launch. Record firmware, applet type and the
-   banner in this file.
-2. **Run the host prepare pipeline (M0, blocked on the WSL packages).**
-   After the operator-run `apt-get`:
-   `powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 "<dump>" -SkipApt`
-   (WSL builds the v80 decomp ELF, then `compose_payloads.py` and
-   `prepare_payloads.py --input 80 …`). Record
-   `build/generated/v80/RecompiledFuncs` and `build/prepared/generated-v80`, and
-   confirm the CMake cache picks up `DKR_GENERATED_SOURCE_V80` with
-   `DKR_PRIMARY_REVISION=80`.
-3. **Build nxvk (M1/M2 prerequisite).**
+   banner in this file. That is the last open M0 criterion.
+2. **Build nxvk (M1/M2 prerequisite).**
    `scripts/Build-NXVK.ps1` (Docker); confirm
    `C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc` and `libnvk*.a` exist.
-4. **Wire the Switch build (M1).**
-   Add the `DKR_SWITCH` branches to `runtime-recomp/CMakeLists.txt` for
+3. **Wire the Switch build (M1).**
+   Gate CrashReports/libcurl, add the `DKR_SWITCH` branches to
+   `runtime-recomp/CMakeLists.txt` for
    `DKRPortGame` sources/links and forced feature gates; add
    `switch_platform.cpp`, the `game_main.cpp` entry branch, and save paths.
-5. **Renderer bring-up (M2).**
+4. **Renderer bring-up (M2).**
    Add `switch_rt64_window.cpp`, the `rt64_renderer.cpp` window branch, and the
    staged `patches/switch/` changes; package the host shader cache; run the
    Vulkan probe on device before full RT64.
-6. **Qualify and package (M3 → M4).**
+5. **Qualify and package (M3 → M4).**
    Gameplay checklist, memory/perf pass, packaging script, `docs/SWITCH.md`,
    CI check.
-7. **Rider pass (M5).**
+6. **Rider pass (M5).**
    Toolchain profile, deploy run configuration, docs.
 
 ## Verification commands
@@ -700,17 +713,19 @@ cmake --build ../build/switch-scaffold --target DKRSwitchHello      # ELF only
 cmake --build ../build/switch-scaffold --target DKRSwitchHello_nro  # .nro
 # -> build/switch-scaffold/dkr-switch-hello.nro
 
-# Full product configure (blocked until the v80 payload + nxvk exist)
+# Full product configure (payload gate now passes; stops at CrashReports/libcurl)
 cmake --preset switch --fresh                   # run in switch/
-# the preset sets DKR_PRIMARY_REVISION=80; today it stops with
-# "DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80"
+# the preset sets DKR_PRIMARY_REVISION=80 and resolves
+# DKR_GENERATED_SOURCE_V80=build/prepared/generated-v80
 
-# Host prepare for the Switch build (after the WSL apt step)
+# Host prepare for the Switch build (verified 2026-11-21, exit 0)
 powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 `
   -Revisions 80 `
   -RomV80 "<USA Rev 1>.z64" `
-  -SkipApt
-# -> build/generated/v80/RecompiledFuncs, build/prepared/generated-v80
+  -SkipApt -SkipProbe
+# -> build/generated/v80/RecompiledFuncs (40 files, 20.3 MB)
+# -> build/prepared/generated-v80 (45 files, 20.2 MB)
+# -> runtime-recomp/resolved-runtime-dependencies.json
 
 # Payload-policy unit tests (no payload needed)
 python scripts\tests\test_payload_policy_cmake.py
@@ -764,4 +779,5 @@ When updating this file:
 | 2026-11-20 | M0 session: ported `switch/src/hello.c` to libnx 4.12 and built `build/switch-scaffold/dkr-switch-hello.nro` (198,853 B, ELF64/AArch64). Device boot blocked (no console reachable: no USB device, no `:5000`, `nxlink` no response). Prepare pipeline blocked (US v1.0/v77 dump absent; US Rev A/v80 dump verified by SHA-1). Guard suite passes. Committed locally; push blocked by GitHub auth. |
 | 2026-11-20 | Prepare-pipeline host fixes: select the installed Visual Studio generator (VS 18 2026 here; VS 17 hard-coding failed), and make `dkr_json_schema_tests`/`tidy_changed_tests` host-neutral. `N64RecompCLI`/`RSPRecomp` verified building under VS 18. Tooling suite now fails only the unrelated `test_package_ios` zip-mode assertion. |
 | 2026-11-20 | Scope decision: Switch links US Rev A/v1.1 (v80) as the primary payload (`DKR_PRIMARY_REVISION=80`). Landed `PayloadPolicy.cmake`, conditional payload targets/link, absent-revision stub in `game_payload.cpp`, `-Revisions` in `Prepare-DKR-Runtime.ps1`, and an 8-case CMake policy test. v80 ROM confirmed by SHA-1 and by the runtime's XXH3 (`B55D4348B9AB07F5`). v77 is desktop-only and no longer a Switch blocker; the remaining prepare blocker is the WSL apt step. |
+| 2026-11-21 | Prepared the v80 payload end to end: `Prepare-DKR-Runtime.ps1 -Revisions 80 … -SkipApt -SkipProbe` exit 0, decomp ELF 12,255,376 B, raw payload 40 files/20.3 MB, prepared bundle 45 files/20.2 MB, `prepared.json` revisions `[80]`. Fixed the host chain (`-Distro`, CRLF build tree, HTTPS binutils 2.46, newline-equivalent pin gates) and made `PreparedInputs`/`Camera.cmake` follow a single-revision bundle. `DKRRecompiledFuncsV80.lib` builds (8,031,134 B); the full probe and the Switch configure stop at pre-existing RT64-off TUs and CrashReports/libcurl (M1). Guard green; tooling fails only `test_package_ios`. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |

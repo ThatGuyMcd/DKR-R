@@ -3,6 +3,7 @@ param(
     [string]$RomV77 = '',
     [string]$RomV80 = '',
     [int[]]$Revisions = @(77, 80),
+    [string]$Distro = 'Ubuntu',
     [switch]$SkipApt,
     [switch]$Force,
     [switch]$SkipRecompile,
@@ -22,6 +23,8 @@ param(
 #
 # Pass -Revisions 80 to prepare only the Rev A payload the Switch build links
 # (DKR_PRIMARY_REVISION=80); the default prepares both retail US revisions.
+# -Distro names the WSL distribution (default Ubuntu): a machine whose default
+# distro is Docker's would otherwise translate paths and build in that one.
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -66,7 +69,7 @@ function Convert-ToWslPath([string]$WindowsPath) {
     $previousErrorActionPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        $output = @(& wsl.exe --exec wslpath -a -u $resolvedWindowsPath 2>&1)
+        $output = @(& wsl.exe -d $Distro --exec wslpath -a -u $resolvedWindowsPath 2>&1)
         $exitCode = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousErrorActionPreference
@@ -281,7 +284,7 @@ try {
     Write-Step 'Building the decomp ELFs under WSL'
     if (-not $SkipApt) {
         Write-Host 'Ubuntu may ask for your Linux sudo password while installing the documented decomp dependencies.' -ForegroundColor Yellow
-        & wsl.exe --exec bash -lc "sudo apt-get update && sudo apt-get install -y build-essential pkg-config git python3 python3-pip binutils-mips-linux-gnu python3-venv libpcre2-dev libpcre2-8-0 cmake ninja-build clang lld libcurl4-openssl-dev rsync"
+        & wsl.exe -d $Distro --exec bash -lc "sudo apt-get update && sudo apt-get install -y build-essential pkg-config git python3 python3-pip binutils-mips-linux-gnu python3-venv libpcre2-dev libpcre2-8-0 cmake ninja-build clang lld libcurl4-openssl-dev rsync"
         if ($LASTEXITCODE -ne 0) { Fail 'WSL dependency installation failed. Rerun with -SkipApt only after installing the listed packages manually.' }
     }
 
@@ -297,8 +300,41 @@ try {
         '(cd "$source" && git submodule update --init --recursive)',
         'mkdir -p "$tree"',
         'rsync -a --delete --exclude /.git --exclude /build --exclude /asm --exclude /assets \',
-        '    --exclude /baseroms --exclude /.venv "$source/" "$tree/"',
+        '    --exclude /baseroms --exclude /.venv --exclude /tools/binutils "$source/" "$tree/"',
         'cd "$tree"',
+        '# A Windows checkout with core.autocrlf=true has CRLF in every text file,',
+        '# which the MIPS assembler and make recipes reject. Normalise the build',
+        '# copy only; the pinned checkout is never rewritten. Binary assets, the',
+        '# extracted tree and baseroms/ are not matched.',
+        'find . -type f \( -name "*.s" -o -name "*.c" -o -name "*.h" -o -name "*.inc" \',
+        '    -o -name "*.py" -o -name "*.sh" -o -name "*.mk" -o -name "Makefile" \',
+        '    -o -name "*.ld" -o -name "*.yaml" -o -name "*.yml" -o -name "*.toml" \) \',
+        '    -print0 | xargs -0 -r sed -i "s/\r$//"',
+        '# The decomp pins its own binutils because the distribution linker rejects',
+        '# its IDO objects. tools/get-binutils.sh downloads over FTP, which networks',
+        '# blocking port 21 do not allow, so fetch the same pinned tarball over',
+        '# HTTPS and install the same six tools it would.',
+        'if [ ! -x tools/binutils/mips64-elf-ld ]; then',
+        '    echo "[INFO] Building the decomp pinned binutils over HTTPS."',
+        '    binutils_version=$(grep -m1 "^binutils=" tools/get-binutils.sh | cut -d= -f2)',
+        '    rm -rf build_temp && mkdir build_temp',
+        '    curl -fL -o "build_temp/$binutils_version.tar.xz" \',
+        '        "https://ftp.gnu.org/gnu/binutils/$binutils_version.tar.xz"',
+        '    tar -xf "build_temp/$binutils_version.tar.xz" -C build_temp',
+        '    (cd "build_temp/$binutils_version" && \',
+        '        ./configure --target=mips64-elf --prefix=/usr --with-sysroot=/usr/mips64-elf \',
+        '            --with-gnu-as --with-gnu-ld --enable-64-bit-bfd --enable-multilib \',
+        '            --enable-plugins --disable-gold --disable-nls --disable-shared --disable-werror && \',
+        '        make -j"$jobs" MAKEINFO=true)',
+        '    mkdir -p tools/binutils',
+        '    cp "build_temp/$binutils_version/binutils/ar" tools/binutils/mips64-elf-ar',
+        '    cp "build_temp/$binutils_version/binutils/objcopy" tools/binutils/mips64-elf-objcopy',
+        '    cp "build_temp/$binutils_version/binutils/objdump" tools/binutils/mips64-elf-objdump',
+        '    cp "build_temp/$binutils_version/binutils/strip-new" tools/binutils/mips64-elf-strip',
+        '    cp "build_temp/$binutils_version/gas/as-new" tools/binutils/mips64-elf-as',
+        '    cp "build_temp/$binutils_version/ld/ld-new" tools/binutils/mips64-elf-ld',
+        '    rm -rf build_temp',
+        'fi',
         "if [ ! -x .venv/bin/python3 ] || [ ! -x tools/dkr_assets_tool ] || ! .venv/bin/python3 -c 'import splat' >/dev/null 2>&1; then",
         '    echo "[INFO] The decomp Python/tool environment is incomplete; running make setup."',
         '    make setup',
@@ -327,7 +363,7 @@ try {
         Write-Step "US v${revision}: decomp ELF"
         New-Item -ItemType Directory -Force -Path $tree | Out-Null
         $wslTree = Convert-ToWslPath $tree
-        & wsl.exe --exec bash $wslBuildScript $wslDkr $wslTree ([string]$revision) ([string]$Jobs)
+        & wsl.exe -d $Distro --exec bash $wslBuildScript $wslDkr $wslTree ([string]$revision) ([string]$Jobs)
         if ($LASTEXITCODE -ne 0) { Fail "The US v$revision decomp build failed. The log above contains the first real decomp/toolchain error." }
         $elfs[$revision] = Join-Path $tree "build\dkr.us.v$revision.elf"
         $builtRoms[$revision] = Join-Path $tree "build\dkr.us.v$revision.z64"

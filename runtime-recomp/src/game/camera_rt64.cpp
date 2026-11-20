@@ -240,12 +240,20 @@ void RenderPass::before_command(std::uint32_t physical) {
     request.fov = pose.vertical_fov;
     request.near_plane = pose.near_plane;
     request.far_plane = pose.far_plane;
-    const auto revision =
+    [[maybe_unused]] const auto revision =
         active_ ? active_->revision
                 : (dkr::runtime::active_payload() ? dkr::runtime::active_payload()->revision : rom::Revision::UsV77);
+#if defined(DKR_PAYLOAD_V77) && defined(DKR_PAYLOAD_V80)
     bool okay = revision == rom::Revision::UsV77
                     ? dkr_camera_v77_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_)
                     : dkr_camera_v80_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_);
+#elif defined(DKR_PAYLOAD_V80)
+    bool okay = dkr_camera_v80_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_) != 0;
+#elif defined(DKR_PAYLOAD_V77)
+    bool okay = dkr_camera_v77_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_) != 0;
+#else
+    bool okay = false;
+#endif
     if (okay)
         try {
             capture_shadows(*range);

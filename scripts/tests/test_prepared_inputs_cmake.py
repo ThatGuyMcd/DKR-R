@@ -27,9 +27,10 @@ class PreparedInputs(unittest.TestCase):
         )
         self.prepared = self.bundle("build/prepared")
 
-    def bundle(self, name):
+    def bundle(self, name, revisions=(77, 80)):
         bundle = self.root / name
-        (bundle / "generated-v80").mkdir(parents=True)
+        for revision in revisions:
+            (bundle / f"generated-v{revision}").mkdir(parents=True)
         (bundle / "prepared.json").write_text("{}\n")
         return bundle
 
@@ -56,7 +57,7 @@ class PreparedInputs(unittest.TestCase):
     def test_naming_a_payload_later_drops_the_prepared_engines(self):
         self.configure()
         cache, warning = self.configure(f"{PAYLOAD}={self.root.as_posix()}/elsewhere")
-        self.assertIn("none of the prepared", warning)
+        self.assertIn("none of the prepared inputs apply", " ".join(warning.split()))
         self.assertEqual(cache[OWNED], "")
         self.assertEqual(cache[CAMERA], "")
         self.assertEqual(cache["DKR_EXPERIMENTAL_OWNED_GENERATED_V80"], "")
@@ -78,9 +79,16 @@ class PreparedInputs(unittest.TestCase):
         self.configure()
         other = self.bundle("build/prepared-other")
         cache, warning = self.configure(f"DKR_PREPARED_DIR={other.as_posix()}")
-        self.assertNotIn("none of the prepared", warning)
+        self.assertNotIn("none of the prepared inputs apply", " ".join(warning.split()))
         self.assertEqual(cache[PAYLOAD], f"{other.as_posix()}/generated-v77")
         self.assertEqual(cache[OWNED], f"{other.as_posix()}/owned-v77")
+
+    def test_a_v80_only_bundle_leaves_the_v1_defaults_unset(self):
+        only80 = self.bundle("build/prepared-80", revisions=(80,))
+        cache, _ = self.configure(f"DKR_PREPARED_DIR={only80.as_posix()}")
+        self.assertEqual(cache.get(PAYLOAD, ""), "")
+        self.assertEqual(cache.get(OWNED, ""), "")
+        self.assertEqual(cache["DKR_EXPERIMENTAL_OWNED_GENERATED_V80"], f"{only80.as_posix()}/owned-v80")
 
 
 if __name__ == "__main__":
