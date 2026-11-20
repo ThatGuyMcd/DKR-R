@@ -2,6 +2,7 @@
 param(
     [string]$RomV77 = '',
     [string]$RomV80 = '',
+    [int[]]$Revisions = @(77, 80),
     [switch]$SkipApt,
     [switch]$Force,
     [switch]$SkipRecompile,
@@ -13,11 +14,14 @@ param(
 
 # Prepare everything Build-Windows.cmd compiles, the same way
 # Prepare-DKR-Runtime-macOS.sh does on macOS: pinned dependencies with their
-# patches, N64Recomp, one decomp ELF per supported ROM revision (US v1.0 = v77,
+# patches, N64Recomp, one decomp ELF per requested ROM revision (US v1.0 = v77,
 # US Rev A/v1.1 = v80, each in its own build\decomp\v<rev> tree, built under
 # WSL), the production payloads (scripts\compose_payloads.py, into
 # build\generated\v<rev>), and the build inputs scripts\prepare_payloads.py
 # derives from them (build\prepared, which CMake reads by default).
+#
+# Pass -Revisions 80 to prepare only the Rev A payload the Switch build links
+# (DKR_PRIMARY_REVISION=80); the default prepares both retail US revisions.
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -34,10 +38,19 @@ $RuntimeRoot = Join-Path $ProjectRoot 'runtime-recomp'
 $GeneratedRoot = Join-Path $ProjectRoot 'build\generated'
 $PreparedRoot = Join-Path $ProjectRoot 'build\prepared'
 $ResolvedPath = Join-Path $RuntimeRoot 'resolved-runtime-dependencies.json'
-$Revisions = @(77, 80)
 
 function Fail([string]$Message) {
     throw $Message
+}
+
+$Revisions = @($Revisions | Sort-Object -Unique)
+if ($Revisions.Count -eq 0) {
+    Fail 'At least one revision is required (-Revisions 77, -Revisions 80 or both).'
+}
+foreach ($revision in $Revisions) {
+    if ($revision -notin 77, 80) {
+        Fail "Unsupported revision $revision; pass 77 and/or 80."
+    }
 }
 
 function Write-Step([string]$Message) {
@@ -259,7 +272,11 @@ try {
     & powershell.exe @sourcePreparationArgs
     if ($LASTEXITCODE -ne 0) { Fail 'The pinned DKR decomp source could not be prepared.' }
 
-    $roms = @{ 77 = (Resolve-RomPath 77 $RomV77); 80 = (Resolve-RomPath 80 $RomV80) }
+    $explicitRoms = @{ 77 = $RomV77; 80 = $RomV80 }
+    $roms = @{}
+    foreach ($revision in $Revisions) {
+        $roms[$revision] = Resolve-RomPath $revision $explicitRoms[$revision]
+    }
 
     Write-Step 'Building the decomp ELFs under WSL'
     if (-not $SkipApt) {
@@ -422,16 +439,27 @@ try {
                 '--recompiler', $recompiler.FullName, '--output', $work)
         }
 
-        # The build inputs derived from both payloads (save layout and portrait
-        # stages, owned engine, Camera++ and model kernels).
+        # The build inputs derived from the prepared payloads (save layout and
+        # portrait stages, owned engine, Camera++ and model kernels).
         Write-Step 'Prepared build inputs'
-        Invoke-Python 'Preparing the build inputs' @((Join-Path $PSScriptRoot 'prepare_payloads.py'))
+        if ($Revisions.Count -eq 2) {
+            Invoke-Python 'Preparing the build inputs' @((Join-Path $PSScriptRoot 'prepare_payloads.py'))
+        } else {
+            $revision = $Revisions[0]
+            $raw = Join-Path $GeneratedRoot "v$revision\RecompiledFuncs"
+            $config = Join-Path $GeneratedRoot "v$revision\dkr.us.v$revision.toml"
+            Invoke-Python 'Preparing the build inputs' @(
+                (Join-Path $PSScriptRoot 'prepare_payloads.py'), '--input', "$revision",
+                $raw, $config, $elfs[$revision])
+        }
     }
     foreach ($revision in $Revisions) {
         $payloads[$revision] = Join-Path $PreparedRoot "generated-v$revision"
     }
 
-    $functionFiles = @(Get-ChildItem -LiteralPath $payloads[77] -File -Include '*.c' -Recurse -ErrorAction SilentlyContinue)
+    $firstRevision = [string]$Revisions[0]
+    $primaryRevision = if ($Revisions.Count -eq 1) { $firstRevision } else { '' }
+    $functionFiles = @(Get-ChildItem -LiteralPath $payloads[$Revisions[0]] -File -Include '*.c' -Recurse -ErrorAction SilentlyContinue)
     $probeExecutable = $null
     $probeBuilt = $false
 
@@ -448,7 +476,8 @@ try {
         & $cmake -S $RuntimeRoot -B $probeBuild -G $vsGenerator -A x64 `
             "-DDKRPORT_ROOT=$ProjectRoot" `
             '-DDKR_RUNTIME_BUILD_GENERATED=ON' `
-            "-DDKR_RUNTIME_BUILD_RT64=$rendererValue"
+            "-DDKR_RUNTIME_BUILD_RT64=$rendererValue" `
+            "-DDKR_PRIMARY_REVISION=$primaryRevision"
         if ($LASTEXITCODE -ne 0) {
             Fail 'The DKR runtime probe CMake configuration failed. This normally means a generated-code include, N64ModernRuntime revision or optional RT64 dependency must be adapted.'
         }
@@ -483,11 +512,18 @@ try {
     $probeExecutablePath = $null
     if ($probeExecutable) { $probeExecutablePath = $probeExecutable.FullName }
 
+    $elfState = [ordered]@{}
+    $payloadState = [ordered]@{}
+    foreach ($revision in $Revisions) {
+        $elfState["v$revision"] = $elfs[$revision]
+        $payloadState["v$revision"] = $payloads[$revision]
+    }
     $state = [ordered]@{
         schemaVersion = 2
         preparedUtc = [DateTime]::UtcNow.ToString('o')
-        dkrElf = [ordered]@{ v77 = $elfs[77]; v80 = $elfs[80] }
-        preparedPayloads = [ordered]@{ v77 = $payloads[77]; v80 = $payloads[80] }
+        revisions = @($Revisions)
+        dkrElf = $elfState
+        preparedPayloads = $payloadState
         generatedFunctionFiles = $functionFiles.Count
         n64RecompExecutable = $recompiler.FullName
         rspRecompExecutable = $rspRecompiler.FullName
@@ -500,7 +536,7 @@ try {
 
     Write-Host ''
     Write-Host "[OK] Payloads ready in $GeneratedRoot, build inputs in $PreparedRoot" -ForegroundColor Green
-    Write-Host "Generated function files (US v1.0): $($functionFiles.Count)"
+    Write-Host "Generated function files (US v$firstRevision): $($functionFiles.Count)"
     Write-Host "State report: $ResolvedPath"
     Write-Host 'No ROM or extracted game asset is added to source control or the distributable ZIP.'
     Write-Host 'Next: Build-Windows.cmd builds from build\prepared.'

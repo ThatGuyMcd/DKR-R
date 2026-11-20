@@ -26,7 +26,7 @@ start a milestone before its predecessor has recorded evidence.
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M0 — Scaffolding (build green; device boot and US v1.0 payload blocked)** |
+| Current milestone | **M0 — Scaffolding (hello build green; Switch primary = US Rev A/v80; device boot blocked)** |
 | Phase 1 verdict | Not playable; no game `.nro` built yet |
 
 ### Post-fold rebase (2026-11-20)
@@ -59,7 +59,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 
 | Milestone | Status | One-line state |
 |---|---|---|
-| M0 — Scaffolding | **IN PROGRESS** | configure green; hello `.nro` builds (198,853 B); device boot blocked (no console reachable); v77 payload blocked (no US v1.0 ROM) |
+| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; Switch primary is now US Rev A (v80, single-revision path landed); device boot blocked; v80 payload prepare blocked on WSL packages |
 | M1 — CPU bring-up (no GPU) | **NOT STARTED** | No generated payloads, no `DKRPortGame` Switch branch, no platform glue |
 | M2 — Renderer (RT64 + nxvk) | **NOT STARTED** | nxvk checkout present but not built/installed; no Switch window source |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
@@ -94,7 +94,8 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
   `build/switch/.../DKR-R.nro` with zero edits to `extern/`.
 - Desktop presets and existing platform builds are unaffected (all Switch
   behavior behind `DKR_SWITCH`).
-- On device: boots to launcher, imports both US revisions, plays offline with
+- On device: boots to launcher, imports the Switch revision (US Rev A/v1.1,
+  v80), plays offline with
   audio + controller + persistent saves.
 - Netplay/mod/rollback features report unsupported instead of crashing.
 - The `switch/` project opens in JetBrains Rider, configures/builds with the
@@ -225,7 +226,7 @@ N64 recompilation with a different renderer. Read its `switch/` layer for
 platform behaviour, not for game or renderer code. It is GPL-3.0; do not copy
 code from it without deciding the licence deliberately.
 
-### M0 — Scaffolding — IN PROGRESS (build green; device boot and US v1.0 payload blocked)
+### M0 — Scaffolding — IN PROGRESS (hello build green; Switch primary = US Rev A/v80; device boot blocked)
 
 **Goal:** `switch/` configures under the devkitA64 toolchain; a hello `.nro`
 boots on device; the existing host prepare pipeline still runs unchanged.
@@ -236,8 +237,11 @@ boots on device; the existing host prepare pipeline still runs unchanged.
 - [x] `DKRSwitchHello` builds and produces `dkr-switch-hello.nro`.
 - [ ] The `.nro` boots on a homebrew-capable Switch and prints the banner.
       **Blocked**: no console reachable from this host (probes below).
-- [ ] Host prepare produces ELF + N64Recomp payloads for v77/v80 + RSP.
-      **Blocked**: the US v1.0 (v77) retail dump is not on this host.
+- [ ] Host prepare produces the ELF + N64Recomp payload the Switch build links
+      (US Rev A/v80) + the RSP. **Blocked**: WSL `mips-linux-gnu-ld` and the
+      rest of the decomp toolchain need one operator-run `apt-get` (password).
+      The v80 ROM itself is verified (see below); US v1.0/v77 is no longer
+      required for the Switch build.
 - [x] Scaffolding is committed on `switch-port` (see changelog).
 
 **Verified evidence (2026-11-20, this session):**
@@ -308,15 +312,25 @@ ROM dumps found and their SHA-1 (the gate in `scripts/compose_payloads.py`):
 
 | File | Size | SHA-1 | Verdict |
 |---|---|---|---|
-| `C:\Users\Valencio Hoffman\Downloads\DKR-R-1.0.6-Windows-x64\Diddy Kong Racing (USA) (En,Fr) (Rev 1).z64` | 12,582,912 | `6d96743d46f8c0cd0edb0ec5600b003c89b93755` | matches retail US Rev A/v1.1 (**v80**) |
+| `C:\Users\Valencio Hoffman\Downloads\DKR-R-1.0.6-Windows-x64\Diddy Kong Racing (USA) (En,Fr) (Rev 1).z64` | 12,582,912 | `6d96743d46f8c0cd0edb0ec5600b003c89b93755` | retail US Rev A/v1.1 (**v80**) — the Switch primary |
 | `...\Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1).z64` | 12,582,912 | `b7f628073237b3d211d40406aa0884ff8fdd70d5` | Europe dump; not a supported US revision |
-| US v1.0 (**v77**) | — | expected `0cb115d8716dbbc2922fda38e533b9fe63bb9670` | **not present** |
+| US v1.0 (**v77**) | — | expected `0cb115d8716dbbc2922fda38e533b9fe63bb9670` | **not present**; desktop-only under the scope decision |
+
+The v80 dump is also what the runtime itself will identify. `rom_revision.cpp`
+classifies a ROM by `XXH3_64bits` over the canonical image; computed with the
+vendored `extern/n64-modern-runtime/thirdparty/xxHash`:
+
+```text
+usa rev1: B55D4348B9AB07F5   == kUsV80Xxh3 (rom_revision.hpp)
+header: entry 0x80100400, name "Diddy Kong Racing   ", game code NDYE, revision byte 1
+```
 
 Searches: `D:\Personal\C++` (depth 5) and `Downloads`/`Documents`/`Desktop`
 (depth 3) for `*.z64/*.v64/*.n64`; a `D:\` search (depth 6) timed out at 180 s
 after finding only `D:\Personal\C++\quest64\yoshi_story.z64`. No US v1.0 dump.
 
-The ROM gate agrees (read-only failure; it exits before creating any target):
+The v77 gate would reject the Europe dump (read-only failure; it exits before
+creating any target), kept as the reason a v77 payload cannot be fabricated:
 
 ```text
 python scripts\compose_payloads.py rom --revision 77 "<Europe Rev 1>.z64" build\decomp\v77\baseroms\baserom.us.v77.z64
@@ -363,35 +377,72 @@ Pipeline prerequisites that are already in place, and what is not:
   `extern/libdatachannel`, `extern/sdl3`, `extern/sdl2` (rt64, gekkonet,
   monocypher, mbedtls and n64-modern-runtime are already present).
 
+*Scope decision (2026-11-20): the Switch build links US Rev A/v1.1 (v80) as its
+primary revision.* Only that dump is available and it is the newer revision.
+The runtime source supports this without a platform branch: `DKR_PRIMARY_REVISION`
+(`runtime-recomp/cmake/PayloadPolicy.cmake`) names the single payload to compile
+as the primary symbol set, and `switch/CMakePresets.json` sets it to `80`.
+Desktop presets leave it empty and keep both revisions when both are prepared.
+Collateral: the executable now rejects a v1.0 ROM with
+`The selected ROM revision has no linked CPU payload.` (a v80 ROM is verified
+below), and the M3 criterion "both US revisions playable" applies to desktop
+only; the Switch product is v80.
+
+Implementation landed with this decision:
+
+- `runtime-recomp/cmake/PayloadPolicy.cmake` — validates empty/77/80, requires
+  the named revision's source, keeps the distinct-directory rule for dual
+  builds. `scripts/tests/test_payload_policy_cmake.py` covers all eight cases
+  (8/8 passing).
+- `runtime-recomp/CMakeLists.txt` — `DKR_PRIMARY_REVISION` cache variable,
+  conditional payload targets, symbol map only for the dual build, conditional
+  link list, and the revision compile definitions on `DKRPortGameCore`.
+- `runtime-recomp/src/game/game_payload.cpp` — the revision that is not linked
+  answers with a zeroed record, so `RegisterGame` reports "no linked CPU
+  payload" instead of failing the link.
+- `switch/CMakePresets.json` — `DKR_PRIMARY_REVISION: "80"`.
+- `scripts/Prepare-DKR-Runtime.ps1` — `-Revisions 77|80` (default both); a
+  single revision resolves one ROM, builds one decomp ELF, composes one payload
+  and calls `prepare_payloads.py --input <rev> …`.
+
+Evidence: `cmake --preset switch --fresh` now stops at
+`DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80 to name its generated
+CPU source directory.` (expected until the pipeline runs) and
+`build/switch/CMakeCache.txt` records `DKR_PRIMARY_REVISION:STRING=80`;
+`cmake --preset switch-scaffold --fresh` is still green. `--suite guard` is
+green; `--suite tooling` fails only the unrelated `test_package_ios.py`.
+
 Expected output directories once the inputs are complete (per
 `scripts/Prepare-DKR-Runtime.ps1`, `scripts/prepare_payloads.py` and
 `runtime-recomp/cmake/PreparedInputs.cmake`):
 
 ```text
-v77 raw N64Recomp  : D:\Personal\C++\dkr-n64recomp\build\generated\v77\RecompiledFuncs
 v80 raw N64Recomp  : D:\Personal\C++\dkr-n64recomp\build\generated\v80\RecompiledFuncs
-prepared CPU v77   : D:\Personal\C++\dkr-n64recomp\build\prepared\generated-v77
 prepared CPU v80   : D:\Personal\C++\dkr-n64recomp\build\prepared\generated-v80
 RSP                : D:\Personal\C++\dkr-n64recomp\runtime-recomp\RecompiledRSP
+v77 (not prepared) : build\generated\v77 / build\prepared\generated-v77 (desktop-only, needs the v1.0 dump)
 ```
 
 Those directories do **not** exist yet, so no value has been recorded for
-`DKR_GENERATED_SOURCE_V77` / `DKR_GENERATED_SOURCE_V80` beyond their defaults
-(`runtime-recomp/RecompiledFuncs` for v77, empty for v80). Once prepared,
-`PreparedInputs.cmake` defaults them to `build/prepared/generated-v77` and
-`build/prepared/generated-v80`.
+`DKR_GENERATED_SOURCE_V80` beyond its empty cache default. Once prepared,
+`PreparedInputs.cmake` defaults it to `build/prepared/generated-v80`; the
+ignored v77 default (`runtime-recomp/RecompiledFuncs`, absent) does not matter
+while `DKR_PRIMARY_REVISION=80`.
 
 **Remaining work (ordered):**
 
 1. Boot `dkr-switch-hello.nro` on the console from the Homebrew Menu in title
    mode, or push it with `nxlink` once the netloader answers; record firmware,
    applet type and the banner.
-2. Supply the US v1.0 (v77) dump, then run
-   `scripts\Prepare-DKR-Runtime.ps1` (it also builds the decomp ELFs under WSL
-   and regenerates both payloads) and record the produced directories.
-3. Re-run `cmake --preset switch-scaffold --fresh` with the prepared bundle and
-   confirm `DKR_GENERATED_SOURCE_V77`/`_V80` resolve to `build/prepared/…`.
-4. Only then is M0 `DONE`; start M1 in a new session.
+2. After the operator-run WSL `apt-get`, prepare the Switch payload:
+   `scripts\Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 "<USA Rev 1>.z64"`
+   (add `-SkipApt` once the packages are installed). Record
+   `build/generated/v80/RecompiledFuncs` and `build/prepared/generated-v80`.
+3. Re-run `cmake --preset switch --fresh` and confirm
+   `DKR_GENERATED_SOURCE_V80` resolves to `build/prepared/generated-v80` while
+   `DKR_PRIMARY_REVISION` stays `80`; then build the `.nro`.
+4. With the device build and payload evidence recorded, M0 is `DONE`; start M1
+   in a new session.
 
 **Notes / rulings from the prior run:**
 
@@ -502,7 +553,8 @@ presets; Joy-Con/Pro Controller mapping; memory ceilings; cortex-a57 perf pass.
 
 **Exit criteria:**
 
-- [ ] Both US revisions reach gameplay.
+- [ ] Both US revisions reach gameplay (desktop); the Switch product is US Rev
+      A/v80 only under the 2026-11-20 scope decision.
 - [ ] Launcher and game flow work without host-only helpers.
 - [ ] Controller mapping is complete and documented.
 - [ ] Texture-cache/memory-pressure trim modeled on Android.
@@ -583,27 +635,26 @@ Separate plans after phase 1:
    broadcast/targeted retries get no response (2026-11-20). Needs the console on
    `192.168.0.0/24`, in the Homebrew Menu (title mode) with the netloader, or
    its IP for the FTP deploy path.
-2. **US v1.0 (v77) ROM dump missing** — only the US Rev A/v1.1 dump
-   (`SHA-1 6d96743d…`) is on this host; v77 requires
-   `SHA-1 0cb115d8716dbbc2922fda38e533b9fe63bb9670`. The Europe Rev 1 dump is
-   not a supported revision. Without v77 the prepare pipeline cannot run.
-   The host now needs only: the v77 dump, one operator-run WSL apt install
-   (password), and network for the three missing dependency checkouts.
-3. **No generated payloads** — `runtime-recomp/RecompiledFuncs`,
-   `build/generated` and `build/prepared` are absent, so the full `switch`
-   preset still stops at `runtime-recomp/CMakeLists.txt:151`
-   (`DKR_GENERATED_SOURCE_V80` empty). The RSP payload is present and passes its
-   content gate; the CPU payloads wait on blocker 2. Host prerequisites still
-   to install/build during the run: WSL `mips-linux-gnu-ld`, decomp submodules,
-   `build/runtime-tools/n64recomp`.
+2. **WSL decomp toolchain not installed** — `sudo -n true` fails (password
+   required) and `mips-linux-gnu-ld` is absent, so the pipeline's apt step must
+   be run once by the operator. After that the pipeline can run with `-SkipApt`.
+3. **No generated payloads** — `build/generated` and `build/prepared` are
+   absent. The Switch build now needs only the v80 payload:
+   `Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 <dump>` produces
+   `build/generated/v80/RecompiledFuncs` and
+   `build/prepared/generated-v80`; the RSP payload is already present and passes
+   its content gate. Until then `cmake --preset switch` stops correctly at
+   `DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80`.
+   US v1.0/v77 is a desktop-only revision under the scope decision and is not a
+   Switch blocker.
 4. **nxvk is not installed** — the checkout exists but no portlib. Full
    configure will next fail at `FindNXVK.cmake`'s `nxvk.pc` existence check.
 5. **Switch game branch is not wired** — only `BUILD_TESTING` and the
    `SwitchPlatform.cmake` include are gated; `DKRPortGame` has no Switch
    sources or links.
-6. **Committed locally, not pushed** — this session commits the libnx fix and
-   this ledger on `switch-port`; `git push` is rejected by GitHub with no cached
-   credential, so the branch stays local.
+6. **Committed locally, not pushed** — this session commits the libnx fix, the
+   v80-primary path and this ledger on `switch-port`; `git push` is rejected by
+   GitHub with no cached credential, so the branch stays local.
    `.opencode/` is untracked local tooling and is not part of the port.
 
 ## Immediate next actions
@@ -615,13 +666,14 @@ Ordered so each step produces evidence for the ledger.
    netloader, then `nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro`, or
    copy it to `sd:/switch/` and launch. Record firmware, applet type and the
    banner in this file.
-2. **Run the host prepare pipeline (M0 → M1, blocked on the v77 ROM).**
-   With the US v1.0 dump present:
-   `powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1`
-   (WSL builds both decomp ELFs, then `compose_payloads.py` and
-   `prepare_payloads.py`). Record `build/generated/v77|v80/RecompiledFuncs` and
-   `build/prepared/generated-v77|v80`, and confirm the CMake cache picks them up
-   as `DKR_GENERATED_SOURCE_V77`/`_V80`.
+2. **Run the host prepare pipeline (M0, blocked on the WSL packages).**
+   After the operator-run `apt-get`:
+   `powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 -Revisions 80 -RomV80 "<dump>" -SkipApt`
+   (WSL builds the v80 decomp ELF, then `compose_payloads.py` and
+   `prepare_payloads.py --input 80 …`). Record
+   `build/generated/v80/RecompiledFuncs` and `build/prepared/generated-v80`, and
+   confirm the CMake cache picks up `DKR_GENERATED_SOURCE_V80` with
+   `DKR_PRIMARY_REVISION=80`.
 3. **Build nxvk (M1/M2 prerequisite).**
    `scripts/Build-NXVK.ps1` (Docker); confirm
    `C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc` and `libnvk*.a` exist.
@@ -648,8 +700,20 @@ cmake --build ../build/switch-scaffold --target DKRSwitchHello      # ELF only
 cmake --build ../build/switch-scaffold --target DKRSwitchHello_nro  # .nro
 # -> build/switch-scaffold/dkr-switch-hello.nro
 
-# Full product configure (blocked until generated payloads + nxvk exist)
+# Full product configure (blocked until the v80 payload + nxvk exist)
 cmake --preset switch --fresh                   # run in switch/
+# the preset sets DKR_PRIMARY_REVISION=80; today it stops with
+# "DKR_PRIMARY_REVISION=80 requires DKR_GENERATED_SOURCE_V80"
+
+# Host prepare for the Switch build (after the WSL apt step)
+powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 `
+  -Revisions 80 `
+  -RomV80 "<USA Rev 1>.z64" `
+  -SkipApt
+# -> build/generated/v80/RecompiledFuncs, build/prepared/generated-v80
+
+# Payload-policy unit tests (no payload needed)
+python scripts\tests\test_payload_policy_cmake.py
 
 # Hello deploy to a console running the netloader (Homebrew Menu, title mode)
 C:\devkitPro\tools\bin\nxlink.exe -r 3 build\switch-scaffold\dkr-switch-hello.nro
@@ -699,4 +763,5 @@ When updating this file:
 | 2026-11-20 | Rebased `switch-port` onto the post-fold `main` (v1.0.15, `8c742a0`). Re-verified scaffold configure, Switch markers and the unchanged hello failure. Recorded that the fold invalidated the old `patches/switch/` staging assumptions. |
 | 2026-11-20 | M0 session: ported `switch/src/hello.c` to libnx 4.12 and built `build/switch-scaffold/dkr-switch-hello.nro` (198,853 B, ELF64/AArch64). Device boot blocked (no console reachable: no USB device, no `:5000`, `nxlink` no response). Prepare pipeline blocked (US v1.0/v77 dump absent; US Rev A/v80 dump verified by SHA-1). Guard suite passes. Committed locally; push blocked by GitHub auth. |
 | 2026-11-20 | Prepare-pipeline host fixes: select the installed Visual Studio generator (VS 18 2026 here; VS 17 hard-coding failed), and make `dkr_json_schema_tests`/`tidy_changed_tests` host-neutral. `N64RecompCLI`/`RSPRecomp` verified building under VS 18. Tooling suite now fails only the unrelated `test_package_ios` zip-mode assertion. |
+| 2026-11-20 | Scope decision: Switch links US Rev A/v1.1 (v80) as the primary payload (`DKR_PRIMARY_REVISION=80`). Landed `PayloadPolicy.cmake`, conditional payload targets/link, absent-revision stub in `game_payload.cpp`, `-Revisions` in `Prepare-DKR-Runtime.ps1`, and an 8-case CMake policy test. v80 ROM confirmed by SHA-1 and by the runtime's XXH3 (`B55D4348B9AB07F5`). v77 is desktop-only and no longer a Switch blocker; the remaining prepare blocker is the WSL apt step. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |

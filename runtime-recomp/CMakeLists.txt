@@ -137,6 +137,9 @@ set(DKR_GENERATED_SOURCE_V77
     "N64Recomp-generated CPU source for DKR US v1.0"
 )
 set(DKR_GENERATED_SOURCE_V80 "" CACHE PATH "N64Recomp-generated CPU source for DKR US Rev A/v1.1")
+set(DKR_PRIMARY_REVISION "" CACHE STRING
+    "Compile only this US revision as the primary CPU payload (77 or 80); empty links both; the Switch preset sets 80"
+)
 set(DKR_GENERATED_RSP_SOURCE
     "${CMAKE_CURRENT_LIST_DIR}/RecompiledRSP"
     CACHE PATH
@@ -147,25 +150,8 @@ set(DKR_GENERATED_FILE_COUNT 0)
 option(DKR_NETPLAY_WEBRTC "Build the optional five-character Quick Join transport" ON)
 include(cmake/DependencyPreflight.cmake)
 
-if(DKR_RUNTIME_BUILD_GENERATED)
-    if(DKR_GENERATED_SOURCE_V80 STREQUAL "")
-        message(
-            FATAL_ERROR
-            "DKR_GENERATED_SOURCE_V80 must name the generated US Rev A/v1.1 "
-            "CPU source directory. Both revision payloads are linked into the "
-            "same DKR-R executable."
-        )
-    endif()
-    get_filename_component(DKR_GENERATED_SOURCE_V77_ABSOLUTE "${DKR_GENERATED_SOURCE_V77}" ABSOLUTE)
-    get_filename_component(DKR_GENERATED_SOURCE_V80_ABSOLUTE "${DKR_GENERATED_SOURCE_V80}" ABSOLUTE)
-    if(DKR_GENERATED_SOURCE_V77_ABSOLUTE STREQUAL DKR_GENERATED_SOURCE_V80_ABSOLUTE)
-        message(
-            FATAL_ERROR
-            "The v1.0 and Rev A CPU payloads must come from different generated "
-            "source directories; protected generated output is never rewritten."
-        )
-    endif()
-endif()
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/PayloadPolicy.cmake")
+dkr_validate_payload_selection()
 
 if(NOT EXISTS "${DKR_MODERN_RUNTIME_SOURCE}/CMakeLists.txt")
     message(
@@ -1075,9 +1061,16 @@ foreach(config IN ITEMS Debug Release RelWithDebInfo MinSizeRel)
 endforeach()
 
 if(DKR_RUNTIME_BUILD_GENERATED)
-    set(DKR_V80_SYMBOL_MAP "${CMAKE_BINARY_DIR}/generated/dkr_v80_symbol_map.hpp")
-    include("${CMAKE_CURRENT_LIST_DIR}/cmake/RevisionSymbolMap.cmake")
-    dkr_generate_revision_symbol_map("${DKR_GENERATED_SOURCE_V80}" "dkr_v80_" "${DKR_V80_SYMBOL_MAP}")
+    # A dual-revision build renames the Rev A payload so both link together.
+    # A single-revision build compiles its payload as the primary symbol set;
+    # see PayloadPolicy.cmake and DKR_PRIMARY_REVISION.
+    set(DKR_PAYLOAD_TARGETS "")
+    set(DKR_PAYLOAD_DEFINITIONS "")
+    if(DKR_PRIMARY_REVISION STREQUAL "")
+        set(DKR_V80_SYMBOL_MAP "${CMAKE_BINARY_DIR}/generated/dkr_v80_symbol_map.hpp")
+        include("${CMAKE_CURRENT_LIST_DIR}/cmake/RevisionSymbolMap.cmake")
+        dkr_generate_revision_symbol_map("${DKR_GENERATED_SOURCE_V80}" "dkr_v80_" "${DKR_V80_SYMBOL_MAP}")
+    endif()
 
     # Each ROM revision contributes only its generated CPU payload. The
     # frontend, renderer, audio, input, netplay and settings runtime are linked
@@ -1175,15 +1168,30 @@ if(DKR_RUNTIME_BUILD_GENERATED)
         set(DKR_GENERATED_FILE_COUNT "${TOTAL_GENERATED_COUNT}" PARENT_SCOPE)
     endfunction()
 
-    dkr_add_recompiled_payload(
-        DKRRecompiledFuncsV77 77 "${DKR_GENERATED_SOURCE_V77}"
-        "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v77.cpp"
-    )
-    dkr_add_recompiled_payload(
-        DKRRecompiledFuncsV80 80 "${DKR_GENERATED_SOURCE_V80}"
-        "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v80.cpp"
-        "${DKR_V80_SYMBOL_MAP}"
-    )
+    if(DKR_PRIMARY_REVISION STREQUAL "80")
+        dkr_add_recompiled_payload(
+            DKRRecompiledFuncsV80 80 "${DKR_GENERATED_SOURCE_V80}"
+            "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v80.cpp"
+        )
+        list(APPEND DKR_PAYLOAD_TARGETS DKRRecompiledFuncsV80)
+        list(APPEND DKR_PAYLOAD_DEFINITIONS DKR_PAYLOAD_V80=1)
+    else()
+        dkr_add_recompiled_payload(
+            DKRRecompiledFuncsV77 77 "${DKR_GENERATED_SOURCE_V77}"
+            "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v77.cpp"
+        )
+        list(APPEND DKR_PAYLOAD_TARGETS DKRRecompiledFuncsV77)
+        list(APPEND DKR_PAYLOAD_DEFINITIONS DKR_PAYLOAD_V77=1)
+        if(DKR_PRIMARY_REVISION STREQUAL "")
+            dkr_add_recompiled_payload(
+                DKRRecompiledFuncsV80 80 "${DKR_GENERATED_SOURCE_V80}"
+                "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v80.cpp"
+                "${DKR_V80_SYMBOL_MAP}"
+            )
+            list(APPEND DKR_PAYLOAD_TARGETS DKRRecompiledFuncsV80)
+            list(APPEND DKR_PAYLOAD_DEFINITIONS DKR_PAYLOAD_V80=1)
+        endif()
+    endif()
 endif()
 
 # DKRPortGameCore holds every game TU and its compile settings. Only the
@@ -1323,6 +1331,12 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     endif()
     add_library(DKRPortGameCore OBJECT ${DKR_GAME_SOURCES})
     dkr_guest_symbols(DKRPortGameCore)
+    if(DKR_PAYLOAD_DEFINITIONS)
+        # game_payload.cpp answers the revision this build does not link with a
+        # zeroed record, so a ROM the executable cannot run fails registration
+        # with "no linked CPU payload" instead of a link error.
+        target_compile_definitions(DKRPortGameCore PRIVATE ${DKR_PAYLOAD_DEFINITIONS})
+    endif()
     if(NOT DKR_RUNTIME_BUILD_GENERATED)
         # host-full-nogen compiles the shipped configuration, which always has
         # rollback (the owned engines) and local model detail. Their payloads
@@ -1419,7 +1433,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     # unresolved on Linux. MSVC is order-independent, and this ordering keeps
     # both platforms on the same single-runtime link graph.
     if(DKR_RUNTIME_BUILD_GENERATED)
-        target_link_libraries(DKRPortGameCore PRIVATE DKRRecompiledFuncsV77 DKRRecompiledFuncsV80)
+        target_link_libraries(DKRPortGameCore PRIVATE ${DKR_PAYLOAD_TARGETS})
     endif()
     target_link_libraries(DKRPortGameCore PRIVATE ultramodern librecomp)
     target_link_libraries(DKRPortGameCore PRIVATE DKRNetplayCore)
@@ -3138,7 +3152,7 @@ if(BUILD_TESTING)
     find_package(Threads REQUIRED)
     target_link_libraries(DKRMagicCodeRuntimeTests PRIVATE Threads::Threads)
     add_test(NAME DKRMagicCodeRuntime COMMAND DKRMagicCodeRuntimeTests)
-    if(DKR_RUNTIME_BUILD_GENERATED)
+    if(DKR_RUNTIME_BUILD_GENERATED AND DKR_PRIMARY_REVISION STREQUAL "")
         add_test(
             NAME DKRMagicCodePipeline
             COMMAND

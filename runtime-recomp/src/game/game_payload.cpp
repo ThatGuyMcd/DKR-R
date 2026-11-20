@@ -7,6 +7,27 @@ namespace dkr::runtime {
 const GamePayload& payload_v77();
 const GamePayload& payload_v80();
 
+#if !defined(DKR_PAYLOAD_V77) || !defined(DKR_PAYLOAD_V80)
+namespace {
+// A single-revision build links one CPU payload (DKR_PRIMARY_REVISION). The
+// other selector answers with a zeroed record so RegisterGame rejects that
+// revision's ROM with "no linked CPU payload" instead of failing to link.
+const GamePayload kAbsentPayload{};
+} // namespace
+#endif
+
+#ifndef DKR_PAYLOAD_V77
+const GamePayload& payload_v77() {
+    return kAbsentPayload;
+}
+#endif
+
+#ifndef DKR_PAYLOAD_V80
+const GamePayload& payload_v80() {
+    return kAbsentPayload;
+}
+#endif
+
 namespace {
 
 std::atomic<const GamePayload*> g_active_payload{nullptr};
