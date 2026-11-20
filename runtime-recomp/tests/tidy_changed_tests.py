@@ -50,7 +50,7 @@ class RepoTests(unittest.TestCase):
     def commit(self, files: dict[str, str]) -> str:
         for name, text in files.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / name).write_text(text)
+            (self.root / name).write_text(text, newline="\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "c")
         return self.git("rev-parse", "HEAD").strip()
@@ -82,7 +82,7 @@ class RepoTests(unittest.TestCase):
         body = "".join(f"int v{n}=0;\n" for n in range(20))
         base = self.commit({"runtime-recomp/src/old.cpp": body + "int b=2;\n"})
         self.git("mv", "runtime-recomp/src/old.cpp", "runtime-recomp/src/new.cpp")
-        (self.root / "runtime-recomp/src/new.cpp").write_text(body + "int b=3;\n")
+        (self.root / "runtime-recomp/src/new.cpp").write_text(body + "int b=3;\n", newline="\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "rename")
         diffs = tidy.file_diffs(base, collapse)

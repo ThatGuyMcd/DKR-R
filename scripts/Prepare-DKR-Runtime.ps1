@@ -94,11 +94,43 @@ function Get-NativeCMake {
     foreach ($candidate in $candidates | Select-Object -Unique) {
         if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
         $generators = & $candidate --help 2>&1 | Out-String
-        if ($LASTEXITCODE -eq 0 -and $generators -match 'Visual Studio 17 2022') {
+        if ($LASTEXITCODE -eq 0 -and $generators -match 'Visual Studio \d{2} \d{4}') {
             return $candidate
         }
     }
-    Fail 'A native Windows CMake with the Visual Studio 17 2022 generator was not found. Run Build-Windows.cmd successfully first.'
+    Fail 'A native Windows CMake with a Visual Studio generator was not found. Run Build-Windows.cmd successfully first.'
+}
+
+function Get-VsGenerator([string]$CMake) {
+    # The prepare steps used to hard-code Visual Studio 17 2022. Pick the
+    # generator of the newest installed Visual Studio C++ toolset that this
+    # CMake also reports, so a host with only VS 2022 or only VS 2026 works.
+    $help = & $CMake --help 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Fail "CMake at $CMake could not report its generators." }
+
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path -LiteralPath $vswhere)) {
+        Fail 'vswhere.exe was not found. Run Build-Windows.cmd successfully first.'
+    }
+    $versions = @(& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -match '^\d+\.' } |
+        Sort-Object { [int](($_ -split '\.')[0]) } -Descending)
+
+    foreach ($version in $versions) {
+        $major = ($version -split '\.')[0]
+        $name = switch ($major) {
+            '18' { 'Visual Studio 18 2026' }
+            '17' { 'Visual Studio 17 2022' }
+            '16' { 'Visual Studio 16 2019' }
+            default { $null }
+        }
+        if ($name -and $help -match [regex]::Escape($name)) {
+            Write-Host "[OK] Visual Studio generator: $name (toolset $version)" -ForegroundColor Green
+            return $name
+        }
+    }
+    Fail 'No installed Visual Studio C++ toolset matches a generator reported by CMake. Install Visual Studio with the Desktop development with C++ workload.'
 }
 
 function Invoke-Checked([string]$Description, [scriptblock]$Command) {
@@ -363,8 +395,9 @@ try {
     if ($LASTEXITCODE -ne 0) { Fail 'The pinned dependency patch pipeline failed.' }
 
     $cmake = Get-NativeCMake
+    $vsGenerator = Get-VsGenerator $cmake
     $toolBuild = Join-Path $ProjectRoot 'build\runtime-tools\n64recomp'
-    & $cmake -S $n64RecompPath -B $toolBuild -G 'Visual Studio 17 2022' -A x64
+    & $cmake -S $n64RecompPath -B $toolBuild -G $vsGenerator -A x64
     if ($LASTEXITCODE -ne 0) { Fail 'N64Recomp CMake configuration failed.' }
     & $cmake --build $toolBuild --config Release --target N64RecompCLI RSPRecomp --parallel $Jobs
     if ($LASTEXITCODE -ne 0) { Fail 'N64Recomp compilation failed.' }
@@ -412,7 +445,7 @@ try {
         $rendererValue = 'OFF'
         if ($BuildRenderer) { $rendererValue = 'ON' }
 
-        & $cmake -S $RuntimeRoot -B $probeBuild -G 'Visual Studio 17 2022' -A x64 `
+        & $cmake -S $RuntimeRoot -B $probeBuild -G $vsGenerator -A x64 `
             "-DDKRPORT_ROOT=$ProjectRoot" `
             '-DDKR_RUNTIME_BUILD_GENERATED=ON' `
             "-DDKR_RUNTIME_BUILD_RT64=$rendererValue"

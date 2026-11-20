@@ -342,6 +342,26 @@ Pipeline prerequisites that are already in place, and what is not:
   admitted by the newline-equivalence check in
   `scripts/generate_replay_probe.py:audio_rsp_payload`, so the RSP payload
   passes its content check without modification.
+- Host compatibility fixes made this session. The script hard-coded the
+  `Visual Studio 17 2022` generator; this host has only Visual Studio 18 2026,
+  so `cmake -G "Visual Studio 17 2022"` failed with `could not find any
+  instance of Visual Studio`. `Get-VsGenerator` now selects the installed C++
+  toolset and `Get-NativeCMake` accepts any reported VS generator. Verified by
+  resolving `Visual Studio 18 2026` (toolset 18.10.12224.181) and building the
+  tools with it: `N64Recomp.exe` 719,360 B and `RSPRecomp.exe` 425,984 B in
+  `%TEMP%\n64recomp-vs18-test\Release`. Two tooling tests were Windows-only and
+  are fixed (`str(path)` → `as_posix()` in `dkr_json_schema_tests.py`;
+  `newline="\n"` in `tidy_changed_tests.py`).
+- Suite state: `--suite guard` green. `--suite tooling` now fails only
+  `scripts/tests/test_package_ios.py` (`test_archive_layout_and_executable_mode`:
+  zip mode `0o666` vs expected `0o755`), which is unrelated to this work and
+  untouched (CI runs it on Linux).
+- WSL `sudo` requires a password on this host, so the pipeline's apt step
+  (`binutils-mips-linux-gnu`, `clang`, `lld`, …) must be run once by the
+  operator; the pipeline can then run with `-SkipApt`.
+- Dependency checkouts the pipeline will clone if absent:
+  `extern/libdatachannel`, `extern/sdl3`, `extern/sdl2` (rt64, gekkonet,
+  monocypher, mbedtls and n64-modern-runtime are already present).
 
 Expected output directories once the inputs are complete (per
 `scripts/Prepare-DKR-Runtime.ps1`, `scripts/prepare_payloads.py` and
@@ -567,6 +587,8 @@ Separate plans after phase 1:
    (`SHA-1 6d96743d…`) is on this host; v77 requires
    `SHA-1 0cb115d8716dbbc2922fda38e533b9fe63bb9670`. The Europe Rev 1 dump is
    not a supported revision. Without v77 the prepare pipeline cannot run.
+   The host now needs only: the v77 dump, one operator-run WSL apt install
+   (password), and network for the three missing dependency checkouts.
 3. **No generated payloads** — `runtime-recomp/RecompiledFuncs`,
    `build/generated` and `build/prepared` are absent, so the full `switch`
    preset still stops at `runtime-recomp/CMakeLists.txt:151`
@@ -676,4 +698,5 @@ When updating this file:
 | 2026-11-03 | Added the `handover/` issue pack: 21 per-area issues (SW-001…SW-021) plus index and template. |
 | 2026-11-20 | Rebased `switch-port` onto the post-fold `main` (v1.0.15, `8c742a0`). Re-verified scaffold configure, Switch markers and the unchanged hello failure. Recorded that the fold invalidated the old `patches/switch/` staging assumptions. |
 | 2026-11-20 | M0 session: ported `switch/src/hello.c` to libnx 4.12 and built `build/switch-scaffold/dkr-switch-hello.nro` (198,853 B, ELF64/AArch64). Device boot blocked (no console reachable: no USB device, no `:5000`, `nxlink` no response). Prepare pipeline blocked (US v1.0/v77 dump absent; US Rev A/v80 dump verified by SHA-1). Guard suite passes. Committed locally; push blocked by GitHub auth. |
+| 2026-11-20 | Prepare-pipeline host fixes: select the installed Visual Studio generator (VS 18 2026 here; VS 17 hard-coding failed), and make `dkr_json_schema_tests`/`tidy_changed_tests` host-neutral. `N64RecompCLI`/`RSPRecomp` verified building under VS 18. Tooling suite now fails only the unrelated `test_package_ios` zip-mode assertion. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
