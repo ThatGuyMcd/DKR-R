@@ -209,8 +209,11 @@ add_library(DKRLegacyModProcess STATIC "${_dkr_mod_src}/legacy_mod_process.cpp")
 target_include_directories(DKRLegacyModProcess PUBLIC "${_dkr_mod_src}")
 target_compile_features(DKRLegacyModProcess PUBLIC cxx_std_20)
 target_compile_definitions(DKRLegacyModProcess PRIVATE NOMINMAX)
-add_executable(DKRLegacyModWorker "${_dkr_mod_src}/legacy_mod_worker.cpp")
-set_target_properties(DKRLegacyModWorker PROPERTIES OUTPUT_NAME "DKR-R-ModWorker")
+if(NOT DKR_SWITCH)
+    # Homebrew has no subprocess model: no worker binary and no preparation
+    # archive for it. run_worker() reports the gated feature on Switch.
+    add_executable(DKRLegacyModWorker "${_dkr_mod_src}/legacy_mod_worker.cpp")
+    set_target_properties(DKRLegacyModWorker PROPERTIES OUTPUT_NAME "DKR-R-ModWorker")
 if(ANDROID)
     # Android only permits execution from the installed, read-only native
     # library directory. Package this PIE helper there using a .so filename.
@@ -232,6 +235,7 @@ target_link_libraries(
     PRIVATE DKRLegacyDelta DKRLegacyModMiniz ${_dkr_mod_hash} DKRMusicSequenceValidator
 )
 target_link_libraries(DKRLegacyModWorker PRIVATE DKRLegacyWorkerCore DKRLegacyModProcess)
+endif()
 
 add_library(
     DKRLegacyImportLibrary
@@ -287,16 +291,21 @@ endif()
 target_link_libraries(DKRLegacyModLaunch PUBLIC DKRLegacyImportLibrary DKRCustomTracksCore DKRLegacyGuestIO)
 # Separate worker archive: no renderer/window dependency is pulled into the
 # process that handles untrusted online patches and package metadata.
-add_library(
-    DKROnlineModPreparation
-    STATIC
-    "${_dkr_mod_src}/online_mod_prepare.cpp"
-    "${_dkr_mod_src}/online_mod_native_prepare.cpp"
-)
-add_library(DKRCustomTracksWorkerCore STATIC $<TARGET_OBJECTS:DKRCustomTracksCore>)
+if(NOT DKR_SWITCH)
+    add_library(
+        DKROnlineModPreparation
+        STATIC
+        "${_dkr_mod_src}/online_mod_prepare.cpp"
+        "${_dkr_mod_src}/online_mod_native_prepare.cpp"
+    )
+    add_library(DKRCustomTracksWorkerCore STATIC $<TARGET_OBJECTS:DKRCustomTracksCore>)
+    target_link_libraries(DKRLegacyImportLibrary PUBLIC DKRCustomTracksCore)
+    target_link_libraries(DKRCustomTracksWorkerCore PRIVATE DKRLegacyModMiniz DKRMusicSequenceValidator)
+    target_include_directories(DKRCustomTracksWorkerCore PUBLIC "${_dkr_mod_src}/..")
+    target_link_libraries(DKROnlineModPreparation PUBLIC DKRLegacyWorkerCore DKRCustomTracksWorkerCore)
+    target_include_directories(DKROnlineModPreparation PUBLIC "${_dkr_mod_src}")
+    target_link_libraries(DKRLegacyModWorker PRIVATE DKROnlineModPreparation)
+endif()
+# Not worker-specific: the launch library owns the track table logic and comes
+# with the import library on every platform.
 target_link_libraries(DKRLegacyImportLibrary PUBLIC DKRCustomTracksCore)
-target_link_libraries(DKRCustomTracksWorkerCore PRIVATE DKRLegacyModMiniz DKRMusicSequenceValidator)
-target_include_directories(DKRCustomTracksWorkerCore PUBLIC "${_dkr_mod_src}/..")
-target_link_libraries(DKROnlineModPreparation PUBLIC DKRLegacyWorkerCore DKRCustomTracksWorkerCore)
-target_include_directories(DKROnlineModPreparation PUBLIC "${_dkr_mod_src}")
-target_link_libraries(DKRLegacyModWorker PRIVATE DKROnlineModPreparation)

@@ -21,7 +21,19 @@ namespace dkr::mods {
 std::filesystem::path private_storage_path(const std::filesystem::path& path) {
     if (path.empty())
         throw Error("A private storage path is required.");
+#if defined(__SWITCH__)
+    // "sdmc:/..." is already absolute in Horizon's namespace; POSIX
+    // absolute() would prepend the working directory ("/sdmc:/...").
+    bool mount_rooted = false;
+    for (const auto& part : path) {
+        const auto text = part.native();
+        mount_rooted = !text.empty() && text.back() == ':';
+        break;
+    }
+    auto normalized = (mount_rooted ? path : std::filesystem::absolute(path)).lexically_normal().make_preferred();
+#else
     auto normalized = std::filesystem::absolute(path).lexically_normal().make_preferred();
+#endif
 #ifdef _WIN32
     const auto text = normalized.native();
     if (text.starts_with(L"\\\\?\\"))

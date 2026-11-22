@@ -64,9 +64,17 @@ void begin(std::shared_ptr<const mods::code::FrozenSet> code, rom::Revision revi
     if (!code || code->ordered.empty())
         return;
     std::size_t count = 0;
-    const auto* entries = revision == rom::Revision::UsV77   ? dkr_v77_code_dispatch_table(&count)
-                          : revision == rom::Revision::UsV80 ? dkr_v80_code_dispatch_table(&count)
-                                                             : nullptr;
+    // A single-revision build links one payload (DKR_PRIMARY_REVISION) and so
+    // only that revision's dispatch table exists.
+    const dkr_code_dispatch_entry* entries = nullptr;
+#if defined(DKR_PAYLOAD_V77)
+    if (revision == rom::Revision::UsV77)
+        entries = dkr_v77_code_dispatch_table(&count);
+#endif
+#if defined(DKR_PAYLOAD_V80)
+    if (revision == rom::Revision::UsV80)
+        entries = dkr_v80_code_dispatch_table(&count);
+#endif
     if (!entries)
         throw mods::Error("The selected ROM has no Custom Magic Code CPU dispatcher.");
     auto next = std::make_shared<Session>();

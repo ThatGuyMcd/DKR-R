@@ -35,7 +35,7 @@
       "inherits": "switch-base",
       "cacheVariables": {
         "DKR_RUNTIME_BUILD_GENERATED": "ON",
-        "DKR_RUNTIME_BUILD_RT64": "ON",
+        "DKR_RUNTIME_BUILD_RT64": "OFF",
         "DKR_PRIMARY_REVISION": "80"
       }
     }

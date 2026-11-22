@@ -23,6 +23,11 @@
 #elif defined(__APPLE__)
 #include <sys/sysctl.h>
 #include <unistd.h>
+#elif defined(__SWITCH__)
+extern "C" {
+#include <switch.h>
+}
+#include <unistd.h>
 #else
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
@@ -261,9 +266,10 @@ bool open_directory(const std::filesystem::path& directory, std::string& error) 
         error = "Windows could not open that DKR-R support folder.";
         return false;
     }
-#elif defined(DKR_IOS)
-    // iOS cannot fork. The directory was created above for the Files app.
-    error = "On iPhone, that folder is in the Files app under DKR-R.";
+#elif defined(DKR_IOS) || defined(__SWITCH__)
+    // No process spawn. The directory was created above; on Switch it is
+    // reachable over FTP/SD, on iPhone through the Files app.
+    error = "That folder is outside the app; use the SD card or Files.";
     return false;
 #else
     const pid_t child = fork();
@@ -356,6 +362,20 @@ SystemSummary collect_system_summary() {
     result.gpu = "Unknown graphics adapter";
     result.boot_drive = "Unknown storage";
     result.application_drive = "Unknown storage";
+#elif defined(__SWITCH__)
+    const u32 version = hosversionGet();
+    char firmware[48]{};
+    std::snprintf(firmware, sizeof(firmware), "Horizon OS %u.%u.%u", HOSVER_MAJOR(version), HOSVER_MINOR(version),
+                  HOSVER_MICRO(version));
+    result.operating_system = firmware;
+    result.cpu = "NVIDIA Tegra X1 (4x Cortex-A57)";
+    u64 total_memory = 0;
+    result.memory = R_SUCCEEDED(svcGetSystemInfo(&total_memory, InfoType_TotalMemorySize, 0, 0)) && total_memory != 0
+                        ? FormatBytes(total_memory)
+                        : "Unknown memory";
+    result.gpu = "NVIDIA Tegra X1 (GM20B)";
+    result.boot_drive = "SD card";
+    result.application_drive = "SD card";
 #else
     struct utsname system_name {};
     result.operating_system = uname(&system_name) == 0 ? std::string("Linux ") + system_name.release : "Linux";

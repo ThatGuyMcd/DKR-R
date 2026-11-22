@@ -35,8 +35,8 @@
 #include <wincrypt.h>
 #include <winhttp.h>
 #else
-// Android links no HTTPS backend (the CURL link in CMakeLists.txt).
-#if !defined(__ANDROID__)
+// Android and Switch link no HTTPS backend (the CURL link in CMakeLists.txt).
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
 #include <curl/curl.h>
 #endif
 #include <fcntl.h>
@@ -338,7 +338,7 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     }
     return response;
 }
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(__SWITCH__)
 Response http_once(const Request&, std::stop_token, const Sink&) {
     throw Error("The Mod Store isn't available in this build.");
 }

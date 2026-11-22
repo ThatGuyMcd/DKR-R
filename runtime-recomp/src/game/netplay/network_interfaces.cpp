@@ -20,6 +20,12 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <iphlpapi.h>
+#elif defined(__SWITCH__)
+// Horizon homebrew has no ifaddrs or fork. LAN discovery is deferred with the
+// rest of netplay; the enumerator still answers with a usable loopback.
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #else
 #include <arpa/inet.h>
 #include <cerrno>
@@ -144,6 +150,10 @@ std::string tailscale_status_json() {
     CloseHandle(process.hProcess);
     CloseHandle(output_read);
     return timed_out ? std::string{} : output;
+}
+#elif defined(__SWITCH__)
+std::string tailscale_status_json() {
+    return {};
 }
 #else
 // Match the Windows helper's bounded, shell-free behaviour. Discovery is an
@@ -291,6 +301,8 @@ std::vector<NetworkInterface> enumerate_network_interfaces() {
             }
         }
     }
+#elif defined(__SWITCH__)
+    (void)seen;
 #else
     ifaddrs* addresses = nullptr;
     if (getifaddrs(&addresses) == 0) {

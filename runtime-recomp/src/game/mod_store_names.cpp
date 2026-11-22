@@ -1,8 +1,10 @@
+#if DKR_RUNTIME_HAS_RT64
 #include "common/rt64_filesystem.h"
 #include "common/rt64_filesystem_zip.h"
+#include "runtime_texture_packs.hpp"
+#endif
 #include "mod_store.hpp"
 #include "mod_store_install.hpp"
-#include "runtime_texture_packs.hpp"
 #include "updates/update_core.hpp"
 #include <algorithm>
 #include <atomic>
@@ -10,9 +12,11 @@
 #include <mutex>
 #include <set>
 
+#if DKR_RUNTIME_HAS_RT64
 namespace dkr::runtime::rice_texture {
 bool matches_converted_archive(RT64::FileSystem&, const std::filesystem::path&, std::stop_token);
 }
+#endif
 
 namespace dkr::store {
 namespace {
@@ -176,6 +180,10 @@ void refresh_library_names(const std::filesystem::path& config, const Json& item
         }
         publish(std::move(first));
     }
+// Texture-pack naming reads the RT64 renderer's pack library. A build without
+// the renderer has no packs to name, so the texture half stays empty and the
+// saved associations are left untouched.
+#if DKR_RUNTIME_HAS_RT64
     try {
         for (const auto& pack : dkr::runtime::texture_packs::snapshot(true)) {
             if (stop.stop_requested())
@@ -271,6 +279,7 @@ void refresh_library_names(const std::filesystem::path& config, const Json& item
         dkr::updates::durable_write(root / "installed-names.json", Json{{"schema", 1}, {"textures", records}}.dump());
     } catch (...) { /* Cosmetic repair cannot break the library or sign-in. */
     }
+#endif
     publish(std::move(next));
 }
 } // namespace dkr::store

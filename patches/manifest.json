@@ -121,6 +121,18 @@
         {
           "path": "patches/n64-modern-runtime/0029-avoid-signed-overflow-in-scalar-rsp-multiplies.patch",
           "sha256": "1f1b8160baa8354ee7cf4b6f7b524306a985e9dcfacb142088ec656878d5c87d"
+        },
+        {
+          "path": "patches/n64-modern-runtime/0030-switch-64mb-address-space.patch",
+          "sha256": "d46b755664053ba2434c0703a29bd39896fc8e8c20472f89ed1aedf7dce44c57"
+        },
+        {
+          "path": "patches/n64-modern-runtime/0031-switch-platform-headers.patch",
+          "sha256": "8660d19cb870f8f0124dbfb55fc71ce37333bbc6b06328cecd4f48e35d4c454e"
+        },
+        {
+          "path": "patches/n64-modern-runtime/0032-switch-dynamic-library.patch",
+          "sha256": "2397ec064ae18190a3cf3eccb5d8fd3ac9f1a8bbb999ae6b9854c81940265692"
         }
       ]
     },

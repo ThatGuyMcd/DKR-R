@@ -24,6 +24,9 @@
 #else
 #include <fcntl.h>
 #include <sys/file.h>
+#if defined(__SWITCH__)
+#include "../switch/switch_platform.h"
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -38,6 +41,16 @@ inline std::filesystem::path protected_canonical_root;
 inline bool online_protection = false;
 
 inline std::filesystem::path absolute(const std::filesystem::path& path) {
+#if defined(__SWITCH__)
+    // "sdmc:/..." is already absolute in Horizon's namespace; POSIX
+    // absolute() would prepend the working directory and break the mount.
+    for (const auto& part : path) {
+        const auto text = part.native();
+        if (!text.empty() && text.back() == ':')
+            return path.lexically_normal();
+        break;
+    }
+#endif
     return std::filesystem::absolute(path).lexically_normal();
 }
 inline std::filesystem::path key(const std::filesystem::path& path) {
@@ -51,7 +64,11 @@ inline std::filesystem::path key(const std::filesystem::path& path) {
 }
 inline void protect_offline(const std::filesystem::path& root, bool enabled) {
     std::scoped_lock lock(protection_mutex);
+#if defined(__SWITCH__)
+    const auto resolved = storage::absolute(root);
+#else
     const auto resolved = std::filesystem::weakly_canonical(storage::absolute(root));
+#endif
     protected_root = storage::absolute(root);
     protected_canonical_root = resolved;
     online_protection = enabled;
@@ -59,10 +76,18 @@ inline void protect_offline(const std::filesystem::path& root, bool enabled) {
 inline bool writable_path(const std::filesystem::path& path, std::string& error) {
     std::error_code ec;
     const auto target = storage::absolute(path);
-    const auto canonical_target = std::filesystem::weakly_canonical(target, ec);
+    auto canonical_target = std::filesystem::weakly_canonical(target, ec);
     if (ec) {
+#if defined(__SWITCH__)
+        // Horizon's newlib has no realpath, so weakly_canonical reports
+        // ENODEV. The SD card layout holds no symbolic links; continue with
+        // the lexically normal spelling instead of refusing every save.
+        ec.clear();
+        canonical_target = target;
+#else
         error = "Cannot resolve save storage: " + ec.message();
         return false;
+#endif
     }
     {
         std::scoped_lock lock(protection_mutex);
@@ -106,7 +131,13 @@ inline bool writable_path(const std::filesystem::path& path, std::string& error)
             return false;
         }
 #endif
-        if (ec && ec != std::errc::no_such_file_or_directory) {
+        if (ec && ec != std::errc::no_such_file_or_directory
+#if defined(__SWITCH__)
+            // Horizon's Fs reports ENODEV for symlink queries on the SD card;
+            // there are no symbolic links there, so treat it as absent.
+            && ec != std::errc::no_such_device
+#endif
+        ) {
             error = "Cannot inspect save storage: " + ec.message();
             return false;
         }
@@ -116,13 +147,25 @@ inline bool writable_path(const std::filesystem::path& path, std::string& error)
             break;
         at = parent;
     }
-    if (std::filesystem::exists(target, ec)) {
+    ec.clear();
+    const bool target_exists = std::filesystem::exists(target, ec);
+#if defined(__SWITCH__)
+    // Horizon's Fs answers ENODEV instead of ENOENT for a path that is not
+    // there yet; that is "absent", not a storage failure.
+    if (ec == std::errc::no_such_device)
+        ec.clear();
+#endif
+    if (!ec && target_exists) {
         if (!std::filesystem::is_regular_file(target, ec) || std::filesystem::hard_link_count(target, ec) != 1 || ec) {
             error = "A save must be an ordinary file with no hard-link aliases.";
             return false;
         }
     }
-    return !ec;
+    if (ec) {
+        error = "Cannot inspect save storage: " + ec.message();
+        return false;
+    }
+    return true;
 }
 
 struct Lease {
@@ -158,16 +201,27 @@ inline std::shared_ptr<Lease> acquire(const std::filesystem::path& path, std::st
                 ++it;
         }
     }
+#if defined(__SWITCH__)
+    const auto canonical_target = target;
+#else
     const auto canonical_target = std::filesystem::weakly_canonical(target);
+#endif
     const auto identity = key(canonical_target);
     if (auto prior = leases[identity].lock())
         return prior;
     std::error_code ec;
+#if defined(__SWITCH__)
+    if (!dkr::switch_platform::ensure_directories(target.parent_path())) {
+        error = "Cannot create save storage.";
+        return {};
+    }
+#else
     std::filesystem::create_directories(target.parent_path(), ec);
     if (ec) {
         error = "Cannot create save storage: " + ec.message();
         return {};
     }
+#endif
     const auto lock_path = std::filesystem::path(target.native() + std::filesystem::path(".lock").native());
     if (!writable_path(lock_path, error))
         return {};
@@ -252,6 +306,7 @@ inline bool durable_replace(const std::filesystem::path& path, std::span<const s
 #else
         std::filesystem::rename(temporary, path, ec);
         good = !ec;
+#if !defined(__SWITCH__)
         if (good) {
             int directory = open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             const int synced = directory >= 0 ? fsync(directory) : -1;
@@ -266,6 +321,7 @@ inline bool durable_replace(const std::filesystem::path& path, std::span<const s
                 return false;
             }
         }
+#endif
 #endif
     }
     if (!good) {

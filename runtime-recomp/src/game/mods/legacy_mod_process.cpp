@@ -4,6 +4,10 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#elif defined(__SWITCH__)
+// Horizon homebrew has no spawn/subprocess model: the import worker is
+// compiled out and run_worker reports the gated feature.
+#include <cerrno>
 #else
 #include <cerrno>
 #include <csignal>
@@ -53,7 +57,7 @@ std::wstring quoted(const std::filesystem::path& path) {
 }
 #endif
 } // namespace
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__SWITCH__)
 namespace {
 // Exit with the parent so an abandoned worker never outlives the app.
 void exit_with_parent() {
@@ -94,7 +98,9 @@ void limit_memory_and_privileges() {
 } // namespace
 #endif
 void constrain_import_worker() {
-#if !defined(_WIN32)
+#if defined(__SWITCH__)
+    // No subprocess exists on Horizon; the worker binary is not built.
+#elif !defined(_WIN32)
     exit_with_parent();
     const rlimit cpu{120, 120}, output{MaxStaged + 2 * MiB, MaxStaged + 2 * MiB}, no_core{0, 0};
     if (setrlimit(RLIMIT_CPU, &cpu) || setrlimit(RLIMIT_FSIZE, &output) || setrlimit(RLIMIT_CORE, &no_core))
@@ -140,6 +146,13 @@ WorkerResult run_worker(const std::filesystem::path& executable, const std::file
     (void)keep_running;
     (void)timeout;
     throw Error("Legacy mod import is not available in the iOS app.");
+#elif defined(__SWITCH__)
+    (void)executable;
+    (void)request;
+    (void)timeout;
+    if (keep_running && !keep_running())
+        return {WorkerOutcome::Cancelled, 0};
+    throw Error("Legacy mod import needs a subprocess, which this platform does not provide.");
 #else
     if (!executable.is_absolute() || !request.is_absolute() || timeout.count() <= 0)
         throw Error("Importer requires absolute private executable/request paths and a bounded timeout.");

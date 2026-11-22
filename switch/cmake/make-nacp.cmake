@@ -12,4 +12,5 @@ foreach(field IN ITEMS name publisher display_version)
 endforeach()
 execute_process(COMMAND "${NACP_TOOL}" --create
     "${name}" "${publisher}" "${display_version}" "${NACP_OUTPUT}"
+    --titleid=0100000000D4B100
     COMMAND_ERROR_IS_FATAL ANY)

@@ -1,7 +1,23 @@
 #pragma once
-#ifndef _WIN32
-#include <dlfcn.h>
-#include <condition_variable>
+#if defined(__SWITCH__)
+// Horizon has no Secret Service and no dynamic loader: credential caching is
+// simply unavailable, and sign-in state stays in memory.
+#include <string>
+namespace dkr::online::keyring {
+inline bool available() {
+    return false;
+}
+inline bool store(const std::string&, const std::string&) {
+    return false;
+}
+inline std::string load(const std::string&) {
+    return {};
+}
+inline void clear(const std::string&) {
+}
+} // namespace dkr::online::keyring
+#elif !defined(_WIN32)
+#include <dlfcn.h>#include <condition_variable>
 #include <chrono>
 #include <string>
 #include <thread>

@@ -66,6 +66,12 @@ extern "C" bool dkr_handle_fullscreen_event(const SDL_Event* event);
 #include <Windows.h>
 #endif
 
+#if !DKR_RUNTIME_HAS_RT64 && defined(__SWITCH__)
+// The M1 Switch build has no RT64 window, but it still owns audio output and
+// controller input through the devkitPro SDL2 portlib.
+#include <SDL.h>
+#endif
+
 namespace {
 
 std::atomic<std::uint64_t> g_audio_buffers{0};
@@ -95,6 +101,15 @@ std::atomic<dkr::runtime::platform::InputBackend> g_active_input_backend{
     dkr::runtime::platform::InputBackend::SDL2Compatibility};
 std::atomic<bool> g_input_backend_switch_pending{false};
 std::atomic<bool> g_input_backend_switch_in_progress{false};
+
+#if !DKR_RUNTIME_HAS_RT64 && defined(__SWITCH__)
+std::mutex g_switch_mutex;
+SDL_AudioDeviceID g_switch_audio_device = 0;
+std::uint32_t g_switch_audio_frequency = 0;
+bool g_switch_audio_started = false;
+std::vector<std::int16_t> g_switch_audio_swap;
+std::array<SDL_GameController*, kControllerCount> g_switch_controllers{};
+#endif
 
 #if DKR_RUNTIME_HAS_RT64
 std::mutex g_platform_mutex;
@@ -1309,6 +1324,31 @@ bool dkr::runtime::platform::initialise() {
         g_input_backend_detail += " SDL2 compatibility fallback is active.";
         std::fprintf(stderr, "[boot][input] %s\n", g_input_backend_detail.c_str());
     }
+#elif defined(__SWITCH__)
+    // No window in the RT64-off build: audio and controllers only.
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) != 0) {
+        std::fprintf(stderr, "[boot][platform] SDL initialization failed: %s\n", SDL_GetError());
+        return false;
+    }
+    int opened = 0;
+    for (int index = 0; index < SDL_NumJoysticks() && opened < static_cast<int>(kControllerCount); ++index) {
+        if (SDL_IsGameController(index) != SDL_TRUE)
+            continue;
+        SDL_GameController* controller = SDL_GameControllerOpen(index);
+        if (controller == nullptr) {
+            std::fprintf(stderr, "[boot][input] failed to open controller %d: %s\n", index, SDL_GetError());
+            continue;
+        }
+        g_switch_controllers[opened] = controller;
+        const char* name = SDL_GameControllerName(controller);
+        std::fprintf(stderr, "[boot][input] connected controller=%s player=%d\n", name != nullptr ? name : "unnamed",
+                     opened + 1);
+        ++opened;
+    }
+    SDL_version linked_version{};
+    SDL_GetVersion(&linked_version);
+    std::fprintf(stderr, "[boot][platform] SDL linked=%u.%u.%u controllers=%d (no game window in this build)\n",
+                 linked_version.major, linked_version.minor, linked_version.patch, opened);
 #endif
     std::fprintf(stderr, "[boot][input] keyboard: WASD=stick arrows=d-pad Space=A Shift=B "
                          "Z=Z Enter=Start IJKL=C Q=L E=R\n");
@@ -1363,6 +1403,21 @@ void dkr::runtime::platform::shutdown() {
 #endif
     SDL_DelEventWatch(ControllerInventoryEvent, nullptr);
     SDL_Quit();
+#elif defined(__SWITCH__)
+    std::scoped_lock lock(g_switch_mutex);
+    for (auto*& controller : g_switch_controllers) {
+        if (controller != nullptr) {
+            SDL_GameControllerClose(controller);
+            controller = nullptr;
+        }
+    }
+    if (g_switch_audio_device != 0) {
+        SDL_ClearQueuedAudio(g_switch_audio_device);
+        SDL_CloseAudioDevice(g_switch_audio_device);
+        g_switch_audio_device = 0;
+    }
+    g_switch_audio_started = false;
+    SDL_QuitSubSystem(SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC);
 #endif
 }
 
@@ -1995,6 +2050,28 @@ void dkr::runtime::platform::queue_audio(std::int16_t* samples, std::size_t samp
             }
         }
     }
+#elif defined(__SWITCH__)
+    std::scoped_lock lock(g_switch_mutex);
+    if (g_switch_audio_device == 0 || sample_count == 0 || (sample_count & 1U) != 0U)
+        return;
+    g_switch_audio_swap.resize(sample_count);
+    const float volume = g_master_volume.load(std::memory_order_relaxed);
+    // RDRAM's 32-bit word swap leaves each native stereo pair in R,L order;
+    // restore L,R before handing the block to SDL.
+    for (std::size_t i = 0; i + 1U < sample_count; i += 2U) {
+        const long left = std::lround(static_cast<float>(samples[i + 1U]) * volume);
+        const long right = std::lround(static_cast<float>(samples[i]) * volume);
+        g_switch_audio_swap[i] = static_cast<std::int16_t>(std::clamp(left, -32768L, 32767L));
+        g_switch_audio_swap[i + 1U] = static_cast<std::int16_t>(std::clamp(right, -32768L, 32767L));
+    }
+    if (SDL_QueueAudio(g_switch_audio_device, g_switch_audio_swap.data(),
+                       static_cast<Uint32>(sample_count * sizeof(std::int16_t))) != 0) {
+        static bool reported = false;
+        if (!reported) {
+            reported = true;
+            std::fprintf(stderr, "[boot][audio] queue failed: %s\n", SDL_GetError());
+        }
+    }
 #else
     (void)samples;
 #endif
@@ -2087,6 +2164,13 @@ std::size_t dkr::runtime::platform::audio_frames_remaining() {
         const std::size_t one_dma_frames = std::max(g_audio_frequency / 30U, 1U);
         return std::min(feedback_frames, one_dma_frames);
     }
+#elif defined(__SWITCH__)
+    std::scoped_lock lock(g_switch_mutex);
+    if (g_switch_audio_device == 0 || !g_switch_audio_started)
+        return 0U;
+    const std::size_t queued_frames = SDL_GetQueuedAudioSize(g_switch_audio_device) / (2U * sizeof(std::int16_t));
+    const std::size_t one_dma_frames = std::max(g_switch_audio_frequency / 30U, 1U);
+    return std::min(queued_frames, one_dma_frames);
 #endif
     return 0;
 }
@@ -2135,6 +2219,30 @@ void dkr::runtime::platform::set_audio_frequency(std::uint32_t frequency) {
     g_audio_prime_target_frames = 0U;
     g_audio_cushion_blocks = 2U;
     g_audio_equalizer.reset();
+    std::fprintf(stderr, "[boot][audio] device opened requested=%u actual=%d format=%04X channels=%u\n", frequency,
+                 obtained.freq, obtained.format, obtained.channels);
+#elif defined(__SWITCH__)
+    std::scoped_lock lock(g_switch_mutex);
+    if (g_switch_audio_device != 0) {
+        SDL_ClearQueuedAudio(g_switch_audio_device);
+        SDL_CloseAudioDevice(g_switch_audio_device);
+        g_switch_audio_device = 0;
+    }
+    SDL_AudioSpec desired{};
+    SDL_AudioSpec obtained{};
+    desired.freq = static_cast<int>(frequency);
+    desired.format = AUDIO_S16SYS;
+    desired.channels = 2;
+    desired.samples = 512;
+    g_switch_audio_device = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained, 0);
+    if (g_switch_audio_device == 0) {
+        std::fprintf(stderr, "[boot][audio] open failed at %u Hz: %s\n", frequency, SDL_GetError());
+        g_switch_audio_frequency = 0;
+        return;
+    }
+    g_switch_audio_frequency = static_cast<std::uint32_t>(obtained.freq);
+    g_switch_audio_started = true;
+    SDL_PauseAudioDevice(g_switch_audio_device, 0);
     std::fprintf(stderr, "[boot][audio] device opened requested=%u actual=%d format=%04X channels=%u\n", frequency,
                  obtained.freq, obtained.format, obtained.channels);
 #else
@@ -2296,6 +2404,111 @@ void dkr::runtime::platform::poll_input() {
             g_stick_x[player].store(state.stick_x, std::memory_order_release);
             g_stick_y[player].store(state.stick_y, std::memory_order_release);
         }
+    }
+#elif defined(__SWITCH__)
+    // RT64-off Switch input: devkitPro SDL2 controllers plus the keyboard
+    // bindings printed at startup. Fixed defaults stand in for the launcher's
+    // binding editor, which is part of the renderer build.
+    SDL_PumpEvents();
+    SDL_GameControllerUpdate();
+    const Uint8* keys = SDL_GetKeyboardState(nullptr);
+    const auto normalise = [](int value) {
+        constexpr int deadzone = 8000;
+        const int magnitude = std::abs(value);
+        if (magnitude <= deadzone)
+            return 0.0F;
+        const float scaled = static_cast<float>(magnitude - deadzone) / static_cast<float>(32767 - deadzone);
+        return std::copysign(std::min(scaled, 1.0F), static_cast<float>(value));
+    };
+    for (std::size_t player = 0; player < kControllerCount; ++player) {
+        std::uint16_t buttons = 0;
+        float x = 0.0F;
+        float y = 0.0F;
+        if (SDL_GameController* controller = g_switch_controllers[player]; controller != nullptr) {
+            const auto pressed = [controller](SDL_GameControllerButton button) {
+                return SDL_GameControllerGetButton(controller, button) != 0;
+            };
+            const auto axis = [controller](SDL_GameControllerAxis value) {
+                return int(SDL_GameControllerGetAxis(controller, value));
+            };
+            if (pressed(SDL_CONTROLLER_BUTTON_A))
+                buttons |= 0x8000;
+            if (pressed(SDL_CONTROLLER_BUTTON_B))
+                buttons |= 0x4000;
+            if (pressed(SDL_CONTROLLER_BUTTON_X) || axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000)
+                buttons |= 0x2000;
+            if (pressed(SDL_CONTROLLER_BUTTON_START))
+                buttons |= 0x1000;
+            if (pressed(SDL_CONTROLLER_BUTTON_DPAD_UP))
+                buttons |= 0x0800;
+            if (pressed(SDL_CONTROLLER_BUTTON_DPAD_DOWN))
+                buttons |= 0x0400;
+            if (pressed(SDL_CONTROLLER_BUTTON_DPAD_LEFT))
+                buttons |= 0x0200;
+            if (pressed(SDL_CONTROLLER_BUTTON_DPAD_RIGHT))
+                buttons |= 0x0100;
+            if (pressed(SDL_CONTROLLER_BUTTON_LEFTSHOULDER))
+                buttons |= 0x0020;
+            if (pressed(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER))
+                buttons |= 0x0010;
+            const int cx = axis(SDL_CONTROLLER_AXIS_RIGHTX);
+            const int cy = axis(SDL_CONTROLLER_AXIS_RIGHTY);
+            if (cy < -16000)
+                buttons |= 0x0008;
+            if (cy > 16000)
+                buttons |= 0x0004;
+            if (cx < -16000)
+                buttons |= 0x0002;
+            if (cx > 16000)
+                buttons |= 0x0001;
+            x = normalise(axis(SDL_CONTROLLER_AXIS_LEFTX));
+            y = -normalise(axis(SDL_CONTROLLER_AXIS_LEFTY));
+        }
+        if (player == 0U && keys != nullptr) {
+            const auto key = [keys](SDL_Scancode code) { return keys[code] != 0; };
+            if (key(SDL_SCANCODE_W))
+                y = 1.0F;
+            if (key(SDL_SCANCODE_S))
+                y = -1.0F;
+            if (key(SDL_SCANCODE_A))
+                x = -1.0F;
+            if (key(SDL_SCANCODE_D))
+                x = 1.0F;
+            if (key(SDL_SCANCODE_UP))
+                buttons |= 0x0800;
+            if (key(SDL_SCANCODE_DOWN))
+                buttons |= 0x0400;
+            if (key(SDL_SCANCODE_LEFT))
+                buttons |= 0x0200;
+            if (key(SDL_SCANCODE_RIGHT))
+                buttons |= 0x0100;
+            if (key(SDL_SCANCODE_SPACE))
+                buttons |= 0x8000;
+            if (key(SDL_SCANCODE_LSHIFT))
+                buttons |= 0x4000;
+            if (key(SDL_SCANCODE_Z))
+                buttons |= 0x2000;
+            if (key(SDL_SCANCODE_RETURN))
+                buttons |= 0x1000;
+            if (key(SDL_SCANCODE_I))
+                buttons |= 0x0008;
+            if (key(SDL_SCANCODE_K))
+                buttons |= 0x0004;
+            if (key(SDL_SCANCODE_J))
+                buttons |= 0x0002;
+            if (key(SDL_SCANCODE_L))
+                buttons |= 0x0001;
+            if (key(SDL_SCANCODE_Q))
+                buttons |= 0x0020;
+            if (key(SDL_SCANCODE_E))
+                buttons |= 0x0010;
+        }
+        g_buttons[player].store(buttons, std::memory_order_release);
+        g_stick_x[player].store(x, std::memory_order_release);
+        g_stick_y[player].store(y, std::memory_order_release);
+        g_physical_buttons[player].store(buttons, std::memory_order_release);
+        g_physical_stick_x[player].store(x, std::memory_order_release);
+        g_physical_stick_y[player].store(y, std::memory_order_release);
     }
 #else
     for (std::size_t player = 0; player < kControllerCount; ++player) {

@@ -27,7 +27,7 @@ MODS = ROOT / "runtime-recomp/src/game/mods"
 # The seven native portrait edits as shipped (runtime-recomp/src): v1.0.11,
 # with the storage activity v1.0.15 added to legacy_track_catalog.cpp.
 NATIVE_FILES = {
-    "legacy_mod_format.cpp": "c6e0f5fbd5d0e170d8b9287e003bada8c3d9da2374d36a8651feb5c539c038b1",
+    "legacy_mod_format.cpp": "97666c811491788485031309cb471aa41e3edd6c70eeda4ab59e575852f25a05",
     "legacy_character_materialize.hpp": "0d98b534242e0bb7a70920fe76b4f121fea9917daab777869e824548e528deac",
     "legacy_character_materialize.cpp": "0f1eddcbdd225a488913d76492dec6b805d446ea1baaa68990df083ea24b5dbd",
     "legacy_track_catalog.cpp": "3999cd6470cfd48e678ef244d2c007a384a3477e5a843141cf7335e09c718e33",

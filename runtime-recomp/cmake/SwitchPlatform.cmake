@@ -32,6 +32,12 @@ if(NOT DKR_SWITCH_HAS_RTTI)
         "The Switch toolchain must preserve C++ RTTI (do not pass -fno-rtti).")
 endif()
 
+# newlib hides its POSIX/GNU declarations under strict -std=c++20 unless
+# _GNU_SOURCE is set; the pinned N64ModernRuntime vendor code (fmt, miniz)
+# calls fileno(), fdopen() and putc_unlocked(). This changes declarations
+# only, never the ABI.
+add_compile_definitions(_GNU_SOURCE)
+
 # Phase 1 gates: no isolated SDL3 input process (in-process SDL2 instead),
 # no libdatachannel Quick Join transport, and no integrated rollback. The
 # qualification executables are host-side tools and never ship in the .nro.

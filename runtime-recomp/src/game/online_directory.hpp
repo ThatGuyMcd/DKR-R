@@ -1,6 +1,8 @@
 #pragma once
 #include <json/json.hpp>
+#if DKR_NETPLAY_WEBRTC
 #include <rtc/rtc.hpp>
+#endif
 #include <atomic>
 #include <chrono>
 #include <cstdint>

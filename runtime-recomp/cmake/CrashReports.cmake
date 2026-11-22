@@ -24,7 +24,9 @@ function(dkr_add_crash_reports)
     target_link_libraries(DKRCrashReports PUBLIC DKRUpdateInstall DKRStorage PRIVATE DKRUpdateZip)
     if(WIN32)
         target_link_libraries(DKRCrashReports PRIVATE winhttp dbghelp)
-    elseif(NOT ANDROID AND NOT APPLE)
+    elseif(NOT ANDROID AND NOT APPLE AND NOT DKR_SWITCH)
+        # Switch links no libcurl portlib; transport.cpp answers 503 there
+        # instead of uploading, as it already does for Android/iOS.
         find_package(CURL 7.85 REQUIRED)
         target_link_libraries(DKRCrashReports PRIVATE CURL::libcurl ${CMAKE_DL_LIBS})
     endif()

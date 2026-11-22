@@ -19,6 +19,10 @@
 #elif defined(__APPLE__)
 #include <mach/mach.h>
 #include <sys/sysctl.h>
+#elif defined(__SWITCH__)
+extern "C" {
+#include <switch.h>
+}
 #else
 #include <sys/sysinfo.h>
 #endif
@@ -58,6 +62,13 @@ std::uint64_t retention_budget() {
     const std::uint64_t available =
         (std::uint64_t(vm.free_count) + vm.inactive_count + vm.speculative_count) * vm_page_size;
     return dkr::online_performance::resource_budget(physical, available, false);
+#elif defined(__SWITCH__)
+    u64 total = 0;
+    u64 used = 0;
+    if (R_FAILED(svcGetSystemInfo(&total, InfoType_TotalMemorySize, 0, 0)) ||
+        R_FAILED(svcGetSystemInfo(&used, InfoType_UsedMemorySize, 0, 0)) || total <= used)
+        return 0;
+    return dkr::online_performance::resource_budget(total, total - used, false);
 #else
     struct sysinfo memory {};
     if (sysinfo(&memory) != 0)

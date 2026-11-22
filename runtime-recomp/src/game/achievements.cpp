@@ -141,7 +141,17 @@ void atomic_write(const std::filesystem::path& path, const Json& doc, bool backu
     if (backup && std::filesystem::exists(path)) {
         // Never turn a corrupt primary into the last-known-good backup.
         (void)read(path);
+#if defined(__SWITCH__)
+        // The SD-card driver rejects fchmod(), which copy_file performs on its
+        // destination. Rotate by rename instead: the primary becomes the backup
+        // and the pending file becomes the primary below.
+        std::error_code rotate_error;
+        std::filesystem::rename(path, previous, rotate_error);
+        if (rotate_error)
+            throw std::runtime_error("Cannot rotate the achievement progress backup.");
+#else
         std::filesystem::copy_file(path, previous, std::filesystem::copy_options::overwrite_existing);
+#endif
     }
 #ifdef _WIN32
     if (!MoveFileExW(pending.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))

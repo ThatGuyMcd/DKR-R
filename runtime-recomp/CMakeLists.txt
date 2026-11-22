@@ -131,8 +131,16 @@ endif()
 option(DKR_RUNTIME_BUILD_SDL3_INPUT_HOST "Build the isolated SDL3 native controller and sensor host" ON)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/PreparedInputs.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/BuildInputs.cmake")
+# The tracked dual-revision default is only a payload when the directory
+# exists. A checkout prepared from one revision (DKR_PRIMARY_REVISION) has no
+# RecompiledFuncs beside the runtime, and naming it would make PreparedInputs
+# treat the bundle as foreign and drop the owned engines and kernels.
+set(DKR_GENERATED_SOURCE_V77_DEFAULT "")
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/RecompiledFuncs")
+    set(DKR_GENERATED_SOURCE_V77_DEFAULT "${CMAKE_CURRENT_LIST_DIR}/RecompiledFuncs")
+endif()
 set(DKR_GENERATED_SOURCE_V77
-    "${CMAKE_CURRENT_LIST_DIR}/RecompiledFuncs"
+    "${DKR_GENERATED_SOURCE_V77_DEFAULT}"
     CACHE PATH
     "N64Recomp-generated CPU source for DKR US v1.0"
 )
@@ -366,8 +374,14 @@ add_library(
     src/game/owned_observer.cpp
     src/game/lobby_adapter.cpp
     src/game/rollback_check.cpp
-    src/game/online_directory.cpp
 )
+if(DKR_NETPLAY_WEBRTC)
+    target_sources(DKRNetplayCore PRIVATE src/game/online_directory.cpp)
+else()
+    # The directory speaks libdatachannel WebSockets; the transport-free build
+    # links the unavailable-directory stub instead.
+    target_sources(DKRNetplayCore PRIVATE src/game/online_directory_absent.cpp)
+endif()
 target_include_directories(
     DKRNetplayCore
     PUBLIC
@@ -1052,13 +1066,15 @@ if(TARGET DKREnhancedWaterPolicyTests)
     dkr_guest_symbols(DKREnhancedWaterPolicyTests)
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/CustomVehicles.cmake")
-foreach(config IN ITEMS Debug Release RelWithDebInfo MinSizeRel)
-    string(TOUPPER "${config}" config_upper)
-    set_target_properties(
-        DKRLegacyModWorker
-        PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${config_upper} "${CMAKE_BINARY_DIR}/bin/${config}/libexec/dkr-r"
-    )
-endforeach()
+if(TARGET DKRLegacyModWorker)
+    foreach(config IN ITEMS Debug Release RelWithDebInfo MinSizeRel)
+        string(TOUPPER "${config}" config_upper)
+        set_target_properties(
+            DKRLegacyModWorker
+            PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${config_upper} "${CMAKE_BINARY_DIR}/bin/${config}/libexec/dkr-r"
+        )
+    endforeach()
+endif()
 
 if(DKR_RUNTIME_BUILD_GENERATED)
     # A dual-revision build renames the Rev A payload so both link together.
@@ -1325,9 +1341,19 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             src/game/vehicle_rt64.cpp
             "${DKR_RT64_SOURCE}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp"
         )
+    else()
+        # The Mod Store's install manager calls the pack library; without the
+        # renderer it answers that texture packs are unavailable.
+        list(APPEND DKR_GAME_SOURCES src/game/runtime_texture_packs_absent.cpp)
     endif()
     if(ANDROID)
         list(APPEND DKR_GAME_SOURCES src/android/android_platform.cpp src/android/mobile_ui.cpp)
+    endif()
+    if(DKR_SWITCH)
+        # Diagnostics, lifecycle and the libnx/newlib gap fillers. The game
+        # entry symbols (__nx_applet_type) stay on the executable target.
+        list(APPEND DKR_GAME_SOURCES src/switch/switch_platform.cpp src/switch/switch_compat.c
+             src/switch/switch_threads.cpp)
     endif()
     add_library(DKRPortGameCore OBJECT ${DKR_GAME_SOURCES})
     dkr_guest_symbols(DKRPortGameCore)
@@ -1346,6 +1372,37 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     endif()
     if(ANDROID)
         target_link_libraries(DKRPortGameCore PRIVATE SDL2::SDL2 SDL2::SDL2main android log)
+    endif()
+    if(DKR_SWITCH)
+        # devkitPro switch-sdl2 through cmake/switch/FindSDL2.cmake. Force the
+        # module: the portlib also ships SDL2Config.cmake, which hard-codes the
+        # /opt/devkitpro build prefix that does not exist on this host. No
+        # SDL2main shim: Switch does not rename main().
+        find_package(SDL2 REQUIRED MODULE)
+        target_include_directories(DKRPortGameCore PRIVATE ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(DKRPortGameCore PRIVATE SDL2::SDL2)
+        # devkitPro's switch-sdl2 is built against switch-mesa and references
+        # its EGL entry points even when the app never initialises video.
+        # M2 replaces this with a renderer-only SDL2 build (nxvk must not be
+        # mixed with the mesa portlibs).
+        target_link_libraries(DKRPortGameCore PRIVATE EGL glapi drm_nouveau)
+        # devkitA64 newlib has no <sys/mman.h>; the first-party shim in
+        # src/switch/include backs mmap/munmap/mprotect with aligned_alloc.
+        # librecomp and sljit include it from their own targets below.
+        target_include_directories(DKRPortGameCore BEFORE PRIVATE
+            "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        if(TARGET librecomp)
+            target_include_directories(librecomp BEFORE PRIVATE
+                "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        endif()
+        if(TARGET N64Recomp)
+            target_include_directories(N64Recomp BEFORE PRIVATE
+                "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        endif()
+        if(TARGET LiveRecomp)
+            target_include_directories(LiveRecomp BEFORE PRIVATE
+                "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        endif()
     endif()
     if(DKR_RUNTIME_BUILD_GENERATED)
         if(ANDROID)
@@ -1370,6 +1427,13 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
                         "DKR_RELEASE_VERSION=\"${DKR_RELEASE_VERSION}\""
                         "DKR_RELEASE_RESOURCE_VERSION=${DKR_RELEASE_RESOURCE_VERSION},${DKR_RELEASE_BUILD_NUMBER}"
             )
+        endif()
+        if(DKR_SWITCH)
+            # libnx applet sizing and the NVK environment acknowledgement.
+            target_sources(DKRPortGame PRIVATE src/switch/switch_main.cpp)
+            # Worker stacks stay at the libnx default in M1. The
+            # --wrap=pthread_create experiment crashed before main (see the
+            # M1 ledger); stack sizing is revisited with the M3 perf pass.
         endif()
     endif()
     if(MSVC)
@@ -1417,7 +1481,9 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     include(cmake/CrashReports.cmake)
     dkr_add_crash_reports()
     target_link_libraries(DKRPortGameCore PRIVATE DKRLocalisation DKRCrashReports)
-    target_sources(DKRPortGameCore PRIVATE src/game/mod_store/overlay_images.cpp)
+    if(DKR_RUNTIME_BUILD_RT64)
+        target_sources(DKRPortGameCore PRIVATE src/game/mod_store/overlay_images.cpp)
+    endif()
     if(DKR_EXPERIMENTAL_RACE_TEST)
         target_compile_definitions(DKRPortGameCore PRIVATE DKR_EXPERIMENTAL_RACE_TEST=1)
     endif()
@@ -1440,7 +1506,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     target_link_libraries(DKRPortGameCore PRIVATE DKRLegacyModLaunch DKRLegacyGuestIO)
     target_link_libraries(DKRPortGameCore PRIVATE DKRCustomMagicCodes)
     target_link_libraries(DKRPortGameCore PRIVATE DKRCharacterPortraits)
-    if(TARGET DKRPortGame)
+    if(TARGET DKRPortGame AND TARGET DKRLegacyModWorker)
         add_dependencies(DKRPortGame DKRLegacyModWorker)
     endif()
     if(MSVC)
@@ -1932,8 +1998,9 @@ if(DKR_RUNTIME_BUILD_GENERATED)
     target_link_libraries(DKRPortGameCore PRIVATE DKRCameraPresentation)
     if(WIN32)
         target_link_libraries(DKRPortGameCore PRIVATE winhttp crypt32 bcrypt)
-    elseif(NOT ANDROID AND NOT IOS)
-        # macOS uses the system libcurl; Android and iOS have no store backend.
+    elseif(NOT ANDROID AND NOT IOS AND NOT DKR_SWITCH)
+        # macOS uses the system libcurl; Android, iOS and Switch have no store
+        # backend and answer with the gated-feature error instead.
         find_package(CURL REQUIRED)
         target_link_libraries(DKRPortGameCore PRIVATE CURL::libcurl)
     endif()

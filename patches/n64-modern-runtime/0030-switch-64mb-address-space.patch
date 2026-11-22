@@ -1,0 +1,20 @@
+diff --git a/librecomp/include/librecomp/addresses.hpp b/librecomp/include/librecomp/addresses.hpp
+--- a/librecomp/include/librecomp/addresses.hpp
++++ b/librecomp/include/librecomp/addresses.hpp
+@@ -6,8 +6,16 @@
+ #include "recomp.h"
+ 
+ namespace recomp {
++#if defined(__SWITCH__)
++    // Horizon commits memory eagerly and the applet heap cannot reserve the
++    // desktop address space. DKR-R's emulated RDRAM is 8 MiB; 64 MiB keeps
++    // room for the extended-RDRAM bookkeeping without exhausting the heap.
++    constexpr size_t mem_size = 64ULL * 1024ULL * 1024ULL;
++    constexpr size_t allocation_size = 64ULL * 1024ULL * 1024ULL;
++#else
+     // 512GB (kseg0 size)
+     constexpr size_t mem_size = 512ULL * 1024ULL * 1024ULL;
+     // 4GB (the full address space)
+     constexpr size_t allocation_size = 4096ULL * 1024ULL * 1024ULL;
++#endif
+     // We need a place in rdram to hold the PI handles, so pick an address in extended rdram

@@ -49,6 +49,9 @@
 #include "graphics_health.hpp"
 #include "../android/android_platform.hpp"
 #endif
+#if defined(__SWITCH__)
+#include "../switch/switch_platform.h"
+#endif
 #if defined(DKR_IOS)
 #include "../ios/ios_platform.hpp"
 #include <cstdlib>
@@ -61,11 +64,13 @@
 #include "rt64_renderer.hpp"
 #include "runtime_texture_packs.hpp"
 #include "runtime_ui.hpp"
-#include "achievements.hpp"
-#include "camera_runtime.hpp"
 #include "runtime_hud_layout.hpp"
 #include <SDL.h>
 #endif
+// Achievement tracking and camera-session bookkeeping are independent of the
+// renderer: their translation units link in the RT64-off core too.
+#include "achievements.hpp"
+#include "camera_runtime.hpp"
 
 #include "librecomp/game.hpp"
 #include "librecomp/rsp.hpp"
@@ -168,6 +173,11 @@ std::filesystem::path DefaultConfigDirectory(const char* executable_argument) {
     if (dkr::runtime::portable::enabled_at_startup()) {
         return executable_directory / "dkr-runtime-data";
     }
+#if defined(__SWITCH__)
+    // Homebrew has no writable savedata mount; the SD card layout is fixed so
+    // the ROM and the profile are easy to find on a console.
+    return std::filesystem::u8path("sdmc:/switch/DKR-R");
+#endif
 #if defined(DKR_IOS)
     // Files-visible sandbox, not the signed bundle.
     return dkr::runtime::ios::documents_directory() / "DKR-R";
@@ -372,6 +382,9 @@ LONG WINAPI RuntimeCrashFilter(EXCEPTION_POINTERS* exception) {
 
 #else
 
+// Switch keeps libnx's fatal-signal handler and the standard error screen;
+// newlib's sigaction has no SA_SIGINFO and siginfo_t has no si_addr.
+#if !defined(__SWITCH__)
 void RuntimeSignalHandler(int signal_number, siginfo_t* information, void* context) {
 #if defined(__linux__) && !defined(__ANDROID__)
     dkr::crash_reports::fatal_signal(signal_number, information, context);
@@ -425,6 +438,7 @@ void InstallRuntimeSignalHandlers() {
         sigaction(signal_number, &action, nullptr);
     }
 }
+#endif
 
 #endif
 
@@ -536,6 +550,13 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
     if (options.config_directory.empty()) {
         options.config_directory = DefaultConfigDirectory(argv[0]);
     }
+#if defined(__SWITCH__)
+    // No launcher without the renderer: one fixed ROM path under the data
+    // directory, as recorded in n64_project_state.md (M1).
+    if (options.rom_path.empty()) {
+        options.rom_path = options.config_directory / "dkr.z64";
+    }
+#endif
     return true;
 }
 
@@ -569,6 +590,13 @@ bool RelaunchApplication(int argc, char** argv) {
     // The sandbox rejects execv. main() exits and the icon starts a new process.
     std::fprintf(stderr, "[boot][restart] quitting so the icon can start a new process\n");
     return true;
+#elif defined(__SWITCH__)
+    (void)argc;
+    (void)argv;
+    // Horizon homebrew has no execv; relaunching means the user starts the
+    // .nro again from the Homebrew Menu.
+    std::fprintf(stderr, "[boot][restart] relaunch is not available; start DKR-R.nro again\n");
+    return false;
 #elif defined(_WIN32)
     try {
         auto executable = dkr::updates::application_executable();
@@ -599,8 +627,12 @@ bool RelaunchApplication(int argc, char** argv) {
 }
 
 int DkrMain(int argc, char** argv) {
+#if defined(__SWITCH__)
+    dkr::switch_platform::log_boot_marker("[boot][switch] main entered");
+#endif
     dkr::updates::remember_arguments(argc, argv);
-#if !defined(__ANDROID__) && !defined(DKR_IOS)
+    dkr::updates::remember_arguments(argc, argv);
+#if !defined(__ANDROID__) && !defined(DKR_IOS) && !defined(__SWITCH__)
     // Hold a shared lock for normal play, including multiple local instances.
     // The external updater must obtain exclusive access before any replacement.
     std::unique_ptr<dkr::updates::InstallLock> application_update_lock;
@@ -637,6 +669,9 @@ int DkrMain(int argc, char** argv) {
     dkr::runtime::ios::prepare_storage();
 #endif
     dkr::runtime::portable::configure(argv[0]);
+#if defined(__SWITCH__)
+    dkr::switch_platform::log_environment();
+#endif
 #if defined(__ANDROID__)
     std::set_terminate([] {
         // Preserve the exception's cause in the user-exportable log, then let
@@ -827,7 +862,22 @@ int DkrMain(int argc, char** argv) {
     // Resolve an explicitly selected profile root once. Descendant save paths
     // remain subject to the no-link policy; ordinary Android storage aliases
     // and portable roots must not accidentally select another profile later.
-    const std::filesystem::path config_directory = std::filesystem::weakly_canonical(launch.config_directory);
+#if defined(__SWITCH__)
+    // "sdmc:/..." is already absolute in Horizon's namespace, and neither
+    // realpath nor POSIX absolute() understands it: keep the lexical form.
+    std::filesystem::path config_directory = launch.config_directory.lexically_normal();
+#else
+    // weakly_canonical needs a working realpath; fall back to the lexical form
+    // instead of letting an error terminate the process.
+    std::error_code config_canonical_error;
+    std::filesystem::path config_directory =
+        std::filesystem::weakly_canonical(launch.config_directory, config_canonical_error);
+    if (config_canonical_error)
+        config_directory = std::filesystem::absolute(launch.config_directory).lexically_normal();
+#endif
+#if defined(__SWITCH__)
+    dkr::switch_platform::log_boot_marker(("[boot][switch] config=" + config_directory.string()).c_str());
+#endif
     const unsigned timeout_seconds = launch.timeout_seconds;
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     const bool rollback_bootstrap = !launch.bootstrap_output.empty();
@@ -877,11 +927,12 @@ int DkrMain(int argc, char** argv) {
         }
     }
 #endif
-#if !defined(_WIN32) && !defined(__ANDROID__)
+#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__SWITCH__)
     InstallRuntimeSignalHandlers();
 #endif
     // Android keeps its own fatal-signal handler: replacing it with _exit
     // suppresses the native tombstone available through ApplicationExitInfo.
+    // Switch likewise keeps libnx's fatal handler for the standard error screen.
 
     dkr::runtime::rom::Identity rom_identity{};
     bool rom_identified = false;
@@ -1353,8 +1404,10 @@ int DkrMain(int argc, char** argv) {
                     [](const char* stage) { std::fprintf(stderr, "[legacy][launch] %s\n", stage); });
             bool modified = !prepared_mods->fingerprint.empty() || dkr::runtime::magic_codes::launch_mask() != 0 ||
                             dkr::runtime::custom_tracks::enabled_count() != 0;
+#if DKR_RUNTIME_HAS_RT64
             for (const auto& pack : dkr::runtime::texture_packs::snapshot())
                 modified |= pack.enabled && pack.compatible;
+#endif
             dkr::session_content::running_modded = content_enabled && modified;
             if (prepared_mods->session && dkr::runtime::netplay::session().active())
                 throw dkr::mods::Error("Offline custom assets cannot enter an online runtime.");
@@ -1463,7 +1516,13 @@ int DkrMain(int argc, char** argv) {
                     throw dkr::mods::Error(rom_error);
             }
         } catch (const std::exception& error) {
-            std::fprintf(stderr, "[legacy][launch] %s\n", error.what());
+            if (error.what() == nullptr || *error.what() == '\0') {
+                // An empty what() hides the failing type; name it instead of
+                // leaving a bare "[legacy][launch] " line.
+                std::fprintf(stderr, "[legacy][launch] %s (empty message)\n", typeid(error).name());
+            } else {
+                std::fprintf(stderr, "[legacy][launch] %s\n", error.what());
+            }
 #if DKR_RUNTIME_HAS_RT64
             if (selecting_save_owner) {
                 // No guest producer exists yet. A locked/invalid route is a

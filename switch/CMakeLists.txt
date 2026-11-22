@@ -48,7 +48,7 @@ if(TARGET DKRPortGame)
         "Console IPv4 address for the dkr-switch-deploy target")
     add_custom_target(dkr-switch-deploy
         COMMAND "${CMAKE_COMMAND}"
-            "-DNRO=$<TARGET_FILE:DKRPortGame_nro>"
+            "-DNRO=${CMAKE_BINARY_DIR}/DKR-R.nro"
             "-DCONSOLE_IP=${DKR_SWITCH_CONSOLE_IP}"
             -P "${CMAKE_CURRENT_LIST_DIR}/cmake/deploy-nro.cmake"
         DEPENDS DKRPortGame_nro
