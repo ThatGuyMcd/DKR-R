@@ -19,14 +19,14 @@ start a milestone before its predecessor has recorded evidence.
 
 | Field | Value |
 |---|---|
-| Last verified | 2026-11-21 |
+| Last verified | 2026-11-22 |
 | Repository | `D:\Personal\C++\dkr-n64recomp` |
 | Branch | `switch-port` (rebased on `main` after the post-fold `upstream/main` merge, `8c742a0`) |
 | Project version | `1.0.15` (`VERSION`) |
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M0 — Scaffolding (hello build + emulator smoke green; v80 payload prepared; on-device boot open)** |
+| Current milestone | **M0 — BLOCKED (on-device hello only); M1 authorised — start in a fresh session** |
 | Phase 1 verdict | Not playable; no game `.nro` built yet |
 
 ### Post-fold rebase (2026-11-20)
@@ -59,8 +59,8 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 
 | Milestone | Status | One-line state |
 |---|---|---|
-| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; emulator smoke green (Eden, firmware 22.0.0, applet type 0); v80 payload + prepared bundle produced; Switch configure stops at CrashReports/libcurl; on-device boot still open |
-| M1 — CPU bring-up (no GPU) | **NOT STARTED** | No generated payloads, no `DKRPortGame` Switch branch, no platform glue |
+| M0 — Scaffolding | **BLOCKED** | build, v80 payload and emulator smoke done; on-device hello parked; owner authorised M1 (2026-11-22) |
+| M1 — Runtime link without a GPU | **AUTHORISED** | start here; v80 payload prepared; switch configure stops at CrashReports/libcurl; RT64-off core does not compile yet |
 | M2 — Renderer (RT64 + nxvk) | **NOT STARTED** | nxvk checkout present but not built/installed; no Switch window source |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
 | M4 — Packaging + docs | **NOT STARTED** | No `docs/SWITCH.md`, no `Package-Switch.ps1` |
@@ -226,7 +226,7 @@ N64 recompilation with a different renderer. Read its `switch/` layer for
 platform behaviour, not for game or renderer code. It is GPL-3.0; do not copy
 code from it without deciding the licence deliberately.
 
-### M0 — Scaffolding — IN PROGRESS (hello build + emulator smoke green; v80 payload done; on-device boot open)
+### M0 — Scaffolding — BLOCKED (on-device hello only; build, payload and emulator smoke done)
 
 **Goal:** `switch/` configures under the devkitA64 toolchain; a hello `.nro`
 boots on device; the existing host prepare pipeline still runs unchanged.
@@ -478,11 +478,9 @@ the Switch build needs, not a payload problem.
 
 **Remaining work (ordered):**
 
-1. Boot `dkr-switch-hello.nro` on the console from the Homebrew Menu in title
-   mode, or push it with `nxlink` once the netloader answers; record firmware,
-   applet type and the banner.
-2. With that on-device observation recorded, M0 is `DONE`; start M1 in a new
-   session (CrashReports/libcurl, nxvk, Switch sources and the RT64-off probe).
+1. On-device hello boot remains open. The owner authorised starting M1 on
+   2026-11-22 with this criterion parked; record it as soon as a console is
+   reachable. Do not redo the build or payload work.
 
 **Notes / rulings from the prior run:**
 
@@ -498,7 +496,7 @@ the Switch build needs, not a payload problem.
   `.nro` GPL-encumbered for recipients. `docs/SWITCH.md` and `THIRD_PARTY.md`
   must carry the notice (M4).
 
-### M1 — Runtime link without a GPU — NOT STARTED
+### M1 — Runtime link without a GPU — AUTHORISED, NOT STARTED (start here)
 
 **Goal:** `DKRPortGame` links for aarch64 and reaches the game with the null
 renderer, SDL2 audio/input, and a save file. No Vulkan.
@@ -535,15 +533,56 @@ renderer, SDL2 audio/input, and a save file. No Vulkan.
   controller mapping.
 - [ ] Guard suite passes.
 
-**Current state:** not started. Evidence:
+**Current state (2026-11-22 handover):** M1 is authorised with M0's on-device
+hello parked. The v80-only generated build already works host-side:
 
-- `cmake --preset switch` fails immediately at
-  `runtime-recomp/CMakeLists.txt` because `DKR_GENERATED_SOURCE_V80` is empty
-  (`DKR_GENERATED_SOURCE_V77` defaults to `runtime-recomp/RecompiledFuncs`,
-  which does not exist).
-- The runtime `DKRPortGame` target has no `DKR_SWITCH` source/link branch yet.
-- `switch_platform.cpp`, `switch_compat.c` do not exist.
-- No save-path or input adaptation exists.
+- Payload prepared: `build/prepared/generated-v80` (45 files) plus
+  `owned-v80`, `model-v80`, `camera-kernel-v80`, `fixtures-v80`; raw N64Recomp
+  in `build/generated/v80/RecompiledFuncs`. `prepared.json` is
+  `{"schema":1,"revisions":[80]}`. The command is in
+  [Verification commands](#verification-commands).
+- `cmake --preset switch --fresh` passes the payload gate
+  (`DKR_GENERATED_SOURCE_V80=…\build\prepared\generated-v80`,
+  `DKR_PRIMARY_REVISION=80`) and stops at
+  `Could NOT find CURL (missing: CURL_LIBRARY CURL_INCLUDE_DIR)` from
+  `cmake/CrashReports.cmake`.
+- The generated payload compiles natively:
+  `build\dkr-runtime-probe\Release\DKRRecompiledFuncsV80.lib`, 8,031,134 B.
+- With `DKR_RUNTIME_BUILD_RT64=OFF` the rest of the core does not compile yet:
+  `mod_store_names.cpp` and `mod_store/overlay_images.cpp` include RT64 headers
+  (`common/rt64_filesystem.h`, `hle/rt64_application.h`), and `game_main.cpp`
+  needs `camera::reset`, `texture_packs::snapshot`, `achievements::begin`.
+- Switch sources present: `src/switch/switch_main.cpp`,
+  `src/switch/switch_update_http.cpp`. Missing: `switch_platform.cpp`,
+  `switch_compat.c`, the `game_main.cpp` entry branch, save/audio/input paths,
+  and the `DKRPortGame` source/link branch.
+- Docker Desktop is stopped; nxvk is M2, so it is not needed yet.
+- The M0 hello `.nro` runs in Eden v0.2.1 (firmware 22.0.0, applet type 0), so
+  the emulator can smoke-test M1 without waiting for a console.
+
+**Start order (each step produces evidence):**
+
+1. Gate CrashReports/libcurl off under `DKR_SWITCH` (or add `switch-curl`) until
+   `cmake --preset switch --fresh` reaches `FindNXVK.cmake`.
+2. With `DKR_RUNTIME_BUILD_RT64=OFF`, make the core compile: gate or port the
+   mod-store TUs and restore the `game_main.cpp` camera/texture_packs/
+   achievements references. The probe build is the fast feedback loop:
+
+   ```powershell
+   cmake -S runtime-recomp -B build\dkr-runtime-probe -G "Visual Studio 18 2026" -A x64 `
+     "-DDKRPORT_ROOT=$PWD" -DDKR_RUNTIME_BUILD_GENERATED=ON -DDKR_RUNTIME_BUILD_RT64=OFF `
+     -DDKR_PRIMARY_REVISION=80
+   cmake --build build\dkr-runtime-probe --config Release --parallel 8
+   ```
+
+3. Add the Switch sources/entry/save/audio/input branches to `DKRPortGame`.
+4. Link natively first, then
+   `cmake --build ../build/switch --target DKRPortGame_nro` (from `switch/`).
+5. Emulator smoke, then the device checklist.
+
+**Superseded evidence (kept for context):** `cmake --preset switch` used to
+fail on an empty `DKR_GENERATED_SOURCE_V80`; that gate now passes with the
+prepared bundle.
 
 ### M2 — Renderer (RT64 Vulkan over nxvk) — NOT STARTED
 
@@ -670,11 +709,12 @@ Separate plans after phase 1:
 
 ## Active blockers and findings
 
-1. **No homebrew console reachable (M0 device criterion)** — no Nintendo USB
-   device, no `sys-ftpd` on port 5000 on the nine ARP hosts, and `nxlink`
+1. **No homebrew console reachable (M0 device criterion, parked)** — no Nintendo
+   USB device, no `sys-ftpd` on port 5000 on the nine ARP hosts, and `nxlink`
    broadcast/targeted retries get no response (2026-11-20). Needs the console on
    `192.168.0.0/24`, in the Homebrew Menu (title mode) with the netloader, or
-   its IP for the FTP deploy path.
+   its IP for the FTP deploy path. The owner parked this on 2026-11-22 so M1 can
+   proceed; the emulator run is smoke evidence only.
 2. **Switch configure stops at libcurl/CrashReports** — after the payload gate,
    `cmake --preset switch --fresh` fails with
    `Could NOT find CURL (missing: CURL_LIBRARY CURL_INCLUDE_DIR)` from
@@ -700,19 +740,16 @@ Separate plans after phase 1:
 
 Ordered so each step produces evidence for the ledger.
 
-1. **Boot the hello `.nro` on hardware (M0, blocked).**
-   Provide a reachable console in the Homebrew Menu (title mode) with the
-   netloader, then `nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro`, or
-   copy it to `sd:/switch/` and launch. Record firmware, applet type and the
-   banner in this file. That is the last open M0 criterion.
-2. **Build nxvk (M1/M2 prerequisite).**
-   `scripts/Build-NXVK.ps1` (Docker); confirm
+1. **Start M1 in a fresh session.** Follow the M1 "Start order": CrashReports/
+   libcurl, the RT64-off core, then the Switch sources/entry/link. The v80
+   payload and prepared bundle are already in `build/`.
+2. **On-device hello check (M0, open, whenever a console appears).**
+   `nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro` or copy it to
+   `sd:/switch/`; record firmware, applet type and the banner. Parked by the
+   owner on 2026-11-22 so M1 can proceed.
+3. **Build nxvk (M2 prerequisite).** Start Docker Desktop, then
+   `scripts/Build-NXVK.ps1`; confirm
    `C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc` and `libnvk*.a` exist.
-3. **Wire the Switch build (M1).**
-   Gate CrashReports/libcurl, add the `DKR_SWITCH` branches to
-   `runtime-recomp/CMakeLists.txt` for
-   `DKRPortGame` sources/links and forced feature gates; add
-   `switch_platform.cpp`, the `game_main.cpp` entry branch, and save paths.
 4. **Renderer bring-up (M2).**
    Add `switch_rt64_window.cpp`, the `rt64_renderer.cpp` window branch, and the
    staged `patches/switch/` changes; package the host shader cache; run the
@@ -800,4 +837,5 @@ When updating this file:
 | 2026-11-20 | Scope decision: Switch links US Rev A/v1.1 (v80) as the primary payload (`DKR_PRIMARY_REVISION=80`). Landed `PayloadPolicy.cmake`, conditional payload targets/link, absent-revision stub in `game_payload.cpp`, `-Revisions` in `Prepare-DKR-Runtime.ps1`, and an 8-case CMake policy test. v80 ROM confirmed by SHA-1 and by the runtime's XXH3 (`B55D4348B9AB07F5`). v77 is desktop-only and no longer a Switch blocker; the remaining prepare blocker is the WSL apt step. |
 | 2026-11-21 | Prepared the v80 payload end to end: `Prepare-DKR-Runtime.ps1 -Revisions 80 … -SkipApt -SkipProbe` exit 0, decomp ELF 12,255,376 B, raw payload 40 files/20.3 MB, prepared bundle 45 files/20.2 MB, `prepared.json` revisions `[80]`. Fixed the host chain (`-Distro`, CRLF build tree, HTTPS binutils 2.46, newline-equivalent pin gates) and made `PreparedInputs`/`Camera.cmake` follow a single-revision bundle. `DKRRecompiledFuncsV80.lib` builds (8,031,134 B); the full probe and the Switch configure stop at pre-existing RT64-off TUs and CrashReports/libcurl (M1). Guard green; tooling fails only `test_package_ios`. |
 | 2026-11-22 | Emulator smoke: Eden v0.2.1 (Vulkan, firmware 22.0.0) runs `dkr-switch-hello.nro`; banner shows `applet type 0 (Application/title)` and `alive 1s`. Recorded as toolchain evidence only; the on-device M0 criterion remains open. |
+| 2026-11-22 | Owner authorised M1 with M0's on-device hello parked. Ledger set up as the M1 handover: v80 payload/prepared bundle, configure stopping at CrashReports/libcurl, the RT64-off core TUs, missing Switch sources, and the "Start order" for a fresh session. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
