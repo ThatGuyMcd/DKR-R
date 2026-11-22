@@ -26,7 +26,7 @@ start a milestone before its predecessor has recorded evidence.
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M0 — Scaffolding (hello build + v80 payload prepared; device boot still blocked)** |
+| Current milestone | **M0 — Scaffolding (hello build + emulator smoke green; v80 payload prepared; on-device boot open)** |
 | Phase 1 verdict | Not playable; no game `.nro` built yet |
 
 ### Post-fold rebase (2026-11-20)
@@ -59,7 +59,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 
 | Milestone | Status | One-line state |
 |---|---|---|
-| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; v80 payload + prepared bundle produced (exit 0); Switch configure passes the payload gate and stops at CrashReports/libcurl; device boot still blocked |
+| M0 — Scaffolding | **IN PROGRESS** | configure + hello `.nro` green; emulator smoke green (Eden, firmware 22.0.0, applet type 0); v80 payload + prepared bundle produced; Switch configure stops at CrashReports/libcurl; on-device boot still open |
 | M1 — CPU bring-up (no GPU) | **NOT STARTED** | No generated payloads, no `DKRPortGame` Switch branch, no platform glue |
 | M2 — Renderer (RT64 + nxvk) | **NOT STARTED** | nxvk checkout present but not built/installed; no Switch window source |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
@@ -226,7 +226,7 @@ N64 recompilation with a different renderer. Read its `switch/` layer for
 platform behaviour, not for game or renderer code. It is GPL-3.0; do not copy
 code from it without deciding the licence deliberately.
 
-### M0 — Scaffolding — IN PROGRESS (hello build + v80 payload done; device boot blocked)
+### M0 — Scaffolding — IN PROGRESS (hello build + emulator smoke green; v80 payload done; on-device boot open)
 
 **Goal:** `switch/` configures under the devkitA64 toolchain; a hello `.nro`
 boots on device; the existing host prepare pipeline still runs unchanged.
@@ -287,6 +287,25 @@ nxlink.exe -r 3 build\switch-scaffold\dkr-switch-hello.nro
 nxlink.exe -a 192.168.0.255 -r 3 <same nro>
   -> "Connection to 192.168.0.255 failed" (exit 1)
 ```
+
+*Emulator smoke (2026-11-22) — evidence for the toolchain, not the device
+criterion.* Eden v0.2.1 (Vulkan/NVIDIA, docked) loaded
+`build\switch-scaffold\dkr-switch-hello.nro`
+(sha256 `572ee55ba568a698f793bd399f0d86ca2e77694aa97abde63e1df2bb107f3aaa`)
+and displayed:
+
+```text
+DKR-R Switch scaffolding OK
+built Nov 20 2026 15:21:57
+firmware 22.0.0, applet type 0 (0 = Application/title)
+Press + or - to exit (auto-exit in 5s).
+alive 1s
+```
+
+That proves devkitA64 → switch.specs → elf2nro → libnx init → console output on
+an emulated Horizon, and that the NRO requests Application (title) mode. It does
+not exercise Horizon memory/title budgets, VI, or NVK, so the on-device criterion
+below stays open.
 
 What is missing: a powered-on homebrew-capable console on `192.168.0.0/24`
 running the Homebrew Menu in **title mode** with the netloader (`nxlink`)
@@ -780,4 +799,5 @@ When updating this file:
 | 2026-11-20 | Prepare-pipeline host fixes: select the installed Visual Studio generator (VS 18 2026 here; VS 17 hard-coding failed), and make `dkr_json_schema_tests`/`tidy_changed_tests` host-neutral. `N64RecompCLI`/`RSPRecomp` verified building under VS 18. Tooling suite now fails only the unrelated `test_package_ios` zip-mode assertion. |
 | 2026-11-20 | Scope decision: Switch links US Rev A/v1.1 (v80) as the primary payload (`DKR_PRIMARY_REVISION=80`). Landed `PayloadPolicy.cmake`, conditional payload targets/link, absent-revision stub in `game_payload.cpp`, `-Revisions` in `Prepare-DKR-Runtime.ps1`, and an 8-case CMake policy test. v80 ROM confirmed by SHA-1 and by the runtime's XXH3 (`B55D4348B9AB07F5`). v77 is desktop-only and no longer a Switch blocker; the remaining prepare blocker is the WSL apt step. |
 | 2026-11-21 | Prepared the v80 payload end to end: `Prepare-DKR-Runtime.ps1 -Revisions 80 … -SkipApt -SkipProbe` exit 0, decomp ELF 12,255,376 B, raw payload 40 files/20.3 MB, prepared bundle 45 files/20.2 MB, `prepared.json` revisions `[80]`. Fixed the host chain (`-Distro`, CRLF build tree, HTTPS binutils 2.46, newline-equivalent pin gates) and made `PreparedInputs`/`Camera.cmake` follow a single-revision bundle. `DKRRecompiledFuncsV80.lib` builds (8,031,134 B); the full probe and the Switch configure stop at pre-existing RT64-off TUs and CrashReports/libcurl (M1). Guard green; tooling fails only `test_package_ios`. |
+| 2026-11-22 | Emulator smoke: Eden v0.2.1 (Vulkan, firmware 22.0.0) runs `dkr-switch-hello.nro`; banner shows `applet type 0 (Application/title)` and `alive 1s`. Recorded as toolchain evidence only; the on-device M0 criterion remains open. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
