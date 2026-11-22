@@ -65,7 +65,14 @@ std::set<std::string> declared_files(View manifest) {
 }
 } // namespace
 void check_storage(const std::filesystem::path& input, bool directory) {
+#if defined(__SWITCH__)
+    // "sdmc:/..." is already absolute in the device namespace. POSIX
+    // absolute() would prepend the working directory, and "/sdmc:" is not a
+    // path the filesystem can query.
+    auto path = private_storage_path(input);
+#else
     auto path = std::filesystem::absolute(input).lexically_normal();
+#endif
 #ifdef _WIN32
     // Iterate normal drive/UNC components, but perform each OS query using
     // the extended-length form. Treating the "?" in \\?\ as a directory, or
@@ -79,6 +86,12 @@ void check_storage(const std::filesystem::path& input, bool directory) {
     auto part = path.root_path();
     for (const auto& name : path.relative_path()) {
         part /= name;
+#if defined(__SWITCH__)
+        // The "sdmc:" device name is a mount, not a directory to query.
+        const auto text = part.native();
+        if (!text.empty() && text.back() == ':')
+            continue;
+#endif
         const auto queried = private_storage_path(part);
         if (std::filesystem::is_symlink(queried))
             throw Error("Online mod storage must not contain links.");

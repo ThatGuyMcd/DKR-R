@@ -266,9 +266,19 @@ Json& selection(Json& doc, std::string_view hash) {
         bad("select this package edition first");
     return doc["selected"][id];
 }
+// Horizon's "sdmc:/..." roots are absolute in the device namespace; POSIX
+// absolute() would prepend the working directory and every later stat would
+// fail on "/sdmc:/...". Other platforms keep their existing normalisation.
+std::filesystem::path library_root(std::filesystem::path root) {
+#if defined(__SWITCH__)
+    return private_storage_path(std::move(root));
+#else
+    return std::filesystem::absolute(root).lexically_normal();
+#endif
+}
 } // namespace
 Library::Library(std::filesystem::path root, std::string version)
-    : root_(std::filesystem::absolute(root).lexically_normal()), version_(std::move(version)) {
+    : root_(library_root(std::move(root))), version_(std::move(version)) {
     Version::parse(version_);
 }
 void Library::export_cups(const std::filesystem::path& path, View bytes) {

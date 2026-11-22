@@ -607,10 +607,11 @@ null renderer: VI presents and display lists advance for the whole run.
 - Eden rejects an NRO whose NACP has no title id ("Error while loading ROM!").
   The pinned id fixes the product `.nro`; a NONACP `elf2nro` copy was the
   fallback used while bisecting.
-- `[camera++][fallback] ... No such device [/sdmc:/.../mods/custom-magic-codes]`
-  still appears: one call site builds an absolute path through POSIX
-  `std::filesystem::absolute`. It is a non-fatal fallback; sweep the remaining
-  call sites in M3.
+- The `/sdmc:` fallback is fixed. `magic_code_library`'s root and
+  `online::check_storage` no longer route mount-rooted paths through POSIX
+  `std::filesystem::absolute`, and the device name is not queried as a
+  directory. The final Eden run has no `[camera++][fallback]` and no
+  "No such device" line (VI present=1560, display-list=778).
 - Strict `-std=c++20` hides newlib's POSIX/GNU declarations
   (`fileno`, `fdopen`, `putc_unlocked`); `SwitchPlatform.cmake` defines
   `_GNU_SOURCE`.
@@ -762,11 +763,7 @@ Separate plans after phase 1:
    needed because the portlib references EGL unconditionally. M2 must not mix
    those with nxvk; build SDL2 without EGL/GL or stub the unused entry points
    before enabling RT64.
-5. **One `/sdmc:` path remains in camera++ fallback** — a call site still
-   routes a config path through POSIX `std::filesystem::absolute`, yielding
-   `/sdmc:/...` and a non-fatal `[camera++][fallback] ... No such device`.
-   Sweep the remaining absolute() call sites in M3.
-6. **Committed locally, not pushed** — M0, the prepare fixes, the v80-primary
+5. **Committed locally, not pushed** — M0, the prepare fixes, the v80-primary
    path, the M1 wiring and this ledger are local commits on `switch-port`;
    `git push` is rejected by GitHub with no cached credential. `.opencode/` is
    untracked local tooling and is not part of the port.
@@ -877,3 +874,4 @@ When updating this file:
 | 2026-11-22 | Owner authorised M1 with M0's on-device hello parked. Ledger set up as the M1 handover: v80 payload/prepared bundle, configure stopping at CrashReports/libcurl, the RT64-off core TUs, missing Switch sources, and the "Start order" for a fresh session. |
 | 2026-11-22 | M1 (runtime link, no GPU): gated CrashReports/libcurl and the Mod Store HTTPS backend off for Switch; made the RT64-off core compile (achievement/camera includes, RT64-gated overlay/mod-store-name halves, absent texture-pack + stb_image_write providers, revision-guarded dispatch table); wired DKRPortGame (SDL2 module mode, sdmc:-aware mmap/compat shims, Switch entry/ROM/config/save/audio/input, NACP title id); added dependency patches 0030-0032 (64 MiB RDRAM, Switch platform headers, no dynamic loader). cmake --preset switch --fresh exit 0, DKR-R.nro 15,116,485 B links with no Vulkan symbols, Eden v0.2.1 boots to the recompiled game (VI present=1620, display-list=776, audio at 48 kHz/22.05 kHz, save files on sdmc). Guard green; tooling fails only the unrelated 	est_package_ios. Device checklist and the unsafe pthread-stack wrap stay open. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
+| 2026-11-22 | M1 follow-up: removed the last /sdmc: path bug. mods::code::Library roots and online::check_storage now use the mount-aware normalization instead of POSIX std::filesystem::absolute, and the sdmc: device component is never queried as a directory. Eden run: no [camera++][fallback], no No such device; VI present=1560, display-list=778. Native RT64-off probe still links; guard green. |
