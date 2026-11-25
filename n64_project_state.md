@@ -26,7 +26,7 @@ start a milestone before its predecessor has recorded evidence.
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M2 — AUTHORISED (M1 parked: device checklist mandatory, deferred)** |
+| Current milestone | **M2 — AUTHORISED (start in a fresh session; M1 parked: device checklist mandatory, deferred)** |
 | Phase 1 verdict | Not playable yet (no renderer); `DKR-R.nro` links and boots to the running game headless |
 
 ### Post-fold rebase (2026-11-20)
@@ -677,6 +677,53 @@ build-side gates below are known from the M1 session.
 - The Switch build links switch-mesa `EGL glapi drm_nouveau` for devkitPro's
   SDL2; that must be removed or stubbed before nxvk is linked.
 - No `switch_rt64_window.cpp`, no plume Switch patches.
+**Session handover (2026-11-25) — start M2 here.**
+
+- Branch `switch-port` at `994228a`. M1 is DONE (parked device checklist,
+  mandatory before M4). Do not redo M1 or regenerate the v80 payload
+  (`build/prepared`, `prepared.json` revisions `[80]`).
+- Current product: `cmake --preset switch` (RT64 `OFF`) builds
+  `build/switch/DKR-R.nro` (15,116,485 B) which boots headless in Eden to
+  `present=1560` / `display-list=778`. The `switch` preset still has
+  `DKR_RUNTIME_BUILD_RT64=OFF`; M2 flips it to `ON` after the gates below.
+- Docker Desktop is stopped; `nxvk.pc` is absent; `find_package(NXVK)` is not
+  called anywhere yet.
+- RT64-on configure currently fails at generate time on `nfd`
+  (nativefiledialog-extended has no Switch branch). The Switch build also
+  links switch-mesa `EGL glapi drm_nouveau` through devkitPro's SDL2; nxvk
+  must not be mixed with those.
+- Device-only criteria (NXVK ladder, rendered menu/race, dock/undock) and the
+  parked M1 checklist need the same console. Eden is smoke evidence only.
+
+**Start order (each step produces evidence):**
+
+1. **Install nxvk.** Start Docker Desktop, run
+   `powershell -ExecutionPolicy Bypass -File scripts/Build-NXVK.ps1`; record
+   its output plus `Test-Path C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc`
+   and the installed `libnvk*.a` names/sizes.
+2. **Wire nxvk.** Add `find_package(NXVK REQUIRED)` and link `nxvk::nxvk` in
+   the Switch + `DKR_RUNTIME_BUILD_RT64` branch (`cmake/switch/FindNXVK.cmake`
+   already creates the imported target). Verify configure gets past the nxvk
+   lookup with RT64 `ON`.
+3. **Unblock RT64 configuration.** Give nativefiledialog-extended a Switch
+   branch: a `patches/nfd/0002-switch-*.patch` + `patches/manifest.json`
+   sha256 entry (iOS precedent: `patches/nfd/0001-ios-document-picker.patch`),
+   or gate `nfd` out of the Switch RT64 build. Verify `cmake --preset switch
+   --fresh` reaches the build files.
+4. **Split SDL2 from switch-mesa.** Remove/stub the `EGL glapi drm_nouveau`
+   dependency for the RT64 build (rebuild SDL2 without EGL/GL, or stub the
+   unused EGL entry points). Verify the link has nxvk and no switch-mesa.
+5. **Switch window + renderer.** Add `src/switch/switch_rt64_window.cpp`
+   (replaces `rt64_application_window.cpp`; `nwindowGetDefault()`, no SDL WM
+   info), the `rt64_renderer.cpp` `__SWITCH__` branch, and the staged
+   `patches/switch/` changes (volk custom ICD, `vkCreateViSurfaceNN`,
+   `R8G8B8A8_UNORM`, capability/alpha fallbacks, pipeline cache).
+6. **Shaders.** Host `dxc` precompiles HLSL to SPIR-V at build time; package
+   the cache in RomFS and verify cache hits in the device log.
+7. **Device.** Run the NXVK ladder (`nvk_tri`, `nvk_scene`, `nvk_multi`,
+   `nvk_textures`, `nvk_cubemap`, `nvk_vi_swapchain`, `nvk_zcull`,
+   `nvk_desc_flush`), then the DKR menu, a race, and dock/undock. Close the
+   parked M1 device checklist in the same console session.
 
 ### M3 — Gameplay qualification — NOT STARTED
 
@@ -898,3 +945,4 @@ When updating this file:
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
 | 2026-11-22 | M1 follow-up: removed the last /sdmc: path bug. mods::code::Library roots and online::check_storage now use the mount-aware normalization instead of POSIX std::filesystem::absolute, and the sdmc: device component is never queried as a directory. Eden run: no [camera++][fallback], no No such device; VI present=1560, display-list=778. Native RT64-off probe still links; guard green. |
 | 2026-11-25 | Owner ruling: park the M1 device checklist (ROM load, EEPROM save/reload, audio, controller mapping). It stays mandatory, not waived: it must be observed before M4 release sign-off, and the M2 NXVK ladder needs the same console. M1 is recorded DONE on emulator evidence and M2 is AUTHORISED. |
+| 2026-11-25 | M2 handover for a fresh session: branch state (994228a), current product/evidence, the four build gates (nxvk install + wiring, nfd, SDL2/EGL split, preset flip), the window/renderer/shaders work, the NXVK ladder, and the parked M1 checklist tied to the same console. |
