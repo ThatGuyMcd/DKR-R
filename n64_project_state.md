@@ -19,14 +19,15 @@ start a milestone before its predecessor has recorded evidence.
 
 | Field | Value |
 |---|---|
-| Last verified | 2026-11-22 || Repository | `D:\Personal\C++\dkr-n64recomp` |
+| Last verified | 2026-11-25 |
+| Repository | `D:\Personal\C++\dkr-n64recomp` |
 | Branch | `switch-port` (rebased on `main` after the post-fold `upstream/main` merge, `8c742a0`) |
 | Project version | `1.0.15` (`VERSION`) |
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M1 — IN PROGRESS (link + emulator smoke done; device checklist open)** |
-| Phase 1 verdict | Not playable; no game `.nro` built yet |
+| Current milestone | **M2 — AUTHORISED (M1 parked: device checklist mandatory, deferred)** |
+| Phase 1 verdict | Not playable yet (no renderer); `DKR-R.nro` links and boots to the running game headless |
 
 ### Post-fold rebase (2026-11-20)
 
@@ -59,8 +60,8 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 | Milestone | Status | One-line state |
 |---|---|---|
 | M0 — Scaffolding | **BLOCKED** | build, v80 payload and emulator smoke done; on-device hello parked; owner authorised M1 (2026-11-22) |
-| M1 — Runtime link without a GPU | **IN PROGRESS** | aarch64 `DKR-R.nro` links and boots in Eden to the running game (null renderer, SDL2 audio/input, save files); device checklist open |
-| M2 — Renderer (RT64 + nxvk) | **NOT STARTED** | nxvk checkout present but not built/installed; no Switch window source |
+| M1 — Runtime link without a GPU | **DONE (parked)** | aarch64 `DKR-R.nro` links and boots in Eden to the running game; device checklist parked by the owner on 2026-11-25 (mandatory, not waived) |
+| M2 — Renderer (RT64 + nxvk) | **AUTHORISED** | nxvk not built/installed; RT64-on configure stops at nativefiledialog (no Switch branch); SDL2/EGL split pending |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
 | M4 — Packaging + docs | **NOT STARTED** | No `docs/SWITCH.md`, no `Package-Switch.ps1` |
 | M5 — Rider readiness | **NOT STARTED** | `compile_commands.json` + deploy target exist; Rider profile/docs absent |
@@ -495,7 +496,7 @@ the Switch build needs, not a payload problem.
   `.nro` GPL-encumbered for recipients. `docs/SWITCH.md` and `THIRD_PARTY.md`
   must carry the notice (M4).
 
-### M1 — Runtime link without a GPU — IN PROGRESS (link + emulator smoke done; device checklist open)
+### M1 — Runtime link without a GPU — DONE (emulator evidence); device checklist PARKED, mandatory
 
 **Goal:** `DKRPortGame` links for aarch64 and reaches the game with the null
 renderer, SDL2 audio/input, and a save file. No Vulkan.
@@ -507,7 +508,8 @@ renderer, SDL2 audio/input, and a save file. No Vulkan.
 - [x] `__SWITCH__` entry branch in `game_main.cpp`.
 - [x] Save directory under the app's SD path, with rotation.
 - [ ] Device checklist recorded: ROM load, EEPROM save/reload, audio,
-      controller mapping. **Blocked**: no console reachable (M0 finding).
+      controller mapping. **PARKED (owner, 2026-11-25): mandatory before
+      M4 packaging/release, not waived; M2 may proceed.**
 - [x] Guard suite passes.
 
 **What landed (2026-11-22, this session):**
@@ -617,11 +619,18 @@ null renderer: VI presents and display lists advance for the whole run.
   `_GNU_SOURCE`.
 - `AppletType_Application` is 0 in libnx 4.12, so `__nx_applet_type` in BSS is
   correct; Eden reports "applet type 0".
+- **Ruling (owner, 2026-11-25): park the M1 device checklist.** It is
+  mandatory, not waived: ROM load, EEPROM save/reload, audio and controller
+  mapping must be observed on a console before M4 packaging and release
+  sign-off. M2 may start because the link/boot evidence is complete and no
+  console is reachable. Cost if wrong: a device-only save/audio/input
+  regression surfaces later and blocks release until fixed (the M2 NXVK
+  ladder needs the same console, so the observation naturally happens there).
 
 **Start order for the remainder:** device checklist when a console is
 reachable (`nxlink -r 3 build\switch\DKR-R.nro`, ROM on
 `sdmc:/switch/DKR-R/dkr.z64`), then hand the branch to M2 (nxvk + renderer).
-### M2 — Renderer (RT64 Vulkan over nxvk) — NOT STARTED
+### M2 — Renderer (RT64 Vulkan over nxvk) — AUTHORISED (start here)
 
 **Goal:** RT64 Vulkan presents through nxvk. Shaders are not compiled on
 device: host `dxc` embeds SPIR-V at build time and `re-spirv` specialises it on
@@ -654,12 +663,19 @@ the CPU at runtime. First rendered menu and race.
 - [ ] Dock/undock is stable.
 - [ ] Guard suite passes.
 
-**Current state:** scaffolding only.
+**Current state (2026-11-25):** authorised; the M1 link/boot is done and the
+build-side gates below are known from the M1 session.
 
-- `FindNXVK.cmake` and `HostShaders.cmake` exist.
+- `FindNXVK.cmake` and `HostShaders.cmake` exist, but **no
+  `find_package(NXVK)` call exists yet**; the renderer has no ICD wired.
 - `extern/nxvk` is checked out at `c3abea1efde` (VERSION `26.2.2`).
-- `nxvk.pc` is not installed, so the full `switch` preset would fail at the
-  nxvk lookup after the generated-source gate is fixed.
+- `nxvk.pc` is not installed (Docker stopped); `DKR_RUNTIME_BUILD_RT64` is
+  `OFF` in the `switch` preset until that changes.
+- Turning RT64 on currently fails at generate time:
+  `CMake can not determine linker language for target: nfd`
+  (nativefiledialog-extended has no Switch platform branch).
+- The Switch build links switch-mesa `EGL glapi drm_nouveau` for devkitPro's
+  SDL2; that must be removed or stubbed before nxvk is linked.
 - No `switch_rt64_window.cpp`, no plume Switch patches.
 
 ### M3 — Gameplay qualification — NOT STARTED
@@ -750,8 +766,9 @@ Separate plans after phase 1:
    Nintendo USB device, no `sys-ftpd` on port 5000 on the nine ARP hosts, and
    `nxlink` broadcast/targeted retries get no response (2026-11-20). Needs the
    console on `192.168.0.0/24`, in the Homebrew Menu (title mode) with the
-   netloader, or its IP for the FTP deploy path. The owner parked this on
-   2026-11-22; the Eden run is smoke evidence only.
+   netloader, or its IP for the FTP deploy path. The owner parked M0 on
+   2026-11-22 and the M1 checklist on 2026-11-25; both are mandatory before
+   M4 release sign-off, and the Eden run is smoke evidence only.
 2. **nxvk is not installed** — the checkout exists but no portlib. M2's first
    gate is `FindNXVK.cmake`'s `nxvk.pc` check, and the `switch` preset must
    flip `DKR_RUNTIME_BUILD_RT64=ON` again at that point.
@@ -767,29 +784,34 @@ Separate plans after phase 1:
    path, the M1 wiring and this ledger are local commits on `switch-port`;
    `git push` is rejected by GitHub with no cached credential. `.opencode/` is
    untracked local tooling and is not part of the port.
+
 ## Immediate next actions
 
 Ordered so each step produces evidence for the ledger.
 
-1. **Device checklist for M1 (open, whenever a console appears).** Copy
-   `build\switch\DKR-R.nro` and a US Rev A/v1.1 ROM to the SD card, run
-   `sdmc:/switch/DKR-R/dkr.z64`, and record ROM load, EEPROM save/reload,
-   audio and controller mapping from `sdmc:/switch/DKR-R/logs/runtime.log` and
-   `boot.log`. Also boot the parked M0 hello (`nxlink -r 3
-   build\switch-scaffold\dkr-switch-hello.nro`).
-2. **Build nxvk (M2 prerequisite).** Start Docker Desktop, then
+1. **Build nxvk (M2 prerequisite).** Start Docker Desktop, then
    `scripts/Build-NXVK.ps1`; confirm
    `C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc` and `libnvk*.a` exist.
-   Flip the `switch` preset back to `DKR_RUNTIME_BUILD_RT64=ON`.
-3. **Renderer bring-up (M2).**
+   Then wire `find_package(NXVK REQUIRED)` + `nxvk::nxvk` (not called yet),
+   fix the `nfd` generate failure for Switch, and flip the `switch` preset back
+   to `DKR_RUNTIME_BUILD_RT64=ON`.
+2. **Renderer bring-up (M2).**
    Decouple devkitPro SDL2 from switch-mesa (or stub its unused EGL entry
    points), add `switch_rt64_window.cpp`, the `rt64_renderer.cpp` window
    branch, and the staged `patches/switch/` changes; package the host shader
    cache; run the Vulkan probe on device before full RT64.
+3. **Device validation (M1 checklist, PARKED and mandatory).** Whenever a
+   console is reachable — and necessarily during the M2 NXVK ladder — copy
+   `build\switch\DKR-R.nro` and a US Rev A/v1.1 ROM to the SD card, run
+   `sdmc:/switch/DKR-R/dkr.z64`, and record ROM load, EEPROM save/reload,
+   audio and controller mapping from
+   `sdmc:/switch/DKR-R/logs/runtime.log` and `boot.log`. Also boot the parked
+   M0 hello (`nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro`). This is
+   a release gate, not a waiver.
 4. **Qualify and package (M3 → M4).**
-   Gameplay checklist, the leftover `/sdmc:` absolute() sweep, memory/perf
-   pass (stacks, core placement), packaging script, `docs/SWITCH.md`,
-   CI check.
+   Gameplay checklist, the performance pass (worker stacks, core placement),
+   packaging script, `docs/SWITCH.md`, device acceptance checklist appended to
+   `RELEASE-VALIDATION.md`, CI check.
 5. **Rider pass (M5).**
    Toolchain profile, deploy run configuration, docs.
 ## Verification commands
@@ -875,3 +897,4 @@ When updating this file:
 | 2026-11-22 | M1 (runtime link, no GPU): gated CrashReports/libcurl and the Mod Store HTTPS backend off for Switch; made the RT64-off core compile (achievement/camera includes, RT64-gated overlay/mod-store-name halves, absent texture-pack + stb_image_write providers, revision-guarded dispatch table); wired DKRPortGame (SDL2 module mode, sdmc:-aware mmap/compat shims, Switch entry/ROM/config/save/audio/input, NACP title id); added dependency patches 0030-0032 (64 MiB RDRAM, Switch platform headers, no dynamic loader). cmake --preset switch --fresh exit 0, DKR-R.nro 15,116,485 B links with no Vulkan symbols, Eden v0.2.1 boots to the recompiled game (VI present=1620, display-list=776, audio at 48 kHz/22.05 kHz, save files on sdmc). Guard green; tooling fails only the unrelated 	est_package_ios. Device checklist and the unsafe pthread-stack wrap stay open. |
 | 2026-11-20 | Removed the `handover/` pack. The milestone session protocol and the corrected M1/M2 prerequisites now live only in this file. |
 | 2026-11-22 | M1 follow-up: removed the last /sdmc: path bug. mods::code::Library roots and online::check_storage now use the mount-aware normalization instead of POSIX std::filesystem::absolute, and the sdmc: device component is never queried as a directory. Eden run: no [camera++][fallback], no No such device; VI present=1560, display-list=778. Native RT64-off probe still links; guard green. |
+| 2026-11-25 | Owner ruling: park the M1 device checklist (ROM load, EEPROM save/reload, audio, controller mapping). It stays mandatory, not waived: it must be observed before M4 release sign-off, and the M2 NXVK ladder needs the same console. M1 is recorded DONE on emulator evidence and M2 is AUTHORISED. |
