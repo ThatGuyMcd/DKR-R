@@ -95,6 +95,9 @@
 #include "launcher_frame_policy.hpp"
 #include "launcher_performance.hpp"
 #include "launcher_solid_geometry.hpp"
+#if defined(__SWITCH__)
+#include "../switch/sdl_compat.h"
+#endif
 #include "launcher_panel_cache.hpp"
 #include "magic_code_policy.hpp"
 #include "modern_camera_policy.hpp"
@@ -174,6 +177,9 @@ bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
 #include "stb/stb_image.h"
 
 #include <SDL.h>
+#if defined(__SWITCH__)
+#include "../switch/sdl_compat.h"
+#endif
 #include "launcher_gpu.hpp"
 #if defined(__APPLE__)
 #include <SDL_syswm.h>

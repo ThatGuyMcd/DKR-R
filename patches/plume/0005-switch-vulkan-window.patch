@@ -1,0 +1,269 @@
+diff --git a/plume_render_interface_types.h b/plume_render_interface_types.h
+index 9dcfedf..6a138a1 100644
+--- a/plume_render_interface_types.h
++++ b/plume_render_interface_types.h
+@@ -33,10 +33,19 @@
+ #include <SDL_vulkan.h>
+ #endif
+ 
++#if defined(__SWITCH__)
++// libnx declares this tag at global scope; the VI window is a NWindow*.
++struct NWindow;
++#endif
++
+ namespace plume {
+ #if defined(_WIN64)
+     // Native HWND handle to the target window.
+     typedef HWND RenderWindow;
++#elif defined(__SWITCH__)
++    // Horizon VI window (nwindowGetDefault). nxvk presents through
++    // vkCreateViSurfaceNN; no SDL window manager is involved.
++    typedef ::NWindow* RenderWindow;
+ #elif defined(__ANDROID__)
+     typedef ANativeWindow* RenderWindow;
+ #elif defined(PLUME_SDL_VULKAN_ENABLED)
+diff --git a/plume_vulkan.cpp b/plume_vulkan.cpp
+index f1dd503..92f4237 100644
+--- a/plume_vulkan.cpp
++++ b/plume_vulkan.cpp
+@@ -10,6 +10,15 @@
+ 
+ #include "plume_vulkan.h"
+ 
++#if defined(__SWITCH__)
++// libnx: nwindowGetDimensions for the VI surface extent.
++#include <switch.h>
++// volk defines VK_NO_PROTOTYPES, so vk_icd.h hides its prototypes; nxvk
++// exports this entry point.
++extern "C" VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance instance, const char* pName);
++#include "switch_pipeline_cache.h"
++#endif
++
+ #include <algorithm>
+ #include <cmath>
+ #include <climits>
+@@ -48,7 +57,9 @@ namespace plume {
+ #   ifdef VULKAN_OBJECT_NAMES_ENABLED
+         VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+ #   endif
+-#   if defined(_WIN64)
++#   if defined(__SWITCH__)
++        VK_NN_VI_SURFACE_EXTENSION_NAME,
++#   elif defined(_WIN64)
+         VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
+ #   elif defined(__ANDROID__)
+         VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
+@@ -2095,6 +2106,18 @@ namespace plume {
+             fprintf(stderr, "vkCreateWin32SurfaceKHR failed with error code 0x%X.\n", res);
+             return;
+         }
++#   elif defined(__SWITCH__)
++        assert(desc.renderWindow != nullptr);
++        VkViSurfaceCreateInfoNN surfaceCreateInfo = {};
++        surfaceCreateInfo.sType = VK_STRUCTURE_TYPE_VI_SURFACE_CREATE_INFO_NN;
++        surfaceCreateInfo.window = desc.renderWindow;
++
++        VulkanInterface *renderInterface = commandQueue->device->renderInterface;
++        res = vkCreateViSurfaceNN(renderInterface->instance, &surfaceCreateInfo, nullptr, &surface);
++        if (res != VK_SUCCESS) {
++            fprintf(stderr, "vkCreateViSurfaceNN failed with error code 0x%X.\n", res);
++            return;
++        }
+ #   elif defined(PLUME_SDL_VULKAN_ENABLED)
+         VulkanInterface *renderInterface = commandQueue->device->renderInterface;
+         SDL_bool sdlRes = SDL_Vulkan_CreateSurface(desc.renderWindow, renderInterface->instance, &surface);
+@@ -2169,16 +2192,23 @@ namespace plume {
+         else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) {
+             pickedAlphaFlag = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+         }
++        else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) {
++            pickedAlphaFlag = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
++        }
++        else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR) {
++            pickedAlphaFlag = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
++        }
+         else {
+             fprintf(stderr, "No known supported alpha compositing mode\n");
+             return;
+         }
+ 
+-        // Make sure maxImageCount is never below minImageCount, as it's allowed to be zero.
+-        surfaceCapabilities.maxImageCount = std::max(surfaceCapabilities.minImageCount, surfaceCapabilities.maxImageCount);
++        // Vulkan defines a zero maximum as unbounded, not as the minimum.
++        const uint32_t maxImageCount =
++            surfaceCapabilities.maxImageCount == 0 ? UINT32_MAX : surfaceCapabilities.maxImageCount;
+ 
+         // Clamp the requested buffer count between the bounds of the surface capabilities.
+-        this->desc.textureCount = std::clamp(desc.textureCount, surfaceCapabilities.minImageCount, surfaceCapabilities.maxImageCount);
++        this->desc.textureCount = std::clamp(desc.textureCount, surfaceCapabilities.minImageCount, maxImageCount);
+ 
+         uint32_t surfaceFormatCount = 0;
+         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &surfaceFormatCount, nullptr);
+@@ -2205,8 +2235,21 @@ namespace plume {
+         }
+ 
+         if (compatibleSurfaceFormats.empty()) {
+-            fprintf(stderr, "No compatible surface formats were found.\n");
+-            return;
++#if defined(__SWITCH__)
++            // The VI surface may expose a single implementation-defined
++            // format. Present RGBA8 and let RT64's final VI pipeline match it.
++            for (uint32_t i = 0; i < surfaceFormatCount; i++) {
++                if (surfaceFormats[i].format == VK_FORMAT_UNDEFINED) {
++                    compatibleSurfaceFormats.emplace_back(
++                        VkSurfaceFormatKHR{ VK_FORMAT_R8G8B8A8_UNORM, surfaceFormats[i].colorSpace });
++                    break;
++                }
++            }
++#endif
++            if (compatibleSurfaceFormats.empty()) {
++                fprintf(stderr, "No compatible surface formats were found.\n");
++                return;
++            }
+         }
+ 
+         // Pick the preferred color space, if not available, pick whatever first shows up on the list.
+@@ -2231,6 +2274,12 @@ namespace plume {
+         else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) {
+             pickedAlphaFlag = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+         }
++        else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) {
++            pickedAlphaFlag = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
++        }
++        else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR) {
++            pickedAlphaFlag = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
++        }
+         else {
+             fprintf(stderr, "No supported alpha compositing mode was found.\n");
+             return;
+@@ -2338,7 +2387,21 @@ namespace plume {
+         createInfo.imageExtent.width = width;
+         createInfo.imageExtent.height = height;
+         createInfo.imageArrayLayers = 1;
++#if defined(__SWITCH__)
++        // The VI surface only guarantees color attachment output. Mask the
++        // requested usage by what the platform reports instead of rejecting
++        // the swapchain on an optional bit.
++        const VkImageUsageFlags requestedUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
++                                                 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
++        createInfo.imageUsage = requestedUsage & surfaceCapabilities.supportedUsageFlags;
++        if ((createInfo.imageUsage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
++            fprintf(stderr, "The VI surface does not support color attachment usage (0x%X).\n",
++                    surfaceCapabilities.supportedUsageFlags);
++            return false;
++        }
++#else
+         createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
++#endif
+         createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+         createInfo.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+         createInfo.compositeAlpha = pickedAlphaFlag;
+@@ -2465,6 +2528,12 @@ namespace plume {
+         dstHeight = rect.bottom - rect.top;
+ #   elif defined(PLUME_SDL_VULKAN_ENABLED)
+         SDL_GetWindowSizeInPixels(desc.renderWindow, (int *)(&dstWidth), (int *)(&dstHeight));
++#   elif defined(__SWITCH__)
++        u32 viWidth = 0, viHeight = 0;
++        if (R_SUCCEEDED(nwindowGetDimensions(const_cast<NWindow*>(desc.renderWindow), &viWidth, &viHeight))) {
++            dstWidth = viWidth;
++            dstHeight = viHeight;
++        }
+ #   elif defined(__ANDROID__)
+         dstWidth = ANativeWindow_getWidth(desc.renderWindow);
+         dstHeight = ANativeWindow_getHeight(desc.renderWindow);
+@@ -4061,6 +4130,32 @@ namespace plume {
+             }
+         }
+ 
++#if defined(__SWITCH__)
++        {
++            using namespace dkr::runtime::switch_pipeline_cache;
++            Identity id{physicalDeviceProperties.vendorID, physicalDeviceProperties.deviceID,
++                        physicalDeviceProperties.driverVersion, {}};
++            std::copy_n(physicalDeviceProperties.pipelineCacheUUID, id.uuid.size(), id.uuid.begin());
++            const std::vector<std::uint8_t> saved = load(id);
++            VkPipelineCacheCreateInfo cacheInfo = {};
++            cacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
++            cacheInfo.initialDataSize = saved.size();
++            cacheInfo.pInitialData = saved.empty() ? nullptr : saved.data();
++            VkResult cacheResult = vkCreatePipelineCache(vk, &cacheInfo, nullptr, &pipelineCache);
++            if (cacheResult != VK_SUCCESS && !saved.empty()) {
++                // A cache written by a different driver build is invalid input,
++                // not a reason to lose the device.
++                cacheInfo.initialDataSize = 0;
++                cacheInfo.pInitialData = nullptr;
++                cacheResult = vkCreatePipelineCache(vk, &cacheInfo, nullptr, &pipelineCache);
++            }
++            if (cacheResult != VK_SUCCESS)
++                pipelineCache = VK_NULL_HANDLE;
++            fprintf(stderr, "[switch][vulkan] pipeline cache input=%zu bytes result=%d\n", saved.size(),
++                    int(cacheResult));
++        }
++#endif
++
+         VmaVulkanFunctions vmaFunctions = {};
+         vmaFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
+         vmaFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
+@@ -4432,6 +4527,27 @@ namespace plume {
+     void VulkanDevice::release() {
+         nullBuffer = nullptr; // force destruction before destroying allocator
+ 
++#if defined(__SWITCH__)
++        if (pipelineCache != VK_NULL_HANDLE && vk != VK_NULL_HANDLE) {
++            using namespace dkr::runtime::switch_pipeline_cache;
++            std::size_t size = 0;
++            if (vkGetPipelineCacheData(vk, pipelineCache, &size, nullptr) == VK_SUCCESS && size >= 32 &&
++                size <= maximum_bytes) {
++                std::vector<std::uint8_t> data(size);
++                if (vkGetPipelineCacheData(vk, pipelineCache, &size, data.data()) == VK_SUCCESS) {
++                    data.resize(size);
++                    Identity id{physicalDeviceProperties.vendorID, physicalDeviceProperties.deviceID,
++                                physicalDeviceProperties.driverVersion, {}};
++                    std::copy_n(physicalDeviceProperties.pipelineCacheUUID, id.uuid.size(), id.uuid.begin());
++                    const bool written = save(id, data);
++                    fprintf(stderr, "[switch][vulkan] pipeline cache saved=%d bytes=%zu\n", written ? 1 : 0, size);
++                }
++            }
++            vkDestroyPipelineCache(vk, pipelineCache, nullptr);
++            pipelineCache = VK_NULL_HANDLE;
++        }
++#endif
++
+         if (allocator != VK_NULL_HANDLE) {
+             vmaDestroyAllocator(allocator);
+             allocator = VK_NULL_HANDLE;
+@@ -4464,11 +4580,22 @@ namespace plume {
+ #else
+     VulkanInterface::VulkanInterface() {
+ #endif
++#if defined(__SWITCH__)
++        // nxvk is a static ICD: Horizon has no system Vulkan loader. Load the
++        // dispatch table through the ICD's own exported entry point.
++        volkInitializeCustom(vk_icdGetInstanceProcAddr);
++        VkResult res = vkGetInstanceProcAddr != nullptr ? VK_SUCCESS : VK_ERROR_INITIALIZATION_FAILED;
++        if (res != VK_SUCCESS) {
++            fprintf(stderr, "volkInitializeCustom failed with error code 0x%X.\n", res);
++            return;
++        }
++#else
+         VkResult res = volkInitialize();
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "volkInitialize failed with error code 0x%X.\n", res);
+             return;
+         }
++#endif
+ 
+         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+         appInfo.pApplicationName = "plume";
+diff --git a/plume_vulkan.h b/plume_vulkan.h
+index 0a1edbe..e5bf9f5 100644
+--- a/plume_vulkan.h
++++ b/plume_vulkan.h
+@@ -404,6 +404,7 @@ namespace plume {
+ 
+     struct VulkanDevice : RenderDevice {
+         VkDevice vk = VK_NULL_HANDLE;
++        VkPipelineCache pipelineCache = VK_NULL_HANDLE;
+         VulkanInterface *renderInterface = nullptr;
+         VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+         VkPhysicalDeviceProperties physicalDeviceProperties = {};

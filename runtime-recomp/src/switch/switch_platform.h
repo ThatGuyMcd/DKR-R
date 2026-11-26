@@ -20,6 +20,15 @@ bool ensure_directories(const std::filesystem::path& path);
 // stderr, so this file is the diagnostic channel before the runtime log opens.
 void log_boot_marker(const char* text);
 
+// The VI window RT64 presents into (nwindowGetDefault, a NWindow*).
+void* game_window();
+
+// Current VI framebuffer size (docked/undocked); 1280x720 if the query fails.
+void window_size(int& width, int& height);
+
+// Horizon's presentation rate, 60 Hz docked and handheld.
+int display_refresh_rate();
+
 // One line each: firmware, applet type, build identity and free memory.
 void log_environment();
 

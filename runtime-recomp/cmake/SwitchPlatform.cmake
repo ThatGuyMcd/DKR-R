@@ -53,3 +53,49 @@ set(DKR_ANDROID_RENDER_QUALIFICATION OFF CACHE BOOL "Android render qualificatio
 # selection, mirroring cmake/android/ for the Android port.
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/switch")
 set(CMAKE_PROJECT_plume_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/switch/HostShaders.cmake")
+
+# devkitPro's toolchain prefers config packages, and the switch SDL2 config
+# package hard-codes /opt/devkitpro paths. Resolve the portlib through the
+# project's module up front; patches/rt64 forces module mode for RT64 too.
+find_package(SDL2 REQUIRED MODULE)
+
+# RT64 embeds compiled shaders with file_to_c, a host-native build tool. A
+# cross-compiled copy cannot run on the build host, so build the tiny tool once
+# with the default host generator (no toolchain) and hand RT64 its path. Same
+# gate Android and iOS use; see patches/rt64/0023-switch-host-file-to-c.patch.
+if(DKR_RUNTIME_BUILD_RT64)
+    set(DKR_HOST_FILE_TO_C "" CACHE FILEPATH "Native host RT64 file_to_c executable")
+    if(NOT EXISTS "${DKR_HOST_FILE_TO_C}")
+        set(_dkr_host_tools "${CMAKE_BINARY_DIR}/switch-host-tools")
+        if(CMAKE_HOST_WIN32)
+            set(_dkr_file_to_c "${_dkr_host_tools}/Release/file_to_c.exe")
+        else()
+            set(_dkr_file_to_c "${_dkr_host_tools}/file_to_c")
+        endif()
+        message(STATUS "Switch: building the host file_to_c tool in ${_dkr_host_tools}")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}"
+                    -S "${CMAKE_CURRENT_LIST_DIR}/../../switch/host-tools"
+                    -B "${_dkr_host_tools}"
+                    -DDKR_FILE_TO_C_SOURCE=${DKRPORT_ROOT}/extern/rt64/src/tools/file_to_c/file_to_c.cpp
+                    -DCMAKE_BUILD_TYPE=Release
+            RESULT_VARIABLE _dkr_host_configure
+            OUTPUT_VARIABLE _dkr_host_output
+            ERROR_VARIABLE _dkr_host_output
+        )
+        if(NOT _dkr_host_configure EQUAL 0)
+            message(FATAL_ERROR "The host file_to_c configure failed:\n${_dkr_host_output}")
+        endif()
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" --build "${_dkr_host_tools}" --config Release
+            RESULT_VARIABLE _dkr_host_build
+            OUTPUT_VARIABLE _dkr_host_output
+            ERROR_VARIABLE _dkr_host_output
+        )
+        if(NOT _dkr_host_build EQUAL 0 OR NOT EXISTS "${_dkr_file_to_c}")
+            message(FATAL_ERROR "The host file_to_c build failed:\n${_dkr_host_output}")
+        endif()
+        set(DKR_HOST_FILE_TO_C "${_dkr_file_to_c}" CACHE FILEPATH
+            "Native host RT64 file_to_c executable" FORCE)
+    endif()
+endif()

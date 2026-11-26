@@ -17,6 +17,20 @@ if (-not (Test-Path (Join-Path $nxvk "switch\docker\Dockerfile"))) {
 if (-not $env:DEVKITPRO) { throw "DEVKITPRO is not set." }
 $portlibs = Join-Path $env:DEVKITPRO "portlibs\switch"
 
+# The checkout is consumed by bash inside the container. A Windows clone with
+# core.autocrlf=true stores CRLF in the stage scripts, and bash then rejects
+# `set -o pipefail\r`. The dependency is read-only here, so restoring the LF
+# checkout bytes is safe; nothing outside switch/ needs normalising.
+git -C $nxvk config core.autocrlf false
+git -C $nxvk config core.eol lf
+$crlf = Get-ChildItem (Join-Path $nxvk "switch") -Recurse -File -Filter *.sh |
+    Where-Object { (Get-Content $_.FullName -Raw) -match "`r`n" }
+if ($crlf) {
+    $crlf | Remove-Item -Force
+    git -C $nxvk checkout -- switch
+    if ($LASTEXITCODE) { throw "could not restore LF line endings in extern/nxvk" }
+}
+
 if (-not $SkipImage) {
     docker build -t nxvk (Join-Path $nxvk "switch\docker")
     if ($LASTEXITCODE) { throw "docker build failed" }
@@ -25,7 +39,7 @@ if (-not $SkipImage) {
 # too slow for the Mesa compile). The volume must not shadow switch/build,
 # which holds the build scripts themselves, so it mounts only at cross/.
 docker volume create nxvk-cross 2>$null | Out-Null
-$crossArgs = @("nxvk-cross:/work/switch/build/cross")
+$crossArgs = @("-v", "nxvk-cross:/work/switch/build/cross")
 
 function Run-Stage([string]$script) {
     docker run --rm -v "${nxvk}:/work" $crossArgs `
@@ -57,8 +71,9 @@ docker run --rm -v "${nxvk}:/work" $crossArgs -w /work nxvk `
 if ($LASTEXITCODE) { throw "nxvk ninja build failed" }
 
 # Bundle into libnvk.a / libnvk_support.a with the image's devkitA64 ar.
-docker run --rm -v "${nxvk}:/work" $crossArgs -w /work nxvk `
-    bash -c @'
+# The here-string inherits this file's CRLF endings; bash inside the container
+# needs LF, so the embedded script is normalised before it is passed on.
+$packageScript = @'
 set -euo pipefail
 AR=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar
 CROSS=/work/switch/build/cross
@@ -77,7 +92,8 @@ bundle $PKG/lib/libnvk_support.a $CROSS src/util/libmesa_util.a src/util/libmesa
 version=$(cat /work/VERSION 2>/dev/null || echo 0.0.0)
 printf 'prefix=/devkitpro-portlibs\nexec_prefix=${prefix}\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: nxvk\nDescription: NVK ported to the Nintendo Switch\nVersion: %s\nLibs: -L${libdir} -Wl,--whole-archive -lnvk -Wl,--no-whole-archive -Wl,--start-group -lnvk_support -lz -lexpat -Wl,--end-group -Wl,-u,vk_icdGetInstanceProcAddr -Wl,--gc-sections\nCflags: -I${includedir} -D__SWITCH__ -DVK_USE_PLATFORM_VI_NN -ffunction-sections -fdata-sections\n' "$version" > $PKG/lib/pkgconfig/nxvk.pc
 echo staged
-'@
+'@ -replace "`r`n", "`n"
+docker run --rm -v "${nxvk}:/work" $crossArgs -w /work nxvk bash -c $packageScript
 if ($LASTEXITCODE) { throw "nxvk packaging failed" }
 
 # The staged package lands on the bind mount (switch/build/pkg is not inside

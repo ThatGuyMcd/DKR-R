@@ -250,6 +250,26 @@
         {
           "path": "patches/rt64/0021-macos-runtime-msl-shaders.patch",
           "sha256": "2916492f9aefa6fccbe9bcf664ef30624f310f11be3f807305ce5ee819adf736"
+        },
+        {
+          "path": "patches/rt64/0022-switch-rgba-presentation.patch",
+          "sha256": "38a1285ed9b84cb87c4097361d9453655bf3fdcea6c43e6c9bf6d1b55a42622a"
+        },
+        {
+          "path": "patches/rt64/0023-switch-host-file-to-c.patch",
+          "sha256": "ed2c7dcc09d6f98692ba7b87d10827c40dd4021c901a1d69f7ce05a0c7d98c73"
+        },
+        {
+          "path": "patches/rt64/0024-switch-thread-api.patch",
+          "sha256": "d1c28f34c2e07aeb642dfb01bcd971b55781b28d29ba9532e25248afd17961e2"
+        },
+        {
+          "path": "patches/rt64/0025-switch-sdl2-module.patch",
+          "sha256": "935ca1c518561e4f104f6143a0a75d67726939e0f2ce164f360cb23bb00e93dd"
+        },
+        {
+          "path": "patches/rt64/0026-switch-sdl2-2.0.patch",
+          "sha256": "283c97ff036a8195d8fefa5acf24f9be5ae1e49e472ca8702edcaf7f874fa6d4"
         }
       ]
     },
@@ -350,6 +370,10 @@
         {
           "path": "patches/plume/0004-cocoa-window-lifetime.patch",
           "sha256": "3a46c47243ae0de3d7d3274686fee0e42b8d7d328c0b193d621fb985591eee09"
+        },
+        {
+          "path": "patches/plume/0005-switch-vulkan-window.patch",
+          "sha256": "19f536270b180f8a8af253046ac2ed8af7f1c97595ab335fe21f1885db8663ee"
         }
       ]
     },
@@ -361,6 +385,10 @@
         {
           "path": "patches/nfd/0001-ios-document-picker.patch",
           "sha256": "e1a27493c4c063a8862d0e23373837d9dabd588d0b2b46560b73831f5068c78f"
+        },
+        {
+          "path": "patches/nfd/0002-switch-file-dialog.patch",
+          "sha256": "524459528e35e89bf610970962f7bd8bb9abc5f0cd7a781e73b2f64a2e7b4db0"
         }
       ]
     },
@@ -680,6 +708,10 @@
     {
       "path": "patches/startup-memory/runtime-memory.patch",
       "sha256": "07c4e61dec8b7388cc9475f31177cb2f584bd90cd108fe3b4f091d25e05a4126"
+    },
+    {
+      "path": "patches/switch/plume-pipeline-cache.patch",
+      "sha256": "0f8ac1d32b619d41fac7211aa93ade276add5abf89f5a9fe5d56d2858628e628"
     }
   ]
 }

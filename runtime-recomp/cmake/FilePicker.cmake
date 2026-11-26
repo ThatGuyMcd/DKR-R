@@ -1,6 +1,8 @@
 include_guard(GLOBAL)
 function(dkr_add_file_picker)
-    if(ANDROID OR APPLE)
+    if(ANDROID OR APPLE OR DKR_SWITCH)
+        # Horizon has no window manager or separate helper process; Switch
+        # uses the fixed sdmc:/switch/DKR-R/dkr.z64 path.
         return()
     endif()
     # Retained releases register new services at the existing late UI boundary,

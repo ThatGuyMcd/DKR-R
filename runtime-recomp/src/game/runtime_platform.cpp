@@ -30,6 +30,9 @@
 #include "runtime_ui.hpp"
 #include "imgui/imgui.h"
 #include <SDL.h>
+#if defined(__SWITCH__)
+#include "../switch/sdl_compat.h"
+#endif
 #include "launcher_gpu.hpp"
 #if defined(_WIN32) || defined(__APPLE__)
 #include <SDL_syswm.h>
@@ -41,6 +44,9 @@ extern "C" bool dkr_handle_fullscreen_event(const SDL_Event* event);
 #endif
 #if defined(DKR_IOS)
 #include "../ios/ios_platform.hpp"
+#endif
+#if defined(__SWITCH__)
+#include "../switch/switch_platform.h"
 #endif
 #endif
 
@@ -1300,8 +1306,14 @@ bool dkr::runtime::platform::initialise() {
     // globally opting every controller into background gameplay.
     SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
     const bool try_sdl3 = ShouldTrySdl3Input();
+#if defined(__SWITCH__)
+    // Horizon's VI layer belongs to nxvk. devkitPro's SDL2 video driver is
+    // built against switch-mesa and must not be initialised beside it.
+    const Uint32 sdl_flags = SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC | SDL_INIT_SENSOR;
+#else
     const Uint32 sdl_flags =
         SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC | SDL_INIT_SENSOR;
+#endif
     if (SDL_Init(sdl_flags) != 0) {
         std::fprintf(stderr, "[boot][platform] SDL initialization failed: %s\n", SDL_GetError());
         return false;
@@ -1423,6 +1435,14 @@ void dkr::runtime::platform::shutdown() {
 
 #if DKR_RUNTIME_HAS_RT64
 ultramodern::renderer::WindowHandle dkr::runtime::platform::create_window() {
+#if defined(__SWITCH__)
+    // RT64 renders into the default VI window through nxvk. SDL is never
+    // asked for a video surface, so this handle is opaque to SDL callers.
+    auto* window = static_cast<SDL_Window*>(dkr::switch_platform::game_window());
+    if (window == nullptr)
+        std::fprintf(stderr, "[boot][window] VI window is unavailable\n");
+    return window;
+#endif
     if (g_window == nullptr) {
 #if defined(DKR_IOS)
         // Desktop fullscreen, as on the Mac. Real fullscreen makes SDL restore
@@ -1498,6 +1518,9 @@ ultramodern::renderer::WindowHandle dkr::runtime::platform::create_window() {
 }
 
 ultramodern::renderer::WindowHandle dkr::runtime::platform::prepare_window_for_game() {
+#if defined(__SWITCH__)
+    return create_window();
+#endif
 #if defined(_WIN32)
     if (g_window && g_retire_launcher_window_for_game) {
         // run_startup_screen has destroyed ImGui and SDL's launcher renderer.

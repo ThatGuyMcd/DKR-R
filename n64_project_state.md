@@ -19,15 +19,15 @@ start a milestone before its predecessor has recorded evidence.
 
 | Field | Value |
 |---|---|
-| Last verified | 2026-11-25 |
+| Last verified | 2026-11-26 |
 | Repository | `D:\Personal\C++\dkr-n64recomp` |
 | Branch | `switch-port` (rebased on `main` after the post-fold `upstream/main` merge, `8c742a0`) |
 | Project version | `1.0.15` (`VERSION`) |
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M2 — AUTHORISED (start in a fresh session; M1 parked: device checklist mandatory, deferred)** |
-| Phase 1 verdict | Not playable yet (no renderer); `DKR-R.nro` links and boots to the running game headless |
+| Current milestone | **M2 — IN PROGRESS (build side done; device observations blocked: no console)** |
+| Phase 1 verdict | RT64 Vulkan links over nxvk and packages; first rendered menu/race not yet observed |
 
 ### Post-fold rebase (2026-11-20)
 
@@ -61,7 +61,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 |---|---|---|
 | M0 — Scaffolding | **BLOCKED** | build, v80 payload and emulator smoke done; on-device hello parked; owner authorised M1 (2026-11-22) |
 | M1 — Runtime link without a GPU | **DONE (parked)** | aarch64 `DKR-R.nro` links and boots in Eden to the running game; device checklist parked by the owner on 2026-11-25 (mandatory, not waived) |
-| M2 — Renderer (RT64 + nxvk) | **AUTHORISED** | nxvk not built/installed; RT64-on configure stops at nativefiledialog (no Switch branch); SDL2/EGL split pending |
+| M2 — Renderer (RT64 + nxvk) | **IN PROGRESS** | build side done: nxvk installed, RT64 ON, nfd/SDL2 gates closed, 35.6 MB `.nro` links; device ladder/menu/race/dock pending |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
 | M4 — Packaging + docs | **NOT STARTED** | No `docs/SWITCH.md`, no `Package-Switch.ps1` |
 | M5 — Rider readiness | **NOT STARTED** | `compile_commands.json` + deploy target exist; Rider profile/docs absent |
@@ -630,7 +630,7 @@ null renderer: VI presents and display lists advance for the whole run.
 **Start order for the remainder:** device checklist when a console is
 reachable (`nxlink -r 3 build\switch\DKR-R.nro`, ROM on
 `sdmc:/switch/DKR-R/dkr.z64`), then hand the branch to M2 (nxvk + renderer).
-### M2 — Renderer (RT64 Vulkan over nxvk) — AUTHORISED (start here)
+### M2 — Renderer (RT64 Vulkan over nxvk) — IN PROGRESS (build side done; device blocked)
 
 **Goal:** RT64 Vulkan presents through nxvk. Shaders are not compiled on
 device: host `dxc` embeds SPIR-V at build time and `re-spirv` specialises it on
@@ -656,74 +656,155 @@ the CPU at runtime. First rendered menu and race.
 
 **Exit criteria:**
 
-- [ ] `scripts/Build-NXVK.ps1` installs `nxvk.pc` + archives.
-- [ ] NXVK ladder passes on device (list failures, do not hide them).
-- [ ] `FindNXVK.cmake` links `nxvk::nxvk`.
-- [ ] A DKR menu and a race render on device.
-- [ ] Dock/undock is stable.
-- [ ] Guard suite passes.
+- [x] `scripts/Build-NXVK.ps1` installs `nxvk.pc` + archives.
+- [ ] NXVK ladder passes on device (list failures, do not hide them). **Blocked: no console.**
+- [x] `FindNXVK.cmake` links `nxvk::nxvk`.
+- [ ] A DKR menu and a race render on device. **Blocked: no console.**
+- [ ] Dock/undock is stable. **Blocked: no console.**
+- [x] Guard suite passes.
 
-**Current state (2026-11-25):** authorised; the M1 link/boot is done and the
-build-side gates below are known from the M1 session.
+**Current state (2026-11-26):** the build side is complete. RT64 is ON in the
+`switch` preset, linked against nxvk; `DKR-R.nro` builds (35,637,445 B). Only
+device observations remain (NXVK ladder, first rendered menu/race, dock/undock,
+parked M1 checklist).
 
-- `FindNXVK.cmake` and `HostShaders.cmake` exist, but **no
-  `find_package(NXVK)` call exists yet**; the renderer has no ICD wired.
-- `extern/nxvk` is checked out at `c3abea1efde` (VERSION `26.2.2`).
-- `nxvk.pc` is not installed (Docker stopped); `DKR_RUNTIME_BUILD_RT64` is
-  `OFF` in the `switch` preset until that changes.
-- Turning RT64 on currently fails at generate time:
-  `CMake can not determine linker language for target: nfd`
-  (nativefiledialog-extended has no Switch platform branch).
-- The Switch build links switch-mesa `EGL glapi drm_nouveau` for devkitPro's
-  SDL2; that must be removed or stubbed before nxvk is linked.
-- No `switch_rt64_window.cpp`, no plume Switch patches.
-**Session handover (2026-11-25) — start M2 here.**
+**Session handover (2026-11-25) — M2 build-side work, completed 2026-11-26.**
 
-- Branch `switch-port` at `994228a`. M1 is DONE (parked device checklist,
-  mandatory before M4). Do not redo M1 or regenerate the v80 payload
-  (`build/prepared`, `prepared.json` revisions `[80]`).
-- Current product: `cmake --preset switch` (RT64 `OFF`) builds
-  `build/switch/DKR-R.nro` (15,116,485 B) which boots headless in Eden to
-  `present=1560` / `display-list=778`. The `switch` preset still has
-  `DKR_RUNTIME_BUILD_RT64=OFF`; M2 flips it to `ON` after the gates below.
-- Docker Desktop is stopped; `nxvk.pc` is absent; `find_package(NXVK)` is not
-  called anywhere yet.
-- RT64-on configure currently fails at generate time on `nfd`
-  (nativefiledialog-extended has no Switch branch). The Switch build also
-  links switch-mesa `EGL glapi drm_nouveau` through devkitPro's SDL2; nxvk
-  must not be mixed with those.
-- Device-only criteria (NXVK ladder, rendered menu/race, dock/undock) and the
-  parked M1 checklist need the same console. Eden is smoke evidence only.
+The M1 product was `build/switch/DKR-R.nro` (15,116,485 B, RT64 OFF). The M2
+session kept the v80 payload (`build/prepared`, `prepared.json` revisions
+`[80]`) and did not run the prepare pipeline.
 
-**Start order (each step produces evidence):**
+*Step 1 — nxvk installed.* `scripts/Build-NXVK.ps1` had never been exercised on
+Windows and needed three fixes before it could run: the `nxvk-cross` named
+volume was passed without `-v`, the CRLF checkout made bash reject
+`set -o pipefail`, and the packaging here-string embedded CRLF. Docker Desktop
+was started, `nxvk` built, and the portlib was installed:
 
-1. **Install nxvk.** Start Docker Desktop, run
-   `powershell -ExecutionPolicy Bypass -File scripts/Build-NXVK.ps1`; record
-   its output plus `Test-Path C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc`
-   and the installed `libnvk*.a` names/sizes.
-2. **Wire nxvk.** Add `find_package(NXVK REQUIRED)` and link `nxvk::nxvk` in
-   the Switch + `DKR_RUNTIME_BUILD_RT64` branch (`cmake/switch/FindNXVK.cmake`
-   already creates the imported target). Verify configure gets past the nxvk
-   lookup with RT64 `ON`.
-3. **Unblock RT64 configuration.** Give nativefiledialog-extended a Switch
-   branch: a `patches/nfd/0002-switch-*.patch` + `patches/manifest.json`
-   sha256 entry (iOS precedent: `patches/nfd/0001-ios-document-picker.patch`),
-   or gate `nfd` out of the Switch RT64 build. Verify `cmake --preset switch
-   --fresh` reaches the build files.
-4. **Split SDL2 from switch-mesa.** Remove/stub the `EGL glapi drm_nouveau`
-   dependency for the RT64 build (rebuild SDL2 without EGL/GL, or stub the
-   unused EGL entry points). Verify the link has nxvk and no switch-mesa.
-5. **Switch window + renderer.** Add `src/switch/switch_rt64_window.cpp`
-   (replaces `rt64_application_window.cpp`; `nwindowGetDefault()`, no SDL WM
-   info), the `rt64_renderer.cpp` `__SWITCH__` branch, and the staged
-   `patches/switch/` changes (volk custom ICD, `vkCreateViSurfaceNN`,
-   `R8G8B8A8_UNORM`, capability/alpha fallbacks, pipeline cache).
-6. **Shaders.** Host `dxc` precompiles HLSL to SPIR-V at build time; package
-   the cache in RomFS and verify cache hits in the device log.
-7. **Device.** Run the NXVK ladder (`nvk_tri`, `nvk_scene`, `nvk_multi`,
+```text
+C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc   (prefix C:/devkitPro/portlibs/switch, Version 26.2.2)
+C:\devkitPro\portlibs\switch\lib\libnvk.a            5,314,104 B
+C:\devkitPro\portlibs\switch\lib\libnvk_support.a    43,065,254 B
+```
+
+The AR dry-run distro cache means `-SkipImage` is enough for reruns; a full run
+uses the cached image.
+
+*Step 2 — nxvk wired.* `find_package(NXVK REQUIRED)` runs before
+`add_subdirectory(rt64)`; `plume` links `nxvk::nxvk` (PUBLIC) and defines
+`VK_USE_PLATFORM_VI_NN`. `FindNXVK.cmake` now preserves the `.pc` link order
+(`--whole-archive`, `--start-group`, `-u vk_icdGetInstanceProcAddr`) instead of
+splitting flags from libraries. Configure log: `-- NXVK 26.2.2 from
+C:/devkitPro/portlibs/switch`.
+
+*Step 3 — nfd unblocked.* `patches/nfd/0002-switch-file-dialog.patch`
+(sha256 in `patches/manifest.json`) adds a `PLATFORM_SWITCH` branch that takes
+first-party `runtime-recomp/src/switch/switch_file_dialog.cpp`; every dialog
+call returns `NFD_ERROR` (the console has no window manager). Configure log:
+`nfd Platform: PLATFORM_SWITCH`.
+
+*Step 4 — SDL2 split from switch-mesa.* `EGL glapi drm_nouveau` are gone from
+the link. `src/switch/switch_egl_stubs.c` satisfies the 21 `egl*` entry points
+devkitPro's SDL2 archive references, and SDL video is not initialised on Switch
+(`sdl_flags` drops `SDL_INIT_VIDEO`). ELF check: no `glapi`, `drm_nouveau` or
+`libEGL` symbols; `vk_icdGetInstanceProcAddr` and `vkCreateViSurfaceNN` are
+present.
+
+*Step 5 — window + renderer.* `src/switch/switch_rt64_window.cpp` replaces
+`rt64_application_window.cpp` (the Android pattern) and uses
+`nwindowGetDefault()` with a 60 Hz VI rate. `rt64_renderer.cpp` gained a
+`__SWITCH__` branch (VI window, `sdmc:/switch/DKR-R/rt64` data path, VI
+dimensions, no SDL window queries). Third-party changes are manifest patches,
+platform-guarded so other targets are unchanged:
+`patches/plume/0005-switch-vulkan-window.patch` (`RenderWindow = NWindow*`,
+`vkCreateViSurfaceNN`, `volkInitializeCustom(vk_icdGetInstanceProcAddr)`,
+`R8G8B8A8_UNORM` format fallback, unbounded `maxImageCount`, RGBA alpha
+fallbacks, VI usage-flag masking, `nwindowGetDimensions`, pipeline-cache
+create/save), `patches/plume`/`patches/rt64` companions below, and the staged
+`patches/switch/plume-pipeline-cache.patch` which composes on the performance
+scope wrapper and routes pipeline creation through `device->pipelineCache`.
+
+*Step 6 — shaders.* `HostShaders.cmake` selects the host `dxc.exe`;
+`patches/rt64/0023-switch-host-file-to-c.patch` makes RT64's `file_to_c` an
+imported host tool, built once by `switch/host-tools` (Visual Studio) at
+configure time. The build produced 56 `*.spirv.c` shader blobs under
+`build/switch/src/shaders` and no DXIL blobs. A runtime pipeline cache is
+persisted at `sdmc:/switch/DKR-R/rt64/pipeline-cache`; cache-hit logging is a
+device observation.
+
+*Additional platform guards required to reach a link (all first-party or
+manifest patches):* `patches/rt64/0022` (`R8G8B8A8_UNORM` VI pipeline),
+`0024` (`rt64_thread` `__SWITCH__` no-ops), `0025` (SDL2 module mode for RT64 —
+devkitPro's toolchain prefers a config package that hard-codes `/opt/devkitpro`),
+`0026` (SDL 2.0.14 `SDL_GetWindowSizeInPixels`), `switch_compat.c` gaps
+(`getuid`/`getgid`/`getegid`, `openat`/`unlinkat`/`fstatat`/`dirfd`,
+`posix_memalign`, `sysconf`, `waitpid`, `getpwuid_r`, `pthread_sigmask`,
+`dlopen`/`dlsym`, `timegm`, regex refusal), `switch/include/dlfcn.h`,
+`sdl_compat.h` (SDL 2.0.14 → later APIs), `switch_sdl_render_stubs.cpp`
+(launcher software renderer, never run on Horizon), and the
+`DKR_LOCAL_MODEL_DETAIL` guard for the v80-only bundle.
+
+**Verified evidence (2026-11-26, this session):**
+
+```text
+powershell -File scripts\Build-NXVK.ps1 -SkipImage   -> exit 0
+  nxvk.pc Version 26.2.2; libnvk.a 5,314,104 B; libnvk_support.a 43,065,254 B
+cmake --preset switch-scaffold --fresh (switch/)     -> exit 0 (RT64 OFF regression)
+python scripts\apply_dependency_patches.py --repair  -> exit 0
+cmake --preset switch --fresh (switch/)              -> exit 0
+  -- NXVK 26.2.2 from C:/devkitPro/portlibs/switch
+  nfd Platform: PLATFORM_SWITCH
+cmake --build build/switch --target DKRPortGame_nro  -> exit 0
+  build/switch/DKR-R.nro        35,637,445 B
+  build/switch/bin/Release/DKR-R.elf 472,254,520 B
+  sha256(DKR-R.nro) 0cf86e4421a1ed8b5672177a11ef66a7e40226e2c480fb2525af43e4ce8e2519
+  nm: vk_icdGetInstanceProcAddr, vkCreateViSurfaceNN, nvk_* present;
+      glapi/drm_nouveau/libEGL absent; 56 *.spirv.c, 0 *.dxil.c
+python scripts\check.py --suite guard                -> exit 0
+python scripts\check.py --suite guard,tooling        -> only the unrelated
+  scripts/tests/test_package_ios.py zip-mode failure (438 != 493)
+```
+
+**Remaining start order (device only):**
+
+1. Run the NXVK ladder on a console (`nvk_tri`, `nvk_scene`, `nvk_multi`,
    `nvk_textures`, `nvk_cubemap`, `nvk_vi_swapchain`, `nvk_zcull`,
-   `nvk_desc_flush`), then the DKR menu, a race, and dock/undock. Close the
-   parked M1 device checklist in the same console session.
+   `nvk_desc_flush`) and record failures verbatim.
+2. Boot `build/switch/DKR-R.nro` with `sdmc:/switch/DKR-R/dkr.z64`; confirm the
+   RT64 menu and a race render, the pipeline cache message, and 640x480 then
+   720p.
+3. Dock/undock during a race; confirm no crash or leak.
+4. Close the parked M1 checklist (ROM load, EEPROM save/reload, audio,
+   controller mapping) in the same console session.
+
+**Findings / rulings:**
+
+- **Ruling (2026-11-26): platform-guarded manifest patches instead of a
+  `patches/switch/` stage for RT64/plume.** The plan named staged `patches/switch/`
+  changes; the build needs the same edits in the pinned sources, and the Android
+  precedent uses staging because its patches compose on generated sources. The
+  Switch edits are inert outside `__SWITCH__`, so manifest patches keep one
+  source of truth (with `0022`–`0026` for RT64 and `0005` for plume).
+  `patches/switch/plume-pipeline-cache.patch` *is* staged because it must compose
+  on `performance-vulkan-measurements`. Cost if wrong: a future platform edit to
+  the same lines conflicts in the patch stack rather than in a build stage.
+- **Ruling (2026-11-26): no RomFS shader payload.** RT64 already embeds host
+  `dxc` SPIR-V into the executable at build time (56 blobs); the only runtime
+  cache is the device pipeline cache. Packaging a duplicate shader cache in
+  RomFS would add a second, unverified source. Cost if wrong: a future device
+  shader-cache preload has to be added inside RT64's cache loader instead.
+- **Finding: v80-only bundles do not define `DKR_LOCAL_MODEL_DETAIL`.** The
+  detail kernel requires both revisions' generated outputs; `rt64_renderer.cpp`
+  used the pass outside the guard. The use is now guarded (pointer stays null);
+  desktop two-revision builds are unchanged.
+- **Finding: devkitPro SDL2 is 2.0.14.** RT64's SDL-renderer ImGui backend needs
+  2.0.17+ and the switch portlib has no `SDL_RenderGeometry`. The backend and
+  launcher software path are replaced by no-op stubs on Switch; the in-game
+  overlay still renders through RT64/plume.
+- **Finding: `Contrib/implot` and `contrib/volk` are RT64 submodules.** They
+  cannot be patched through the RT64 manifest. `timegm` is provided by
+  `switch_compat.c` with a forced-include declaration, and volk's loader probe
+  is satisfied by a first-party `<dlfcn.h>` shim plus `volkInitializeCustom`.
+
 
 ### M3 — Gameplay qualification — NOT STARTED
 
@@ -816,17 +897,19 @@ Separate plans after phase 1:
    netloader, or its IP for the FTP deploy path. The owner parked M0 on
    2026-11-22 and the M1 checklist on 2026-11-25; both are mandatory before
    M4 release sign-off, and the Eden run is smoke evidence only.
-2. **nxvk is not installed** — the checkout exists but no portlib. M2's first
-   gate is `FindNXVK.cmake`'s `nxvk.pc` check, and the `switch` preset must
-   flip `DKR_RUNTIME_BUILD_RT64=ON` again at that point.
+2. **nxvk is installed (2026-11-26), but no console has run it** — `nxvk.pc`
+   and `libnvk*.a` are in `C:\devkitPro\portlibs\switch`, `find_package(NXVK)`
+   is wired, and the product links. The NXVK ladder still needs a console; the
+   `switch` preset now sets `DKR_RUNTIME_BUILD_RT64=ON`.
 3. **Worker-stack wrap is unsafe** — `-Wl,--wrap=pthread_create` (1 MiB stacks)
    crashed the NRO before `main` in Eden (no boot marker, no runtime log).
    M1 keeps libnx defaults; stack sizing, core placement and detach handling
-   move to the M3 perf pass.
-4. **Switch links switch-mesa EGL/glapi/drm_nouveau through devkitPro's SDL2** —
-   needed because the portlib references EGL unconditionally. M2 must not mix
-   those with nxvk; build SDL2 without EGL/GL or stub the unused entry points
-   before enabling RT64.
+   move to the M3 perf pass. RT64's worker threads also keep libnx defaults.
+4. **Switch no longer links switch-mesa** — the 21 `egl*` entry points in
+   devkitPro's SDL2 archive are satisfied by `src/switch/switch_egl_stubs.c`,
+   and SDL video is not initialised (`SDL_INIT_VIDEO` dropped for Switch). The
+   ELF has nxvk and no `glapi`/`drm_nouveau`/`libEGL`. The launcher's software
+   renderer needs SDL 2.0.17+, so it is replaced by no-op stubs on Switch.
 5. **Committed locally, not pushed** — M0, the prepare fixes, the v80-primary
    path, the M1 wiring and this ledger are local commits on `switch-port`;
    `git push` is rejected by GitHub with no cached credential. `.opencode/` is
@@ -836,17 +919,16 @@ Separate plans after phase 1:
 
 Ordered so each step produces evidence for the ledger.
 
-1. **Build nxvk (M2 prerequisite).** Start Docker Desktop, then
-   `scripts/Build-NXVK.ps1`; confirm
-   `C:\devkitPro\portlibs\switch\lib\pkgconfig\nxvk.pc` and `libnvk*.a` exist.
-   Then wire `find_package(NXVK REQUIRED)` + `nxvk::nxvk` (not called yet),
-   fix the `nfd` generate failure for Switch, and flip the `switch` preset back
-   to `DKR_RUNTIME_BUILD_RT64=ON`.
-2. **Renderer bring-up (M2).**
-   Decouple devkitPro SDL2 from switch-mesa (or stub its unused EGL entry
-   points), add `switch_rt64_window.cpp`, the `rt64_renderer.cpp` window
-   branch, and the staged `patches/switch/` changes; package the host shader
-   cache; run the Vulkan probe on device before full RT64.
+1. **Device renderer validation (M2, blocked).** When a console is reachable:
+   run the NXVK ladder, boot
+   `build/switch/DKR-R.nro` with `sdmc:/switch/DKR-R/dkr.z64`, confirm the DKR
+   menu and a race render, check the `[switch][vulkan] pipeline cache` lines and
+   640x480 → 720p, then dock/undock. Close the parked M1 checklist in the same
+   session. No build-side M2 gate remains.
+2. **Renderer follow-ups only if device logs demand them.** The build uses
+   RT64 over nxvk with `R8G8B8A8_UNORM`, VI surface capabilities and a persisted
+   pipeline cache; do not re-open nfd/SDL2/EGL work unless a device log shows a
+   regression.
 3. **Device validation (M1 checklist, PARKED and mandatory).** Whenever a
    console is reachable — and necessarily during the M2 NXVK ladder — copy
    `build\switch\DKR-R.nro` and a US Rev A/v1.1 ROM to the SD card, run
@@ -870,12 +952,12 @@ cmake --build ../build/switch-scaffold --target DKRSwitchHello      # ELF only
 cmake --build ../build/switch-scaffold --target DKRSwitchHello_nro  # .nro
 # -> build/switch-scaffold/dkr-switch-hello.nro
 
-# Full product configure (RT64 off for M1; M2 flips it back on with nxvk)
+# Full product configure (RT64 on over nxvk)
 cmake --preset switch --fresh                   # run in switch/, exit 0
-# the preset sets DKR_PRIMARY_REVISION=80, DKR_RUNTIME_BUILD_RT64=OFF and
+# the preset sets DKR_PRIMARY_REVISION=80, DKR_RUNTIME_BUILD_RT64=ON and
 # resolves DKR_GENERATED_SOURCE_V80=build/prepared/generated-v80
 cmake --build ../build/switch --target DKRPortGame_nro
-# -> build/switch/DKR-R.nro (15,116,485 B) and bin/Release/DKR-R.elf
+# -> build/switch/DKR-R.nro (35,637,445 B) and bin/Release/DKR-R.elf
 
 # Host prepare for the Switch build (verified 2026-11-21, exit 0)
 powershell -ExecutionPolicy Bypass -File scripts\Prepare-DKR-Runtime.ps1 `
@@ -946,3 +1028,4 @@ When updating this file:
 | 2026-11-22 | M1 follow-up: removed the last /sdmc: path bug. mods::code::Library roots and online::check_storage now use the mount-aware normalization instead of POSIX std::filesystem::absolute, and the sdmc: device component is never queried as a directory. Eden run: no [camera++][fallback], no No such device; VI present=1560, display-list=778. Native RT64-off probe still links; guard green. |
 | 2026-11-25 | Owner ruling: park the M1 device checklist (ROM load, EEPROM save/reload, audio, controller mapping). It stays mandatory, not waived: it must be observed before M4 release sign-off, and the M2 NXVK ladder needs the same console. M1 is recorded DONE on emulator evidence and M2 is AUTHORISED. |
 | 2026-11-25 | M2 handover for a fresh session: branch state (994228a), current product/evidence, the four build gates (nxvk install + wiring, nfd, SDL2/EGL split, preset flip), the window/renderer/shaders work, the NXVK ladder, and the parked M1 checklist tied to the same console. |
+| 2026-11-26 | M2 build side complete: fixed `scripts/Build-NXVK.ps1` (missing `-v`, CRLF stage scripts, CRLF packaging heredoc) and installed nxvk 26.2.2; wired `find_package(NXVK)`/`nxvk::nxvk` with ordered `.pc` flags; added `patches/nfd/0002-switch-file-dialog.patch`; replaced switch-mesa EGL with first-party stubs and dropped SDL video; added `switch_rt64_window.cpp`, the `rt64_renderer` `__SWITCH__` branch, plume/RT64 manifest patches (`RenderWindow=NWindow*`, `vkCreateViSurfaceNN`, volk custom ICD, RGBA8, VI caps/alpha/usage, pipeline cache, host `file_to_c`, SDL 2.0.14 shims) and the staged `patches/switch/plume-pipeline-cache.patch`; added libnx/newlib gap fillers (`openat`, `fstatat`, `posix_memalign`, `sysconf`, `timegm`, `dlopen` shim, etc.). `cmake --preset switch --fresh` exit 0; `DKR-R.nro` 35,637,445 B, ELF has nxvk and no switch-mesa. Guard green; tooling fails only the unrelated `test_package_ios`. Device ladder/menu/race/dock remain blocked (no console) and stay unticked. |

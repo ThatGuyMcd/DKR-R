@@ -1,4 +1,7 @@
 // Included after platform input owners are declared. No renderer/guest I/O.
+#if DKR_RUNTIME_HAS_RT64 && defined(__SWITCH__)
+#include "../../switch/sdl_compat.h"
+#endif
 namespace {
 void FeedbackStart() {
     static const bool once = [] {

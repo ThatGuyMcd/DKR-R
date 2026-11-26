@@ -9,6 +9,9 @@ namespace driving = dkr::runtime::driving;
 
 #if DKR_RUNTIME_HAS_RT64
 #include <SDL.h>
+#if defined(__SWITCH__)
+#include "../switch/sdl_compat.h"
+#endif
 #endif
 
 #include <algorithm>

@@ -1,0 +1,22 @@
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+index 7793ec8..df2010f 100644
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -1404,7 +1404,7 @@ namespace plume {
+         VkResult res;
+         {
+             dkr::runtime::performance_trace::Scope measure(dkr::runtime::performance_trace::Region::VulkanCompute);
+-            res = vkCreateComputePipelines(device->vk, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &vk);
++            res = vkCreateComputePipelines(device->vk, device->pipelineCache, 1, &pipelineInfo, nullptr, &vk);
+         }
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "vkCreateComputePipelines failed with error code 0x%X.\n", res);
+@@ -1667,7 +1667,7 @@ namespace plume {
+         VkResult res;
+         {
+             dkr::runtime::performance_trace::Scope measure(dkr::runtime::performance_trace::Region::VulkanGraphics);
+-            res = vkCreateGraphicsPipelines(device->vk, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &vk);
++            res = vkCreateGraphicsPipelines(device->vk, device->pipelineCache, 1, &pipelineInfo, nullptr, &vk);
+         }
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "vkCreateGraphicsPipelines failed with error code 0x%X.\n", res);

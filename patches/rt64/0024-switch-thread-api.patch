@@ -1,0 +1,25 @@
+diff --git a/src/common/rt64_thread.cpp b/src/common/rt64_thread.cpp
+index c4b080b..60290da 100644
+--- a/src/common/rt64_thread.cpp
++++ b/src/common/rt64_thread.cpp
+@@ -47,6 +47,9 @@ namespace RT64 {
+         pthread_setname_np(pthread_self(), str.c_str());
+ #   elif defined(__APPLE__)
+         pthread_setname_np(str.c_str());
++#   elif defined(__SWITCH__)
++        // Horizon exposes no process/thread naming syscall.
++        (void)str;
+ #   else
+         static_assert(false, "Unimplemented");
+ #   endif
+@@ -61,6 +64,10 @@ namespace RT64 {
+         // from -20 to 19 (lower being higher priority). However, by strict POSIX spec "nice" is meant to be per-process instead of
+         // per-thread. Therefore to avoid issues in case Linux is modified to match the spec in the future, this function does nothing.
+         (void)priority;
++#   elif defined(__SWITCH__)
++        // libnx worker threads keep their creation priority; core placement
++        // and priority mapping belong to the M3 performance pass.
++        (void)priority;
+ #   else
+         static_assert(false, "Unimplemented");
+ #   endif

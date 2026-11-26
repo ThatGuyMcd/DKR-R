@@ -46,6 +46,29 @@ void log_boot_marker(const char* text) {
     std::fclose(file);
 }
 
+void* game_window() {
+    return nwindowGetDefault();
+}
+
+void window_size(int& width, int& height) {
+    u32 vi_width = 0;
+    u32 vi_height = 0;
+    if (R_SUCCEEDED(nwindowGetDimensions(nwindowGetDefault(), &vi_width, &vi_height)) && vi_width != 0 &&
+        vi_height != 0) {
+        width = static_cast<int>(vi_width);
+        height = static_cast<int>(vi_height);
+        return;
+    }
+    width = 1280;
+    height = 720;
+}
+
+int display_refresh_rate() {
+    // Horizon presents the VI layer at 60 Hz in both docked and handheld
+    // modes; the environment exposes no per-mode refresh query.
+    return 60;
+}
+
 std::uint64_t available_memory_bytes() {
     u64 total = 0;
     u64 used = 0;

@@ -1,0 +1,34 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1635b6e..9253af4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -13,6 +13,11 @@ option(NFD_INSTALL "Generate install target for nfd" ${nfd_ROOT_PROJECT})
+ set(nfd_PLATFORM Undefined)
+ if(WIN32)
+   set(nfd_PLATFORM PLATFORM_WIN32)
++elseif(DKR_SWITCH)
++  # DKR-R: Horizon has no native file dialog. The Switch source is supplied by
++  # the application (runtime-recomp/src/switch/switch_file_dialog.cpp) and
++  # reports the gated feature for every dialog call.
++  set(nfd_PLATFORM PLATFORM_SWITCH)
+ elseif(IOS)
+   set(nfd_PLATFORM PLATFORM_IOS)
+ elseif(APPLE)
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 31a2349..cb72c23 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -63,6 +63,13 @@ if(nfd_PLATFORM STREQUAL PLATFORM_IOS)
+   list(APPEND SOURCE_FILES "${DKR_IOS_NFD_SOURCE}")
+ endif()
+ 
++if(nfd_PLATFORM STREQUAL PLATFORM_SWITCH)
++  if(NOT DKR_SWITCH_NFD_SOURCE OR NOT EXISTS "${DKR_SWITCH_NFD_SOURCE}")
++    message(FATAL_ERROR "Switch builds require DKR_SWITCH_NFD_SOURCE, the no-dialog nfd implementation (runtime-recomp/src/switch/switch_file_dialog.cpp).")
++  endif()
++  list(APPEND SOURCE_FILES "${DKR_SWITCH_NFD_SOURCE}")
++endif()
++
+ # Define the library
+ add_library(${TARGET_NAME} ${SOURCE_FILES})
+ 

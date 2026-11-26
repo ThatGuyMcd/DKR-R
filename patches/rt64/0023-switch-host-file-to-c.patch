@@ -1,0 +1,13 @@
+diff --git a/src/tools/file_to_c/CMakeLists.txt b/src/tools/file_to_c/CMakeLists.txt
+index 7fe617e..c9b91ef 100644
+--- a/src/tools/file_to_c/CMakeLists.txt
++++ b/src/tools/file_to_c/CMakeLists.txt
+@@ -1,6 +1,6 @@
+-if (IOS)
++if (IOS OR DKR_SWITCH)
+     if (NOT DKR_HOST_FILE_TO_C OR NOT EXISTS "${DKR_HOST_FILE_TO_C}")
+-        message(FATAL_ERROR "iOS builds require DKR_HOST_FILE_TO_C, an existing host file_to_c executable.")
++        message(FATAL_ERROR "Cross-compiled renderer builds require DKR_HOST_FILE_TO_C, an existing host file_to_c executable.")
+     endif()
+     add_executable(file_to_c IMPORTED GLOBAL)
+     set_target_properties(file_to_c PROPERTIES

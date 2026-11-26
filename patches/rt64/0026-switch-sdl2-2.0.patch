@@ -1,0 +1,20 @@
+diff --git a/src/imgui/imgui_impl_sdl2_custom.cpp b/src/imgui/imgui_impl_sdl2_custom.cpp
+index 3e97fea..3a1522b 100644
+--- a/src/imgui/imgui_impl_sdl2_custom.cpp
++++ b/src/imgui/imgui_impl_sdl2_custom.cpp
+@@ -596,9 +596,15 @@ void ImGui_ImplSDL2_NewFrame()
+     if (bd->Renderer != nullptr)
+         SDL_GetRendererOutputSize(bd->Renderer, &display_w, &display_h);
+     else if (!(SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_OPENGL))
++#if defined(__SWITCH__)
++        // devkitPro's switch SDL2 is 2.0.14 and predates
++        // SDL_GetWindowSizeInPixels; the console has no Retina semantics.
++        SDL_GetWindowSize(bd->Window, &display_w, &display_h);
++#else
+         // The GL drawable size of a Metal or Vulkan window falls back to its
+         // size in points on UIKit, which would draw a Retina overlay at 1x.
+         SDL_GetWindowSizeInPixels(bd->Window, &display_w, &display_h);
++#endif
+     else
+         SDL_GL_GetDrawableSize(bd->Window, &display_w, &display_h);
+     io.DisplaySize = ImVec2((float)w, (float)h);

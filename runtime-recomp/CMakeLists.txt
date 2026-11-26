@@ -496,10 +496,19 @@ if(DKR_RUNTIME_BUILD_RT64)
     set(RT64_STATIC TRUE CACHE BOOL "Build RT64 as a static runtime dependency" FORCE)
     if(ANDROID)
         set(RT64_SDL_WINDOW_VULKAN FALSE CACHE BOOL "Android uses ANativeWindow" FORCE)
+    elseif(DKR_SWITCH)
+        set(RT64_SDL_WINDOW_VULKAN FALSE CACHE BOOL "Switch uses the VI window" FORCE)
     else()
         set(RT64_SDL_WINDOW_VULKAN TRUE CACHE BOOL "Allow SDL/Vulkan window integration" FORCE)
     endif()
     add_compile_definitions(HLSL_CPU)
+    if(DKR_SWITCH)
+        # nxvk is a static ICD (GPL-2.0+); the Switch product links it instead
+        # of a Vulkan loader. The portlib check is the M2 gate.
+        find_package(NXVK REQUIRED)
+        message(STATUS "NXVK ${NXVK_VERSION} from ${DKR_SWITCH_PORTLIBS}")
+        set(DKR_SWITCH_NFD_SOURCE "${CMAKE_CURRENT_LIST_DIR}/src/switch/switch_file_dialog.cpp")
+    endif()
     add_subdirectory("${DKR_RT64_SOURCE}" "${CMAKE_BINARY_DIR}/rt64")
     # Layer selection is a checked build-stage patch; never edit RT64 itself.
     dkr_stage_patch(
@@ -525,6 +534,26 @@ if(DKR_RUNTIME_BUILD_RT64)
         target_sources(rt64 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/android/android_rt64_window.cpp")
         target_link_libraries(rt64 SDL2::SDL2 android log)
         include("${CMAKE_CURRENT_LIST_DIR}/cmake/android/RendererPatches.cmake")
+    endif()
+    if(DKR_SWITCH)
+        # nxvk is the only Vulkan implementation in the image: plume must see
+        # the VI platform, and the renderer owns the console's default window.
+        # The pinned rt64_application_window.cpp assumes an SDL desktop window;
+        # replace it the same way Android does.
+        target_compile_definitions(plume PUBLIC VK_USE_PLATFORM_VI_NN)
+        target_include_directories(plume PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/switch"
+                                                 "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        target_link_libraries(plume PUBLIC nxvk::nxvk)
+        get_target_property(DKR_RT64_SOURCES rt64 SOURCES)
+        list(FILTER DKR_RT64_SOURCES EXCLUDE REGEX "(^|/)rt64_application_window\\.cpp$")
+        set_property(TARGET rt64 PROPERTY SOURCES "${DKR_RT64_SOURCES}")
+        target_sources(rt64 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/switch/switch_rt64_window.cpp")
+        target_include_directories(rt64 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/switch"
+                                                "${CMAKE_CURRENT_LIST_DIR}/src/switch/include")
+        # newlib lacks timegm; its declaration is not in <time.h>, and RT64's
+        # implot submodule calls it. The definition is in switch_compat.c.
+        target_compile_options(rt64 PRIVATE
+            -include "${CMAKE_CURRENT_LIST_DIR}/src/switch/switch_time_compat.h")
     endif()
     # Android's RGBA patch and the resource budget compose on the same staged
     # application source. Desktop starts from the unchanged dependency source.
@@ -662,6 +691,17 @@ if(DKR_RUNTIME_BUILD_RT64)
         "${DKRPORT_ROOT}/patches/performance/vulkan-measurements.patch"
         src/contrib/plume/plume_vulkan.cpp
     )
+    if(DKR_SWITCH)
+        # Every specialised pipeline must reach the Switch pipeline cache; this
+        # composes on the performance scope wrapper so both stay intact.
+        dkr_stage_patch(
+            plume
+            "${CMAKE_BINARY_DIR}/generated/performance-vulkan-measurements"
+            switch-plume-pipeline-cache
+            "${DKRPORT_ROOT}/patches/switch/plume-pipeline-cache.patch"
+            src/contrib/plume/plume_vulkan.cpp
+        )
+    endif()
     if(ANDROID)
         dkr_stage_patch(
             plume
@@ -1350,10 +1390,19 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         list(APPEND DKR_GAME_SOURCES src/android/android_platform.cpp src/android/mobile_ui.cpp)
     endif()
     if(DKR_SWITCH)
-        # Diagnostics, lifecycle and the libnx/newlib gap fillers. The game
-        # entry symbols (__nx_applet_type) stay on the executable target.
+        # Diagnostics, lifecycle, the libnx/newlib gap fillers, and the no-op
+        # EGL entry points devkitPro's SDL2 references (see the stub's comment).
+        # The game entry symbols (__nx_applet_type) stay on the executable target.
         list(APPEND DKR_GAME_SOURCES src/switch/switch_platform.cpp src/switch/switch_compat.c
-             src/switch/switch_threads.cpp)
+             src/switch/switch_threads.cpp src/switch/switch_egl_stubs.c)
+        if(DKR_RUNTIME_BUILD_RT64)
+            # devkitPro's SDL2 is 2.0.14: no SDL_RenderGeometry and no
+            # SDL-renderer ImGui backend. The launcher software path never runs
+            # on Horizon; the in-game overlay renders through RT64/plume.
+            list(REMOVE_ITEM DKR_GAME_SOURCES
+                "${DKR_RT64_SOURCE}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp")
+            list(APPEND DKR_GAME_SOURCES src/switch/switch_sdl_render_stubs.cpp)
+        endif()
     endif()
     add_library(DKRPortGameCore OBJECT ${DKR_GAME_SOURCES})
     dkr_guest_symbols(DKRPortGameCore)
@@ -1381,11 +1430,11 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         find_package(SDL2 REQUIRED MODULE)
         target_include_directories(DKRPortGameCore PRIVATE ${SDL2_INCLUDE_DIRS})
         target_link_libraries(DKRPortGameCore PRIVATE SDL2::SDL2)
-        # devkitPro's switch-sdl2 is built against switch-mesa and references
-        # its EGL entry points even when the app never initialises video.
-        # M2 replaces this with a renderer-only SDL2 build (nxvk must not be
-        # mixed with the mesa portlibs).
-        target_link_libraries(DKRPortGameCore PRIVATE EGL glapi drm_nouveau)
+        # devkitPro's switch-sdl2 references switch-mesa's EGL/glapi entry
+        # points even when video is never initialised. src/switch/
+        # switch_egl_stubs.c satisfies them; nxvk and switch-mesa are never
+        # linked into the same product.
+        target_include_directories(DKRPortGameCore PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/switch")
         # devkitA64 newlib has no <sys/mman.h>; the first-party shim in
         # src/switch/include backs mmap/munmap/mprotect with aligned_alloc.
         # librecomp and sljit include it from their own targets below.

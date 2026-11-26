@@ -75,6 +75,10 @@
 #include "ultramodern/ultramodern.hpp"
 
 #include <SDL.h>
+#if defined(__SWITCH__)
+#include "../switch/switch_platform.h"
+#include "../switch/switch_pipeline_cache.h"
+#endif
 #if defined(__APPLE__)
 extern "C" void dkr_set_window_fullscreen(Uint32 window_id, bool fullscreen);
 #endif
@@ -244,6 +248,10 @@ RT64::UserConfiguration::AspectRatio ToRT64(ultramodern::renderer::AspectRatio a
 }
 
 int DetectDisplayRate() {
+#if defined(__SWITCH__)
+    // Horizon's VI layer runs at 60 Hz; SDL has no window to query.
+    return dkr::runtime::enhancements::clamp_presentation_rate(dkr::switch_platform::display_refresh_rate());
+#else
     auto* window = static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window());
     if (window == nullptr) {
         return 60;
@@ -254,6 +262,7 @@ int DetectDisplayRate() {
         return 60;
     }
     return dkr::runtime::enhancements::clamp_presentation_rate(mode.refresh_rate);
+#endif
 }
 
 #include "display_settings/renderer.inl"
@@ -407,6 +416,16 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         return;
     }
     core.window = native_window.info.android.window;
+#elif defined(__SWITCH__)
+    // The renderer owns the VI window; the game's WindowHandle is only a
+    // non-null handoff token on Horizon.
+    (void)window_handle;
+    core.window = static_cast<decltype(core.window)>(dkr::switch_platform::game_window());
+    if (core.window == nullptr) {
+        std::fprintf(stderr, "[boot][switch] no VI window available\n");
+        setup_result = ultramodern::renderer::SetupResult::GraphicsAPINotFound;
+        return;
+    }
 #elif defined(__linux__)
     core.window = window_handle;
 #elif defined(__APPLE__)
@@ -480,6 +499,21 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
             return;
         }
     }
+#endif
+#if defined(__SWITCH__)
+    // Horizon has no $HOME. Keep RT64's working files beside the game data;
+    // the sdmc: mount root itself cannot be created.
+    application_config.detectDataPath = false;
+    application_config.dataPath = "sdmc:/switch/DKR-R/rt64";
+    if (!dkr::switch_platform::ensure_directories(application_config.dataPath)) {
+        std::fprintf(stderr, "[boot][switch] renderer storage unavailable at %s\n",
+                     application_config.dataPath.string().c_str());
+        setup_result = ultramodern::renderer::SetupResult::GraphicsAPINotFound;
+        return;
+    }
+    dkr::runtime::switch_pipeline_cache::directory = application_config.dataPath / "pipeline-cache";
+    std::fprintf(stderr, "[boot][switch] renderer storage ready; pipeline cache at %s\n",
+                 dkr::runtime::switch_pipeline_cache::directory.string().c_str());
 #endif
     auto config = ultramodern::renderer::get_graphics_config();
 #if defined(__ANDROID__)
@@ -763,8 +797,12 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
     camera_frame.frame = std::uint32_t(std::max(0.F, camera_frame.time) * 30.F);
     camera_frame.dt = 1.F / 30.F;
     int camera_width = 0, camera_height = 0;
+#if defined(__SWITCH__)
+    dkr::switch_platform::window_size(camera_width, camera_height);
+#else
     if (auto* w = static_cast<SDL_Window*>(platform::sdl_window()))
         SDL_GetWindowSize(w, &camera_width, &camera_height);
+#endif
     if (application_->userConfig.aspectRatio == RT64::UserConfiguration::AspectRatio::Expand && camera_width > 0 &&
         camera_height > 0)
         camera_frame.aspect = float(camera_width) / camera_height;
@@ -778,10 +816,17 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
     // A submission snapshot is only 8 MiB. The existing private camera/car
     // workspace supplies the disjoint 16-MiB decode arena; never write beyond
     // the snapshot, live RDRAM, or the canonical guest's 8-MiB ownership.
+#if defined(DKR_LOCAL_MODEL_DETAIL)
     static thread_local LocalModelRT64Pass ordinary_models;
     ordinary_models.prepare(detail_requested ? detail::ordinary_events() : std::span<const dkr_owned_draw_event>{},
                             detail_requested ? std::span<std::uint8_t>{camera_decoder_} : std::span<std::uint8_t>{},
                             presentation::task_scene_generation());
+    LocalModelRT64Pass* ordinary_models_ptr = detail_requested ? &ordinary_models : nullptr;
+#else
+    // A single-revision bundle has no local model kernels; the ordinary model
+    // pass stays off and the F3DDKR bridge receives no model pass.
+    LocalModelRT64Pass* ordinary_models_ptr = nullptr;
+#endif
     // DKR authors a new visual state at 30 Hz. Deriving that source cadence
     // from delayed VI history creates a positive feedback loop under load:
     // one late workload is misread as 20/15 Hz, RT64 schedules three or four
@@ -803,18 +848,18 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
 #if defined(__ANDROID__)
             {
                 android_frame_budget::Scope decodeTiming(android_frame_budget::Region::Decoder);
-                f3ddkr_.process(*application_, *task, nullptr, nullptr, detail_requested ? &ordinary_models : nullptr,
+                f3ddkr_.process(*application_, *task, nullptr, nullptr, ordinary_models_ptr,
                                 camera_requested ? camera_pass_.get() : nullptr);
             }
             android_frame_budget::report();
 #else
-        f3ddkr_.process(*application_, *task, nullptr, nullptr, detail_requested ? &ordinary_models : nullptr,
+        f3ddkr_.process(*application_, *task, nullptr, nullptr, ordinary_models_ptr,
                         camera_requested ? camera_pass_.get() : nullptr);
 #endif
             record_track_performance(rdram_snapshot, start);
         } else {
             track_capture_.count = 0; // A later opt-in capture must not span the idle gap.
-            f3ddkr_.process(*application_, *task, nullptr, nullptr, detail_requested ? &ordinary_models : nullptr,
+            f3ddkr_.process(*application_, *task, nullptr, nullptr, ordinary_models_ptr,
                             camera_requested ? camera_pass_.get() : nullptr);
         }
 #if defined(__ANDROID__)
@@ -1168,8 +1213,12 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     // the rewindable CPU or included in peer/checkpoint fingerprints.
     const auto hud_mode = hud::mode();
     int width = 0, height = 0;
+#if defined(__SWITCH__)
+    dkr::switch_platform::window_size(width, height);
+#else
     if (auto* window = static_cast<SDL_Window*>(platform::sdl_window()))
         SDL_GetWindowSize(window, &width, &height);
+#endif
     const float local_aspect = modern ? dkr::display::view_aspect(std::max(1, width), std::max(1, height)) : 4.F / 3.F;
     const bool expanded = modern && std::abs(local_aspect - 4.F / 3.F) > 0.00001F;
     const float cover = expanded ? (std::max)(1.F, local_aspect / (4.F / 3.F)) : 1.F;
