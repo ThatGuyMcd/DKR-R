@@ -19,15 +19,15 @@ start a milestone before its predecessor has recorded evidence.
 
 | Field | Value |
 |---|---|
-| Last verified | 2026-11-26 |
+| Last verified | 2026-11-28 |
 | Repository | `D:\Personal\C++\dkr-n64recomp` |
-| Branch | `switch-port` (rebased on `main` after the post-fold `upstream/main` merge, `8c742a0`) |
+| Branch | `switch-port` (rebased on `main` at `2bf9099`) |
 | Project version | `1.0.15` (`VERSION`) |
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M2 — IN PROGRESS (build side done; device observations blocked: no console)** |
-| Phase 1 verdict | RT64 Vulkan links over nxvk and packages; first rendered menu/race not yet observed |
+| Current milestone | **M2 — IN PROGRESS (RT64 presents on hardware; NXVK ladder, race and dock/undock pending)** |
+| Phase 1 verdict | RT64 Vulkan renders over nxvk on a console; hub/menus and widescreen observed, race not yet |
 
 ### Post-fold rebase (2026-11-20)
 
@@ -61,7 +61,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 |---|---|---|
 | M0 — Scaffolding | **BLOCKED** | build, v80 payload and emulator smoke done; on-device hello parked; owner authorised M1 (2026-11-22) |
 | M1 — Runtime link without a GPU | **DONE (parked)** | aarch64 `DKR-R.nro` links and boots in Eden to the running game; device checklist parked by the owner on 2026-11-25 (mandatory, not waived) |
-| M2 — Renderer (RT64 + nxvk) | **IN PROGRESS** | build side done: nxvk installed, RT64 ON, nfd/SDL2 gates closed, 35.6 MB `.nro` links; device ladder/menu/race/dock pending |
+| M2 — Renderer (RT64 + nxvk) | **IN PROGRESS** | RT64 renders over nxvk on hardware: menus/hub, widescreen, 720p/1080p target, overlay and input work; NXVK ladder, race and dock/undock still pending |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
 | M4 — Packaging + docs | **NOT STARTED** | No `docs/SWITCH.md`, no `Package-Switch.ps1` |
 | M5 — Rider readiness | **NOT STARTED** | `compile_commands.json` + deploy target exist; Rider profile/docs absent |
@@ -630,7 +630,7 @@ null renderer: VI presents and display lists advance for the whole run.
 **Start order for the remainder:** device checklist when a console is
 reachable (`nxlink -r 3 build\switch\DKR-R.nro`, ROM on
 `sdmc:/switch/DKR-R/dkr.z64`), then hand the branch to M2 (nxvk + renderer).
-### M2 — Renderer (RT64 Vulkan over nxvk) — IN PROGRESS (build side done; device blocked)
+### M2 - Renderer (RT64 Vulkan over nxvk) - IN PROGRESS (hardware render works; ladder/race/dock pending)
 
 **Goal:** RT64 Vulkan presents through nxvk. Shaders are not compiled on
 device: host `dxc` embeds SPIR-V at build time and `re-spirv` specialises it on
@@ -657,16 +657,59 @@ the CPU at runtime. First rendered menu and race.
 **Exit criteria:**
 
 - [x] `scripts/Build-NXVK.ps1` installs `nxvk.pc` + archives.
-- [ ] NXVK ladder passes on device (list failures, do not hide them). **Blocked: no console.**
+- [ ] NXVK ladder passes on device (list failures, do not hide them).
+      `nvk_vi_swapchain` passed 2026-11-28; the rest of the ladder is pending.
 - [x] `FindNXVK.cmake` links `nxvk::nxvk`.
-- [ ] A DKR menu and a race render on device. **Blocked: no console.**
-- [ ] Dock/undock is stable. **Blocked: no console.**
+- [ ] A DKR menu and a race render on device. Menus/hub and widescreen observed
+      2026-11-28; a race is pending.
+- [ ] Dock/undock is stable. The 720p/1080p target and swapchain rebuild are
+      implemented; the transition has not been observed on hardware yet.
 - [x] Guard suite passes.
 
-**Current state (2026-11-26):** the build side is complete. RT64 is ON in the
-`switch` preset, linked against nxvk; `DKR-R.nro` builds (35,637,445 B). Only
-device observations remain (NXVK ladder, first rendered menu/race, dock/undock,
-parked M1 checklist).
+**Current state (2026-11-28):** RT64 presents on hardware over nxvk. The device
+boot reached the hub/menus at 1280x720 handheld, widescreen Modern/16:9 works,
+the DKR-R overlay and controller input work, and the pipeline cache is created.
+The NXVK ladder, an actual race and dock/undock remain open.
+
+**Hardware bring-up (2026-11-27/28).** First console sessions, each finding
+fixed in the M2 branch:
+
+- **No physical device.** NVK's instance was created but
+  `vkEnumeratePhysicalDevices` returned 0. Firmware 23.0.1 denies
+  `svcGetSystemInfo` memory counters to applets, so the first-party `sysconf`
+  returned 0 pages and NVK's `os_get_gpu_heap_size` failed. `sysconf` now falls
+  back to the 3 GiB value nxvk's own smoke shim validates. RT64 then reported
+  `vendor=4318 device=NVIDIA Tegra X1 (NVK gm20b)` and presented.
+- **NXVK smoke evidence.** `nvk_vi_swapchain.nro` (built from `extern/nxvk`)
+  reported `device 'NVIDIA Tegra X1 (NVK gm20b)' api=1.4.354`,
+  `vkCreateViSurfaceNN -> 0`, `vkCreateSwapchainKHR -> 0`, 300/300 frames and
+  `PASSED` on the same console. This covers the VI-surface step only; the full
+  ladder is still pending.
+- **Overlay invisible.** With no SDL window, RT64's ImGui never received an
+  `io.DisplaySize`, so the overlay captured input into a 0x0 UI.
+  `patches/rt64/0028-switch-imgui-display-size.patch` drives it from the
+  swapchain size and guards the null-window event path.
+- **No input after the renderer came up.** `poll_input` required
+  `SDL_WINDOW_INPUT_FOCUS` from the null SDL window; the Switch applet now
+  treats itself as permanently focused.
+- **Resolution.** The VI window is set with `nwindowSetDimensions`:
+  1280x720 handheld/tabletop, 1920x1080 docked. A once-per-second
+  `appletGetOperationMode` check rebuilds the swapchain at a safe present
+  boundary.
+- **Widescreen bars and sky corners.** Modern + 16:9 (settings
+  `presentation_profile=1`, `display_aspect=4`, `display_height=0`) removes the
+  side bars. The remaining black sky corners were `ExpandedCoverScale()`
+  returning 1 on Switch because it queried a null SDL window; it now uses the
+  VI target size, restoring skydome cover.
+- **Controls.** UI navigation is label-based (A confirm, B back); new Switch
+  defaults map N64 A to physical A and N64 B to physical B. Existing settings
+  files with `player*.controller_binding.*` still override the defaults and
+  can be changed in Controls or the ini.
+- **Credits.** Intro plaque now reads `RECOMPILED BY THATGUYMCD!` and
+  `PORTED BY VAMIDI`.
+
+Current artifact: `build/switch/DKR-R.nro` 35,641,541 B, sha256
+`076057b21c15190fbf7b667b4d36caf1f1363dc2cde00070ea69e5aad58e2b86`.
 
 **Session handover (2026-11-25) — M2 build-side work, completed 2026-11-26.**
 
@@ -890,17 +933,17 @@ Separate plans after phase 1:
 
 ## Active blockers and findings
 
-1. **No homebrew console reachable (M0/M1 device criteria, parked)** — no
-   Nintendo USB device, no `sys-ftpd` on port 5000 on the nine ARP hosts, and
-   `nxlink` broadcast/targeted retries get no response (2026-11-20). Needs the
-   console on `192.168.0.0/24`, in the Homebrew Menu (title mode) with the
-   netloader, or its IP for the FTP deploy path. The owner parked M0 on
-   2026-11-22 and the M1 checklist on 2026-11-25; both are mandatory before
-   M4 release sign-off, and the Eden run is smoke evidence only.
-2. **nxvk is installed (2026-11-26), but no console has run it** — `nxvk.pc`
-   and `libnvk*.a` are in `C:\devkitPro\portlibs\switch`, `find_package(NXVK)`
-   is wired, and the product links. The NXVK ladder still needs a console; the
-   `switch` preset now sets `DKR_RUNTIME_BUILD_RT64=ON`.
+1. **The console is now reachable (2026-11-28)** — Homebrew Menu with sys-ftpd
+   on `192.168.0.245:5000`; the NRO, ROM, assets and settings are deployed. The
+   address has changed once after a Wi-Fi reconnect, so discover the port-5000
+   host again if FTP times out. The M0 hello and the parked M1 device checklist
+   (ROM load, EEPROM save/reload, audio, controller mapping) still have to be
+   recorded; controller input and ROM load have been observed, save/audio have
+   not.
+2. **NXVK ladder is only partly exercised** — `nvk_vi_swapchain` passed on the
+   console, but `nvk_tri`, `nvk_scene`, `nvk_multi`, `nvk_textures`,
+   `nvk_cubemap`, `nvk_zcull` and `nvk_desc_flush` have not been run. Build the
+   smoke NROs with `switch/build/build-nro.sh` from the `nxvk-cross` volume.
 3. **Worker-stack wrap is unsafe** — `-Wl,--wrap=pthread_create` (1 MiB stacks)
    crashed the NRO before `main` in Eden (no boot marker, no runtime log).
    M1 keeps libnx defaults; stack sizing, core placement and detach handling
@@ -919,12 +962,12 @@ Separate plans after phase 1:
 
 Ordered so each step produces evidence for the ledger.
 
-1. **Device renderer validation (M2, blocked).** When a console is reachable:
-   run the NXVK ladder, boot
-   `build/switch/DKR-R.nro` with `sdmc:/switch/DKR-R/dkr.z64`, confirm the DKR
-   menu and a race render, check the `[switch][vulkan] pipeline cache` lines and
-   640x480 → 720p, then dock/undock. Close the parked M1 checklist in the same
-   session. No build-side M2 gate remains.
+1. **Device renderer validation (M2, in progress).** RT64 now presents over
+   nxvk on the console (`192.168.0.245:5000`, sys-ftpd): hub/menus, widescreen
+   and 720p work. Remaining evidence: run the rest of the NXVK ladder, enter a
+   race, and observe dock/undock. Close the parked M1 checklist in the same
+   session (ROM load and controllers observed; save/audio not). No build-side
+   M2 gate remains.
 2. **Renderer follow-ups only if device logs demand them.** The build uses
    RT64 over nxvk with `R8G8B8A8_UNORM`, VI surface capabilities and a persisted
    pipeline cache; do not re-open nfd/SDL2/EGL work unless a device log shows a
@@ -1029,3 +1072,5 @@ When updating this file:
 | 2026-11-25 | Owner ruling: park the M1 device checklist (ROM load, EEPROM save/reload, audio, controller mapping). It stays mandatory, not waived: it must be observed before M4 release sign-off, and the M2 NXVK ladder needs the same console. M1 is recorded DONE on emulator evidence and M2 is AUTHORISED. |
 | 2026-11-25 | M2 handover for a fresh session: branch state (994228a), current product/evidence, the four build gates (nxvk install + wiring, nfd, SDL2/EGL split, preset flip), the window/renderer/shaders work, the NXVK ladder, and the parked M1 checklist tied to the same console. |
 | 2026-11-26 | M2 build side complete: fixed `scripts/Build-NXVK.ps1` (missing `-v`, CRLF stage scripts, CRLF packaging heredoc) and installed nxvk 26.2.2; wired `find_package(NXVK)`/`nxvk::nxvk` with ordered `.pc` flags; added `patches/nfd/0002-switch-file-dialog.patch`; replaced switch-mesa EGL with first-party stubs and dropped SDL video; added `switch_rt64_window.cpp`, the `rt64_renderer` `__SWITCH__` branch, plume/RT64 manifest patches (`RenderWindow=NWindow*`, `vkCreateViSurfaceNN`, volk custom ICD, RGBA8, VI caps/alpha/usage, pipeline cache, host `file_to_c`, SDL 2.0.14 shims) and the staged `patches/switch/plume-pipeline-cache.patch`; added libnx/newlib gap fillers (`openat`, `fstatat`, `posix_memalign`, `sysconf`, `timegm`, `dlopen` shim, etc.). `cmake --preset switch --fresh` exit 0; `DKR-R.nro` 35,637,445 B, ELF has nxvk and no switch-mesa. Guard green; tooling fails only the unrelated `test_package_ios`. Device ladder/menu/race/dock remain blocked (no console) and stay unticked. |
+| 2026-11-28 | Hardware bring-up: RT64 presents over nxvk on the console (firmware 23.0.1, applet mode). Fixed the `sysconf`/NVK heap enumeration (firmware denies `svcGetSystemInfo` counters), gave ImGui a swapchain-derived `DisplaySize` (patch 0028), forced applet focus so pad input reaches the game, set 1280x720/1920x1080 VI targets with swapchain rebuild on mode change, restored skydome cover via the VI size (`ExpandedCoverScale`), added label-based A/B defaults and UI navigation, and corrected the intro credits (`RECOMPILED BY THATGUYMCD!`, `PORTED BY VAMIDI`). Widescreen Modern/16:9 on SD. `nvk_vi_swapchain` passed on device; the rest of the ladder, a race, and dock/undock are still pending. Artifact 35,641,541 B, sha256 `076057b2…`. |
+| 2026-11-28 | Rebased `switch-port` onto the owner's updated `main` (`2bf9099`, post-fork merge). Current work committed as `f3fa435`. Guard green. |
