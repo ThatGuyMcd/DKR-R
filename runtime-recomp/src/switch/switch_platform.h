@@ -23,7 +23,23 @@ void log_boot_marker(const char* text);
 // The VI window RT64 presents into (nwindowGetDefault, a NWindow*).
 void* game_window();
 
-// Current VI framebuffer size (docked/undocked); 1280x720 if the query fails.
+// Configure the VI window for the current operation mode: 1280x720 in
+// handheld/tabletop, 1920x1080 docked. Safe before the renderer registers
+// swapchain buffers.
+void initialise_window();
+
+// Poll the operation mode from the main thread (rate-limited) and mark a
+// pending resolution change.
+void refresh_window_mode();
+
+// True once the operation mode changed and the swapchain must be rebuilt.
+bool window_mode_changed();
+
+// Set the new NWindow dimensions. Only valid after the previous swapchain has
+// released its buffers.
+void apply_window_mode();
+
+// Current VI render target size (docked 1920x1080, otherwise 1280x720).
 void window_size(int& width, int& height);
 
 // Horizon's presentation rate, 60 Hz docked and handheld.

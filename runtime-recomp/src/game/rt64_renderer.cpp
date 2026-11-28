@@ -747,6 +747,14 @@ void dkr::runtime::RT64Renderer::enable_instant_present() {
 }
 
 void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram_snapshot) {
+#if defined(__SWITCH__)
+    {
+        static std::atomic<unsigned> switch_display_lists{0};
+        const unsigned count = switch_display_lists.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (count <= 5 || (count % 30) == 0)
+            std::fprintf(stderr, "[switch][render] display-list #%u\n", count);
+    }
+#endif
 #if defined(__ANDROID__)
     std::unique_lock presentation_lock(presentation_mutex_, std::defer_lock);
     {

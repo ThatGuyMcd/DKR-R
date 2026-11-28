@@ -23,10 +23,10 @@ index 9dcfedf..6a138a1 100644
      typedef ANativeWindow* RenderWindow;
  #elif defined(PLUME_SDL_VULKAN_ENABLED)
 diff --git a/plume_vulkan.cpp b/plume_vulkan.cpp
-index f1dd503..92f4237 100644
+index f1dd503..7959db0 100644
 --- a/plume_vulkan.cpp
 +++ b/plume_vulkan.cpp
-@@ -10,6 +10,15 @@
+@@ -10,6 +10,16 @@
  
  #include "plume_vulkan.h"
  
@@ -37,12 +37,13 @@ index f1dd503..92f4237 100644
 +// exports this entry point.
 +extern "C" VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vk_icdGetInstanceProcAddr(VkInstance instance, const char* pName);
 +#include "switch_pipeline_cache.h"
++#include "switch_platform.h"
 +#endif
 +
  #include <algorithm>
  #include <cmath>
  #include <climits>
-@@ -48,7 +57,9 @@ namespace plume {
+@@ -48,7 +58,9 @@ namespace plume {
  #   ifdef VULKAN_OBJECT_NAMES_ENABLED
          VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
  #   endif
@@ -53,7 +54,7 @@ index f1dd503..92f4237 100644
          VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
  #   elif defined(__ANDROID__)
          VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
-@@ -2095,6 +2106,18 @@ namespace plume {
+@@ -2095,6 +2107,18 @@ namespace plume {
              fprintf(stderr, "vkCreateWin32SurfaceKHR failed with error code 0x%X.\n", res);
              return;
          }
@@ -72,7 +73,7 @@ index f1dd503..92f4237 100644
  #   elif defined(PLUME_SDL_VULKAN_ENABLED)
          VulkanInterface *renderInterface = commandQueue->device->renderInterface;
          SDL_bool sdlRes = SDL_Vulkan_CreateSurface(desc.renderWindow, renderInterface->instance, &surface);
-@@ -2169,16 +2192,23 @@ namespace plume {
+@@ -2169,16 +2193,23 @@ namespace plume {
          else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) {
              pickedAlphaFlag = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
          }
@@ -99,7 +100,7 @@ index f1dd503..92f4237 100644
  
          uint32_t surfaceFormatCount = 0;
          vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &surfaceFormatCount, nullptr);
-@@ -2205,8 +2235,21 @@ namespace plume {
+@@ -2205,8 +2236,21 @@ namespace plume {
          }
  
          if (compatibleSurfaceFormats.empty()) {
@@ -123,7 +124,7 @@ index f1dd503..92f4237 100644
          }
  
          // Pick the preferred color space, if not available, pick whatever first shows up on the list.
-@@ -2231,6 +2274,12 @@ namespace plume {
+@@ -2231,6 +2275,12 @@ namespace plume {
          else if (surfaceCapabilities.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) {
              pickedAlphaFlag = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
          }
@@ -136,7 +137,48 @@ index f1dd503..92f4237 100644
          else {
              fprintf(stderr, "No supported alpha compositing mode was found.\n");
              return;
-@@ -2338,7 +2387,21 @@ namespace plume {
+@@ -2297,12 +2347,24 @@ namespace plume {
+             return false;
+         }
+ 
++#if defined(__SWITCH__)
++        {
++            static unsigned switchPresentCount = 0;
++            switchPresentCount++;
++            if (switchPresentCount <= 3 || (switchPresentCount % 60) == 0)
++                fprintf(stderr, "[switch][vulkan] present #%u result=%d\n", switchPresentCount, int(res));
++        }
++#endif
+         return true;
+     }
+ 
+     void VulkanSwapChain::wait() {
+         assert(desc.enablePresentWait && "Present wait should've been explicitly enabled during swap chain creation before using the wait function.");
+ 
++#if defined(__SWITCH__)
++        // Present pacing stays on RT64's timer; the VI WSI has no present signal.
++        return;
++#endif
+         if (currentPresentId >= desc.maxFrameLatency) {
+             constexpr uint64_t waitTimeout = 100000000;
+             vkWaitForPresentKHR(commandQueue->device->vk, vk, currentPresentId - (desc.maxFrameLatency - 1), waitTimeout);
+@@ -2310,6 +2372,15 @@ namespace plume {
+     }
+ 
+     bool VulkanSwapChain::resize() {
++#if defined(__SWITCH__)
++        if (dkr::switch_platform::window_mode_changed()) {
++            // Dock/undock: the NWindow only accepts new dimensions once the
++            // previous swapchain has unregistered its buffers.
++            releaseImageViews();
++            releaseSwapChain();
++            dkr::switch_platform::apply_window_mode();
++        }
++#endif
+         getWindowSize(width, height);
+ 
+         // Don't recreate the swap chain at all if the window doesn't have a valid size.
+@@ -2338,7 +2409,21 @@ namespace plume {
          createInfo.imageExtent.width = width;
          createInfo.imageExtent.height = height;
          createInfo.imageArrayLayers = 1;
@@ -158,20 +200,36 @@ index f1dd503..92f4237 100644
          createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
          createInfo.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
          createInfo.compositeAlpha = pickedAlphaFlag;
-@@ -2465,6 +2528,12 @@ namespace plume {
+@@ -2465,6 +2550,11 @@ namespace plume {
          dstHeight = rect.bottom - rect.top;
  #   elif defined(PLUME_SDL_VULKAN_ENABLED)
          SDL_GetWindowSizeInPixels(desc.renderWindow, (int *)(&dstWidth), (int *)(&dstHeight));
 +#   elif defined(__SWITCH__)
-+        u32 viWidth = 0, viHeight = 0;
-+        if (R_SUCCEEDED(nwindowGetDimensions(const_cast<NWindow*>(desc.renderWindow), &viWidth, &viHeight))) {
-+            dstWidth = viWidth;
-+            dstHeight = viHeight;
-+        }
++        int targetWidth = 0, targetHeight = 0;
++        dkr::switch_platform::window_size(targetWidth, targetHeight);
++        dstWidth = uint32_t(targetWidth);
++        dstHeight = uint32_t(targetHeight);
  #   elif defined(__ANDROID__)
          dstWidth = ANativeWindow_getWidth(desc.renderWindow);
          dstHeight = ANativeWindow_getHeight(desc.renderWindow);
-@@ -4061,6 +4130,32 @@ namespace plume {
+@@ -2487,9 +2577,16 @@ namespace plume {
+ 
+         VulkanCommandSemaphore *interfaceSemaphore = static_cast<VulkanCommandSemaphore *>(signalSemaphore);
+         VkResult res = vkAcquireNextImageKHR(commandQueue->device->vk, vk, UINT64_MAX, interfaceSemaphore->vk, VK_NULL_HANDLE, textureIndex);
++#if defined(__SWITCH__)
+         if ((res != VK_SUCCESS) && (res != VK_SUBOPTIMAL_KHR)) {
++            fprintf(stderr, "[switch][vulkan] acquire result=%d\n", int(res));
+             return false;
+         }
++#else
++        if ((res != VK_SUCCESS) && (res != VK_SUBOPTIMAL_KHR)) {
++            return false;
++        }
++#endif
+ 
+         return true;
+     }
+@@ -4061,6 +4158,32 @@ namespace plume {
              }
          }
  
@@ -204,7 +262,21 @@ index f1dd503..92f4237 100644
          VmaVulkanFunctions vmaFunctions = {};
          vmaFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
          vmaFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
-@@ -4432,6 +4527,27 @@ namespace plume {
+@@ -4130,7 +4253,13 @@ namespace plume {
+         capabilities.scalarBlockLayout = scalarBlockLayoutSupported;
+         capabilities.bufferDeviceAddress = bufferDeviceAddressSupported;
+         capabilities.samplerMirrorClampToEdge = supportedOptionalExtensions.find(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME) != supportedOptionalExtensions.end();
++#if defined(__SWITCH__)
++        // NVK's VI WSI advertises present wait but does not signal the timeline
++        // for an nwindow present; RT64 would block before the second frame.
++        capabilities.presentWait = false;
++#else
+         capabilities.presentWait = presentWaitSupported;
++#endif
+         capabilities.displayTiming = supportedOptionalExtensions.find(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME) != supportedOptionalExtensions.end();
+         capabilities.maxTextureSize = physicalDeviceProperties.limits.maxImageDimension2D;
+         capabilities.preferHDR = memoryHeapSize > (512 * 1024 * 1024);
+@@ -4432,6 +4561,27 @@ namespace plume {
      void VulkanDevice::release() {
          nullBuffer = nullptr; // force destruction before destroying allocator
  
@@ -232,7 +304,7 @@ index f1dd503..92f4237 100644
          if (allocator != VK_NULL_HANDLE) {
              vmaDestroyAllocator(allocator);
              allocator = VK_NULL_HANDLE;
-@@ -4464,11 +4580,22 @@ namespace plume {
+@@ -4464,11 +4614,22 @@ namespace plume {
  #else
      VulkanInterface::VulkanInterface() {
  #endif

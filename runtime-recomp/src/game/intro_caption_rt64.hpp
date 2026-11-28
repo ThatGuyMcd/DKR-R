@@ -30,6 +30,7 @@ class IntroCaption {
     float cover_ = 1;
     static constexpr std::string_view copyright_ = "(C) COPYRIGHT RARE 1997";
     static constexpr std::string_view credit_ = "RECOMPILED BY THATGUYMCD!";
+    static constexpr std::string_view port_ = "PORTED BY VAMIDI";
     static bool valid(std::uint32_t p, std::uint64_t n) {
         p &= 0x1FFFFFFFU;
         return p > 0 && p < 0x800000 && n <= 0x800000U - p;
@@ -224,7 +225,9 @@ class IntroCaption {
         right_ = 0;
         top_ = 288;
         bottom_ = 0;
-        if (!line(copyright_, base_y) || !line(credit_, base_y + int(half(font_ + 0x22)) + 3)) {
+        const int line_step = int(half(font_ + 0x22)) + 3;
+        if (!line(credit_, base_y - line_step * 2) || !line(port_, base_y - line_step) ||
+            !line(copyright_, base_y)) {
             count_ = 0;
             return;
         }
@@ -319,7 +322,7 @@ class IntroCaption {
             if (!notice) {
                 std::fprintf(
                     stderr,
-                    "[intro][caption] rounded black plaque; original SMALLFONT; RECOMPILED BY THATGUYMCD!; symmetric mesh, 68-percent opacity\n");
+                    "[intro][caption] rounded black plaque; original SMALLFONT; RECOMPILED BY THATGUYMCD! + PORTED BY VAMIDI; symmetric mesh, 68-percent opacity\n");
                 notice = true;
             }
         }

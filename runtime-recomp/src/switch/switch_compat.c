@@ -155,17 +155,25 @@ long sysconf(int name) {
     switch (name) {
     case _SC_PAGESIZE:
         return DKR_SWITCH_PAGE_SIZE;
+    case _SC_NPROCESSORS_CONF:
     case _SC_NPROCESSORS_ONLN:
         return 3;
     case _SC_PHYS_PAGES:
     case _SC_AVPHYS_PAGES: {
         u64 total = 0;
         u64 used = 0;
-        if (R_FAILED(svcGetSystemInfo(&total, InfoType_TotalMemorySize, 0, 0)) ||
-            R_FAILED(svcGetSystemInfo(&used, InfoType_UsedMemorySize, 0, 0)) || total <= used)
-            return 0;
-        const u64 bytes = name == _SC_PHYS_PAGES ? total : total - used;
-        return (long)(bytes / DKR_SWITCH_PAGE_SIZE);
+        if (R_SUCCEEDED(svcGetSystemInfo(&total, InfoType_TotalMemorySize, 0, 0)) &&
+            R_SUCCEEDED(svcGetSystemInfo(&used, InfoType_UsedMemorySize, 0, 0)) && total > used) {
+            const u64 bytes = name == _SC_PHYS_PAGES ? total : total - used;
+            if (bytes > 0)
+                return (long)(bytes / DKR_SWITCH_PAGE_SIZE);
+        }
+        // Firmware may deny the kernel counters to applets (observed on
+        // 23.0.1: both values report zero). NVK only needs a plausible non-zero
+        // heap, so use the value nxvk's own smoke shim validates.
+        return (long)((name == _SC_PHYS_PAGES ? 3ULL * 1024ULL * 1024ULL * 1024ULL
+                                               : 1536ULL * 1024ULL * 1024ULL) /
+                      DKR_SWITCH_PAGE_SIZE);
     }
     default:
         return -1;
@@ -227,12 +235,15 @@ int getpwuid_r(uid_t uid, struct passwd* entry, char* buffer, size_t buffer_size
 }
 
 // Mesa's xmlconfig uses POSIX regexes for driver overrides. Horizon has no
-// regex implementation; refusing the pattern keeps the built-in defaults.
+// regex implementation; succeed without matching, as nxvk's own smoke shim
+// does, so the config parser keeps its defaults instead of treating the
+// pattern as an error.
 int regcomp(regex_t* expression, const char* pattern, int flags) {
-    (void)expression;
     (void)pattern;
     (void)flags;
-    return REG_BADPAT;
+    if (expression != NULL)
+        expression->re_nsub = 0;
+    return 0;
 }
 
 int regexec(const regex_t* expression, const char* string, size_t count, regmatch_t matches[], int flags) {

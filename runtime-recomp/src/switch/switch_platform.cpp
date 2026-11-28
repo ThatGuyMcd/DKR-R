@@ -8,6 +8,7 @@ extern "C" {
 
 #include <cstdio>
 #include <cerrno>
+#include <atomic>
 #include <sys/stat.h>
 
 namespace dkr::switch_platform {
@@ -46,21 +47,71 @@ void log_boot_marker(const char* text) {
     std::fclose(file);
 }
 
+namespace {
+// Target VI resolution follows the operation mode: 1080p docked, 720p in
+// handheld and tabletop. Written by the main thread, read by the present
+// thread when it decides whether the swapchain needs rebuilding.
+std::atomic<int> g_vi_width{1280};
+std::atomic<int> g_vi_height{720};
+std::atomic<int> g_vi_mode{-1};
+std::atomic<bool> g_vi_mode_pending{false};
+
+void set_target_mode(int mode) {
+    const bool docked = mode == static_cast<int>(AppletOperationMode_Console);
+    g_vi_width.store(docked ? 1920 : 1280, std::memory_order_relaxed);
+    g_vi_height.store(docked ? 1080 : 720, std::memory_order_relaxed);
+}
+} // namespace
+
 void* game_window() {
     return nwindowGetDefault();
 }
 
-void window_size(int& width, int& height) {
-    u32 vi_width = 0;
-    u32 vi_height = 0;
-    if (R_SUCCEEDED(nwindowGetDimensions(nwindowGetDefault(), &vi_width, &vi_height)) && vi_width != 0 &&
-        vi_height != 0) {
-        width = static_cast<int>(vi_width);
-        height = static_cast<int>(vi_height);
+void initialise_window() {
+    const int mode = static_cast<int>(appletGetOperationMode());
+    g_vi_mode.store(mode, std::memory_order_relaxed);
+    set_target_mode(mode);
+    const u32 width = static_cast<u32>(g_vi_width.load(std::memory_order_relaxed));
+    const u32 height = static_cast<u32>(g_vi_height.load(std::memory_order_relaxed));
+    const Result rc = nwindowSetDimensions(nwindowGetDefault(), width, height);
+    g_vi_mode_pending.store(false, std::memory_order_release);
+    std::fprintf(stderr, "[boot][switch] VI mode=%s resolution=%ux%u%s\n",
+                 mode == static_cast<int>(AppletOperationMode_Console) ? "docked" : "handheld", width, height,
+                 R_SUCCEEDED(rc) ? "" : " (set failed)");
+}
+
+void refresh_window_mode() {
+    // appletGetOperationMode is an IPC call; once per second is enough for
+    // dock/undock and avoids per-frame service traffic.
+    static unsigned poll = 0;
+    if ((poll++ % 30) != 0)
         return;
-    }
-    width = 1280;
-    height = 720;
+    const int mode = static_cast<int>(appletGetOperationMode());
+    if (mode == g_vi_mode.load(std::memory_order_relaxed))
+        return;
+    g_vi_mode.store(mode, std::memory_order_relaxed);
+    set_target_mode(mode);
+    g_vi_mode_pending.store(true, std::memory_order_release);
+    std::fprintf(stderr, "[boot][switch] operation mode changed; pending resolution %dx%d\n",
+                 g_vi_width.load(std::memory_order_relaxed), g_vi_height.load(std::memory_order_relaxed));
+}
+
+bool window_mode_changed() {
+    return g_vi_mode_pending.load(std::memory_order_acquire);
+}
+
+void apply_window_mode() {
+    const u32 width = static_cast<u32>(g_vi_width.load(std::memory_order_relaxed));
+    const u32 height = static_cast<u32>(g_vi_height.load(std::memory_order_relaxed));
+    const Result rc = nwindowSetDimensions(nwindowGetDefault(), width, height);
+    g_vi_mode_pending.store(false, std::memory_order_release);
+    std::fprintf(stderr, "[boot][switch] VI resolution applied %ux%u%s\n", width, height,
+                 R_SUCCEEDED(rc) ? "" : " (set failed)");
+}
+
+void window_size(int& width, int& height) {
+    width = g_vi_width.load(std::memory_order_relaxed);
+    height = g_vi_height.load(std::memory_order_relaxed);
 }
 
 int display_refresh_rate() {

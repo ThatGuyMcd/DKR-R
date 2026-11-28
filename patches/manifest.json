@@ -270,6 +270,10 @@
         {
           "path": "patches/rt64/0026-switch-sdl2-2.0.patch",
           "sha256": "283c97ff036a8195d8fefa5acf24f9be5ae1e49e472ca8702edcaf7f874fa6d4"
+        },
+        {
+          "path": "patches/rt64/0028-switch-imgui-display-size.patch",
+          "sha256": "fa2f673fda563f6dc4cccef844deff82dbde3e14884e8a16b6d1e36297e7d3e5"
         }
       ]
     },
@@ -373,7 +377,7 @@
         },
         {
           "path": "patches/plume/0005-switch-vulkan-window.patch",
-          "sha256": "19f536270b180f8a8af253046ac2ed8af7f1c97595ab335fe21f1885db8663ee"
+          "sha256": "07d6806d6e821e41324dd7f817caf5ad4125d95ace550974932a6fd7f5fea31f"
         }
       ]
     },

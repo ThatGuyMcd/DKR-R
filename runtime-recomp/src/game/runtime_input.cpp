@@ -50,13 +50,23 @@ struct BindingPair {
 };
 
 #if DKR_RUNTIME_HAS_RT64
+#if defined(__SWITCH__)
+// SDL's built-in Switch mapping is positional: SDL A is the physical B and
+// SDL B the physical A. The console's labels put A on the right, so the game's
+// A/B actions follow the labels instead.
+constexpr int kDefaultFaceA = SDL_CONTROLLER_BUTTON_B;
+constexpr int kDefaultFaceB = SDL_CONTROLLER_BUTTON_A;
+#else
+constexpr int kDefaultFaceA = SDL_CONTROLLER_BUTTON_A;
+constexpr int kDefaultFaceB = SDL_CONTROLLER_BUTTON_X;
+#endif
 constexpr std::array<BindingPair, static_cast<std::size_t>(Action::Count)> kDefaults{{
     {SDL_SCANCODE_W, kAxisSourceBase + SDL_CONTROLLER_AXIS_LEFTY * 2},
     {SDL_SCANCODE_S, kAxisSourceBase + SDL_CONTROLLER_AXIS_LEFTY * 2 + 1},
     {SDL_SCANCODE_A, kAxisSourceBase + SDL_CONTROLLER_AXIS_LEFTX * 2},
     {SDL_SCANCODE_D, kAxisSourceBase + SDL_CONTROLLER_AXIS_LEFTX * 2 + 1},
-    {SDL_SCANCODE_SPACE, SDL_CONTROLLER_BUTTON_A},
-    {SDL_SCANCODE_LSHIFT, SDL_CONTROLLER_BUTTON_X},
+    {SDL_SCANCODE_SPACE, kDefaultFaceA},
+    {SDL_SCANCODE_LSHIFT, kDefaultFaceB},
     {SDL_SCANCODE_Z, kAxisSourceBase + SDL_CONTROLLER_AXIS_TRIGGERLEFT * 2 + 1},
     {SDL_SCANCODE_RETURN, SDL_CONTROLLER_BUTTON_START},
     {SDL_SCANCODE_UP, SDL_CONTROLLER_BUTTON_DPAD_UP},

@@ -1,0 +1,29 @@
+diff --git a/src/gui/rt64_inspector.cpp b/src/gui/rt64_inspector.cpp
+index 1f28cde..7f6df45 100644
+--- a/src/gui/rt64_inspector.cpp
++++ b/src/gui/rt64_inspector.cpp
+@@ -241,6 +241,11 @@ namespace RT64 {
+         else {
+ #       ifdef _WIN32
+             ImGui_ImplWin32_NewFrame();
++#       elif defined(__SWITCH__)
++            // Horizon has no SDL window; the VI swapchain is the display.
++            ImGuiIO &io = ImGui::GetIO();
++            io.DisplaySize = ImVec2(float(swapChain->getWidth()), float(swapChain->getHeight()));
++            io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+ #       endif
+         }
+ 
+@@ -334,6 +339,12 @@ namespace RT64 {
+ #endif
+ 
+     bool Inspector::handleSdlEvent(SDL_Event *event) {
++        if (sdlWindow == nullptr) {
++            // No SDL backend was initialised for this window; controller input
++            // is owned by the runtime, not ImGui.
++            return false;
++        }
++
+         assert((sdlWindow != nullptr) && "SDL Events shouldn't be handled if SDL was not used.");
+ 
+         bool processed = ImGui_ImplSDL2_ProcessEvent(event);

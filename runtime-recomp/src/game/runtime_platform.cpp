@@ -1438,6 +1438,7 @@ ultramodern::renderer::WindowHandle dkr::runtime::platform::create_window() {
 #if defined(__SWITCH__)
     // RT64 renders into the default VI window through nxvk. SDL is never
     // asked for a video surface, so this handle is opaque to SDL callers.
+    dkr::switch_platform::initialise_window();
     auto* window = static_cast<SDL_Window*>(dkr::switch_platform::game_window());
     if (window == nullptr)
         std::fprintf(stderr, "[boot][window] VI window is unavailable\n");
@@ -1628,6 +1629,9 @@ void* dkr::runtime::platform::prepare_window_for_launcher(bool retire_game_surfa
 }
 
 void dkr::runtime::platform::pump_window_events(void*) {
+#if defined(__SWITCH__)
+    dkr::switch_platform::refresh_window_mode();
+#endif
     pump_input_backend_events();
     if (dkr::runtime::ui::lifecycle_request() != dkr::runtime::ui::LifecycleRequest::None) {
         ultramodern::quit();
@@ -1792,7 +1796,11 @@ void dkr::runtime::platform::update_fullscreen_cursor(const void* raw_event) {
     const Uint32 flags = g_window != nullptr ? SDL_GetWindowFlags(g_window) : 0U;
     const bool fullscreen = config.wm_option == ultramodern::renderer::WindowMode::Fullscreen ||
                             (flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) != 0U;
+#if defined(__SWITCH__)
+    const bool focused = true;
+#else
     const bool focused = g_window != nullptr && (flags & SDL_WINDOW_INPUT_FOCUS) != 0U;
+#endif
 
     if (pointer_activity || fullscreen != g_cursor_was_fullscreen) {
         g_cursor_last_activity_ms = now;
@@ -1918,8 +1926,16 @@ void dkr::runtime::platform::update_ui_gamepad_navigation() {
 
     button(ImGuiKey_GamepadStart, SDL_CONTROLLER_BUTTON_START);
     button(ImGuiKey_GamepadBack, SDL_CONTROLLER_BUTTON_BACK);
+#if defined(__SWITCH__)
+    // SDL's built-in Switch mapping is positional (SDL A = the south button,
+    // which is the physical B). Console players expect the labelled layout:
+    // A confirms and B goes back, so cross the two for UI navigation only.
+    button(ImGuiKey_GamepadFaceDown, SDL_CONTROLLER_BUTTON_B);
+    button(ImGuiKey_GamepadFaceRight, SDL_CONTROLLER_BUTTON_A);
+#else
     button(ImGuiKey_GamepadFaceDown, SDL_CONTROLLER_BUTTON_A);
     button(ImGuiKey_GamepadFaceRight, SDL_CONTROLLER_BUTTON_B);
+#endif
     button(ImGuiKey_GamepadFaceLeft, SDL_CONTROLLER_BUTTON_X);
     button(ImGuiKey_GamepadFaceUp, SDL_CONTROLLER_BUTTON_Y);
     button(ImGuiKey_GamepadDpadLeft, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
@@ -2340,7 +2356,13 @@ void dkr::runtime::platform::poll_input() {
 
     const bool blocked = dkr::runtime::ui::overlay_visible() || dkr::runtime::camera::editor_open.load() ||
                          dkr::chat::captures_game_input();
+#if defined(__SWITCH__)
+    // The applet owns the VI window for its whole lifetime; there is no SDL
+    // window to query and the console cannot put us in the background.
+    const bool window_focused = true;
+#else
     const bool window_focused = g_window != nullptr && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
+#endif
     const bool online_routing = g_online_input_routing.load(std::memory_order_acquire);
     const int configured_keyboard_player = dkr::runtime::input::keyboard_player();
     const std::size_t online_profile =

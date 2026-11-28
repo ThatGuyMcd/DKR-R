@@ -10,6 +10,9 @@
 #include "host_task_lifetime.hpp"
 #include "presentation_identity.hpp"
 #include "runtime_platform.hpp"
+#if defined(__SWITCH__)
+#include "../switch/switch_platform.h"
+#endif
 #include "revision_addresses.hpp"
 #include "steering_wheel_policy.hpp"
 #include "vi_presentation_policy.hpp"
@@ -107,13 +110,18 @@ float ExpandedCoverScale() {
     if (ultramodern::renderer::get_graphics_config().ar_option != AspectRatio::Expand) {
         return 1.0F;
     }
+    int width = 0;
+    int height = 0;
+#if defined(__SWITCH__)
+    // No SDL window exists on Horizon; the VI target carries the aspect.
+    dkr::switch_platform::window_size(width, height);
+#else
     auto* window = static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window());
     if (window == nullptr) {
         return 1.0F;
     }
-    int width = 0;
-    int height = 0;
     SDL_GetWindowSize(window, &width, &height);
+#endif
     if (width <= 0 || height <= 0) {
         return 1.0F;
     }
