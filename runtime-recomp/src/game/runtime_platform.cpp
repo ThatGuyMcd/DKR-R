@@ -1220,6 +1220,16 @@ void ApplyPendingInputBackendSwitch() {
 
 } // namespace
 
+namespace {
+void EnableProfileEnvironment(const char* name) {
+#if defined(_WIN32)
+    _putenv_s(name, "1");
+#else
+    setenv(name, "1", 1);
+#endif
+}
+} // namespace
+
 void dkr::runtime::platform::configure_input(const std::filesystem::path& config_directory) {
 #if DKR_RUNTIME_HAS_RT64
     std::scoped_lock lock(g_platform_mutex);
@@ -1233,6 +1243,12 @@ void dkr::runtime::platform::configure_input(const std::filesystem::path& config
         if (line.rfind(kPrefix, 0U) == 0U) {
             requested = ParseInputBackend(line.substr(std::strlen(kPrefix)));
         }
+        // Opt-in device profiling. The renderer reads these once at first use,
+        // after this settings pass.
+        if (line == "perf_track=1")
+            EnableProfileEnvironment("DKR_TRACK_PROFILE");
+        if (line == "perf_power=1")
+            EnableProfileEnvironment("DKR_POWER_PROFILE");
     }
     if (const char* override_backend = std::getenv("DKR_INPUT_BACKEND");
         override_backend != nullptr && *override_backend != '\0') {
