@@ -202,9 +202,13 @@ std::vector<std::filesystem::path> RecoverySaveLocations(const char* executable_
     // do not search the user's home directory or every previous download folder.
     std::vector<std::filesystem::path> roots;
     std::error_code ec;
-    const auto executable = std::filesystem::absolute(std::filesystem::u8path(executable_argument), ec);
-    if (!ec)
-        roots.push_back(executable.parent_path() / "dkr-runtime-data");
+    // Some launchers (and emulators) pass a null argv[0]. Treat that as "no
+    // executable location to probe" instead of constructing a path from null.
+    if (executable_argument != nullptr && *executable_argument != '\0') {
+        const auto executable = std::filesystem::absolute(std::filesystem::u8path(executable_argument), ec);
+        if (!ec)
+            roots.push_back(executable.parent_path() / "dkr-runtime-data");
+    }
     roots.push_back(dkr::runtime::portable::application_directory() / "dkr-runtime-data");
 #if defined(_WIN32)
     if (const char* app_data = std::getenv("APPDATA"); app_data && *app_data)
