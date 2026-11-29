@@ -26,8 +26,8 @@ start a milestone before its predecessor has recorded evidence.
 | Target | Nintendo Switch homebrew, installable `DKR-R.nro` |
 | Toolchain | devkitA64 r30-1 / GCC 16.1.0 / libnx 4.12.0 / switch-tools 1.13.1 |
 | Build host | Windows + Ninja; WSL2/Ubuntu for the existing prepare pipeline |
-| Current milestone | **M2 — DONE (device: docked 1080p race played; NXVK ladder downscoped to in-game integration, smoke NROs kept as diagnostics)** |
-| Phase 1 verdict | RT64 Vulkan renders DKR over nxvk on hardware through a full race at 1080p docked; frame-time work moves to M3 |
+| Current milestone | **M2 — DONE; M1 device checklist closed 2026-11-29. Next: M3 (frame-time pass), M4 packaging/docs** |
+| Phase 1 verdict | RT64 Vulkan renders DKR over nxvk through a full 1080p docked race; saves persist across relaunch and redeploy; frame-time work moves to M3 |
 
 ### Post-fold rebase (2026-11-20)
 
@@ -60,7 +60,7 @@ dependency/decision · `NOT STARTED` · `DEFERRED` = out of phase 1.
 | Milestone | Status | One-line state |
 |---|---|---|
 | M0 — Scaffolding | **BLOCKED** | build, v80 payload and emulator smoke done; on-device hello parked; owner authorised M1 (2026-11-22) |
-| M1 — Runtime link without a GPU | **DONE (parked)** | aarch64 `DKR-R.nro` links and boots in Eden to the running game; device checklist parked by the owner on 2026-11-25 (mandatory, not waived) |
+| M1 - Runtime link without a GPU | **DONE** | aarch64 `DKR-R.nro` links and boots; device checklist closed 2026-11-29 (ROM load, save/reload across relaunch and redeploy, audio, controllers) |
 | M2 — Renderer (RT64 + nxvk) | **DONE** | RT64 renders over nxvk: docked 1080p race played, handheld 720p, widescreen, overlay/input, pipeline cache; NXVK smoke NROs kept as diagnostics rather than a gate |
 | M3 — Gameplay qualification | **NOT STARTED** | Depends on M1/M2 |
 | M4 — Packaging + docs | **NOT STARTED** | No `docs/SWITCH.md`, no `Package-Switch.ps1` |
@@ -496,7 +496,7 @@ the Switch build needs, not a payload problem.
   `.nro` GPL-encumbered for recipients. `docs/SWITCH.md` and `THIRD_PARTY.md`
   must carry the notice (M4).
 
-### M1 — Runtime link without a GPU — DONE (emulator evidence); device checklist PARKED, mandatory
+### M1 — Runtime link without a GPU — DONE (device checklist closed 2026-11-29)
 
 **Goal:** `DKRPortGame` links for aarch64 and reaches the game with the null
 renderer, SDL2 audio/input, and a save file. No Vulkan.
@@ -507,9 +507,12 @@ renderer, SDL2 audio/input, and a save file. No Vulkan.
 - [x] `DKRPortGame` links for aarch64 with no Vulkan symbols.
 - [x] `__SWITCH__` entry branch in `game_main.cpp`.
 - [x] Save directory under the app's SD path, with rotation.
-- [ ] Device checklist recorded: ROM load, EEPROM save/reload, audio,
-      controller mapping. **PARKED (owner, 2026-11-25): mandatory before
-      M4 packaging/release, not waived; M2 may proceed.**
+- [x] Device checklist recorded: ROM load, EEPROM save/reload, audio,
+      controller mapping. Closed on 2026-11-29. ROM load, audio and controller
+      mapping were observed during the M2 sessions; the session balloon
+      persisted across a relaunch **and** an NRO redeploy. The earlier
+      "new deploy forgets the save" was the Switch commit path failing on
+      `fsync`/rename, fixed in `3d253b4`.
 - [x] Guard suite passes.
 
 **What landed (2026-11-22, this session):**
@@ -719,7 +722,8 @@ fixed in the M2 branch:
   `PORTED BY VAMIDI`.
 
 Current artifact: `build/switch/DKR-R.nro` 35,641,541 B, sha256
-`076057b21c15190fbf7b667b4d36caf1f1363dc2cde00070ea69e5aad58e2b86`.
+`c191256436d1275c97af44c9a2d8bac079de20fa4647844e010fe9f9fb13ba1d` (save
+commit fix included).
 
 **Session handover (2026-11-25) — M2 build-side work, completed 2026-11-26.**
 
@@ -952,10 +956,9 @@ Separate plans after phase 1:
 1. **The console is reachable (2026-11-28/29)** — Homebrew Menu with sys-ftpd
    on `192.168.0.245:5000`; the NRO, ROM, assets and settings are deployed. The
    address has changed once after a Wi-Fi reconnect, so discover the port-5000
-   host again if FTP times out. A race was played docked at 1080p on
-   2026-11-29. The parked M1 checklist is still open only for EEPROM
-   save/reload and audio; ROM load, controller input and a full race are
-   observed.
+   host again if FTP times out. A race was played docked at 1080p, and the M1
+   device checklist is closed: ROM load, audio, controllers, and a session
+   balloon that survived a relaunch and an NRO redeploy.
 2. **NXVK ladder is downscoped, not run** — `nvk_vi_swapchain` passed on
    2026-11-28. On 2026-11-29 the owner ruled that in-game integration (a full
    race) covers the remaining features, so `nvk_tri`, `nvk_scene`, `nvk_multi`,
@@ -980,10 +983,10 @@ Separate plans after phase 1:
 
 Ordered so each step produces evidence for the ledger.
 
-1. **M2 is closed (2026-11-29).** RT64 presented over nxvk through a full race
-   docked at 1080p, with handheld 720p, widescreen, overlay/input and the
-   persisted pipeline cache. The NXVK ladder is downscoped to diagnostics. The
-   only M1 device items still unrecorded are EEPROM save/reload and audio.
+1. **M2 and the M1 device checklist are closed (2026-11-29).** RT64 presented
+   over nxvk through a full race docked at 1080p, with handheld 720p, widescreen,
+   overlay/input and the persisted pipeline cache. Save/reload now survives both
+   relaunch and NRO redeploy. The NXVK ladder is downscoped to diagnostics.
 2. **Frame-time pass (M3, first item).** Measure the overworld-overview and
    race-start drops before changing anything; separate NAK pipeline compilation
    from 1080p fill cost and CPU work.
@@ -991,12 +994,9 @@ Ordered so each step produces evidence for the ledger.
    RT64 over nxvk with `R8G8B8A8_UNORM`, VI surface capabilities and a persisted
    pipeline cache; do not re-open nfd/SDL2/EGL work unless a device log shows a
    regression.
-4. **Device validation (M1 checklist, PARKED and mandatory).** Whenever a
-   console is reachable, record EEPROM save/reload and audio from
-   `sdmc:/switch/DKR-R/logs/runtime.log` and `boot.log`. ROM load, controllers
-   and a full race are already observed. Also boot the parked M0 hello
-   (`nxlink -r 3 build\switch-scaffold\dkr-switch-hello.nro`). This is a release
-   gate, not a waiver.
+4. **Boot the parked M0 hello once.** `nxlink -r 3
+   build\switch-scaffold\dkr-switch-hello.nro` on the next console session; it is
+   the one M0 device item still unrecorded.
 5. **Qualify and package (M3 → M4).**
    Gameplay checklist, the performance pass (worker stacks, core placement),
    packaging script, `docs/SWITCH.md`, device acceptance checklist appended to
@@ -1092,3 +1092,4 @@ When updating this file:
 | 2026-11-28 | Hardware bring-up: RT64 presents over nxvk on the console (firmware 23.0.1, applet mode). Fixed the `sysconf`/NVK heap enumeration (firmware denies `svcGetSystemInfo` counters), gave ImGui a swapchain-derived `DisplaySize` (patch 0028), forced applet focus so pad input reaches the game, set 1280x720/1920x1080 VI targets with swapchain rebuild on mode change, restored skydome cover via the VI size (`ExpandedCoverScale`), added label-based A/B defaults and UI navigation, and corrected the intro credits (`RECOMPILED BY THATGUYMCD!`, `PORTED BY VAMIDI`). Widescreen Modern/16:9 on SD. `nvk_vi_swapchain` passed on device; the rest of the ladder, a race, and dock/undock are still pending. Artifact 35,641,541 B, sha256 `076057b2…`. |
 | 2026-11-28 | Rebased `switch-port` onto the owner's updated `main` (`2bf9099`, post-fork merge). Current work committed as `f3fa435`. Guard green. |
 | 2026-11-29 | M2 device sign-off: a full race played docked at 1080p, after handheld 720p, so the swapchain rebuild and dock/undock path are exercised. Owner downscoped the NXVK ladder to diagnostics (in-game integration covers the same features; `nvk_vi_swapchain` remains the only smoke NRO run). M2 marked DONE. Known M3 item: frame drops in the overworld overview and race start at 1080p, cause unmeasured (pipeline compilation vs fill cost vs CPU). M1 save/audio still open. |
+| 2026-11-29 | Save bug fixed (`3d253b4`): Horizon's SD devoptab may not implement `fsync`, and `fsdev` rename refuses to replace an existing file, so every EEPROM commit after the first was refused while progress lived only in RAM. The writer now tolerates `ENOSYS`/`EINVAL`/`ENOTSUP` and retries rename after removing the target, with the `.bak` copy already written. Device evidence: a session balloon survived relaunch and an NRO redeploy; the 512-byte save hash was identical before/after the deploy (`5A730B1A…`). M1 device checklist closed (ROM load, save/reload, audio, controllers). |
