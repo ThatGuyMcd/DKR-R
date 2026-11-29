@@ -291,21 +291,62 @@ inline bool durable_replace(const std::filesystem::path& path, std::span<const s
                 break;
             written += static_cast<std::size_t>(n);
         }
-        good = written == bytes.size() && fsync(file) == 0;
-        if (close(file) != 0)
-            good = false;
+        int write_error = 0;
+        if (written != bytes.size())
+            write_error = errno != 0 ? errno : EIO;
+        else if (fsync(file) != 0)
+            write_error = errno != 0 ? errno : EIO;
+        const int close_error = close(file) != 0 ? errno : 0;
+#if defined(__SWITCH__)
+        // Horizon's SD devoptab does not always wire fsync to fsFileFlush; it
+        // may report ENOSYS (or reject the flag with EINVAL/ENOTSUP). The temp
+        // file is closed and validated below, so treat that as best-effort
+        // durability instead of refusing every save on the console.
+        if (write_error == ENOSYS || write_error == EINVAL || write_error == ENOTSUP)
+            write_error = 0;
+#endif
+        good = write_error == 0 && close_error == 0;
+        if (!good)
+            std::fprintf(stderr, "[save][commit] atomic write failed: written=%zu/%zu write_errno=%d close_errno=%d\n",
+                         written, bytes.size(), write_error, close_error);
+    } else {
+        std::fprintf(stderr, "[save][commit] atomic temp open failed: errno=%d\n", errno);
     }
 #endif
     Bytes check;
-    good = good && (validator ? validator(temporary, check) : read_exact(temporary, bytes.size(), check)) &&
-           check.size() == bytes.size() && std::equal(check.begin(), check.end(), bytes.begin());
+    const bool checked = validator ? validator(temporary, check) : read_exact(temporary, bytes.size(), check);
+    if (good && (!checked || check.size() != bytes.size() ||
+                 !std::equal(check.begin(), check.end(), bytes.begin())))
+        std::fprintf(stderr, "[save][commit] atomic temp validation failed: read=%zu expected=%zu\n", check.size(),
+                     bytes.size());
+    good = good && checked && check.size() == bytes.size() && std::equal(check.begin(), check.end(), bytes.begin());
     std::error_code ec;
     if (good) {
 #if defined(_WIN32)
         good = MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        if (!good)
+            std::fprintf(stderr, "[save][commit] atomic replace failed: error=%lu\n", GetLastError());
 #else
         std::filesystem::rename(temporary, path, ec);
         good = !ec;
+#if defined(__SWITCH__)
+        // Horizon's fsdev rename uses fsFsRenameFile, which refuses to replace
+        // an existing destination. The previous save is already in .bak and
+        // the new temp passed validation, so remove the target and retry. A
+        // crash in this small window still leaves the .bak for recovery.
+        if (!good && ec == std::errc::file_exists) {
+            std::error_code removed;
+            std::filesystem::remove(path, removed);
+            if (!removed) {
+                std::filesystem::rename(temporary, path, ec);
+                good = !ec;
+            } else {
+                ec = removed;
+            }
+        }
+#endif
+        if (!good)
+            std::fprintf(stderr, "[save][commit] atomic replace failed: %s\n", ec.message().c_str());
 #if !defined(__SWITCH__)
         if (good) {
             int directory = open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);

@@ -112,7 +112,7 @@
     "runtime-recomp/src/game/runtime_save_routing.hpp": "cb3ae802050f29e38def0d42c60c01345be2cc46a515a95e9c50d49a06cf6879",
     "runtime-recomp/src/game/save_manager.cpp": "e9f129814e79576fd2369c19734d83aeff04c979068ce2cf204998f3e278f662",
     "runtime-recomp/src/game/save_manager.hpp": "c004fb91343bebc9afb2361f4d4988cd28603ff94830d98daf2f01542053801c",
-    "runtime-recomp/src/game/save_storage.hpp": "31d078e2cde6d7744e5c0ff6e167d5545bcd63e1f33ba85a2640929b26d52374",
+    "runtime-recomp/src/game/save_storage.hpp": "d03442992e979238d2933a890f1976d503dfd513e37ee494f88d572d275b05f8",
     "runtime-recomp/src/game/track_select_draw_guest.h": "053e11b284c433b88b19470534003519ad3d16bc3e625ce4bcc2b5f4f172041e",
     "runtime-recomp/symbols/achievement_symbols.toml": "565d8e8c96549fc69e47d741753766e535187241275b87d54b546cd133df69f2",
     "runtime-recomp/symbols/audio_queue_symbols.toml": "6f0a404ec4901866bb680d02c37f19ecabf81b2e3079e046eac7d52b345bee8e",
@@ -207,6 +207,6 @@
   },
   "last_update": {
     "identity_changed": false,
-    "reason": "Portrait pipeline pin follows the Switch-only private_storage_path branch in legacy_mod_format.cpp; the emitted portrait payload bytes stay identical for both revisions."
+    "reason": "Switch-only save commit path: tolerate a missing fsync and replace an existing file via remove+rename; the written EEPROM bytes, validation and checksum rules are unchanged, so peers stay compatible"
   }
 }
