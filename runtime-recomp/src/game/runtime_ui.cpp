@@ -9006,7 +9006,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             ++g_race_button_sidebar;
             LibraryNavigationCheckRoute(false, page);
             if (!g_launcher_layout_root.empty())
-                sidebar_selection = page;
+                sidebar_selection = dkr::library_ui::sidebar_parent(page);
             if (LibraryRedirectTextures(page))
                 sidebar_selection = page;
             LauncherSidebarButton("PLAY", 0, page, sidebar_selection, nav_inner_width, sidebar_layout.button_height);

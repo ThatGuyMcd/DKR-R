@@ -15,8 +15,9 @@ Select **Start Run**. The same recording flow supports practice and eligible
 leaderboard attempts. You can race offline and keep visual texture packs
 enabled. Use your own US v1.0 or US Rev A/v1.1 ROM.
 
-After a single-track finish, **Last run** shows how your time compares with
-your previous local best on the same setup. Choose **Race this run** after
+After a single-track finish, **Last run** appears at the top of the page.
+The highlighted split shows where you lost the most time against your
+previous local best on the same setup. Choose **Race this run** after
 your first finish or **Race my best** to chase your fastest saved ghost.
 When a lap was slower than the corresponding lap in your previous best,
 **Watch lap** opens your recording at the start of the lap with the biggest
