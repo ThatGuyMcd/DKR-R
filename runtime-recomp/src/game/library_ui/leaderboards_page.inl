@@ -42,6 +42,7 @@ struct TimeTrialRequest {
     unsigned prior_best = 0;
     AdventureReference adventure_pb, adventure_record;
     AdventureSegments adventure_segments;
+    unsigned watch_lap = 0;
 };
 std::optional<TimeTrialRequest> g_time_trial_request;
 std::optional<TimeTrialRequest> g_previous_time_trial_request;
@@ -49,6 +50,7 @@ std::optional<TimeTrialRequest> g_local_run_confirmation;
 std::filesystem::path g_ranked_playback_file;
 unsigned g_run_prior_best = 0;
 bool g_open_speedrunning_result = false;
+bool g_focus_finish_action = false;
 LapReference g_run_lap_reference;
 AdventureReference g_adventure_pb_splits, g_adventure_record_splits;
 AdventureSegments g_adventure_segments;
@@ -169,6 +171,8 @@ void RankedJob(std::function<std::function<void()>()> job) {
 #include "replay_library.inl"
 
 void ApplyReplayRetention(const trial::Result& result) {
+    g_previous_best_file.clear();
+    g_pruned_finish.reset();
     const auto library = g_config_directory / "speedruns";
     if (!RunPreference(RunOption::Retention) || !result.complete || result.replay ||
         result.file.parent_path() != library)
@@ -178,8 +182,10 @@ void ApplyReplayRetention(const trial::Result& result) {
         const auto saved = std::ranges::find(replays, result.file, &LocalReplay::file);
         if (saved != replays.end() && saved->local_capture && !saved->personal_best && !saved->beat_ghost &&
             saved->posted_owner.empty() &&
-            !dkr::library_ui::can_post_replay_attempt(saved->has_attempt, saved->practice, false))
+            !dkr::library_ui::can_post_replay_attempt(saved->has_attempt, saved->practice, false)) {
             RemoveLocalReplay(saved->file);
+            g_pruned_finish = *saved;
+        }
     } catch (const std::exception&) {
         // Keep the recording when the library cannot classify it.
     }
@@ -1040,6 +1046,16 @@ void DrawReplayTheatre() {
         trial::theatre_complete_intro();
         transport = trial::theatre();
     }
+    // Wait for the same renderer warmup as Start Paused, then use the
+    // theatre's indexed lap start and its ordinary seek/buffering controls.
+    if (g_previous_time_trial_request && g_previous_time_trial_request->watch_lap && !transport.buffering &&
+        state.updates >= std::min(8U, state.total_updates)) {
+        const unsigned lap = std::exchange(g_previous_time_trial_request->watch_lap, 0U);
+        if (lap <= state.lap_count && state.lap_updates[lap - 1]) {
+            trial::theatre_seek(state.lap_updates[lap - 1]);
+            transport = trial::theatre();
+        }
+    }
     const auto file = trial::watched_replay();
     const bool local = file.parent_path() == g_config_directory / "speedruns";
     if (local && g_refresh_replay_library && !DialogJobRunning())
@@ -1524,10 +1540,109 @@ std::string g_track_return_focus;
 void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQuery& query);
 std::function<void()> DrawPracticeAdventure(float width, const dkr::store::Json* catalogue, bool signed_in);
 
+std::string FinishDifference(std::int64_t ticks) {
+    // Round a clock measured in sixtieths to the nearest hundredth.
+    const auto hundredths = (std::abs(ticks) * 100 + 30) / 60;
+    char value[32]{};
+    std::snprintf(value, sizeof(value), "%lld.%02lld s", static_cast<long long>(hundredths / 100),
+                  static_cast<long long>(hundredths % 100));
+    return value;
+}
+
+void DrawTrackFinish(float width, const LocalReplay& run, const LocalReplay* previous, bool retained, bool ready) {
+    const bool summary = RunPreference(RunOption::FinishSummary);
+    const auto loss =
+        previous ? dkr::library_ui::largest_lap_loss(run.lap_times, previous->lap_times) : dkr::library_ui::LapLoss{};
+    DrawOlFeature(width, "Last run", nullptr, [&](float inner) {
+        OlText(run.course + "   /   " + run.vehicle + "   /   " + run.racer, 16.F, kOlInk, inner, true);
+        if (summary) {
+            const bool columns = inner >= 660.F && !run.lap_times.empty() &&
+                                 ImGui::BeginTable("Finish splits", 2, ImGuiTableFlags_SizingStretchSame, {inner, 0.F});
+            if (columns)
+                ImGui::TableNextColumn();
+            const float detail = columns ? ImGui::GetContentRegionAvail().x : inner;
+            OlHeading(RunClock(run.time), 32.F, kOlCream, detail, 1.1F);
+            if (previous) {
+                const auto delta = run.time - previous->time;
+                const std::string comparison =
+                    delta == 0 ? "Matched your personal best"
+                               : FinishDifference(delta) +
+                                     (delta > 0 ? " behind your personal best" : " faster than your previous best");
+                OlText(comparison, 18.F, delta > 0 ? kOlAmber : kOlGoText, detail, true);
+                if (loss.lap)
+                    OlParagraph("Lap " + std::to_string(loss.lap) + " lost the most time (" +
+                                    FinishDifference(loss.ticks) + ").",
+                                15.F, kOlSoft, detail);
+            } else {
+                OlText("Your ghost is ready", 18.F, kOlGoText, detail, true);
+            }
+            if (run.best_lap)
+                OlText("Best lap   " + RunClock(run.best_lap), 14.F, kOlSoft, detail);
+            if (columns) {
+                ImGui::TableNextColumn();
+                const float splits_width = ImGui::GetContentRegionAvail().x;
+                OlText(previous ? "Lap times vs. previous best" : "Lap times", 15.F, kOlInk, splits_width, true);
+                for (std::size_t i = 0; i < run.lap_times.size(); ++i) {
+                    std::string split = "Lap " + std::to_string(i + 1) + "    " + RunClock(run.lap_times[i]);
+                    unsigned colour = kOlSoft;
+                    if (previous && i < previous->lap_times.size()) {
+                        const auto delta = std::int64_t(run.lap_times[i]) - previous->lap_times[i];
+                        split += delta == 0 ? "    Even"
+                                            : "    " + FinishDifference(delta) + (delta > 0 ? " slower" : " faster");
+                        colour = delta > 0 ? kOlAmber : delta < 0 ? kOlGoText : kOlSoft;
+                    }
+                    OlText(split, 15.F, colour, splits_width);
+                }
+                ImGui::EndTable();
+            }
+        }
+        DrawReplayResult(run);
+        const LocalReplay* ghost = previous && (!retained || previous->time <= run.time) ? previous : &run;
+        PaddockGap(6.F);
+        {
+            const OlDisabled busy(!ready);
+            const char* race = previous ? "Race my best" : "Race this run";
+            if (ready && std::exchange(g_focus_finish_action, false))
+                ImGui::SetKeyboardFocusHere();
+            if (OlButton(race, OlTone::Go) && !g_leaderboard_layout_check)
+                RaceReplayGhost(ghost->file);
+            float used = OlButtonWidth(race, OlTone::Go);
+            auto action = [&](const std::string& label) {
+                const float button = OlButtonWidth(label.c_str());
+                if (used + 8.F + button <= inner) {
+                    ImGui::SameLine(0.F, 8.F);
+                    used += 8.F + button;
+                } else {
+                    used = button;
+                }
+                return OlButton(label.c_str()) && !g_leaderboard_layout_check;
+            };
+            if (retained && loss.lap && action("Watch lap " + std::to_string(loss.lap))) {
+                g_time_trial_request = TimeTrialRequest{trial::Mode::Watch, run.file};
+                g_time_trial_request->watch_lap = loss.lap;
+            }
+            if (retained && action("Watch Replay"))
+                g_time_trial_request = TimeTrialRequest{trial::Mode::Watch, run.file};
+        }
+        if (retained && RunPreference(RunOption::PostPrompt) && !g_leaderboard_layout_check)
+            DrawReplayPosting(run, inner, true);
+    });
+    PaddockGap(8.F);
+}
+
 void DrawLatestRecording(float width) {
     const auto result = trial::last_result();
     if (result.replay || result.message.empty())
         return;
+    const auto* replay = FindLocalReplay(result.file);
+    const bool pruned = !replay && g_pruned_finish && g_pruned_finish->file == result.file &&
+                        result.file.parent_path() == g_config_directory / "speedruns";
+    const auto* run = pruned ? &*g_pruned_finish : replay;
+    const auto* previous = FindLocalReplay(g_previous_best_file);
+    if (result.complete && run && run->can_ghost && (replay || previous)) {
+        DrawTrackFinish(width, *run, previous, !pruned, CanLaunchLeaderboardReplay() && !DialogJobRunning());
+        return;
+    }
     DrawOlFeature(width, "Last run", nullptr, [&](float inner) {
         OlParagraph(result.message, 15.F, kOlSoft, inner);
         if (!result.complete)
@@ -1536,7 +1651,7 @@ void DrawLatestRecording(float width) {
             OlParagraph("Finish " + LeaderboardTime(result.clock) +
                             (result.best_lap ? " | Best lap " + LeaderboardTime(result.best_lap) : ""),
                         16.F, kOlInk, inner);
-        if (const auto* replay = FindLocalReplay(result.file)) {
+        if (replay) {
             DrawReplayResult(*replay);
             if (RunPreference(RunOption::PostPrompt))
                 DrawReplayPosting(*replay, inner, true);
@@ -1682,7 +1797,6 @@ void DrawLeaderboardPractice(float width, const dkr::store::Json* catalogue) {
     LoadSpeedrunningSetup();
     if (g_refresh_replay_library && !DialogJobRunning())
         RefreshReplayLibrary();
-    DrawLatestRecording(width);
     const bool ready = CanLaunchLeaderboardReplay();
     const bool can_launch = ready && !g_leaderboard_layout_check;
     const bool signed_in = !RankedRunsOwner().empty();
@@ -2335,7 +2449,8 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
     const auto* snapshot = published.get();
     if (g_leaderboard_layout_check) {
         snapshot = &LeaderboardLayoutFixture();
-        category = g_launcher_layout_step >= 5   ? TopPlayers
+        category = g_launcher_layout_step >= 7   ? Runs
+                   : g_launcher_layout_step >= 5 ? TopPlayers
                    : g_launcher_layout_step == 3 ? Custom
                    : g_launcher_layout_step == 4 ? FullGame
                    : g_launcher_layout_step == 2 ? Vanilla
@@ -2357,6 +2472,7 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         query = {};
         back_to_profile = false;
         g_track_return_focus.clear();
+        g_focus_finish_action = after_run;
         run_tab = after_run && RunPreference(RunOption::ReturnTo) ? Replays : NewRun;
         last_requested_tab = NewRun;
         SelectOverallPlayer({});
@@ -2507,6 +2623,23 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         return;
     }
     if (category == Runs) {
+        if (g_leaderboard_layout_check && g_launcher_layout_step >= 7) {
+            // Exercise both result layouts in the existing isolated capture.
+            LocalReplay run;
+            run.course = "Ancient Lake";
+            run.vehicle = "Car";
+            run.racer = "Diddy";
+            run.time = 4900;
+            run.lap_times = {1694, 1604, 1602};
+            run.best_lap = 1602;
+            run.personal_best = g_launcher_layout_step == 7;
+            LocalReplay reference = run;
+            reference.time = 4889;
+            reference.lap_times = {1702, 1579, 1608};
+            DrawTrackFinish(width, run, run.personal_best ? nullptr : &reference, true, true);
+        } else if (run_tab == NewRun || run_tab == Replays) {
+            DrawLatestRecording(width);
+        }
         if (run_tab == NewRun)
             DrawLeaderboardPractice(width, snapshot->speedrun_catalogue.get());
         else if (run_tab == Replays)

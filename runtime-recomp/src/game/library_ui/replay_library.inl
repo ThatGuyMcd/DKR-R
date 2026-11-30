@@ -1,18 +1,8 @@
-struct LocalReplay {
-    std::filesystem::path file;
-    std::filesystem::file_time_type saved;
-    std::string title, course, racer, vehicle, board, posted_owner, adventure_category, ruleset, track_id, track_hash;
-    std::int64_t time = 0, best_lap = 0;
-    bool practice = true;
-    bool valid = false;
-    bool can_ghost = false;
-    bool personal_best = false;
-    bool beat_ghost = false;
-    bool has_attempt = false;
-    bool local_capture = false;
-};
+using dkr::library_ui::LocalReplay;
 
 std::vector<LocalReplay> g_local_replays;
+std::optional<LocalReplay> g_pruned_finish;
+std::filesystem::path g_previous_best_file;
 std::filesystem::path g_replay_library_profile;
 bool g_refresh_replay_library = true;
 
@@ -172,6 +162,7 @@ std::vector<LocalReplay> ReadLocalReplayLibrary(const std::filesystem::path& dir
                         std::replace(item.course.begin(), item.course.end(), '-', ' ');
                 }
                 record += ":" + vehicle + ":" + std::to_string(racer);
+                item.race_key = record + ":" + std::to_string(manifest.at("rom").get<unsigned>());
                 const auto splits = manifest.value("splits", dkr::store::Json::array());
                 const auto laps =
                     rules == trial::kCustomVariableLapsRules ? manifest.value("laps", 0U) : trial::kRetailLapCount;
@@ -180,10 +171,12 @@ std::vector<LocalReplay> ReadLocalReplayLibrary(const std::filesystem::path& dir
                     for (const auto& value : splits) {
                         const auto end = value.get<std::int64_t>();
                         if (end <= previous || end > LeaderboardNumber(manifest, "clockTicks")) {
+                            item.lap_times.clear();
                             item.best_lap = 0;
                             break;
                         }
                         const auto lap = end - previous;
+                        item.lap_times.push_back(static_cast<unsigned>(lap));
                         item.best_lap = item.best_lap ? std::min(item.best_lap, lap) : lap;
                         previous = end;
                     }
@@ -320,6 +313,12 @@ void RefreshReplayLibrary() {
             if (profile == g_config_directory) {
                 g_replay_library_profile = profile;
                 g_local_replays = std::move(replays);
+                const auto file = trial::last_result().file;
+                const auto* run = FindLocalReplay(file);
+                if (!run && g_pruned_finish && g_pruned_finish->file == file)
+                    run = &*g_pruned_finish;
+                const auto* best = run ? previous_best(*run, g_local_replays) : nullptr;
+                g_previous_best_file = best ? best->file : std::filesystem::path{};
             }
         };
     });

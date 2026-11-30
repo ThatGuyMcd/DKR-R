@@ -1,6 +1,7 @@
 #include "vehicle_lighting/check.hpp"
 #include "launcher_themes/corner_atlas.hpp"
 #include "library_ui/control_layout.hpp"
+#include "library_ui/finish_review.hpp"
 #include "library_ui/surface_policy.hpp"
 #include "dialog_style.hpp"
 #include "launcher_themes/button_pattern_ui.hpp"
@@ -8133,9 +8134,14 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
     dkr::runtime::startup_performance::mark("launcher-enter");
 
-    window = static_cast<SDL_Window*>(dkr::runtime::platform::prepare_window_for_launcher(software_failure_recovery));
-    if (!window)
-        return result;
+    // The game surface may need replacing on return. A standalone launcher
+    // capture already owns its SDL window and has no game surface to retire.
+    if (window == dkr::runtime::platform::sdl_window()) {
+        window =
+            static_cast<SDL_Window*>(dkr::runtime::platform::prepare_window_for_launcher(software_failure_recovery));
+        if (!window)
+            return result;
+    }
     SDL_SetWindowTitle(window, "DKR-R - Diddy Kong Racing Recompiled");
     const auto launcher_renderer_started_at = dkr::runtime::startup_performance::Clock::now();
 #if defined(__linux__) && !defined(__ANDROID__)

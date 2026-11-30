@@ -1,6 +1,7 @@
 #include "library_ui/policy.hpp"
 #include "library_ui/presentation.hpp"
 #include "library_ui/control_layout.hpp"
+#include "library_ui/finish_review.hpp"
 #include "library_ui/automatic_start.hpp"
 #include "library_ui/handoff.hpp"
 #include <cassert>
@@ -9,6 +10,32 @@
 
 int main() {
     using namespace dkr::library_ui;
+    LocalReplay finish;
+    finish.file = "last.dkrreplay";
+    finish.race_key = "ancient-lake:car:9:80";
+    finish.can_ghost = true;
+    finish.time = 4900;
+    finish.lap_times = {1694, 1604, 1602};
+    std::vector<LocalReplay> recordings{finish};
+    assert(!previous_best(finish, recordings));
+    auto best = finish;
+    best.file = "best.dkrreplay";
+    best.time = 4889;
+    best.lap_times = {1702, 1579, 1608};
+    recordings.push_back(best);
+    auto other = best;
+    other.time = 4800;
+    other.file = "other.dkrreplay";
+    other.race_key = "ancient-lake:car:9:77";
+    recordings.push_back(other);
+    other.race_key = finish.race_key;
+    other.lap_times.pop_back();
+    recordings.push_back(other);
+    assert(previous_best(finish, recordings)->file == best.file);
+    const auto loss = largest_lap_loss(finish.lap_times, best.lap_times);
+    assert(loss.lap == 2 && loss.ticks == 25);
+    assert(!largest_lap_loss(best.lap_times, best.lap_times).lap);
+    assert(!largest_lap_loss(finish.lap_times, other.lap_times).lap);
     assert(can_post_replay_attempt(true, false, false));
     assert(can_post_replay_attempt(true, true, true));
     assert(!can_post_replay_attempt(true, true, false));
