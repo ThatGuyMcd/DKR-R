@@ -264,7 +264,8 @@ void RemoveLocalReplay(const std::filesystem::path& file) {
     CheckManagedReplayDirectory(file.parent_path());
     if (!ReplayLibraryFile(file) || !std::filesystem::remove(file))
         throw std::runtime_error("This replay could not be removed.");
-    for (const auto& sidecar : {ReplaySidecar(file), trial::portable_ghost_file(file)}) {
+    for (const auto& sidecar :
+         {ReplaySidecar(file), trial::portable_ghost_file(file), trial::recorded_ghost_file(file)}) {
         if (ReplayLibraryFile(sidecar)) {
             std::error_code ec;
             std::filesystem::remove(sidecar, ec);

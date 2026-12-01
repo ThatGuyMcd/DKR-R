@@ -17,4 +17,9 @@ inline std::string portable_ghost_prefix(std::string_view replay_digest) {
 inline std::filesystem::path portable_ghost_file(std::filesystem::path replay) {
     return replay.replace_extension(".dkrghost");
 }
+
+// A local recording's poses are valid only for the runtime that recorded it.
+inline std::filesystem::path recorded_ghost_file(std::filesystem::path replay) {
+    return replay += ".local-ghost";
+}
 } // namespace dkr::runtime::time_trial

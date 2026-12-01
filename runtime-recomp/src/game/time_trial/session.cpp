@@ -120,6 +120,7 @@ std::optional<GhostObjectState> ghost_object_state;
 AtomicSnapshot<const std::string> ghost_credited_name;
 std::atomic<bool> ghost_race_active{false};
 std::vector<GhostPose> ghost_poses;
+std::vector<GhostPose> recorded_poses;
 std::string ghost_replay_digest;
 std::filesystem::path ghost_export;
 unsigned ghost_racer = kDiddy;
@@ -200,10 +201,10 @@ constexpr std::string_view GhostCacheSignature = "DKRGHOST1";
 constexpr std::size_t DigestLength = 64;
 constexpr std::size_t GhostPoseBytes = kGhostPoseBytes;
 
-std::string ghost_cache_prefix() {
+std::string ghost_cache_prefix(const std::string& replay_digest) {
     // Playtest builds can share a version label while running different code.
     static const auto runtime_hash = updates::hash_file(updates::application_executable());
-    return std::string(GhostCacheSignature) + ghost_replay_digest + runtime_hash;
+    return std::string(GhostCacheSignature) + replay_digest + runtime_hash;
 }
 
 std::vector<GhostPose> load_ghost_file(const std::filesystem::path& path, unsigned frames, std::string_view prefix) {
@@ -270,7 +271,7 @@ void export_verified_ghost() {
 
 void save_ghost_cache(const std::filesystem::path& path, std::span<const GhostPose> poses) {
     try {
-        const auto cache = encode_ghost(ghost_cache_prefix(), poses);
+        const auto cache = encode_ghost(ghost_cache_prefix(ghost_replay_digest), poses);
         const auto folder = path.parent_path();
         std::filesystem::create_directories(folder.parent_path());
         updates::require_private_tree(folder.parent_path());
@@ -495,6 +496,16 @@ void write_replay(const Json& result) {
     file.insert(file.end(), manifest.begin(), manifest.end());
     file.insert(file.end(), inputs.begin(), inputs.end());
     mods::write_new_file(replay_path, file);
+    if (race_finish && recorded_poses.size() == race_finish) {
+        try {
+            const auto cache = encode_ghost(ghost_cache_prefix(mods::sha256(file)), recorded_poses);
+            mods::write_new_file(recorded_ghost_file(replay_path),
+                                 mods::View(reinterpret_cast<const std::uint8_t*>(cache.data()), cache.size()));
+        } catch (const std::exception& error) {
+            // The replay is already saved. Its ghost can still be prepared on first use.
+            std::fprintf(stderr, "[ghost] could not save recorded poses: %s\n", error.what());
+        }
+    }
 }
 
 void add_ranked_fields(Json& manifest) {
@@ -764,8 +775,10 @@ bool start_ghost(const std::filesystem::path& source, const std::filesystem::pat
         return start_prepared_ghost(load, std::move(poses), clock, error);
     }
     try {
-        if (std::filesystem::exists(path))
-            poses = load_ghost_file(path, current_progress.finish_update, ghost_cache_prefix());
+        const auto prefix = ghost_cache_prefix(ghost_replay_digest);
+        poses = load_ghost_file(recorded_ghost_file(source), current_progress.finish_update, prefix);
+        if (poses.empty())
+            poses = load_ghost_file(path, current_progress.finish_update, prefix);
     } catch (const std::exception&) {
         // Local preparation remains available if the runtime identity cannot be read.
     }
@@ -1306,6 +1319,7 @@ void retire() {
     ghost_splits = {};
     restart_confirmation = false;
     ghost_poses.clear();
+    recorded_poses.clear();
     ghost_replay_digest.clear();
     ghost_export.clear();
     ghost_racer = kDiddy;
@@ -2078,14 +2092,14 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
-    if (preparing_ghost() || !ghost_export.empty()) {
+    if (!playback() || preparing_ghost() || !ghost_export.empty()) {
         GhostPose pose{};
         for (unsigned axis = 0; axis < pose.position.size(); ++axis) {
             pose.position[axis] = std::uint32_t(MEM_W(0x0C + axis * 4, guest(object)));
             pose.rotation[axis] = MEM_HU(axis * 2, guest(object)) + MEM_HU(0x160 + axis * 2, guest(racer));
         }
         pose.segment = MEM_HU(0x2E, guest(object));
-        ghost_poses.push_back(pose);
+        (playback() ? ghost_poses : recorded_poses).push_back(pose);
     }
     const unsigned lap = MEM_BU(0x194, guest(racer));
     const bool finished = MEM_B(0x1D8, guest(racer)) != 0 && lap == selected_laps;

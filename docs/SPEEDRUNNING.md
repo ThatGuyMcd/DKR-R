@@ -19,6 +19,8 @@ After a single-track finish, **Last run** appears at the top of the page.
 The highlighted split shows where you lost the most time against your
 previous local best on the same setup. Choose **Race this run** after
 your first finish or **Race my best** to chase your fastest saved ghost.
+New recordings save the ghost as you drive so the rematch can start immediately.
+An older recording or a runtime update can require one preparation run.
 When a lap was slower than the corresponding lap in your previous best,
 **Watch lap** opens your recording at the start of the lap with the biggest
 loss. Watching requires the recording to be retained.
