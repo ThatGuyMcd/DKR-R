@@ -38,7 +38,6 @@
 #include "launcher_recovery_policy.hpp"
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
 #include "replay_probe_capture.hpp"
-#include "runtime_enhancements.hpp"
 #include "netplay/check_names.hpp"
 #include "netplay/experimental_runtime.hpp"
 #include "netplay/session_chat/chat.hpp"
@@ -61,6 +60,7 @@
 #if DKR_RUNTIME_HAS_RT64
 #include "custom_tracks.hpp"
 #include "graphics_launch.hpp"
+#include "runtime_enhancements.hpp"
 #include "rt64_renderer.hpp"
 #include "runtime_texture_packs.hpp"
 #include "runtime_ui.hpp"

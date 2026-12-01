@@ -15,6 +15,17 @@ Select **Start Run**. The same recording flow supports practice and eligible
 leaderboard attempts. You can race offline and keep visual texture packs
 enabled. Use your own US v1.0 or US Rev A/v1.1 ROM.
 
+After a single-track finish, **Last run** appears at the top of the page.
+The highlighted split shows where you lost the most time against your
+previous local best on the same setup. Choose **Race this run** after
+your first finish or **Race my best** to chase your fastest saved ghost.
+New recordings save the ghost as you drive so the rematch can start immediately.
+An older recording or a runtime update can require one preparation run.
+When a lap was slower than the corresponding lap in your previous best,
+**Watch lap** opens your recording at the start of the lap with the biggest
+loss. Watching requires the recording to be retained.
+[First finish](images/time-trial-first-finish.png) · [Comparing lap times](images/time-trial-compare-best.png)
+
 After finishing, look for **Post to Leaderboard** in Last Run or under
 **Runs > Replays**. The action appears for an eligible PB that you have not
 submitted. Sign in with Discord to post. A local run can be linked to one

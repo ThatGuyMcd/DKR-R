@@ -110,8 +110,9 @@ def main():
             r"\[launcher-layout\]\[isolated-check\] step=(\d+) page=(\d+) width=(\d+) height=(\d+) captured", text
         )
         assert code == 0, code
-        assert [int(match[0]) for match in matches] == list(range(7)), matches
-        assert [int(match[1]) for match in matches] == [0] + [14] * 6, matches
+        # The last two captures are the first finish and a return against a personal best.
+        assert [int(match[0]) for match in matches] == list(range(9)), matches
+        assert [int(match[1]) for match in matches] == [0] + [14] * 8, matches
         for step, _, width, height in matches:
             data = (profile / f"layout-{step}.bmp").read_bytes()
             assert data[:2] == b"BM" and struct.unpack_from("<I", data, 2)[0] == len(data)

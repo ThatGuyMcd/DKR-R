@@ -14,6 +14,7 @@ TESTS = ROOT / "runtime-recomp/tests"
 # Every runtime-recomp/tests/*_tests.py runs in the tooling suite unless it is
 # listed here with the reason. Keep this list short: it is the visible diff.
 TOOLING_TESTS_SKIP = {
+    "finish_ghost_rematch_tests.py": "runs three races with an installed runtime and a private ROM",
     "finish_presentation_pipeline_tests.py": "needs generated v77/v80 sources and both ELFs",
     "hud_pipeline_tests.py": "needs generated v77/v80 sources, both ELFs and the baseline source ZIP",
     "hud_reference_source_tests.py": "needs a read-only Golden Balloon checkout",
