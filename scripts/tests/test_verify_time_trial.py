@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verify_time_trial import (  # noqa: E402
     InvalidReplay,
     adventure_result,
-    first_adventure_checkpoint_diverged,
+    adventure_scenery_checkpoint_diverged,
     replay_course,
     replay_metadata,
     verification_environment,
@@ -75,18 +75,22 @@ class VerifyTimeTrialTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adventure_result(start + progress + line.replace("26", "24") + finished, with_splits)
 
-    def test_legacy_scenery_retries_only_the_first_full_game_checkpoint(self):
+    def test_legacy_scenery_retries_at_the_first_gameplay_checkpoint(self):
         checkpoint = f"[adventure] tick=1800 clock=1454 hash={'a' * 64}\n"
         first_failure = "[time-trial] FAIL update=1800 Adventure input, progress or RNG diverged.\n"
-        self.assertTrue(first_adventure_checkpoint_diverged(checkpoint + first_failure, "adventure-us80-7"))
-        self.assertFalse(first_adventure_checkpoint_diverged(checkpoint + first_failure, "adventure-us80-6"))
+        self.assertTrue(adventure_scenery_checkpoint_diverged(checkpoint + first_failure, "adventure-us80-7"))
+        self.assertFalse(adventure_scenery_checkpoint_diverged(checkpoint + first_failure, "adventure-us80-6"))
         later_checkpoint = checkpoint.replace("1800", "3600")
         later_failure = first_failure.replace("1800", "3600")
+        menu = checkpoint.replace("clock=1454", "clock=0")
+        self.assertTrue(
+            adventure_scenery_checkpoint_diverged(menu + later_checkpoint + later_failure, "adventure-us80-7")
+        )
         self.assertFalse(
-            first_adventure_checkpoint_diverged(checkpoint + later_checkpoint + later_failure, "adventure-us80-7")
+            adventure_scenery_checkpoint_diverged(checkpoint + later_checkpoint + later_failure, "adventure-us80-7")
         )
         wrong_route = "[time-trial] FAIL update=1800 The first Trophy set did not match the selected category.\n"
-        self.assertFalse(first_adventure_checkpoint_diverged(checkpoint + wrong_route, "adventure-us80-7"))
+        self.assertFalse(adventure_scenery_checkpoint_diverged(checkpoint + wrong_route, "adventure-us80-7"))
 
     def test_legacy_scenery_restarts_with_a_fresh_profile_and_the_same_replay(self):
         digest = "a" * 64
