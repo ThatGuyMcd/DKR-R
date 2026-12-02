@@ -30,11 +30,39 @@ N64ModernRuntime must also satisfy GPL-3.0; see
 | GCC runtime libraries | Statically linked libstdc++/libgcc in the Linux file-picker helper | GPL-3.0 with the GCC Runtime Library Exception; applicable upstream notices are included |
 | DirectX Shader Compiler | Windows shader compilation | University of Illinois/NCSA and bundled notices |
 | dr_mp3 / dr_wav (mackron/dr_libs) | Decoding a custom track's own MP3/WAV music; vendored in `runtime-recomp/third_party/dr_libs` | Public domain (Unlicense) or MIT-0 |
+| Project Nayuki QR Code generator | Encodes temporary Launcher sign-in links on the device | MIT |
 
 Exact dependency commits are recorded in `dependencies.lock.json`. Windows
 packages include applicable notices in `ThirdPartyLicenses`. Linux AppImages
 include project notices plus the copyright records and common licences for each
 deployed system library under `usr/share/doc/dkr-port`.
+
+## QR Code generator
+
+The C sources in `runtime-recomp/third_party/qrcodegen` are from
+[Project Nayuki QR Code generator v1.8.0](https://github.com/nayuki/QR-Code-generator/tree/720f62bddb7226106071d4728c292cb1df519ceb/c).
+
+> Copyright (c) Project Nayuki. (MIT License)
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of
+> this software and associated documentation files (the "Software"), to deal in
+> the Software without restriction, including without limitation the rights to
+> use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+> the Software, and to permit persons to whom the Software is furnished to do so,
+> subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> The Software is provided "as is", without warranty of any kind, express or
+> implied, including but not limited to the warranties of merchantability,
+> fitness for a particular purpose and noninfringement. In no event shall the
+> authors or copyright holders be liable for any claim, damages or other
+> liability, whether in an action of contract, tort or otherwise, arising from,
+> out of or in connection with the Software or the use or other dealings in the
+> Software.
+
+## Additional runtime notices
 
 The Linux picker includes `licenses/GCC-RUNTIME-COPYRIGHT.txt` and
 `licenses/GCC-GPL-3.txt` under that directory. The copyright record includes

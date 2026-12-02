@@ -7,6 +7,7 @@
 #include "linux_keyring.hpp"
 #include "store_vehicle_adapter.hpp"
 #include "mod_store.hpp"
+#include "launcher_sign_in_qr.hpp"
 #include "cloud_saves/progress.hpp"
 #include "mod_store_install.hpp"
 #include "mods/magic_code_package.hpp"
@@ -2101,7 +2102,7 @@ void Service::action(std::string name, Json input) {
             s.loading = false;
         });
 }
-void Service::login() {
+void Service::login(SignInMode mode) {
     auto& p = *impl_;
     if (p.auth_worker.joinable()) {
         if (view()->signing_in)
@@ -2109,13 +2110,16 @@ void Service::login() {
         p.auth_worker.join();
     }
     p.login_stop = std::stop_source{};
-    p.update([](Snapshot& s) {
+    p.update([&p](Snapshot& s) {
+        p.browser.clear();
+        s.sign_in.reset();
         s.signing_in = true;
+        s.cancelling_sign_in = false;
         s.error.clear();
         s.sign_in_error.clear();
-        s.status = "Opening Discord in your browser...";
+        s.status = "Preparing Discord sign-in...";
     });
-    p.auth_worker = std::jthread([&p](std::stop_token lifetime) {
+    p.auth_worker = std::jthread([&p, mode](std::stop_token lifetime) {
         std::stop_callback retire(lifetime, [&] { p.login_stop.request_stop(); });
         const auto stop = p.login_stop.get_token();
         try {
@@ -2123,22 +2127,27 @@ void Service::login() {
             auto flow = p.post("/auth/launcher/start", {{"challenge", challenge(verifier)}, {"clientState", state}},
                                stop, false);
             const auto id = text(flow, "flow", 43), url = text(flow, "browserUrl", 2048);
+            const auto code = state.substr(state.size() - 8);
             if (!identifier(id) || id.size() != 43 || !trusted_url(url, true) ||
-                !prefix(url, std::string(Api) + "/auth/launcher/authorize?"))
+                url != std::string(Api) + "/auth/launcher/authorize?flow=" + id ||
+                text(flow, "verificationCode", 8) != code)
                 throw Error("Invalid Discord sign-in address.");
-            {
-                std::lock_guard lock(p.mutex);
-                p.browser = url;
-                p.state.status = "Check sign-in code " + text(flow, "verificationCode", 8) + " in your browser.";
-                p.publish();
-            }
+            const auto end = Clock::now() + std::chrono::minutes(9);
+            const auto sign_in =
+                std::make_shared<const LauncherSignIn>(LauncherSignIn{url, code, end, encode_sign_in_qr(url)});
             bool remember;
             {
                 std::lock_guard lock(p.mutex);
+                if (!stop.stop_requested()) {
+                    if (mode == SignInMode::Browser)
+                        p.browser = url;
+                    p.state.sign_in = sign_in;
+                    p.state.status = "Waiting for Discord approval.";
+                    p.publish();
+                }
                 remember = p.state.remember;
             }
             Json proof = {{"flow", id}, {"verifier", verifier}, {"clientState", state}, {"remember", remember}};
-            const auto end = Clock::now() + std::chrono::minutes(9);
             while (!stop.stop_requested() && Clock::now() < end) {
                 std::mutex wait_mutex;
                 std::condition_variable_any wait_cv;
@@ -2204,6 +2213,8 @@ void Service::login() {
                     p.state.uploading = false;
                     p.state.user = result["user"];
                     p.state.signing_in = false;
+                    p.state.sign_in.reset();
+                    p.browser.clear();
                     p.state.status = "Signed in with Discord.";
                     p.state.error = remember_warning;
                     p.state.sign_in_error = remember_warning;
@@ -2218,18 +2229,28 @@ void Service::login() {
                 p.post("/auth/launcher/cancel", proof, std::stop_token{}, false);
             } catch (...) {
             }
-            throw Error("Discord sign-in was cancelled or expired.");
+            throw Error(stop.stop_requested() ? "Sign-in was cancelled." : "Discord sign-in expired. Try again.");
         } catch (const std::exception& error) {
             p.update([&](Snapshot& s) {
+                p.browser.clear();
+                s.sign_in.reset();
                 s.signing_in = false;
-                s.error = error.what();
+                s.cancelling_sign_in = false;
+                s.status.clear();
+                s.error = stop.stop_requested() ? std::string{} : error.what();
                 s.sign_in_error = s.error;
             });
         }
     });
 }
 void Service::cancel_login() {
-    impl_->login_stop.request_stop();
+    auto& p = *impl_;
+    p.login_stop.request_stop();
+    p.update([&p](Snapshot& s) {
+        p.browser.clear();
+        s.sign_in.reset();
+        s.cancelling_sign_in = s.signing_in;
+    });
 }
 void Service::logout() {
     auto& p = *impl_;
@@ -2242,6 +2263,7 @@ void Service::logout() {
         device = std::move(p.device);
         ++p.account;
         p.browser.clear();
+        p.state.sign_in.reset();
         p.state.user = nullptr;
         p.state.cloud_sync = cloud_saves::SyncStatus::Idle;
         p.state.cloud_saves_status.clear();

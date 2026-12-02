@@ -462,6 +462,12 @@ void DrawPlayDiscordAccount(float width, bool locked) {
             if (PaddockCheckbox("##play-discord-remember", stay_logged_in.c_str(), &remember,
                                 paired ? width - button_width - gap : width))
                 store.remember(remember);
+            PaddockGap(6.F);
+            const auto other_device = dkr::localisation::label("Sign in on another device");
+            if (PaddockButton(other_device.c_str(), PaddockButtonKind::Plain,
+                              std::min(width, PaddockButtonWidth(other_device.c_str(), PaddockButtonKind::Plain)),
+                              44.F))
+                store.login(dkr::store::SignInMode::AnotherDevice);
         }
         ImGui::EndDisabled();
     } else {
