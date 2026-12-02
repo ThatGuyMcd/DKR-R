@@ -1121,7 +1121,10 @@ void dkr::runtime::RT64Renderer::service_online_wait_presentation() {
     const bool waiting = dkr::runtime::netplay::online_wait_active();
     const bool replay = time_trial::watching();
     const bool restart = time_trial::restart_confirmation_pending();
-    if (!waiting && !replay && !restart) {
+    const auto practice = time_trial::practice_phase();
+    const bool practice_paused =
+        practice == time_trial::PracticePhase::Ready || practice == time_trial::PracticePhase::Finished;
+    if (!waiting && !replay && !restart && !practice_paused) {
         wait_replay_deferred_logged_ = false;
         return;
     }

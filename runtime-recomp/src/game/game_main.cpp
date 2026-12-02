@@ -1457,7 +1457,8 @@ int DkrMain(int argc, char** argv) {
                     return dkr::lobby_stability::bootstrap_audio_worker_allowed();
 #endif
                 return dkr::runtime::netplay::external_side_effects_allowed();
-            }};
+            },
+        .fast_replay_callback = []() { return time_trial::practice_phase() == time_trial::PracticePhase::Approach; }};
     const ultramodern::error_handling::callbacks_t error_callbacks{.message_box = MessageBox};
     const ultramodern::threads::callbacks_t thread_callbacks{.get_game_thread_name = GetThreadName};
 
@@ -1946,7 +1947,7 @@ int DkrMain(int argc, char** argv) {
         }
         runtime_thread.join();
 #if DKR_RUNTIME_HAS_RT64
-        if (time_trial::active() && !time_trial::preparing_ghost())
+        if (time_trial::active() && !time_trial::preparing_ghost() && !time_trial::takeover_pending())
             dkr::runtime::ui::show_run_return_cover(true);
 #endif
         dkr::runtime::modern_camera::reset_session();
@@ -2073,6 +2074,14 @@ int DkrMain(int argc, char** argv) {
             }
         }
         const bool return_from_time_trial = time_trial::active();
+        if (runtime_failure == nullptr && time_trial::takeover_pending()) {
+            std::string practice_error;
+            if (time_trial::advance_takeover(practice_error)) {
+                dkr::session_content::end();
+                continue;
+            }
+            startup_error = std::move(practice_error);
+        }
         if (time_trial::preparing_ghost() && time_trial::advance_ghost()) {
             dkr::session_content::end();
             continue;

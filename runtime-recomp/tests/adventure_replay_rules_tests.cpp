@@ -33,6 +33,18 @@ static_assert(earned_character_flags(0) == 0);
 static_assert(earned_character_flags(0x0ffff2) == 2);
 static_assert(earned_character_flags(0xfffff2) == 3);
 
+constexpr Progress corner{.updates = 18, .finish_update = 20, .started = true};
+constexpr Theatre paused{.paused = true};
+static_assert(can_take_over(corner, paused));
+static_assert(!can_take_over(corner, {}));
+static_assert(!can_take_over(corner, {.paused = true, .seeking = true}));
+static_assert(!can_take_over(corner, {.paused = true, .scrubbing = true}));
+static_assert(!can_take_over({.finish_update = 20, .started = true}, paused));
+static_assert(!can_take_over({.updates = 18, .finish_update = 20}, paused));
+static_assert(!can_take_over({.updates = 20, .finish_update = 20, .started = true}, paused));
+static_assert(!can_take_over({.updates = 18, .finish_update = 20, .adventure = Adventure::AnyPercent, .started = true},
+                             paused));
+
 int main() {
     TheatreAudio audio;
     const std::array<std::int16_t, 2> first_mix{4, -4};

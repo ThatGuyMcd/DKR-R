@@ -20,7 +20,7 @@ struct ReplayPresentation;
 }
 
 namespace dkr::runtime::time_trial {
-enum class Mode { None, Record, SelfTest, Verify, Watch, PrepareGhost };
+enum class Mode { None, Record, SelfTest, Verify, Watch, PrepareGhost, Takeover };
 
 inline constexpr bool supported_replay_rom(unsigned revision) {
     return revision == 77 || revision == 80;
@@ -65,6 +65,7 @@ struct Progress {
     unsigned completed_laps = 0;
     std::optional<int> ghost_gap;
     unsigned podium_place = 0;
+    unsigned takeover_frame = 0;
 };
 
 struct Result {
@@ -134,6 +135,11 @@ struct Theatre {
     bool pause_on_open = false;
 };
 
+constexpr bool can_take_over(const Progress& frame, const Theatre& theatre) {
+    return theatre.paused && !theatre.seeking && !theatre.scrubbing && frame.adventure == Adventure::None &&
+           frame.started && frame.updates > 0 && frame.updates < frame.finish_update;
+}
+
 std::string board_for(const Course& course, Vehicle vehicle, unsigned racer);
 std::optional<Attempt> parse_attempt(const std::string& board, const std::string& engine, const std::string& ticket,
                                      const Course& course = kCourses.front(), Vehicle vehicle = Vehicle::Car,
@@ -152,6 +158,13 @@ bool start_ghost(const std::filesystem::path& source, const std::filesystem::pat
                  unsigned racer, Mode practice_mode = Mode::Record, const std::filesystem::path& track_package = {},
                  const Attempt* attempt = nullptr, std::string_view credited_name = {});
 bool advance_ghost();
+enum class PracticePhase { None, Approach, Ready, Driving, Finished };
+PracticePhase practice_phase();
+void drive_takeover();
+bool request_takeover();
+bool retry_takeover();
+bool advance_takeover(std::string& error);
+bool takeover_pending();
 bool preparing_ghost();
 bool replaying();
 bool uses_uninitialised_adventure_save();

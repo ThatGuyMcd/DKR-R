@@ -121,6 +121,10 @@
         {
           "path": "patches/n64-modern-runtime/0029-avoid-signed-overflow-in-scalar-rsp-multiplies.patch",
           "sha256": "1f1b8160baa8354ee7cf4b6f7b524306a985e9dcfacb142088ec656878d5c87d"
+        },
+        {
+          "path": "patches/n64-modern-runtime/0030-pace-offline-replay-seeks.patch",
+          "sha256": "7b4de7bd9a50323a5a36f1e5764179ea3002ff556e109c490ca621116347121e"
         }
       ]
     },

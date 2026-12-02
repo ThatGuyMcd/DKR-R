@@ -1,0 +1,27 @@
+diff --git a/ultramodern/include/ultramodern/events.hpp b/ultramodern/include/ultramodern/events.hpp
+--- a/ultramodern/include/ultramodern/events.hpp
++++ b/ultramodern/include/ultramodern/events.hpp
+@@ -33,6 +33,10 @@
+              * replay still completes SP/DP but must not reach the renderer.
+              */
+             presentation_allowed_callback_t* presentation_allowed_callback;
++
++            // Rebuild an offline replay with VI, AI and the guest scheduler on
++            // the same accelerated cadence. Null keeps the normal wall clock.
++            bool (*fast_replay_callback)() = nullptr;
+         };
+ 
+         void set_callbacks(const callbacks_t& callbacks);
+diff --git a/ultramodern/src/events.cpp b/ultramodern/src/events.cpp
+--- a/ultramodern/src/events.cpp
++++ b/ultramodern/src/events.cpp
+@@ -192,6 +192,9 @@
+     while (!exited) {
+         // Determine the next VI time (more accurate than adding 16ms each VI interrupt)
+         auto next = ultramodern::get_start() + (total_vis * 1000000us) / (60 * ultramodern::get_speed_multiplier());
++        if (events_callbacks.fast_replay_callback && events_callbacks.fast_replay_callback()) {
++            next = std::chrono::high_resolution_clock::now() + 1ms;
++        }
+         //if (next > std::chrono::high_resolution_clock::now()) {
+         //    printf("Sleeping for %" PRIu64 " us to get from %" PRIu64 " us to %" PRIu64 " us \n",
+         //        (next - std::chrono::high_resolution_clock::now()) / 1us,
