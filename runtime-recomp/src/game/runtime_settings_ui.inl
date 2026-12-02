@@ -727,8 +727,8 @@ int SettingsSectionSigns(const std::vector<const char*>& labels, int current, fl
 
 // The study's <dialog>: a dark panel with its heading over an amber rule,
 // paragraphs, then the actions on the right. Open with ImGui::OpenPopup(name).
-bool BeginSettingsDialog(const char* name, std::string_view heading, float max_width = 620.0F,
-                         unsigned fill = 0x06336E) {
+bool BeginSettingsDialog(const char* name, std::string_view heading, float max_width = 620.0F, unsigned fill = 0x06336E,
+                         unsigned heading_fill) {
     heading = dkr::localisation::source(heading);
     const ImVec2 display = ImGui::GetIO().DisplaySize;
     const float width = std::min(max_width, display.x - 32.0F);
@@ -750,7 +750,16 @@ bool BeginSettingsDialog(const char* name, std::string_view heading, float max_w
     g_paddock_modal_frame = ImGui::GetFrameCount();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
     const float inner = width - 52.0F;
-    PaddockText(PaddockSign(19.0F, 1.2F, 0.0F), PaddockRgb(kSetText), heading, inner);
+    const auto title_type = PaddockSign(heading_fill ? 27.0F : 19.0F, 1.2F, 0.0F);
+    if (heading_fill) {
+        const auto at = ImGui::GetCursorScreenPos();
+        const auto bounds = ImGui::GetWindowPos();
+        const float title_height = PaddockTextHeight(title_type, heading, inner);
+        ImGui::GetWindowDrawList()->AddRectFilled({bounds.x + 2.0F, bounds.y + 2.0F},
+                                                  {bounds.x + width - 2.0F, at.y + title_height + 13.0F},
+                                                  PaddockCol(heading_fill), 14.0F, ImDrawFlags_RoundCornersTop);
+    }
+    PaddockText(title_type, PaddockRgb(kSetText), heading, inner);
     PaddockGap(13.0F);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(at, {at.x + inner, at.y + 1.0F}, PaddockCol(kSetWarm));

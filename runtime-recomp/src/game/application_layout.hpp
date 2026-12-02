@@ -4,6 +4,8 @@
 #include <string_view>
 
 namespace dkr::runtime::layout {
+inline constexpr int native_graphics_error_shown = 40;
+
 inline bool windows_component_is(const std::filesystem::path& component, std::string_view name) {
     const auto text = component.u8string();
     if (text.size() != name.size())

@@ -7624,10 +7624,16 @@ void DrawPlayUpdateButton(float);
 #include "cloud_saves/play_ui.inl"
 namespace graphics_check = dkr::runtime::graphics_launch;
 bool PlayNoticeButton(const char* label);
+float PlayNoticeButtonWidth(const char* label);
 graphics_check::Check g_graphics_check;
-GraphicsApi g_graphics_alternate = GraphicsApi::Auto;
 std::string g_graphics_launch_error;
 bool g_graphics_error_requested = false;
+bool g_graphics_details_open = false;
+
+void RequestGraphicsCompatibilityWarning() {
+    g_graphics_launch_error.clear();
+    g_graphics_error_requested = true;
+}
 
 void DrawGraphicsCompatibility(float width) {
     if constexpr (!graphics_check::desktop)
@@ -7635,56 +7641,100 @@ void DrawGraphicsCompatibility(float width) {
     const auto& result = g_graphics_check.result();
     if (result.status == graphics_check::Status::Ready) {
         PaddockText(PaddockReading(14.F), PaddockRgb(0x72DDC6U),
-                    std::string(graphics_check::api_name(result.api)) + " ready · " + result.adapter, width);
+                    std::string(graphics_check::api_name(result.api)) + " ready Â· " + result.adapter, width);
     } else if (result.status == graphics_check::Status::Checking) {
-        PaddockText(PaddockReading(14.F), PaddockRgb(0xB0C9CCU), "Checking graphics compatibility…", width);
+        PaddockText(PaddockReading(14.F), PaddockRgb(0xB0C9CCU), "Checking graphics compatibilityâ€¦", width);
     } else if (PlayNoticeButton("GRAPHICS COMPATIBILITY")) {
-        g_graphics_launch_error = graphics_check::describe(result);
-        g_graphics_error_requested = true;
+        RequestGraphicsCompatibilityWarning();
     }
 }
 
 void DrawGraphicsLaunchError() {
-    if (std::exchange(g_graphics_error_requested, false))
+    if (std::exchange(g_graphics_error_requested, false)) {
+        g_graphics_details_open = false;
         ImGui::OpenPopup("Graphics startup");
-    if (!BeginSettingsDialog("Graphics startup", "GRAPHICS STARTUP", 640.F, 0x06336E))
+    }
+    const auto& result = g_graphics_check.result();
+    const auto& alternate = g_graphics_check.alternate();
+    const auto& adapters = g_graphics_check.adapters();
+    const bool preflight = g_graphics_launch_error.empty();
+    const std::string_view title =
+        preflight ? graphics_check::failure_title(result, alternate) : "Graphics startup failed";
+    if (!BeginSettingsDialog("Graphics startup", title, 690.F, 0x0B2433, 0x812B21))
         return;
-    PaddockText(PaddockReading(16.F, false, 1.4F), PaddockRgb(0xB0C9CCU), g_graphics_launch_error,
-                SettingsDialogInner());
+    const float width = SettingsDialogInner();
+    const auto body = PaddockReading(16.F, false, 1.4F);
+    const auto detail_type = PaddockReading(14.F, false, 1.4F);
+    const auto muted = PaddockRgb(0xBFD4DBU);
+    PaddockText(body, PaddockRgb(0xFFF0C9U),
+                dkr::localisation::source(preflight ? graphics_check::explanation(result.status)
+                                                    : "DKR-R stopped while starting the game."),
+                width);
+    if (!adapters.empty()) {
+        PaddockGap(12.F);
+        PaddockBox hardware(width, {14.F, 11.F});
+        PaddockText(
+            detail_type, muted,
+            dkr::localisation::source(adapters.size() == 1 ? "Detected graphics card" : "Detected graphics cards"),
+            hardware.Inner());
+        const auto& name = adapters.front().name;
+        const auto label = adapters.size() == 1 ? name : name + " (+" + std::to_string(adapters.size() - 1) + ")";
+        PaddockText(PaddockReading(20.F, true, 1.35F), PaddockRgb(0xFFF0C9U), label, hardware.Inner());
+        hardware.End([](ImDrawList* draw, ImVec2 min, ImVec2 max) {
+            PaddockFill(draw, min, max, PaddockRound(10.F), PaddockCol(0x102F40U));
+            PaddockStroke(draw, min, max, PaddockRound(10.F), PaddockCol(0x365766U), 1.F);
+        });
+    }
+    if (preflight && result.status == graphics_check::Status::MissingDevice) {
+        PaddockGap(12.F);
+        PaddockText(detail_type, muted,
+                    dkr::localisation::source("DKR-R needs a supported graphics card and driver. If this PC has "
+                                              "another graphics card, select it in your system graphics settings."),
+                    width);
+    }
     PaddockGap(14.F);
-    if (PlayNoticeButton("GRAPHICS SETTINGS")) {
-        g_page_navigation_request = kPageGraphics;
-        ImGui::CloseCurrentPopup();
+    if (PlayNoticeButton(g_graphics_details_open ? "Hide technical details" : "Technical details"))
+        g_graphics_details_open = !g_graphics_details_open;
+
+    std::string diagnostic = "DKR-R " DKR_RELEASE_VERSION "\n";
+    diagnostic += preflight ? graphics_check::describe(result) : "Graphics startup failed.";
+    if (preflight && alternate)
+        diagnostic += "\n\n" + graphics_check::describe(*alternate);
+    for (const auto& adapter : adapters) {
+        diagnostic += "\n\nDetected graphics adapter: " + adapter.name + "\n" + adapter.device_id;
+        if (!adapter.driver.empty())
+            diagnostic += "\nDriver: " + adapter.driver;
     }
-    ImGui::SameLine();
-    if (PlayNoticeButton("RETRY CHECK")) {
-        const auto api =
-            g_graphics_alternate == GraphicsApi::Auto ? graphics_check::requested_api() : g_graphics_alternate;
-        g_graphics_check.request(api, true);
-        ImGui::CloseCurrentPopup();
+    if (g_graphics_details_open) {
+        PaddockGap(7.F);
+        if (ImGui::BeginChild("Graphics diagnostic", {width, 116.F}, ImGuiChildFlags_Border)) {
+            PaddockText(detail_type, muted, diagnostic, ImGui::GetContentRegionAvail().x);
+            if (!preflight)
+                PaddockText(detail_type, muted, g_graphics_launch_error, ImGui::GetContentRegionAvail().x);
+        }
+        ImGui::EndChild();
     }
-#if defined(_WIN32) || defined(__APPLE__)
+
     PaddockGap(8.F);
-    const auto configured = g_graphics_check.requested();
-    const auto requested = configured == GraphicsApi::Auto ? g_graphics_check.result().api : configured;
-#if defined(_WIN32)
-    const auto alternate = requested == GraphicsApi::Vulkan ? GraphicsApi::D3D12 : GraphicsApi::Vulkan;
-#else
-    const auto alternate = requested == GraphicsApi::Vulkan ? GraphicsApi::Metal : GraphicsApi::Vulkan;
-#endif
-    const auto alternate_label = std::string("CHECK ") + graphics_check::api_name(alternate) + " FOR ONE LAUNCH";
-    if (PlayNoticeButton(alternate_label.c_str())) {
-        g_graphics_alternate = alternate;
-        g_graphics_check.request(alternate, true);
+    const auto go_to = [](int page) {
+        g_page_navigation_request = page;
         ImGui::CloseCurrentPopup();
-    }
-#endif
+    };
+    if (PaddockButton("Back to Play", PaddockButtonKind::Primary, std::min(width, 155.F), 42.F))
+        go_to(kPagePlay);
+    if (width >= 155.F + 8.F + PlayNoticeButtonWidth("Copy details"))
+        ImGui::SameLine(0.F, 8.F);
+    if (PlayNoticeButton("Copy details"))
+        SDL_SetClipboardText(diagnostic.c_str());
+
     PaddockGap(8.F);
-    if (PlayNoticeButton("COPY DETAILS"))
-        SDL_SetClipboardText(g_graphics_launch_error.c_str());
-    ImGui::SameLine();
-    if (PlayNoticeButton("CLOSE"))
-        ImGui::CloseCurrentPopup();
+    if (preflight && alternate && alternate->status == graphics_check::Status::Ready) {
+        const auto use = std::string("Use ") + graphics_check::api_name(alternate->api) + " for next launch";
+        if (PlayNoticeButton(use.c_str()) && g_graphics_check.use_alternate())
+            go_to(kPagePlay);
+    } else if (PlayNoticeButton("Graphics settings")) {
+        go_to(kPageGraphics);
+    }
     EndSettingsDialog();
 }
 
@@ -8111,7 +8161,6 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                                                                      const std::filesystem::path& preselected_rom,
                                                                      bool software_failure_recovery) {
     graphics_check::use_once(GraphicsApi::Auto);
-    g_graphics_alternate = GraphicsApi::Auto;
     auto last_graphics_config = graphics_check::requested_api();
     if constexpr (graphics_check::desktop)
         g_graphics_check.request(last_graphics_config, software_failure_recovery);
@@ -8130,6 +8179,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     StartupResult result{};
     dkr::runtime::startup::prepare_launch(false, false, false);
     if (window == nullptr) {
+        graphics_check::show_native_warning("The Launcher could not create a window.");
         return result;
     }
     dkr::runtime::startup_performance::mark("launcher-enter");
@@ -8139,8 +8189,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     if (window == dkr::runtime::platform::sdl_window()) {
         window =
             static_cast<SDL_Window*>(dkr::runtime::platform::prepare_window_for_launcher(software_failure_recovery));
-        if (!window)
+        if (!window) {
+            graphics_check::show_native_warning("The Launcher could not open its window.");
             return result;
+        }
     }
     SDL_SetWindowTitle(window, "DKR-R - Diddy Kong Racing Recompiled");
     const auto launcher_renderer_started_at = dkr::runtime::startup_performance::Clock::now();
@@ -8204,6 +8256,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     dkr::runtime::startup_performance::report("launcher-renderer-create", launcher_renderer_started_at);
     if (renderer == nullptr) {
         std::fprintf(stderr, "[boot][launcher] SDL renderer failed: %s\n", SDL_GetError());
+        graphics_check::show_native_warning(std::string("The Launcher could not start its graphics renderer.\n") +
+                                            SDL_GetError());
         return result;
     }
 #if defined(__APPLE__)
@@ -8596,7 +8650,6 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             const auto requested = graphics_check::requested_api();
             if (requested != last_graphics_config) {
                 last_graphics_config = requested;
-                g_graphics_alternate = GraphicsApi::Auto;
                 g_graphics_check.request(requested);
             }
             g_graphics_check.poll();
@@ -8605,8 +8658,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         const bool graphics_ready = !graphics_check::desktop || graphics_status == graphics_check::Status::Ready;
         const bool graphics_pending = graphics_check::desktop && graphics_status == graphics_check::Status::Checking;
         const auto report_graphics_block = [&] {
-            g_graphics_launch_error = graphics_check::describe(g_graphics_check.result());
-            g_graphics_error_requested = true;
+            RequestGraphicsCompatibilityWarning();
             std::fprintf(stderr, "[graphics][check] launch blocked\n");
             launch_fade.clear();
         };
@@ -9303,7 +9355,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
 
     if (result.start_game && g_graphics_check.result().status == graphics_check::Status::Ready)
-        graphics_check::use_once(g_graphics_alternate);
+        graphics_check::use_once(g_graphics_check.launch_override());
     g_launcher_animation_seconds = -1.0;
     if (auto* updates = dkr::updates::service())
         updates->cancel();

@@ -47,13 +47,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         for (;;) {
             int result = game.wait(1000);
             if (result >= 0) {
-                if (result != 0 && arguments.empty()) {
+                if (result != 0 && result != dkr::runtime::layout::native_graphics_error_shown && arguments.empty()) {
                     wchar_t exit_code[16]{};
                     std::swprintf(exit_code, std::size(exit_code), L"0x%08lX",
                                   static_cast<unsigned long>(game.windows_exit_code()));
                     const std::wstring message = std::wstring(L"DKR-R closed unexpectedly (exit code ") + exit_code +
-                                                 L"). Reopen DKR-R and use the graphics compatibility check on Play. "
-                                                 L"The latest runtime log contains any additional error details.";
+                                                 L"). Check the latest runtime log for the failure details.";
                     MessageBoxW(nullptr, message.c_str(), L"DKR-R stopped", MB_OK | MB_ICONERROR);
                 }
                 return result;
