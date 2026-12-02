@@ -927,6 +927,7 @@ int DkrMain(int argc, char** argv) {
         return 2;
     }
     std::filesystem::path& rom_path = launch.rom_path;
+    std::filesystem::path launcher_rom_path = rom_path;
     std::shared_ptr<const dkr::mods::PreparedModLaunch> prepared_mods;
     // Resolve an explicitly selected profile root once. Descendant save paths
     // remain subject to the no-link policy; ordinary Android storage aliases
@@ -1340,6 +1341,7 @@ int DkrMain(int argc, char** argv) {
             return 0;
         }
         rom_path = startup.rom_path;
+        launcher_rom_path = startup.launcher_rom_path;
         prepared_mods = startup.mods;
         rom_identified = false;
     }
@@ -1705,7 +1707,7 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::ui::report_mod_error(std::string("Save protection: ") + error.what());
                 dkr::session_content::end();
                 const auto startup = dkr::runtime::ui::run_startup_screen(
-                    static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()), rom_path);
+                    static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()), launcher_rom_path);
                 if (!startup.start_game) {
                     dkr::runtime::platform::shutdown();
                     return startup.lifecycle_request == dkr::runtime::ui::LifecycleRequest::Restart
@@ -1725,6 +1727,7 @@ int DkrMain(int argc, char** argv) {
                     return RelaunchApplication(argc, argv) ? 0 : 6;
                 }
                 rom_path = std::move(next_rom);
+                launcher_rom_path = startup.launcher_rom_path;
                 rom_identity = next_identity;
                 prepared_mods = startup.mods;
                 window_handle = dkr::runtime::platform::prepare_window_for_game();
@@ -2124,8 +2127,9 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::launcher_surface_recovery(owned_failed, return_from_owned,
                                                         !mod_failure.empty() || !save_failure.empty());
             dkr::session_content::end();
-            const auto startup = dkr::runtime::ui::run_startup_screen(
-                static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()), rom_path, software_launcher_return);
+            const auto startup =
+                dkr::runtime::ui::run_startup_screen(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()),
+                                                     launcher_rom_path, software_launcher_return);
             if (!startup.start_game) {
                 dkr::runtime::platform::shutdown();
                 if (startup.lifecycle_request == dkr::runtime::ui::LifecycleRequest::Restart) {
@@ -2150,6 +2154,7 @@ int DkrMain(int argc, char** argv) {
                 return RelaunchApplication(argc, argv) ? 0 : 6;
             }
             rom_path = std::move(next_rom_path);
+            launcher_rom_path = startup.launcher_rom_path;
             prepared_mods = startup.mods;
             rom_identity = next_identity;
             // The return launcher may have replaced the native window. No

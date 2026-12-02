@@ -35,6 +35,7 @@ struct StartupResult {
     bool start_game = false;
     LifecycleRequest lifecycle_request = LifecycleRequest::None;
     std::filesystem::path rom_path;
+    std::filesystem::path launcher_rom_path;
     std::shared_ptr<const dkr::mods::PreparedModLaunch> mods;
 };
 
