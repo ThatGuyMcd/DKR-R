@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "dkr_save_codec.hpp"
+#include "rom_revision.hpp"
 
 namespace dkr::runtime::saves {
 
@@ -29,6 +30,8 @@ constexpr int kControllerPakCount = 4;
 void configure(const std::filesystem::path& config_directory);
 // Explicit, known profile/portable locations only; never a whole-drive scan.
 void configure_recovery_locations(std::vector<std::filesystem::path> roots);
+bool select_personal_adventure(rom::Revision revision);
+rom::Revision personal_adventure_revision();
 SaveInfo adventure_info(bool modded = false);
 void set_online_save_protection(bool enabled);
 enum class StoredSaveKind { Adventure, ControllerPak, ExperimentalPaks, CustomRecords };

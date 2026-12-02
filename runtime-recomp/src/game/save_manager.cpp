@@ -9,6 +9,7 @@
 #include "save_storage.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -51,6 +52,7 @@ constexpr std::size_t kMaximumBundleSize =
 std::filesystem::path g_config_directory;
 std::vector<std::filesystem::path> g_recovery_roots;
 std::mutex g_save_manager_mutex;
+std::atomic<dkr::runtime::rom::Revision> g_personal_revision{dkr::runtime::rom::Revision::Unsupported};
 std::vector<std::uint8_t> g_staged_host_online_save;
 std::uint64_t g_staged_host_online_match_id = 0;
 std::string g_host_online_mod_profile;
@@ -67,7 +69,7 @@ std::filesystem::path HostOnlineSubfolder(std::string_view profile) {
 }
 
 std::filesystem::path AdventurePath(bool modded = false) {
-    return dkr::runtime::saves::personal_adventure_path(g_config_directory, modded);
+    return dkr::runtime::saves::personal_adventure_path(g_config_directory, modded, g_personal_revision.load());
 }
 
 std::string MatchIdText(std::uint64_t match_id) {
@@ -86,8 +88,10 @@ std::filesystem::path OnlineAdventurePath(bool host, std::uint64_t match_id) {
     return g_config_directory / "saves" / OnlineAdventureSubfolder(host, match_id) / "dkr.us.v77.bin";
 }
 
-std::filesystem::path ControllerPakPath(int channel) {
-    return g_config_directory / ("controller-pak-" + std::to_string(channel + 1) + ".mpk");
+std::filesystem::path ControllerPakPath(int channel,
+                                        dkr::runtime::rom::Revision revision = g_personal_revision.load()) {
+    const auto directory = dkr::runtime::saves::personal_controller_pak_directory(g_config_directory, revision);
+    return directory / ("controller-pak-" + std::to_string(channel + 1) + ".mpk");
 }
 
 bool ValidChannel(int channel) {
@@ -233,8 +237,8 @@ bool BackupUnlocked(std::filesystem::path& created, std::string& error, bool mod
         return false;
     }
     std::error_code filesystem_error;
-    const auto directory =
-        g_config_directory / "save-backups" / dkr::runtime::saves::personal_adventure_subfolder(modded);
+    const auto directory = g_config_directory / "save-backups" /
+                           dkr::runtime::saves::personal_adventure_subfolder(modded, g_personal_revision.load());
     std::filesystem::create_directories(directory, filesystem_error);
     if (filesystem_error) {
         error = "Could not create the backup garage: " + filesystem_error.message();
@@ -255,8 +259,8 @@ bool BackupRawAdventureUnlocked(std::filesystem::path& created, std::string& err
         return false;
     }
     std::error_code filesystem_error;
-    const auto directory =
-        g_config_directory / "save-backups" / dkr::runtime::saves::personal_adventure_subfolder(modded);
+    const auto directory = g_config_directory / "save-backups" /
+                           dkr::runtime::saves::personal_adventure_subfolder(modded, g_personal_revision.load());
     std::filesystem::create_directories(directory, filesystem_error);
     if (filesystem_error) {
         error = "Could not create the backup garage: " + filesystem_error.message();
@@ -559,6 +563,18 @@ bool dkr::runtime::saves::export_stored_save(const std::filesystem::path& source
     return WriteAtomic(destination, bytes, validator, error);
 }
 
+bool dkr::runtime::saves::select_personal_adventure(rom::Revision revision) {
+    if (!rom::is_regional(revision)) {
+        revision = rom::Revision::Unsupported;
+    }
+    std::scoped_lock lock(g_save_manager_mutex);
+    return g_personal_revision.exchange(revision) != revision;
+}
+
+dkr::runtime::rom::Revision dkr::runtime::saves::personal_adventure_revision() {
+    return g_personal_revision.load();
+}
+
 dkr::runtime::saves::SaveInfo dkr::runtime::saves::adventure_info(bool modded) {
     std::scoped_lock lock(g_save_manager_mutex);
     SaveInfo info{};
@@ -582,7 +598,8 @@ std::vector<std::filesystem::path> dkr::runtime::saves::adventure_backups(bool m
     std::scoped_lock lock(g_save_manager_mutex);
     std::vector<std::filesystem::path> result;
     std::error_code error;
-    const auto directory = g_config_directory / "save-backups" / personal_adventure_subfolder(modded);
+    const auto directory =
+        g_config_directory / "save-backups" / personal_adventure_subfolder(modded, g_personal_revision.load());
     if (!std::filesystem::is_directory(directory, error)) {
         return result;
     }
@@ -1149,9 +1166,9 @@ CloudSaveTarget CloudTarget(std::string_view key) {
         return {dkr::runtime::saves::personal_adventure_path(g_config_directory, key == "modded-adventure"),
                 ReadAdventure};
     if (key.starts_with("offline-pak-") && key.size() == 13 && key.back() >= '1' && key.back() <= '4')
-        return {ControllerPakPath(key.back() - '1'), ReadControllerPak};
+        return {ControllerPakPath(key.back() - '1', dkr::runtime::rom::Revision::Unsupported), ReadControllerPak};
     if (key == "modded-records")
-        return {AdventurePath().parent_path() / "custom-records-v1.bin", ReadCustomRecords};
+        return {g_config_directory / "saves" / "custom-records-v1.bin", ReadCustomRecords};
     if (key == "online-adventure")
         return {host / AdventurePath().filename(), ReadAdventure};
     if (key == "online-records")

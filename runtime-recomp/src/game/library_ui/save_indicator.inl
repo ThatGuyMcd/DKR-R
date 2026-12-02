@@ -26,7 +26,7 @@ PlaySavePreviewData PlayReadSavePreview(const std::filesystem::path& path) {
         return {{}, "Save preview unavailable. Check Save Manager."};
     return {std::move(image), {}};
 }
-void DrawPlaySaveSummary(float width, bool live, bool launching) {
+void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::rom::Revision revision) {
     using namespace dkr::library_ui;
     namespace saves = dkr::runtime::saves;
     SaveScope scope = SaveScope::Vanilla;
@@ -35,12 +35,19 @@ void DrawPlaySaveSummary(float width, bool live, bool launching) {
     if (live) {
         path = saves::runtime_save_path();
         scope = running_save_scope(g_config_directory, path, saves::runtime_save_selection().online);
+        if (dkr::runtime::rom::is_regional(revision) &&
+            path.lexically_normal() ==
+                saves::personal_adventure_path(g_config_directory, false, revision).lexically_normal()) {
+            scope = SaveScope::Vanilla;
+        }
     } else if (lobby) {
         scope = SaveScope::Online;
-    } else if (dkr::session_content::next_enabled.load()) {
-        scope = SaveScope::Modded;
-        path = saves::personal_adventure_path(g_config_directory, true);
+    } else {
+        const bool modded = dkr::session_content::next_enabled.load();
+        scope = modded ? SaveScope::Modded : SaveScope::Vanilla;
+        path = saves::personal_adventure_path(g_config_directory, modded, revision);
     }
+    const bool regional = dkr::runtime::rom::is_regional(revision);
     const char* heading = scope == SaveScope::Online   ? "ONLINE ADVENTURE"
                           : scope == SaveScope::Modded ? "MODDED ADVENTURE"
                                                        : "VANILLA ADVENTURE";
@@ -50,7 +57,9 @@ void DrawPlaySaveSummary(float width, bool live, bool launching) {
     const float cloud_width = PlayCloudSwitchWidth() + kPlayCloudGap + kPlayCloudIconWidth;
     const bool inline_cloud = width - heading_width >= 118.F + kPlayCloudGap + kPlayCloudIconWidth;
     const bool cloud_locked = live || lobby || launching;
-    if (inline_cloud) {
+    if (regional) {
+        PaddockText(heading_type, PaddockRgb(0xFFF6DA), heading_text, width);
+    } else if (inline_cloud) {
         ImGui::BeginGroup();
         auto position = ImGui::GetCursorScreenPos();
         position.y += (kPlayCloudControlHeight - heading_type.line) * 0.5F;
@@ -86,7 +95,7 @@ void DrawPlaySaveSummary(float width, bool live, bool launching) {
     ImGui::Dummy({width, std::max(24.F, label_height)});
     PaddockGap(6.F);
     std::string preview;
-    if (scope == SaveScope::Vanilla) {
+    if (scope == SaveScope::Vanilla && !regional) {
         const auto& save = CachedSaveManagerView().adventures[false];
         preview = save.image
                       ? dkr::localisation::save_preview(*save.image)
@@ -124,8 +133,9 @@ void DrawPlaySaveSummary(float width, bool live, bool launching) {
     }
     PaddockText(PaddockReading(14.F, false, 1.5F), PaddockRgb(0xB0C9CC), preview, width);
     PaddockText(PaddockReading(13.F, false, 1.5F), PaddockRgb(0xB0C9CC),
-                dkr::localisation::source(live ? "Preview shows saved progress for this session."
-                                               : "Session Mods selects which Adventure save you use offline."),
+                dkr::localisation::source(regional ? "This ROM uses a separate local save."
+                                          : live   ? "Preview shows saved progress for this session."
+                                                   : "Session Mods selects which Adventure save you use offline."),
                 width);
     PaddockGap(12.F);
 }

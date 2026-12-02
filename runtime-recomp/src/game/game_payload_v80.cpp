@@ -23,10 +23,20 @@ void RegisterSectionsV80() {
 
 } // namespace
 
-const dkr::runtime::GamePayload& dkr::runtime::payload_v80() {
+#if defined(DKR_PAYLOAD_jpn_v79)
+#define DKR_PAYLOAD_FUNCTION payload_jpn_v79
+#define DKR_PAYLOAD_REVISION JpnV79
+#define DKR_PAYLOAD_HASH kJpnV79Xxh3
+#else
+#define DKR_PAYLOAD_FUNCTION payload_v80
+#define DKR_PAYLOAD_REVISION UsV80
+#define DKR_PAYLOAD_HASH kUsV80Xxh3
+#endif
+
+const dkr::runtime::GamePayload& dkr::runtime::DKR_PAYLOAD_FUNCTION() {
     static const GamePayload payload{
-        .revision = rom::Revision::UsV80,
-        .rom_hash = rom::kUsV80Xxh3,
+        .revision = rom::Revision::DKR_PAYLOAD_REVISION,
+        .rom_hash = rom::DKR_PAYLOAD_HASH,
         .entrypoint = recomp_entrypoint,
         .music_volume_set = music_volume_set,
         .main_game_loop = main_game_loop,

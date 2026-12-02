@@ -51,7 +51,16 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
     const auto* play = launcher ? launcher : &current;
     const auto* previous = g_launcher_rom;
     g_launcher_rom = live && page != kPagePlay && page != kPageOnlineMp ? nullptr : play;
-    if (page == kPagePlay)
+    const bool competition_page = page == kPageOnlineMp || page == dkr::library_ui::LeaderboardsPage;
+    const auto revision =
+        live ? dkr::runtime::revision_addresses::selected_revision()
+             : (competition_page && play->rom_ready ? dkr::runtime::rom::inspect(play->selected_rom).revision
+                                                    : dkr::runtime::rom::Revision::Unsupported);
+    if (competition_page && revision != dkr::runtime::rom::Revision::Unsupported &&
+        !dkr::runtime::rom::supports_online_and_speedrunning(revision)) {
+        DrawPageHeading(page == kPageOnlineMp ? "DKR-R Online" : "Speedrunning");
+        ImGui::TextWrapped("This ROM is for offline play. Select a US v1.0 or US v1.1 ROM in Play to continue.");
+    } else if (page == kPagePlay)
         DrawPlayPage(width, *play, live);
     else if (page == kPageGraphics)
         DrawGraphicsPage(width, live);

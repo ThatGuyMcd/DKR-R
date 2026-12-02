@@ -107,6 +107,7 @@
 #include "magic_code_policy.hpp"
 #include "modern_camera_policy.hpp"
 #include "rom_revision.hpp"
+#include "revision_addresses.hpp"
 #include "mods/online_game_pak.hpp"
 #include "mods/online_preparation_notice.hpp"
 #include "mods/legacy_mod_library.hpp"
@@ -2642,6 +2643,8 @@ std::string RomCatalogLabel(const dkr::runtime::rom::Identity& identity) {
         return "Diddy Kong Racing - US v1.0";
     case dkr::runtime::rom::Revision::UsV80:
         return "Diddy Kong Racing - US v1.1";
+    case dkr::runtime::rom::Revision::JpnV79:
+        return std::string(dkr::runtime::rom::revision_name(identity.revision));
     default:
         return "Unsupported Diddy Kong Racing revision";
     }
@@ -2710,9 +2713,9 @@ std::vector<RomCatalogEntry> LoadRomCatalog() {
             cleaned = true;
             continue;
         }
-        const auto identity = dkr::runtime::rom::cached_identity(path);
+        const auto identity = dkr::runtime::rom::inspect(path);
         const std::string label =
-            identity.has_value() ? RomCatalogLabel(*identity) : "Imported Game Pak - " + PathUtf8(path.filename());
+            identity.supported() ? RomCatalogLabel(identity) : "Imported Game Pak - " + PathUtf8(path.filename());
         catalog.push_back({path, label, key});
     }
     if (cleaned) {
@@ -2751,6 +2754,9 @@ void CommitRomSelection(const std::filesystem::path& path, const dkr::runtime::r
     g_mod_browser_revision = identity.revision == dkr::runtime::rom::Revision::UsV80   ? 2U
                              : identity.revision == dkr::runtime::rom::Revision::UsV77 ? 1U
                                                                                        : 0U;
+    if (dkr::runtime::saves::select_personal_adventure(identity.revision)) {
+        InvalidateSaveManagerViewCache();
+    }
     SaveLastRom(selected);
     RememberRomInCatalog(selected, identity, catalog);
     status = dkr::runtime::rom::describe(identity) + ". Ready to race!";
@@ -8440,7 +8446,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                     for (const auto& entry : catalog) {
                         dkr::runtime::rom::Identity identity{};
                         std::string error;
-                        if (!dkr::runtime::ValidateRomForLauncher(entry.path, identity, error))
+                        if (!dkr::runtime::ValidateRomForLauncher(entry.path, identity, error) ||
+                            !dkr::runtime::rom::supports_online_and_speedrunning(identity.revision))
                             continue;
                         const auto revision = identity.revision == dkr::runtime::rom::Revision::UsV80
                                                   ? dkr::runtime::netplay::Revision::UsV80
@@ -8572,6 +8579,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             online_manifest_rom = online_rom;
             online_manifest.reset();
         }
+        const bool online_rom_ready =
+            rom_ready && dkr::runtime::rom::supports_online_and_speedrunning(online_manifest_identity.revision);
         // Selecting a ROM is not the only thing that changes compatibility.
         // Rebuild an OFFLINE manifest after Magic Code edits; a live lobby's
         // accepted manifest must remain immutable through launch and play.
@@ -8585,12 +8594,12 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         // every supported revision; the matching game engine is selected only
         // after the player explicitly starts the game.
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
-        if (rom_ready && online_manifest_identity.supported() &&
+        if (online_rom_ready &&
             dkr::runtime::netplay::session().view().state == dkr::runtime::netplay::ConnectionState::Offline)
             dkr::runtime::netplay::session().enable_owned_backend(
                 dkr::runtime::netplay::experimental::runtime_available(online_manifest_identity.revision));
 #endif
-        if (rom_ready && !online_manifest && online_manifest_identity.supported() &&
+        if (online_rom_ready && !online_manifest &&
             dkr::runtime::netplay::session().view().state == dkr::runtime::netplay::ConnectionState::Offline) {
             const auto candidate = BuildNetplayManifest(online_manifest_identity);
             if (!online_manifest || *online_manifest != candidate) {
@@ -8605,11 +8614,11 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         }
         PumpDirectSessionIfDue();
         PumpFriendPresence();
-        g_online_mod_selected_rom = rom_ready ? online_rom : std::filesystem::path{};
-        g_online_mod_identity = rom_ready ? online_manifest_identity : dkr::runtime::rom::Identity{};
+        g_online_mod_selected_rom = online_rom_ready ? online_rom : std::filesystem::path{};
+        g_online_mod_identity = online_rom_ready ? online_manifest_identity : dkr::runtime::rom::Identity{};
         PumpOnlineMods();
-        PumpInviteLauncher(rom_ready, online_manifest.has_value());
-        if (rom_ready && !online_start_pending && !SharedSaveBusy() &&
+        PumpInviteLauncher(online_rom_ready, online_rom_ready && online_manifest.has_value());
+        if (online_rom_ready && !online_start_pending && !SharedSaveBusy() &&
             dkr::runtime::netplay::session().consume_launch_request()) {
             dkr::runtime::startup_performance::mark("launcher-online-launch-requested");
             online_start_pending = true;
@@ -8817,7 +8826,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             g_time_trial_request.reset();
             if (dkr::runtime::netplay::session().active()) {
                 g_time_trial_message = "Leave your lobby to start Time Trial.";
-            } else if (!rom_ready) {
+            } else if (!online_rom_ready) {
                 g_time_trial_message = "Select a US v1.0 or US v1.1 ROM in Play first.";
             } else if (const auto trial_rom = TimeTrialRom(trial, selected_rom, rom_catalog);
                        !trial_rom.empty() && LaunchTimeTrial(trial)) {
@@ -9109,7 +9118,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             const PlayPageContext play_context{selected_rom, rom_status, rom_ready, rom_catalog, launch_requested};
             g_launcher_rom = &play_context;
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
-            g_online_experimental_rom = rom_ready ? online_rom : std::filesystem::path{};
+            g_online_experimental_rom = online_rom_ready ? online_rom : std::filesystem::path{};
 #endif
             {
                 LauncherContentEnter content_enter([&] { return page; });

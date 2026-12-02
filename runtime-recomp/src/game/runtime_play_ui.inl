@@ -763,7 +763,9 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         ImGui::PopStyleColor();
         ImGui::SetCursorScreenPos({content_left, y + actions_height + 14.F});
         ImGui::BeginGroup();
-        DrawPlaySaveSummary(content_inner, live, launch_modal);
+        const auto revision = live ? dkr::runtime::revision_addresses::selected_revision()
+                                   : dkr::runtime::rom::inspect(play.selected_rom).revision;
+        DrawPlaySaveSummary(content_inner, live, launch_modal, revision);
         if (!live)
             DrawGraphicsCompatibility(content_inner);
         ImGui::EndGroup();

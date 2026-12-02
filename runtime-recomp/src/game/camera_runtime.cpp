@@ -29,6 +29,9 @@ void report(const std::string& message) {
 void begin(const std::filesystem::path& config, const std::string& version, rom::Revision revision, bool online,
            bool development_tools) noexcept {
     reset();
+    if (!rom::supports_online_and_speedrunning(revision)) {
+        return;
+    }
     try {
         mods::code::Library library(config / "mods" / "custom-magic-codes", version);
         auto set = library.freeze(revision == rom::Revision::UsV77 ? "us.v77" : "us.v80", false,
