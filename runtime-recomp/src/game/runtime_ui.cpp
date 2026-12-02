@@ -7615,7 +7615,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
     --g_paddock_modal_windows;
 }
 
-bool BeginSettingsDialog(const char*, std::string_view, float, unsigned);
+bool BeginSettingsDialog(const char*, std::string_view, float, unsigned, unsigned = 0U);
 float SettingsDialogInner();
 void EndSettingsDialog();
 bool SettingsDropdown(const char*, std::string_view, int*, std::initializer_list<const char*>, float, bool,
