@@ -3394,10 +3394,6 @@ if(BUILD_TESTING)
     add_executable(DKRLauncherRenderPolicyTests tests/launcher_render_policy_tests.cpp)
     target_include_directories(DKRLauncherRenderPolicyTests PRIVATE src/game)
     add_test(NAME DKRLauncherRenderPolicy COMMAND DKRLauncherRenderPolicyTests)
-    add_executable(DKRLauncherSignInTests tests/launcher_sign_in_tests.cpp)
-    target_include_directories(DKRLauncherSignInTests PRIVATE src/game)
-    target_link_libraries(DKRLauncherSignInTests PRIVATE DKRLauncherQr)
-    add_test(NAME DKRLauncherSignIn COMMAND DKRLauncherSignInTests)
     if(DKR_RUNTIME_BUILD_RT64 AND TARGET rt64)
         add_executable(
             DKRLauncherSoftwarePixelsTests
@@ -3566,6 +3562,11 @@ if(BUILD_TESTING)
     target_include_directories(DKRProfileBridgeTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     target_link_libraries(DKRProfileBridgeTests PRIVATE DKRNetplayCore)
     add_test(NAME DKRProfileBridge COMMAND DKRProfileBridgeTests)
+
+    add_executable(DKRLauncherSignInTests tests/launcher_sign_in_tests.cpp)
+    target_include_directories(DKRLauncherSignInTests PRIVATE src/game)
+    target_link_libraries(DKRLauncherSignInTests PRIVATE DKRLauncherQr)
+    add_test(NAME DKRLauncherSignIn COMMAND DKRLauncherSignInTests)
     set_tests_properties(DKRProfileBridge PROPERTIES TIMEOUT 30)
 
     # The self-test autopilot's steering maths, driven around synthetic tracks.
