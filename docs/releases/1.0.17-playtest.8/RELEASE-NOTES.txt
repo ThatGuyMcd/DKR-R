@@ -1,0 +1,8 @@
+DKR-R v1.0.17 Playtest 8
+
+The Launcher now shows a prominent error when a graphics check blocks a
+launch. The warning lists detected graphics hardware, distinguishes graphics
+device failures from driver and runtime errors, and includes copyable details.
+On Windows and macOS, the check can test an alternate graphics mode before the
+game launches. If the Launcher cannot open its graphics window, a native error
+dialog explains the startup failure.

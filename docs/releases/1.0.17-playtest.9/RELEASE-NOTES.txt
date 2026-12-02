@@ -1,0 +1,6 @@
+DKR-R v1.0.17 Playtest 9
+
+- Added offline play support for the clean Japanese v1.0 and European v1.1 ROMs in the regional test builds.
+- European gameplay uses PAL 50 Hz timing. Online and Speedrunning require a supported US ROM.
+- Regional Adventure and Controller Pak saves use separate local profiles. Regional Cloud Saves and US-only code mods are unavailable in this playtest.
+- Sync with Host uses a matching imported ROM for the lobby. Internal ROM cache files no longer appear in the Play list.
