@@ -135,6 +135,13 @@ class VerifyTimeTrialTests(unittest.TestCase):
                 verify(runtime, rom, replay, root / "invalid-result", 900, False)
             self.assertEqual(runner.call_count, 4)
 
+    def test_takeover_is_ineligible_even_with_a_ranked_ticket(self):
+        for frame in (0, 931, None):
+            metadata = {"takeoverFrame": frame, "practice": False, "board": "ancient-lake-car", "ticket": "ranked"}
+            body = json.dumps(metadata).encode()
+            with self.subTest(frame=frame), self.assertRaisesRegex(InvalidReplay, "Takeover practice"):
+                replay_metadata(b"DKRREPL2" + len(body).to_bytes(4, "little") + body)
+
     def test_invalid_replay_metadata(self):
         for evidence in (
             b"DKRREPL2",

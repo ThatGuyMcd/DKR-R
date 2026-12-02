@@ -101,6 +101,7 @@ struct GhostPose {
     std::array<std::uint32_t, 3> position;
     std::array<std::uint16_t, 3> rotation;
     std::uint16_t segment;
+    bool operator==(const GhostPose&) const = default;
 };
 struct GhostPreparation {
     std::filesystem::path recording;
@@ -108,6 +109,7 @@ struct GhostPreparation {
     std::filesystem::path cache_file;
     unsigned player;
     Mode practice_mode;
+    unsigned takeover_frame;
     std::optional<Attempt> attempt;
     std::shared_ptr<const std::string> credited_name;
 };
@@ -116,6 +118,9 @@ struct GhostObjectState {
     std::uint16_t map, vehicle, character, time;
 };
 std::optional<GhostPreparation> ghost_preparation;
+// Set by the theatre or practice controls and consumed only after the guest joins.
+std::atomic<unsigned> next_takeover_frame{0};
+std::atomic<PracticePhase> practice{PracticePhase::None};
 std::optional<GhostObjectState> ghost_object_state;
 AtomicSnapshot<const std::string> ghost_credited_name;
 std::atomic<bool> ghost_race_active{false};
@@ -155,6 +160,7 @@ unsigned previous_taj_flags = 0;
 std::string custom_track_id;
 std::string custom_track_hash;
 std::string custom_track_name;
+std::filesystem::path custom_track_source;
 unsigned selected_level = 0;
 unsigned selected_laps = kRetailLapCount;
 unsigned adventure_start = 0;
@@ -315,7 +321,7 @@ std::int64_t return_clock() {
 }
 
 void exit_run() {
-    if (launcher_return_enabled && (mode == Mode::Record || mode == Mode::Watch)) {
+    if (launcher_return_enabled && (mode == Mode::Record || mode == Mode::Watch || mode == Mode::Takeover)) {
         std::int64_t not_started = 0;
         launcher_return_started.compare_exchange_strong(not_started, return_clock());
         return;
@@ -343,7 +349,7 @@ void stop(bool passed, const char* detail, bool request_quit = true) {
 }
 
 bool replay_rom_matches(unsigned revision) {
-    if (!playback() || expected.at("rom").get<unsigned>() == revision)
+    if ((!playback() && mode != Mode::Takeover) || expected.at("rom").get<unsigned>() == revision)
         return true;
     stop(false, "This replay needs the US ROM revision used to record it.");
     return false;
@@ -371,6 +377,7 @@ void bind_custom_track(std::string id, const std::filesystem::path& package, std
         mods::sha256(mods::View(reinterpret_cast<const std::uint8_t*>(canonical.data()), canonical.size()));
     if (!expected_hash.empty() && hash != expected_hash)
         throw mods::Error("The installed track does not match the replay package.");
+    custom_track_source = source;
     custom_track_name = track.name;
     custom_track_id = std::move(id);
     custom_track_hash = hash;
@@ -378,7 +385,7 @@ void bind_custom_track(std::string id, const std::filesystem::path& package, std
     custom_tracks::begin_replay_track(std::move(track));
 }
 
-void read_replay(const std::filesystem::path& track_package, bool prepare_ghost) {
+void read_replay(const std::filesystem::path& track_package, bool hash_source) {
     const auto file = mods::read_file(replay_path, MaxReplayBytes);
     const auto error = [] { return mods::Error("The replay has an unsupported format or rules."); };
     if (file.size() < HeaderBytes || !std::equal(Signature.begin(), Signature.end(), file.begin()))
@@ -387,7 +394,8 @@ void read_replay(const std::filesystem::path& track_package, bool prepare_ghost)
     if (size > MaxAdventureManifest || size > file.size() - HeaderBytes)
         throw error();
     expected = mods::code::parse_document(mods::slice(file, HeaderBytes, size), MaxAdventureManifest);
-    if (!supported_replay_rom(expected.at("rom").get<unsigned>()) || expected.at("startSeed") != BootSeed)
+    if (expected.contains("takeoverFrame") || !supported_replay_rom(expected.at("rom").get<unsigned>()) ||
+        expected.at("startSeed") != BootSeed)
         throw error();
     const auto rules = expected.at("ruleset").get<std::string>();
     if (rules == kAdventureRules || rules == kAdventureOriginalRouteRules || rules == kAdventureMilestoneRules ||
@@ -476,7 +484,7 @@ void read_replay(const std::filesystem::path& track_package, bool prepare_ghost)
         throw error();
     inputs.assign(file.begin() + HeaderBytes + size, file.end());
     current_progress.finish_update = finish;
-    if (prepare_ghost)
+    if (hash_source)
         ghost_replay_digest = mods::sha256(file);
 }
 
@@ -609,7 +617,7 @@ bool start(Mode requested, const std::filesystem::path& replay, std::string& err
            unsigned racer, const Course& course, Vehicle vehicle, Adventure adventure, std::string_view track,
            const std::filesystem::path& track_package, const std::filesystem::path& export_path) {
     try {
-        if (requested == Mode::None || active() || !replay.is_absolute())
+        if (requested == Mode::None || requested == Mode::Takeover || active() || !replay.is_absolute())
             throw mods::Error("Time Trial needs an absolute replay file path.");
         if (adventure != Adventure::None &&
             (requested != Mode::Record || !track.empty() || !track_package.empty() ||
@@ -630,7 +638,7 @@ bool start(Mode requested, const std::filesystem::path& replay, std::string& err
             if (!track.empty())
                 throw mods::Error("Replay playback uses the recorded track.");
             const bool capture = requested == Mode::PrepareGhost || !export_path.empty();
-            read_replay(track_package, capture);
+            read_replay(track_package, capture || requested == Mode::Watch);
             if (capture) {
                 if (adventure_goal != Adventure::None)
                     throw mods::Error("Only Time Trial replays can be raced as ghosts.");
@@ -714,6 +722,8 @@ bool start_prepared_ghost(const GhostPreparation& load, std::vector<GhostPose> p
     const auto& course = *selected_course;
     const auto vehicle = selected_vehicle;
     const auto driver = racer_choice;
+    const auto source = replay_path;
+    const auto digest = ghost_replay_digest;
     const auto track = custom_track_id;
     const auto hash = custom_track_hash;
     const auto recorded_splits = expected.at("splits").get<std::vector<unsigned>>();
@@ -723,9 +733,24 @@ bool start_prepared_ghost(const GhostPreparation& load, std::vector<GhostPose> p
         load.attempt && (track.empty() || (load.attempt->track_id == track && load.attempt->track_hash == hash))
             ? &*load.attempt
             : nullptr;
-    if (!start(load.practice_mode, load.recording, error, attempt, load.player, course, vehicle, Adventure::None, track,
-               load.track_package))
+    if (load.takeover_frame) {
+        // Recreate a read-only source session. It never enters recording mode or holds a ticket.
+        if (!start(Mode::PrepareGhost, source, error, nullptr, driver, course, vehicle, Adventure::None, {},
+                   load.track_package))
+            return false;
+        if (digest != ghost_replay_digest || load.takeover_frame >= current_progress.finish_update) {
+            retire();
+            error = "The source replay changed while preparing practice.";
+            return false;
+        }
+        current_progress.takeover_frame = load.takeover_frame;
+        current_progress.replay = false;
+        practice = PracticePhase::Approach;
+        mode.store(Mode::Takeover);
+    } else if (!start(load.practice_mode, load.recording, error, attempt, load.player, course, vehicle, Adventure::None,
+                      track, load.track_package)) {
         return false;
+    }
     if (custom_track_hash != hash) {
         retire();
         error = "The installed track changed while the ghost was being prepared.";
@@ -743,30 +768,22 @@ bool start_prepared_ghost(const GhostPreparation& load, std::vector<GhostPose> p
         current_progress.ghost = true;
     }
     std::fprintf(stderr, "[ghost] ready updates=%zu finish=%u ghost=%s player=%s\n", ghost_poses.size(), clock,
-                 kRacers[driver].name.data(), kRacers[load.player].name.data());
+                 kRacers[driver].name.data(), kRacers[racer_choice].name.data());
     return true;
 }
-} // namespace
-
-bool start_ghost(const std::filesystem::path& source, const std::filesystem::path& recording, std::string& error,
-                 unsigned racer, Mode practice_mode, const std::filesystem::path& track_package, const Attempt* attempt,
-                 std::string_view credited_name) {
-    if ((practice_mode != Mode::Record && practice_mode != Mode::SelfTest) || racer >= kRacers.size() ||
-        !recording.is_absolute()) {
-        error = "Select a racer and a new practice replay file.";
+bool prepare_ghost(const std::filesystem::path& source, GhostPreparation load, std::string& error,
+                   std::string_view watched_digest = {}) {
+    if (!start(Mode::PrepareGhost, source, error, nullptr, kDiddy, kCourses.front(), Vehicle::Car, Adventure::None, {},
+               load.track_package))
+        return false;
+    if (load.takeover_frame &&
+        (load.takeover_frame >= current_progress.finish_update || ghost_replay_digest != watched_digest)) {
+        retire();
+        error = "The replay changed. Open it again and choose a moment before the finish.";
         return false;
     }
-    if (!start(Mode::PrepareGhost, source, error, nullptr, kDiddy, kCourses.front(), Vehicle::Car, Adventure::None, {},
-               track_package))
-        return false;
-    const auto path = recording.parent_path() / "ghost-cache" / (ghost_replay_digest + ".dkrghost");
-    GhostPreparation load{recording,
-                          track_package,
-                          path,
-                          racer,
-                          practice_mode,
-                          attempt ? std::optional(*attempt) : std::nullopt,
-                          credited_name.empty() ? nullptr : std::make_shared<const std::string>(credited_name)};
+    const auto& parent = load.takeover_frame ? source : load.recording;
+    load.cache_file = parent.parent_path() / "ghost-cache" / (ghost_replay_digest + ".dkrghost");
     auto poses = load_ghost_file(portable_ghost_file(source), current_progress.finish_update,
                                  portable_ghost_prefix(ghost_replay_digest));
     if (!poses.empty()) {
@@ -778,7 +795,7 @@ bool start_ghost(const std::filesystem::path& source, const std::filesystem::pat
         const auto prefix = ghost_cache_prefix(ghost_replay_digest);
         poses = load_ghost_file(recorded_ghost_file(source), current_progress.finish_update, prefix);
         if (poses.empty())
-            poses = load_ghost_file(path, current_progress.finish_update, prefix);
+            poses = load_ghost_file(load.cache_file, current_progress.finish_update, prefix);
     } catch (const std::exception&) {
         // Local preparation remains available if the runtime identity cannot be read.
     }
@@ -787,8 +804,32 @@ bool start_ghost(const std::filesystem::path& source, const std::filesystem::pat
         const auto clock = expected.at("clockTicks").get<unsigned>();
         return start_prepared_ghost(load, std::move(poses), clock, error);
     }
+    if (load.takeover_frame)
+        practice = PracticePhase::PreparingGhost;
     ghost_preparation = std::move(load);
     return true;
+}
+
+} // namespace
+
+bool start_ghost(const std::filesystem::path& source, const std::filesystem::path& recording, std::string& error,
+                 unsigned racer, Mode practice_mode, const std::filesystem::path& track_package, const Attempt* attempt,
+                 std::string_view credited_name) {
+    if ((practice_mode != Mode::Record && practice_mode != Mode::SelfTest) || racer >= kRacers.size() ||
+        !recording.is_absolute()) {
+        error = "Select a racer and a new practice replay file.";
+        return false;
+    }
+    return prepare_ghost(source,
+                         {recording,
+                          track_package,
+                          {},
+                          racer,
+                          practice_mode,
+                          0,
+                          attempt ? std::optional(*attempt) : std::nullopt,
+                          credited_name.empty() ? nullptr : std::make_shared<const std::string>(credited_name)},
+                         error);
 }
 
 bool preparing_ghost() {
@@ -855,6 +896,59 @@ bool advance_ghost() {
     return false;
 }
 
+PracticePhase practice_phase() {
+    return practice.load();
+}
+
+void drive_takeover() {
+    auto ready = PracticePhase::Ready;
+    practice.compare_exchange_strong(ready, PracticePhase::Driving);
+}
+
+bool request_takeover() {
+    std::scoped_lock lock(progress_mutex);
+    if (!watching() || exporting_video() || status() == 6 || !can_take_over(visible_progress, transport))
+        return false;
+    next_takeover_frame = visible_progress.updates;
+    ultramodern::quit();
+    return true;
+}
+
+bool retry_takeover() {
+    std::scoped_lock lock(progress_mutex);
+    if (mode != Mode::Takeover || !current_progress.takeover_frame || practice == PracticePhase::Approach ||
+        status() == 6)
+        return false;
+    next_takeover_frame = current_progress.takeover_frame;
+    ultramodern::quit();
+    return true;
+}
+
+bool takeover_pending() {
+    return next_takeover_frame.load() != 0;
+}
+
+bool advance_takeover(std::string& error) {
+    const unsigned frame = next_takeover_frame.exchange(0);
+    if (!frame)
+        return false;
+    const auto source = replay_path;
+    const auto digest = ghost_replay_digest;
+    const bool launcher = launcher_return_enabled;
+    GhostPreparation load{.track_package = custom_track_source,
+                          .player = kDiddy,
+                          .practice_mode = Mode::Takeover,
+                          .takeover_frame = frame};
+    retire();
+    if (!prepare_ghost(source, std::move(load), error, digest)) {
+        std::scoped_lock lock(progress_mutex);
+        result = {{}, error};
+        return false;
+    }
+    launcher_return_enabled = launcher;
+    return true;
+}
+
 bool active() {
     return mode.load() != Mode::None;
 }
@@ -864,7 +958,7 @@ bool recording() {
 }
 
 bool replaying() {
-    return playback();
+    return playback() || practice == PracticePhase::Approach || practice == PracticePhase::Ready;
 }
 
 void finish_interrupted_recording() {
@@ -1289,8 +1383,12 @@ float launcher_return_opacity() {
 // Only after the guest and renderer have joined, or a launch was refused.
 void retire() {
     std::scoped_lock lock(progress_mutex);
-    if (exit_status.load() == 1 && active())
-        result = {{}, "Run ended before the finish.", 0, 0, false, false, playback()};
+    if (exit_status.load() == 1 && active()) {
+        if (practice != PracticePhase::None)
+            result = {{}, "Practice ended. Your personal best and leaderboard time are unchanged."};
+        else
+            result = {{}, "Run ended before the finish.", 0, 0, false, false, playback()};
+    }
     mode.store(Mode::None);
     launcher_return_enabled = false;
     launcher_return_started = 0;
@@ -1313,6 +1411,8 @@ void retire() {
     present_audio.clear();
     ranked_attempt.reset();
     ghost_preparation.reset();
+    next_takeover_frame = 0;
+    practice = PracticePhase::None;
     ghost_object_state.reset();
     ghost_credited_name.store(nullptr);
     ghost_race_active = false;
@@ -1350,6 +1450,7 @@ void retire() {
     custom_track_id.clear();
     custom_track_hash.clear();
     custom_track_name.clear();
+    custom_track_source.clear();
     selected_level = 0;
     selected_laps = kRetailLapCount;
     adventure_start = 0;
@@ -1621,6 +1722,10 @@ extern "C" int dkr_time_trial_frame_begin(std::uint8_t* rdram, unsigned revision
         if (adventure_goal == Adventure::None)
             MEM_B(0, guest(symbols::for_revision(revision).video_delta)) = 1;
     }
+    if (practice == PracticePhase::Ready || practice == PracticePhase::Finished) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        return 1;
+    }
     if (preparing_ghost())
         MEM_B(0, guest(symbols::for_revision(revision).video_delta)) = 1;
     const auto& a = addresses::current();
@@ -1661,11 +1766,14 @@ std::uint32_t pause_resume_text = 0;
 bool pause_resume_requested = false;
 
 bool recording_pause_available() {
-    return mode == Mode::Record && launched && exit_status.load() == 1 && !race_finish;
+    return (mode == Mode::Record || (mode == Mode::Takeover && practice == PracticePhase::Driving)) && launched &&
+           exit_status.load() == 1 && !race_finish;
 }
 } // namespace
 
 bool request_restart() {
+    if (mode == Mode::Takeover)
+        return retry_takeover();
     if (!recording_pause_available())
         return false;
     if (options.get(Option::ConfirmRestart))
@@ -1762,9 +1870,9 @@ extern "C" void dkr_time_trial_input(std::uint8_t* rdram, unsigned revision) {
         return; // Solo pause input belongs to the native menu, outside race sampling.
     PackedInput input{};
     if (race_finish) {
-        if (!playback())
+        if (!playback() && mode != Mode::Takeover)
             append_word(inputs, 0);
-    } else if (playback()) {
+    } else if (playback() || practice == PracticePhase::Approach) {
         input = netplay::input_from_bits(word_at(inputs, update * 4));
     } else {
         if (mode == Mode::SelfTest) {
@@ -1807,7 +1915,8 @@ extern "C" void dkr_time_trial_input(std::uint8_t* rdram, unsigned revision) {
         // Solo races sample gameplay only. Adventure also records its native menu input.
         if (!adventure)
             input.buttons &= ~0x1000U;
-        append_word(inputs, static_cast<std::uint32_t>(netplay::packed_input_bits(input)));
+        if (mode != Mode::Takeover)
+            append_word(inputs, static_cast<std::uint32_t>(netplay::packed_input_bits(input)));
     }
     if (!adventure)
         input.buttons &= ~0x1000U;
@@ -2092,14 +2201,22 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
-    if (!playback() || preparing_ghost() || !ghost_export.empty()) {
+    const bool handoff = practice == PracticePhase::Approach && update == current_progress.takeover_frame;
+    if (handoff || (mode != Mode::Takeover && (!playback() || preparing_ghost() || !ghost_export.empty()))) {
         GhostPose pose{};
         for (unsigned axis = 0; axis < pose.position.size(); ++axis) {
             pose.position[axis] = std::uint32_t(MEM_W(0x0C + axis * 4, guest(object)));
             pose.rotation[axis] = MEM_HU(axis * 2, guest(object)) + MEM_HU(0x160 + axis * 2, guest(racer));
         }
         pose.segment = MEM_HU(0x2E, guest(object));
-        (playback() ? ghost_poses : recorded_poses).push_back(pose);
+        if (handoff) {
+            if (pose != ghost_poses.at(update - 1)) {
+                stop(false, "Practice could not reproduce the selected moment.");
+                return;
+            }
+        } else {
+            (playback() ? ghost_poses : recorded_poses).push_back(pose);
+        }
     }
     const unsigned lap = MEM_BU(0x194, guest(racer));
     const bool finished = MEM_B(0x1D8, guest(racer)) != 0 && lap == selected_laps;
@@ -2143,7 +2260,7 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
     }
     if (update % CheckpointInterval == 0 || finished) {
         const auto hash = mods::sha256(observations);
-        if (playback()) {
+        if (playback() || practice == PracticePhase::Approach) {
             const auto index = checkpoints.size();
             if (index >= expected["checkpoints"].size() ||
                 expected["checkpoints"][index] != Json::array({update, hash})) {
@@ -2158,6 +2275,18 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         observations.clear();
         std::fprintf(stderr, "[time-trial] tick=%u clock=%u lap=%u checkpoint=%u hash=%s\n", update, clock, lap,
                      MEM_BU(0x192, guest(racer)), hash.c_str());
+    }
+    if (mode == Mode::Takeover) {
+        if (handoff) {
+            // Inputs [0, frame) produced the selected picture. The next authored update is live.
+            practice = PracticePhase::Ready;
+            std::fprintf(stderr, "[practice] take the wheel at update=%u clock=%u\n", update, clock);
+        }
+        if (finished) {
+            race_finish = update;
+            practice = PracticePhase::Finished;
+        }
+        return;
     }
     if (!finished)
         return;

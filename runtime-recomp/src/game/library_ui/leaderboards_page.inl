@@ -745,9 +745,56 @@ void DrawAdventureDelta(std::span<const trial::AdventureSplit> splits) {
     }
 }
 
+void DrawTakeoverHud(const trial::Progress& state, trial::PracticePhase phase) {
+    const auto* view = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos({view->WorkPos.x + view->WorkSize.x * .5F, view->WorkPos.y + view->WorkSize.y - 16.F},
+                            ImGuiCond_Always, {.5F, 1.F});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(.035F, .10F, .14F, .96F));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16.F, 10.F});
+    constexpr auto flags =
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("Take the wheel##practice", nullptr, flags)) {
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PaddockCol(kOlAmber)), "PRACTICE ONLY");
+        if (trial::preparing_practice(phase)) {
+            const bool ghost = phase == trial::PracticePhase::PreparingGhost;
+            ImGui::TextUnformatted(ghost ? "Preparing your original ghost" : "Preparing your starting point");
+            const auto target = ghost ? state.finish_update : state.takeover_frame;
+            if (target)
+                ImGui::ProgressBar(float(state.updates) / float(target), {210.F, 8.F}, "");
+        } else if (phase == trial::PracticePhase::Ready) {
+            ImGui::SameLine(0.F, 16.F);
+            ImGui::Text("Lap %u   %s", state.lap, RunClock(state.clock).c_str());
+            if (OlButton("Drive  (A / Space)", OlTone::Go, 0.F, nullptr, 36.F))
+                trial::drive_takeover();
+        } else {
+            if (phase == trial::PracticePhase::Finished)
+                ImGui::Text("Practice finish   %s", RunClock(state.clock).c_str());
+            else if (view->WorkSize.x >= 550.F)
+                ImGui::SameLine(0.F, 14.F);
+            if (OlButton("Retry  (L3 / F6)", OlTone::Plain, 0.F, nullptr, 32.F))
+                trial::retry_takeover();
+        }
+        if (phase != trial::PracticePhase::Driving) {
+            if (!trial::preparing_practice(phase) && view->WorkSize.x >= 480.F)
+                ImGui::SameLine();
+            if (OlButton("End practice", OlTone::Plain, 0.F, nullptr, 32.F))
+                trial::theatre_exit();
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+}
+
 void DrawTimeTrialHud(bool video = false) {
     g_split_bounds.reset();
     const auto state = trial::progress();
+    const auto practice = trial::practice_phase();
+    if (practice != trial::PracticePhase::None) {
+        DrawTakeoverHud(state, practice);
+        return;
+    }
     const bool preparing = trial::preparing_ghost();
     if (!state.lap && !preparing && state.adventure == trial::Adventure::None)
         return;
@@ -1132,6 +1179,11 @@ void DrawReplayTheatre() {
             const bool posted = replay && !replay->posted_owner.empty() && replay->posted_owner == RankedRunsOwner();
             if (!posted && !g_time_trial_message.empty())
                 OlParagraph(g_time_trial_message, 14.F, kOlSoft, ImGui::GetContentRegionAvail().x);
+            if (replay && replay->can_ghost && trial::can_take_over(state, transport)) {
+                ImGui::TextUnformatted("Practice only. No personal best or leaderboard time.");
+                if (OlButton("Take the wheel", OlTone::Go, 0.F, nullptr, 36.F))
+                    trial::request_takeover();
+            }
         }
         if (transport.seeking) {
             ImGui::Text("Seeking to frame %u   |   %s on arrival", transport.seek_to,

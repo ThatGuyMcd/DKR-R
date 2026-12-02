@@ -26,6 +26,14 @@ When a lap was slower than the corresponding lap in your previous best,
 loss. Watching requires the recording to be retained.
 [First finish](images/time-trial-first-finish.png) · [Comparing lap times](images/time-trial-compare-best.png)
 
+To practise a corner, pause one of your own single-track replays during the
+race and choose **Take the wheel**. Pick **Drive** (A or Space) when the
+starting point is ready. Your original ghost keeps driving its recorded line.
+Click the left stick or press F6 to retry the same approach. At the finish,
+retry or choose **End practice**. Practice creates no recording and cannot set
+a personal best or leaderboard time. Start a fresh run from the grid for either.
+[Practice controls preview](images/time-trial-takeover.jpg)
+
 After finishing, look for **Post to Leaderboard** in Last Run or under
 **Runs > Replays**. The action appears for an eligible PB that you have not
 submitted. Sign in with Discord to post. A local run can be linked to one

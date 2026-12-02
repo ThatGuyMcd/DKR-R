@@ -23,6 +23,8 @@ dkr::store::Json ReadReplaySummary(const std::filesystem::path& file) {
     if (!input.read(metadata.data(), metadata.size()))
         throw std::runtime_error("The replay metadata could not be read.");
     auto manifest = dkr::store::Json::parse(metadata);
+    if (manifest.contains("takeoverFrame"))
+        throw std::runtime_error("Takeover practice cannot count as a recorded run.");
     const auto rules = StoreText(manifest, "ruleset", 48);
     const bool adventure = rules == trial::kAdventureRules || rules == trial::kAdventureOriginalRouteRules ||
                            rules == trial::kAdventureMilestoneRules || rules == trial::kAdventureColdSaveRules ||

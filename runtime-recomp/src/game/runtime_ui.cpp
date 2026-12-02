@@ -9824,6 +9824,24 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
     if (event == nullptr) {
         return false;
     }
+    const auto practice = trial::practice_phase();
+    if (practice != trial::PracticePhase::None && !g_overlay_visible.load()) {
+        const auto key =
+            event->type == SDL_KEYDOWN && !event->key.repeat ? event->key.keysym.scancode : SDL_SCANCODE_UNKNOWN;
+        const int button = event->type == SDL_CONTROLLERBUTTONDOWN ? event->cbutton.button : -1;
+        if (practice == trial::PracticePhase::Ready &&
+            (key == SDL_SCANCODE_SPACE || button == SDL_CONTROLLER_BUTTON_A)) {
+            trial::drive_takeover();
+            return true;
+        }
+        if ((key == SDL_SCANCODE_F6 || button == SDL_CONTROLLER_BUTTON_LEFTSTICK) && trial::retry_takeover())
+            return true;
+        if (practice != trial::PracticePhase::Driving &&
+            (key == SDL_SCANCODE_ESCAPE || button == SDL_CONTROLLER_BUTTON_B)) {
+            trial::theatre_exit();
+            return true;
+        }
+    }
     if (dkr::runtime::time_trial::watching() && HandleTheatreInput(*event))
         return true;
     if (trial::restart_confirmation_pending() &&
@@ -9975,6 +9993,9 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
 }
 
 bool dkr::runtime::ui::input_capture_active() {
+    const auto phase = trial::practice_phase();
+    if (phase != trial::PracticePhase::None && phase != trial::PracticePhase::Driving)
+        return true;
     return dkr::library_ui::runtime_intro_visible.load() || dkr::runtime::time_trial::watching() ||
            trial::restart_confirmation_pending() || dkr::chat::captures_game_input() ||
 #if defined(__ANDROID__) || defined(DKR_IOS)

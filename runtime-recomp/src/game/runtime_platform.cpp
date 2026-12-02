@@ -2079,7 +2079,7 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
 } // namespace
 
 void dkr::runtime::platform::queue_audio(std::int16_t* samples, std::size_t sample_count) {
-    if (time_trial::preparing_ghost())
+    if (time_trial::preparing_ghost() || time_trial::practice_phase() == time_trial::PracticePhase::Approach)
         return;
     if (!dkr::runtime::netplay::external_side_effects_allowed())
         return;

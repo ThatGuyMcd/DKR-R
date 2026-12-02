@@ -72,6 +72,8 @@ def replay_metadata(evidence: bytes) -> dict:
         raise InvalidReplay("Invalid replay metadata.") from failure
     if not isinstance(metadata, dict):
         raise InvalidReplay("Invalid replay metadata.")
+    if "takeoverFrame" in metadata:
+        raise InvalidReplay("Takeover practice cannot be submitted as a full race.")
     return metadata
 
 
