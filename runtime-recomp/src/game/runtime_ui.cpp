@@ -7616,7 +7616,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
     --g_paddock_modal_windows;
 }
 
-bool BeginSettingsDialog(const char*, std::string_view, float, unsigned, unsigned = 0U);
+bool BeginSettingsDialog(const char*, std::string_view, float, unsigned);
 float SettingsDialogInner();
 void EndSettingsDialog();
 #include "launcher_sign_in_ui.inl"

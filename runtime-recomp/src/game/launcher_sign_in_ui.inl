@@ -38,7 +38,7 @@ void DrawLauncherSignIn() {
     static std::string copy_message;
     if (account->signing_in && !account->cancelling_sign_in && !ImGui::IsPopupOpen(popup))
         ImGui::OpenPopup(popup);
-    if (!BeginSettingsDialog(popup, "SIGN IN WITH DISCORD", 570.F, 0x0B2433U, 0U))
+    if (!BeginSettingsDialog(popup, "SIGN IN WITH DISCORD", 570.F, 0x0B2433U))
         return;
     if (ImGui::IsWindowAppearing()) {
         show_link = false;
