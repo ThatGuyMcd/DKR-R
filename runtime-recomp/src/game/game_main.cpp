@@ -1458,7 +1458,7 @@ int DkrMain(int argc, char** argv) {
 #endif
                 return dkr::runtime::netplay::external_side_effects_allowed();
             },
-        .fast_replay_callback = []() { return time_trial::practice_phase() == time_trial::PracticePhase::Approach; }};
+        .fast_replay_callback = []() { return time_trial::preparing_practice(time_trial::practice_phase()); }};
     const ultramodern::error_handling::callbacks_t error_callbacks{.message_box = MessageBox};
     const ultramodern::threads::callbacks_t thread_callbacks{.get_game_thread_name = GetThreadName};
 

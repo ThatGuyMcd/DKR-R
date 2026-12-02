@@ -756,9 +756,12 @@ void DrawTakeoverHud(const trial::Progress& state, trial::PracticePhase phase) {
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("Take the wheel##practice", nullptr, flags)) {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PaddockCol(kOlAmber)), "PRACTICE ONLY");
-        if (phase == trial::PracticePhase::Approach) {
-            ImGui::TextUnformatted("Preparing your starting point");
-            ImGui::ProgressBar(float(state.updates) / float(state.takeover_frame), {210.F, 8.F}, "");
+        if (trial::preparing_practice(phase)) {
+            const bool ghost = phase == trial::PracticePhase::PreparingGhost;
+            ImGui::TextUnformatted(ghost ? "Preparing your original ghost" : "Preparing your starting point");
+            const auto target = ghost ? state.finish_update : state.takeover_frame;
+            if (target)
+                ImGui::ProgressBar(float(state.updates) / float(target), {210.F, 8.F}, "");
         } else if (phase == trial::PracticePhase::Ready) {
             ImGui::SameLine(0.F, 16.F);
             ImGui::Text("Lap %u   %s", state.lap, RunClock(state.clock).c_str());
@@ -773,7 +776,7 @@ void DrawTakeoverHud(const trial::Progress& state, trial::PracticePhase phase) {
                 trial::retry_takeover();
         }
         if (phase != trial::PracticePhase::Driving) {
-            if (phase != trial::PracticePhase::Approach && view->WorkSize.x >= 480.F)
+            if (!trial::preparing_practice(phase) && view->WorkSize.x >= 480.F)
                 ImGui::SameLine();
             if (OlButton("End practice", OlTone::Plain, 0.F, nullptr, 32.F))
                 trial::theatre_exit();

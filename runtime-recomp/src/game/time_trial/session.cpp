@@ -768,7 +768,7 @@ bool start_prepared_ghost(const GhostPreparation& load, std::vector<GhostPose> p
         current_progress.ghost = true;
     }
     std::fprintf(stderr, "[ghost] ready updates=%zu finish=%u ghost=%s player=%s\n", ghost_poses.size(), clock,
-                 kRacers[driver].name.data(), kRacers[load.player].name.data());
+                 kRacers[driver].name.data(), kRacers[racer_choice].name.data());
     return true;
 }
 bool prepare_ghost(const std::filesystem::path& source, GhostPreparation load, std::string& error,
@@ -804,6 +804,8 @@ bool prepare_ghost(const std::filesystem::path& source, GhostPreparation load, s
         const auto clock = expected.at("clockTicks").get<unsigned>();
         return start_prepared_ghost(load, std::move(poses), clock, error);
     }
+    if (load.takeover_frame)
+        practice = PracticePhase::PreparingGhost;
     ghost_preparation = std::move(load);
     return true;
 }
@@ -1382,7 +1384,7 @@ float launcher_return_opacity() {
 void retire() {
     std::scoped_lock lock(progress_mutex);
     if (exit_status.load() == 1 && active()) {
-        if (mode == Mode::Takeover)
+        if (practice != PracticePhase::None)
             result = {{}, "Practice ended. Your personal best and leaderboard time are unchanged."};
         else
             result = {{}, "Run ended before the finish.", 0, 0, false, false, playback()};

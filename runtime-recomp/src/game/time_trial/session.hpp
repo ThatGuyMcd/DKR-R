@@ -158,7 +158,10 @@ bool start_ghost(const std::filesystem::path& source, const std::filesystem::pat
                  unsigned racer, Mode practice_mode = Mode::Record, const std::filesystem::path& track_package = {},
                  const Attempt* attempt = nullptr, std::string_view credited_name = {});
 bool advance_ghost();
-enum class PracticePhase { None, Approach, Ready, Driving, Finished };
+enum class PracticePhase { None, PreparingGhost, Approach, Ready, Driving, Finished };
+constexpr bool preparing_practice(PracticePhase phase) {
+    return phase == PracticePhase::PreparingGhost || phase == PracticePhase::Approach;
+}
 PracticePhase practice_phase();
 void drive_takeover();
 bool request_takeover();
