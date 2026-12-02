@@ -28,8 +28,9 @@ macro(_dkr_generate_guest_symbols)
         set(regional_out "${CMAKE_BINARY_DIR}/generated/regional-symbols")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${regional_script}")
         execute_process(
-            COMMAND "${Python3_EXECUTABLE}" "${regional_script}" --dependencies "${DKR_DEPENDENCIES_DIR}"
-                --output "${regional_out}/regional_revision_symbols.hpp"
+            COMMAND
+                "${Python3_EXECUTABLE}" "${regional_script}" --dependencies "${DKR_DEPENDENCIES_DIR}" --output
+                "${regional_out}/regional_revision_symbols.hpp"
             RESULT_VARIABLE regional_status
         )
         if(NOT regional_status EQUAL 0)
@@ -37,8 +38,10 @@ macro(_dkr_generate_guest_symbols)
         endif()
         foreach(version IN ITEMS jpn.v79)
             set_property(
-                DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-                "${DKR_DEPENDENCIES_DIR}/dkr-decomp/ver/symbols/symbol_addrs.${version}.txt"
+                DIRECTORY
+                APPEND
+                PROPERTY
+                    CMAKE_CONFIGURE_DEPENDS "${DKR_DEPENDENCIES_DIR}/dkr-decomp/ver/symbols/symbol_addrs.${version}.txt"
             )
         endforeach()
     endif()

@@ -1130,7 +1130,9 @@ if(DKR_RUNTIME_BUILD_GENERATED)
         if(regional)
             # This payload intentionally excludes online and native code-mod dispatch.
             set(REQUIRED_INPUT_HOOKS
-                dkr_scheduler_keep_host_tasks dkr_modern_camera_restore dkr_resolve_follow_camera
+                dkr_scheduler_keep_host_tasks
+                dkr_modern_camera_restore
+                dkr_resolve_follow_camera
                 dkr_legacy_asset_api
             )
         endif()
@@ -1481,11 +1483,15 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             set(regional_adapter "${CMAKE_CURRENT_LIST_DIR}/src/game/regional_memory_adapter.hpp")
             if(MSVC)
                 set_property(
-                    SOURCE src/game/runtime_legacy_mods.cpp APPEND PROPERTY COMPILE_OPTIONS "/FI${regional_adapter}"
+                    SOURCE src/game/runtime_legacy_mods.cpp
+                    APPEND
+                    PROPERTY COMPILE_OPTIONS "/FI${regional_adapter}"
                 )
             else()
                 set_property(
-                    SOURCE src/game/runtime_legacy_mods.cpp APPEND PROPERTY COMPILE_OPTIONS -include "${regional_adapter}"
+                    SOURCE src/game/runtime_legacy_mods.cpp
+                    APPEND
+                    PROPERTY COMPILE_OPTIONS -include "${regional_adapter}"
                 )
             endif()
         endif()
