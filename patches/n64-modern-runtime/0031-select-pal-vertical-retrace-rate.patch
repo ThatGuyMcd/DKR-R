@@ -25,7 +25,7 @@ diff --git a/ultramodern/src/events.cpp b/ultramodern/src/events.cpp
  
  void ultramodern::events::set_callbacks(const ultramodern::events::callbacks_t& callbacks) {
      events_callbacks = callbacks;
-@@ -186,12 +191,13 @@
+@@ -186,15 +191,16 @@
      ultramodern::set_native_thread_priority(ultramodern::ThreadPriority::Critical);
      using namespace std::chrono_literals;
  
@@ -37,10 +37,13 @@ diff --git a/ultramodern/src/events.cpp b/ultramodern/src/events.cpp
          // Determine the next VI time (more accurate than adding 16ms each VI interrupt)
 -        auto next = ultramodern::get_start() + (total_vis * 1000000us) / (60 * ultramodern::get_speed_multiplier());
 +        auto next = ultramodern::get_start() + (total_vis * 1000000us) / (vi_rate * ultramodern::get_speed_multiplier());
+         if (events_callbacks.fast_replay_callback && events_callbacks.fast_replay_callback()) {
+             next = std::chrono::high_resolution_clock::now() + 1ms;
+         }
          //if (next > std::chrono::high_resolution_clock::now()) {
          //    printf("Sleeping for %" PRIu64 " us to get from %" PRIu64 " us to %" PRIu64 " us \n",
          //        (next - std::chrono::high_resolution_clock::now()) / 1us,
-@@ -208,7 +214,7 @@
+@@ -211,7 +217,7 @@
          ultramodern::sleep_until(next);
          auto time_now = ultramodern::time_since_start();
          // Calculate how many VIs have passed

@@ -128,7 +128,7 @@
         },
         {
           "path": "patches/n64-modern-runtime/0031-select-pal-vertical-retrace-rate.patch",
-          "sha256": "4e0764dbc349cbdcd0728703b27d01f023e47e8b9b06cead4214068eda9d1aa7"
+          "sha256": "938c94b8740033fb536b0547dc491b9e8818bde16f69792a9297ebda6514dd1b"
         }
       ]
     },
