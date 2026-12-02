@@ -27,6 +27,10 @@ void RegisterSectionsV80() {
 #define DKR_PAYLOAD_FUNCTION payload_jpn_v79
 #define DKR_PAYLOAD_REVISION JpnV79
 #define DKR_PAYLOAD_HASH kJpnV79Xxh3
+#elif defined(DKR_PAYLOAD_pal_v80)
+#define DKR_PAYLOAD_FUNCTION payload_pal_v80
+#define DKR_PAYLOAD_REVISION PalV80
+#define DKR_PAYLOAD_HASH kPalV80Xxh3
 #else
 #define DKR_PAYLOAD_FUNCTION payload_v80
 #define DKR_PAYLOAD_REVISION UsV80

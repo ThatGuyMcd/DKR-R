@@ -125,6 +125,10 @@
         {
           "path": "patches/n64-modern-runtime/0030-pace-offline-replay-seeks.patch",
           "sha256": "7b4de7bd9a50323a5a36f1e5764179ea3002ff556e109c490ca621116347121e"
+        },
+        {
+          "path": "patches/n64-modern-runtime/0031-select-pal-vertical-retrace-rate.patch",
+          "sha256": "4e0764dbc349cbdcd0728703b27d01f023e47e8b9b06cead4214068eda9d1aa7"
         }
       ]
     },

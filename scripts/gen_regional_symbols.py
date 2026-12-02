@@ -9,7 +9,7 @@ import re
 
 from gen_guest_symbols import DECOMP_LINE, SPECS, Request, SymbolError, load
 
-REGIONAL_TABLES = {"jpn.v79": "kJpnV79"}
+REGIONAL_TABLES = {"jpn.v79": "kJpnV79", "pal.v80": "kPalV80"}
 
 
 def regional_tables(request: Request, dependencies: Path) -> tuple[str, str]:
@@ -43,6 +43,9 @@ def regional_tables(request: Request, dependencies: Path) -> tuple[str, str]:
         if (queue - pools, count - queue, timer - count) != (72, 2048, 4):
             raise SymbolError(f"{revision}: incompatible memory pool and deferred-free layout")
         memory.append(f"inline constexpr std::uint32_t {identifier}MemoryPools = 0x{pools:08X}U;")
+        if revision == "pal.v80":
+            (tv_type,) = addresses["osTvType"]
+            bodies.append(f"inline constexpr std::uint32_t kPalTvType = 0x{tv_type:08X}U;")
     bodies.append("}\n")
     memory.append("}\n")
     return "\n\n".join(bodies), "\n".join(memory)

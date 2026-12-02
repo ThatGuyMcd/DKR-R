@@ -35,7 +35,7 @@ macro(_dkr_generate_guest_symbols)
         if(NOT regional_status EQUAL 0)
             message(FATAL_ERROR "Regional guest symbol headers could not be generated")
         endif()
-        foreach(version IN ITEMS jpn.v79)
+        foreach(version IN ITEMS jpn.v79 pal.v80)
             set_property(
                 DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
                 "${DKR_DEPENDENCIES_DIR}/dkr-decomp/ver/symbols/symbol_addrs.${version}.txt"

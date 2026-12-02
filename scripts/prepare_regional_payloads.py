@@ -25,10 +25,11 @@ from generate_recomp_config import toml_string
 from generate_revision_policy import read_symbols
 
 SOURCE = "us.v80"
-REGIONS = ("jpn.v79",)
+REGIONS = ("jpn.v79", "pal.v80")
 CODE_SHA256 = {
     SOURCE: "5f8b62a6d04e97ea64b34d27a927f901ce2ccb89c73c979aeff82d68f82a00cc",
     "jpn.v79": "8fe8d4c058e42e10aaeb8e644b63176611a675c74ca5e807df4b5a338ebdfe9c",
+    "pal.v80": "82d82af38db5bce65b3e06ebc78fde62fea0d23648803eea4da5112de5f3fde0",
 }
 
 

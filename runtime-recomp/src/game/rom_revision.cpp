@@ -261,7 +261,7 @@ void configure_identity_cache(const std::filesystem::path& config_directory) {
               header_revision)) {
             continue;
         }
-        if (revision < static_cast<unsigned>(Revision::UsV77) || revision > static_cast<unsigned>(Revision::JpnV79) ||
+        if (revision < static_cast<unsigned>(Revision::UsV77) || revision > static_cast<unsigned>(Revision::PalV80) ||
             byte_order < static_cast<unsigned>(ByteOrder::BigEndian) ||
             byte_order > static_cast<unsigned>(ByteOrder::LittleEndian32) || entry.stamp.size != kRetailRomSize ||
             header_revision > 0xFFU) {
@@ -386,6 +386,8 @@ std::string_view revision_id(Revision revision) {
         return "dkr.us.v80";
     case Revision::JpnV79:
         return "dkr.jpn.v79";
+    case Revision::PalV80:
+        return "dkr.pal.v80";
     default:
         return "unsupported";
     }
@@ -399,6 +401,8 @@ std::string_view revision_name(Revision revision) {
         return "Diddy Kong Racing - US Rev A / v 1.1";
     case Revision::JpnV79:
         return "Diddy Kong Racing - Japan v1.0 (offline only)";
+    case Revision::PalV80:
+        return "Diddy Kong Racing - Europe v1.1";
     default:
         return "Unsupported Diddy Kong Racing revision";
     }
@@ -418,6 +422,9 @@ std::string_view byte_order_name(ByteOrder byte_order) {
 }
 
 std::string describe(const Identity& identity) {
+    if (is_temporarily_disabled(identity.revision)) {
+        return "European ROM support is temporarily disabled. Choose a supported US or Japanese ROM.";
+    }
     if (identity.supported()) {
         std::ostringstream output;
         output << revision_name(identity.revision) << " (" << byte_order_name(identity.byte_order) << ')';

@@ -17,6 +17,7 @@
 
 #include "librecomp/game.hpp"
 #include "librecomp/addresses.hpp"
+#include "ultramodern/ultramodern.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -30,8 +31,9 @@ bool SelectGameAddressTable(dkr::runtime::rom::Revision revision) {
 #if defined(DKR_HAS_REGIONAL_PAYLOADS)
     if (rom::is_regional(revision)) {
         using namespace revision_addresses;
+        const auto* table = revision == rom::Revision::JpnV79 ? &kJpnV79 : &kPalV80;
         gSelectedRevision.store(revision, std::memory_order_release);
-        gCurrentTable.store(&kJpnV79, std::memory_order_release);
+        gCurrentTable.store(table, std::memory_order_release);
         return true;
     }
 #endif
@@ -44,6 +46,12 @@ void InitialiseEntrypointContext([[maybe_unused]] std::uint8_t* rdram, recomp_co
     context->r29 =
         static_cast<gpr>(static_cast<std::int32_t>(dkr::runtime::revision_addresses::current().EntrypointStackTop));
     using namespace dkr::runtime;
+#if defined(DKR_HAS_REGIONAL_PAYLOADS)
+    if (revision_addresses::selected_revision() == rom::Revision::PalV80) {
+        // The retail PAL game reads the IPL TV type during video and audio initialization.
+        MEM_W(0, static_cast<gpr>(static_cast<std::int32_t>(revision_addresses::kPalTvType))) = 0;
+    }
+#endif
     netplay::register_runtime_context(nullptr, context);
 }
 
@@ -132,6 +140,7 @@ bool dkr::runtime::RegisterGame(const std::filesystem::path& config_directory, r
         error = "The selected ROM revision has no guest address table.";
         return false;
     }
+    ultramodern::set_initial_vi_rate(revision == rom::Revision::PalV80 ? 50U : 60U);
     saves::select_personal_adventure(revision);
     recomp::register_config_path(config_directory);
     payload->register_sections();

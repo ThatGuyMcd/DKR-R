@@ -11,6 +11,8 @@ static std::uint32_t RuntimeMemoryPoolsAddress(unsigned legacy_revision) {
     switch (revision_addresses::selected_revision()) {
     case rom::Revision::JpnV79:
         return revision_addresses::kJpnV79MemoryPools;
+    case rom::Revision::PalV80:
+        return revision_addresses::kPalV80MemoryPools;
     default:
         return dkr_memory_pools_address(legacy_revision);
     }

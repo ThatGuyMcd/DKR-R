@@ -88,6 +88,7 @@ Japan v1.0 (`jpn.v79`) is an optional offline CPU payload. Build its
 matching ELF and ROM in a prepared copy of the pinned decomp tree using
 `make REGION=jpn VERSION=v79 extract` and `make REGION=jpn VERSION=v79`.
 Use a locally supplied clean ROM and keep it out of distribution archives.
+Europe v1.1 (`pal.v80`) is paused while its gameplay and HUD are refined.
 
 After the standard US preparation, run the following for Japan.
 `--us-config` points to the composed US v1.1 config from
