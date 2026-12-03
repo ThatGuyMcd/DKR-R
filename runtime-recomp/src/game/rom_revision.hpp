@@ -55,7 +55,8 @@ struct Identity {
     std::size_t file_size = 0;
 
     [[nodiscard]] constexpr bool supported() const {
-        return error == InspectionError::None && revision != Revision::Unsupported && !is_temporarily_disabled(revision);
+        return error == InspectionError::None && revision != Revision::Unsupported &&
+               !is_temporarily_disabled(revision);
     }
 };
 
