@@ -1,4 +1,4 @@
-# DKR-R v1.0.17
+# DKR-R v1.0.18
 
 On Windows, extract the full ZIP and open **DKR-R.exe**. On Linux and Steam
 Deck, make the AppImage executable and launch it. Keep the Windows launcher,

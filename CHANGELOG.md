@@ -1,5 +1,18 @@
 # DKR-R changelog
 
+## 1.0.18 — 2026-12-06
+
+- Add Custom Soundtracks: pick songs, loops and shuffle for the original courses in Track Select.
+- Race your personal-best ghost or the run you just finished from the Time Trial finish card, and watch the lap you lost most time on.
+- Take the wheel from a paused replay for unranked practice against your recorded ghost.
+- Complete controller-first ROM setup and sign in with Discord on another device.
+- Show actionable graphics startup errors with detected hardware and copyable details.
+- Play the Japanese v1.0 ROM offline. Keep European play paused and preserve its files. Keep host-sync ROM copies out of Play.
+- Retry older Full Game replays at their first gameplay checkpoint.
+- List custom challenge arenas in Track Select and give them a Track Lab preview flight.
+
+See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt) for details.
+
 ## 1.0.17 — 2026-11-28
 
 - Add Casual Gameplay and Speedrunning launch actions side by side, plus Discord sign-in and a persistent session option.
