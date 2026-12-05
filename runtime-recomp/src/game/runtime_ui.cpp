@@ -69,6 +69,7 @@
 #include "texture_dump.hpp"
 #include "shared_saves.hpp"
 #include "mod_store.hpp"
+#include "launcher_sign_in_qr.hpp"
 #include "mod_store_install.hpp"
 #include <bit>
 #include "launcher_copy_policy.hpp"
@@ -7641,6 +7642,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
 bool BeginSettingsDialog(const char*, std::string_view, float, unsigned, unsigned = 0U);
 float SettingsDialogInner();
 void EndSettingsDialog();
+#include "launcher_sign_in_ui.inl"
 bool SettingsDropdown(const char*, std::string_view, int*, std::initializer_list<const char*>, float, bool,
                       std::string_view);
 void DrawPlayUpdateButton(float);
@@ -9286,6 +9288,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
 
         DrawCrashReportingConsent();
         DrawGraphicsLaunchError();
+        DrawLauncherSignIn();
         ApplyPaddockModalDim();
 #if defined(__ANDROID__) || defined(DKR_IOS)
         if (dkr::runtime::mobile::editing()) {
@@ -9864,6 +9867,8 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
         DrawPaddockLegacyModImportModal();
         PumpSessionChatUi();
         DrawDiscordProfilePrompt();
+        if (show_overlay)
+            DrawLauncherSignIn();
         DrawSessionAnalogueModal();
         LibraryFinishUiFrame();
         PumpFeedbackUi(true);

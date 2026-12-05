@@ -34,6 +34,8 @@ struct LeaderboardTrackQuery {
     unsigned offset = 0;
     bool full_game = false;
 };
+struct LauncherSignIn;
+enum class SignInMode { Browser, AnotherDevice };
 struct Snapshot {
     std::shared_ptr<const Json> items = std::make_shared<const Json>(Json::array());
     std::shared_ptr<const Json> speedrun_catalogue, speedrun_board;
@@ -45,9 +47,11 @@ struct Snapshot {
     std::string cloud_saves_account, cloud_saves_status;
     cloud_saves::SyncStatus cloud_sync = cloud_saves::SyncStatus::Idle;
     std::string status, error, sign_in_error, last_action;
+    std::shared_ptr<const LauncherSignIn> sign_in;
     Json last_result;
     std::uint64_t generation = 0, mutation = 0;
     bool loading = false, signing_in = false, cached = false, remember = false, uploading = false, writing = false;
+    bool cancelling_sign_in = false;
     int layout = 0;
 };
 // No network/disk/decoder activity in view(). All mutations are background
@@ -79,7 +83,7 @@ class Service {
     void remember(bool);
     void reviews(std::string item);
     void action(std::string name, Json input);
-    void login();
+    void login(SignInMode mode = SignInMode::Browser);
     void cancel_login();
     void logout();
     void download(const Json& item, const Json& release, std::string intent = {}, std::string instance = {});
