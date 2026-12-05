@@ -5,8 +5,9 @@ display_name = "Custom Soundtracks"
 authors = ["DKR-R contributors"]
 description = "Choose your own music for original courses in Track Select and offline Adventure. Open Details to set up songs, loops and shuffle."
 game_id = "dkr"
-# Numeric toolchain floor. The soundtrack capability in dkr.json is the actual runtime requirement.
-minimum_recomp_version = "1.0.17"
+# Numeric toolchain floor. The capabilities in dkr.json gate the mod on
+# compatible stable and playtest runtimes.
+minimum_recomp_version = "1.0.16"
 dependencies = []
 
 [build]
