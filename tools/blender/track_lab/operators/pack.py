@@ -263,24 +263,25 @@ class DKR_OT_export_dkrmap(bpy.types.Operator, ExportHelper):
 
 
 def _add_flythrough(context, package, part, whole, key):
-    """Give a race without a track select flight one along the racers' line.
+    """Give a race or a challenge without a track select flight one.
 
     The track select screen flies a camera along the level's channel-1
     Animation nodes, and a track with none shows a camera that never moves. A
+    race flies the racers' line, a challenge arena a loop around itself. A
     flight the author placed - Generate Preview Flight, or by hand - is left
     alone; this only fills the gap, in the package and not in the scene.
     """
-    if not level_types.needs_checkpoints(key) or flythrough.has_preview(whole.objects):
+    if not race_ai_ops.has_flight(key) or flythrough.has_preview(whole.objects):
         return
     try:
-        nodes = flythrough.build(whole.objects, race_ai_ops.vehicle_set(context))
+        nodes = race_ai_ops.build_flight(context, key, whole.objects)
     except flythrough.FlythroughError as error:
         package.notes.append("no track select flight: %s" % error)
         return
     part.objects.extend(nodes)
     package.notes.append(
-        "track select flight: %d camera nodes along the racers' line "
-        "(Generate Preview Flight puts them in the scene to edit)" % len(nodes))
+        "track select flight: %d camera nodes %s (Generate Preview Flight puts "
+        "them in the scene to edit)" % (len(nodes), race_ai_ops.flight_path(key)))
 
 
 def _encode_textures(operator, context, package):

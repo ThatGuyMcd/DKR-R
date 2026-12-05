@@ -466,6 +466,14 @@ struct PreparedTracks {
 [[nodiscard]] std::int32_t level_race_type(std::int32_t level_id);
 // LevelHeader race types the runtime treats specially.
 inline constexpr std::int32_t kRaceTypeBoss = 8;
+// RACETYPE_CHALLENGE_BATTLE, _BANANAS and _EGGS. Retail Tracks mode offers
+// these beside races (the sixth column of each world), so Track Select does too.
+inline constexpr std::int32_t kRaceTypeChallengeBattle = 0x40;
+inline constexpr std::int32_t kRaceTypeChallengeEggs = 0x42;
+// The race types offline Track Select lists: a race or one of the challenges.
+[[nodiscard]] constexpr bool track_select_race_type(std::int32_t race_type) {
+    return race_type == 0 || (race_type >= kRaceTypeChallengeBattle && race_type <= kRaceTypeChallengeEggs);
+}
 // The same count for one compressed LEVEL_MODELS payload.
 [[nodiscard]] std::int32_t count_level_model_batches(const std::uint8_t* bytes, std::size_t size);
 

@@ -490,15 +490,16 @@ repeats once per `asset_table_load` call, which is once at level table init and
 again for each level load.
 
 The Blender addon defaults new tracks and remixes to `WORLD_CUSTOM_TRACKS`
-(header world byte `6`). Enabled normal races in that category appear beside
-legacy courses under **CUSTOM TRACKS** in the offline Track Select menu, even
-when no legacy courses are enabled. Preview and race loads use each `.dkrmap`'s
-appended level ID. The native menu supports IDs below 128; higher IDs remain
-available through Track Lab. Hub, boss and special level types are not added
-to the normal-race grid.
+(header world byte `6`). Enabled normal races and challenges (battle, bananas,
+eggs) in that category appear beside legacy courses under **CUSTOM TRACKS** in
+the offline Track Select menu, even when no legacy courses are enabled; retail
+Tracks mode lists its own challenge arenas the same way, in the sixth column of
+each world. Preview and race loads use each `.dkrmap`'s appended level ID. The
+native menu supports IDs below 128; higher IDs remain available through Track
+Lab. Hub, boss and other level types are not added to the grid.
 
-Challenge (battle, bananas, eggs), boss and hub levels play offline from a
-`.dkrmap` through Track Lab's auto boot or a hub exit; retail decides everything from the
+Boss and hub levels play offline from a `.dkrmap` through Track Lab's auto boot
+or a hub exit; so can challenges. Retail decides everything from the
 header's race type. One retail lookup needs help. The first time a boss level
 loads, `level_load` swaps it for the boss's introduction scene, found by
 scanning `ASSET_MISC_67` for `{boss level, intro level}` pairs until the level

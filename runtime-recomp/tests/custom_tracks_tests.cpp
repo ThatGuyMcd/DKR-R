@@ -1206,17 +1206,25 @@ int main() {
         assert(level_model_batches(0) == -1);
     }
 
-    // Only enabled races assigned to Custom Tracks join the native menu.
+    // Only enabled races and challenges assigned to Custom Tracks join the
+    // native menu; hub, boss and other level types do not.
     {
+        assert(track_select_race_type(0) && track_select_race_type(0x40) && track_select_race_type(0x41) &&
+               track_select_race_type(0x42));
+        assert(!track_select_race_type(5) && !track_select_race_type(kRaceTypeBoss) &&
+               !track_select_race_type(0x43) && !track_select_race_type(-1));
         const auto library = root / "track-select";
-        for (const std::string id : {"race", "retail", "hub", "disabled"}) {
+        for (const std::string id : {"race", "battle", "retail", "hub", "boss", "disabled"}) {
             const auto path = library / (id + ".dkrmap");
             std::filesystem::create_directories(path);
             write_file(path / "manifest.json", track_manifest(id, ""));
             std::string header(200, '\0');
             header[0] = id == "retail" ? 1 : kCustomTrackWorld;
-            header[0x4C] = id == "hub" ? 5 : 0;
-            header[0x4E] = 7;
+            header[0x4C] = id == "hub"      ? 5
+                           : id == "boss"   ? static_cast<char>(kRaceTypeBoss)
+                           : id == "battle" ? static_cast<char>(kRaceTypeChallengeBattle)
+                                            : 0;
+            header[0x4E] = id == "battle" ? 1 : 7;
             header[0x37] = 73;
             header[0xBB] = 5;
             write_file(path / "h.bin", header);
@@ -1226,12 +1234,18 @@ int main() {
         set_enabled("disabled", false);
         build_extended_table(Section::LevelHeaders, kRetail);
         auto entries = track_select_entries();
-        assert(entries.size() == 1 && entries[0].id == "race");
-        assert(entries[0].level_id == resolved_level_id("race"));
-        assert(entries[0].name == "race" && entries[0].vehicles == 7);
+        const auto entry = [&](const std::string& id) {
+            return std::ranges::find(entries, id, &TrackSelectEntry::id);
+        };
+        assert(entries.size() == 2 && entry("race") != entries.end() && entry("battle") != entries.end());
+        assert(entry("race")->level_id == resolved_level_id("race"));
+        assert(entry("race")->name == "race" && entry("race")->vehicles == 7);
+        assert(entry("battle")->level_id == resolved_level_id("battle") && entry("battle")->vehicles == 1);
         set_enabled("race", false);
+        set_enabled("battle", false);
         assert(track_select_entries().empty());
         set_enabled("race", true);
+        set_enabled("battle", true);
         // IDs beyond signed-byte range must never wrap into a retail level.
         std::vector<std::int32_t> large_table(130);
         for (unsigned i = 0; i < 129; ++i)
