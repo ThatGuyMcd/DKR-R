@@ -30,6 +30,12 @@ camera on node 0, ``nodeSpeed`` 127 there and -1 after, the loop on the last
 node, retail's ``unk`` bytes. Only the path is new - the computer racers' line,
 lifted above the road, which is a lap of the track by construction.
 
+Challenge arenas carry a channel-1 flight too (retail's four: 8 to 15 nodes,
+hand placed), but no checkpoints to follow. :func:`build_arena` writes the
+same chain on a loop around the arena instead: an ellipse inside the area the
+arena's own objects cover - its AI nodes, weapon balloons, start points, eggs
+and bananas - above the ground they sit on, looking in at the middle.
+
 Deliberately free of ``bpy``.
 """
 
@@ -70,6 +76,37 @@ NODE_SPEED = 127
 
 #: ``u8`` angle, 256 steps to a turn.
 ANGLE_STEPS = 256
+
+#: The objects that mark where an arena is played. Scenery is left out: trees
+#: and rocks stand around the edge, past the walls the camera must stay inside.
+ARENA_ANCHORS = frozenset((
+    "ASSET_OBJECT_AINODE", "ASSET_OBJECT_SETUPPOINT",
+    "ASSET_OBJECT_WEAPONBALLOON", "ASSET_OBJECT_EGGCREATOR",
+    "ASSET_OBJECT_HEADFORPOINT", "ASSET_OBJECT_CHARACTERFLAG",
+    "ASSET_OBJECT_COIN", "ASSET_OBJECT_COINCREATOR",
+))
+
+#: Retail's arena cameras fly 200 to 600 units over the floor, higher than a
+#: race's, to keep the whole arena in view.
+ARENA_HEIGHT = 250.0
+
+#: How far out the loop goes, as a share of the middle 80% of the arena's
+#: width on each axis - the outermost tenth of the objects on each side is
+#: discounted, so one balloon in a corner does not stretch the loop to a wall.
+ARENA_REACH = 0.7
+
+#: How many of the nearest anchors a node takes the floor height from.
+ARENA_GROUND_SAMPLES = 5
+
+#: A loop this small would spin the camera on the spot.
+ARENA_MIN_RADIUS = 400.0
+
+#: Retail's arena flights have 8 to 15 nodes; a smooth loop needs no more.
+ARENA_SPACING = 800.0
+ARENA_MAX_NODES = 16
+
+#: Retail's arena flights start at 10.0 to 12.7 units a frame.
+ARENA_NODE_SPEED = 100
 
 #: Every field the retail preview nodes agree on. ``pauseFrameCount`` is left
 #: out, as retail leaves it out: absent encodes as -1, no pause, where 0 would
@@ -176,6 +213,28 @@ def facing(direction: Point, tilt: float = TILT) -> Tuple[float, float]:
     return quantise(yaw), quantise(climb - tilt)
 
 
+def _chain(objects: Sequence, points: Sequence[Point],
+           facings: Sequence[Tuple[float, float]], speed: int) -> List[MapObject]:
+    """The looping channel-1 chain through ``points``, retail's fields."""
+    actor = free_actor(objects)
+    nodes: List[MapObject] = []
+    count = len(points)
+    for order, (point, (yaw, pitch)) in enumerate(zip(points, facings)):
+        fields = dict(_COMMON)
+        fields.update(actorIndex=actor, order=order, y_rotation=yaw,
+                      x_rotation=pitch)
+        if order == 0:
+            fields.update(objectIdToSpawn=ANIM_CAMERA, nodeSpeed=speed)
+        if order == count - 1:
+            fields["goToNode"] = 0
+        nodes.append(MapObject(
+            object_id=ANIMATION, name=NODE_NAME,
+            translation=[round(point[0]), round(point[1]), round(point[2])],
+            fields=fields,
+        ))
+    return nodes
+
+
 def build(objects: Sequence, preferred_set: Optional[int] = None,
           height: float = HEIGHT, spacing: float = SPACING,
           tilt: float = TILT) -> List[MapObject]:
@@ -195,23 +254,64 @@ def build(objects: Sequence, preferred_set: Optional[int] = None,
     if len(points) < MIN_NODES:
         raise FlythroughError("the racers' line has no length to fly along")
 
-    actor = free_actor(objects)
-    nodes: List[MapObject] = []
     count = len(points)
-    for order, point in enumerate(points):
-        ahead, behind = points[(order + 1) % count], points[order - 1]
-        yaw, pitch = facing(tuple(ahead[axis] - behind[axis] for axis in range(3)),
-                            tilt)
-        fields = dict(_COMMON)
-        fields.update(actorIndex=actor, order=order, y_rotation=yaw,
-                      x_rotation=pitch)
-        if order == 0:
-            fields.update(objectIdToSpawn=ANIM_CAMERA, nodeSpeed=NODE_SPEED)
-        if order == count - 1:
-            fields["goToNode"] = 0
-        nodes.append(MapObject(
-            object_id=ANIMATION, name=NODE_NAME,
-            translation=[round(point[0]), round(point[1] + height), round(point[2])],
-            fields=fields,
-        ))
-    return nodes
+    facings = [facing(tuple(points[(i + 1) % count][axis] - points[i - 1][axis]
+                            for axis in range(3)), tilt)
+               for i in range(count)]
+    lifted = [(x, y + height, z) for x, y, z in points]
+    return _chain(objects, lifted, facings, NODE_SPEED)
+
+
+def _spread(values: Sequence[float]) -> Tuple[float, float]:
+    """The 10th and 90th percentiles of ``values``, the extremes when few."""
+    ordered = sorted(values)
+    last = len(ordered) - 1
+    return ordered[int(last * 0.1)], ordered[math.ceil(last * 0.9)]
+
+
+def build_arena(objects: Sequence, height: float = ARENA_HEIGHT,
+                reach: float = ARENA_REACH) -> List[MapObject]:
+    """A looping track select flight around a challenge arena, as map objects.
+
+    ``objects`` is the whole level, both slots. The loop is an ellipse over
+    the middle of the arena's :data:`ARENA_ANCHORS`; each node sits ``height``
+    above the anchors nearest it, so a floor that steps up or down is followed,
+    and looks at the arena's centre on the ground.
+    """
+    anchors = [obj.translation for obj in objects
+               if obj.object_id in ARENA_ANCHORS]
+    if len(anchors) < 3:
+        raise FlythroughError(
+            "the arena has %d of the objects that show where it is played (AI "
+            "nodes, weapon balloons, start points, eggs, bananas); a flight "
+            "around it needs at least 3" % len(anchors))
+    low_x, high_x = _spread([p[0] for p in anchors])
+    low_z, high_z = _spread([p[2] for p in anchors])
+    centre_x, centre_z = (low_x + high_x) / 2.0, (low_z + high_z) / 2.0
+    radius_x = max(ARENA_MIN_RADIUS, (high_x - low_x) / 2.0 * reach)
+    radius_z = max(ARENA_MIN_RADIUS, (high_z - low_z) / 2.0 * reach)
+    floor = sorted(p[1] for p in anchors)[len(anchors) // 2]
+    target = (centre_x, floor, centre_z)
+
+    # Ramanujan's perimeter, close enough to space the nodes.
+    perimeter = math.pi * (3.0 * (radius_x + radius_z) - math.sqrt(
+        (3.0 * radius_x + radius_z) * (radius_x + 3.0 * radius_z)))
+    count = max(MIN_NODES, min(ARENA_MAX_NODES,
+                               int(round(perimeter / ARENA_SPACING))))
+
+    def ground(x: float, z: float) -> float:
+        # The median of the nearest few, so one balloon on a ledge or a coin
+        # on a wall does not throw a node up into the air.
+        near = sorted(anchors, key=lambda p: (p[0] - x) ** 2 + (p[2] - z) ** 2)
+        heights = sorted(p[1] for p in near[:ARENA_GROUND_SAMPLES])
+        return heights[len(heights) // 2]
+
+    points: List[Point] = []
+    for i in range(count):
+        angle = 2.0 * math.pi * i / count
+        x = centre_x + radius_x * math.sin(angle)
+        z = centre_z + radius_z * math.cos(angle)
+        points.append((x, ground(x, z) + height, z))
+    facings = [facing(tuple(target[axis] - point[axis] for axis in range(3)), 0.0)
+               for point in points]
+    return _chain(objects, points, facings, ARENA_NODE_SPEED)
