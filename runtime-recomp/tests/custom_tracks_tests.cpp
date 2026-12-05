@@ -1211,8 +1211,8 @@ int main() {
     {
         assert(track_select_race_type(0) && track_select_race_type(0x40) && track_select_race_type(0x41) &&
                track_select_race_type(0x42));
-        assert(!track_select_race_type(5) && !track_select_race_type(kRaceTypeBoss) &&
-               !track_select_race_type(0x43) && !track_select_race_type(-1));
+        assert(!track_select_race_type(5) && !track_select_race_type(kRaceTypeBoss) && !track_select_race_type(0x43) &&
+               !track_select_race_type(-1));
         const auto library = root / "track-select";
         for (const std::string id : {"race", "battle", "retail", "hub", "boss", "disabled"}) {
             const auto path = library / (id + ".dkrmap");
@@ -1234,9 +1234,7 @@ int main() {
         set_enabled("disabled", false);
         build_extended_table(Section::LevelHeaders, kRetail);
         auto entries = track_select_entries();
-        const auto entry = [&](const std::string& id) {
-            return std::ranges::find(entries, id, &TrackSelectEntry::id);
-        };
+        const auto entry = [&](const std::string& id) { return std::ranges::find(entries, id, &TrackSelectEntry::id); };
         assert(entries.size() == 2 && entry("race") != entries.end() && entry("battle") != entries.end());
         assert(entry("race")->level_id == resolved_level_id("race"));
         assert(entry("race")->name == "race" && entry("race")->vehicles == 7);
