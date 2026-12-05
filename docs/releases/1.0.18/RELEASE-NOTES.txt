@@ -1,0 +1,27 @@
+DKR-R v1.0.18
+
+Music
+- Custom Soundtracks: choose your own music for the original courses in Track Select. Open the mod's Details to set up songs, loops and shuffle. Offline only.
+
+Time Trial and replays
+- Finishing a single-track Time Trial brings the result to the top of the Launcher, with the finish time, the gap to your previous personal best and each lap. Race this run, Race my best, Watch lap and Watch Replay start from that card.
+- New single-track recordings save your ghost poses, so a rematch loads the ghost straight away.
+- Pause one of your own single-track replays and choose Take the wheel to practise from that frame against your recorded ghost. Practice is unranked and never creates a personal best or a submittable replay.
+- Older Full Game replays retry verification at their first gameplay checkpoint when an earlier title or save-menu checkpoint differs.
+
+Launcher
+- Accept the first-run prompt and set up a ROM with a controller. The ROM browser takes the D-pad in either sidebar mode, shows rejected files inline and focuses Start Game after a supported ROM.
+- Sign in with Discord on a phone or another computer with a QR code or a copyable link when the Launcher cannot open a browser.
+- Graphics startup failures show the detected graphics hardware and copyable details. Windows and macOS can test an alternate graphics mode before launch, and a native dialog explains failures that happen before the Launcher can draw.
+
+ROMs and regions
+- The clean Japanese v1.0 ROM plays offline. Japanese Adventure and Controller Pak saves stay in their own local profile. Online, Speedrunning and US-only code mods still need a supported US ROM.
+- European v1.1 play stays paused while PAL timing and the HUD are refined. Existing European ROM and save files are kept.
+- Sync with Host uses a matching imported ROM without adding cache copies to the Play list.
+
+Custom tracks
+- Custom challenge arenas (battle, bananas and eggs) appear in Track Select beside custom races. Track Lab gives arenas an orbiting preview flight.
+
+Build and distribution
+- Download Windows x64, Linux x86-64 or Linux ARM64. The Steam Deck download uses the Linux x86-64 build.
+- Extract the full Windows ZIP or make the AppImage executable. Keep your profile and supply your own US v1.0 or US Rev A/v1.1 ROM. Some legacy mods need v1.0 to install.
