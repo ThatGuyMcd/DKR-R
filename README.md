@@ -4,7 +4,7 @@
 
 [Join our Discord](https://discord.com/invite/AMWfXdBjNP) · [Open the Mod Library](https://positron-portal.com/dkr-r/) · [Downloads](https://github.com/ThatGuyMcd/DKR-R/releases)
 
-## DKR-R v1.0.17
+## DKR-R v1.0.18
 
 Open **Speedrunning & Leaderboards** beside **Start Casual Gameplay**. The
 Getting Started guide and tour show how to race and post your first run.
@@ -17,7 +17,7 @@ website now has a community homepage, News & Updates, expanded player
 profiles and optional push notifications.
 
 Use matching builds for online play. Bring your own legally obtained
-**US v1.0 or US Rev A/v1.1 ROM**. See the [release notes](docs/releases/1.0.17/RELEASE-NOTES.txt),
+**US v1.0 or US Rev A/v1.1 ROM**. See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt),
 [documentation index](docs/README.md) and
 [validation record](RELEASE-VALIDATION.md).
 
@@ -154,7 +154,7 @@ controls. Saves, ROMs and installed content are kept. See [Storage](docs/STORAGE
 
 ## Documentation and contributing
 
-- [All current guides](docs/README.md), [release notes](docs/releases/1.0.17/RELEASE-NOTES.txt)
+- [All current guides](docs/README.md), [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt)
   and [known limitations/validation](RELEASE-VALIDATION.md).
 - [Troubleshooting](docs/TROUBLESHOOTING.md), [building](docs/BUILDING.md),
   [development](docs/DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).
