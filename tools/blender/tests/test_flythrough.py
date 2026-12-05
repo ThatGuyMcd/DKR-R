@@ -15,6 +15,10 @@ What is checked, and why it is enough to trust the flight in game:
   position and angles aside.
 * **An author's flight is never touched**, and an actor index in use is not
   reused.
+* **An arena gets a loop over itself.** Around a round arena every node sits
+  inside it, above its floor, looking in at the middle, and the scenery
+  outside does not stretch the loop; over each retail arena every node stays
+  within the area its own objects cover.
 
 Run with any Python 3.8+; it does not need Blender.
 
@@ -24,6 +28,7 @@ Run with any Python 3.8+; it does not need Blender.
 from __future__ import annotations
 
 import glob
+import json
 import math
 import os
 import sys
@@ -70,12 +75,11 @@ def _angle_gap(a, b):
 
 # ---------------------------------------------------------------------------
 
-def check_chain_shape():
-    nodes = flythrough.build(_ring())
+def _chain_problem(nodes, speed, most):
+    """Whatever keeps ``nodes`` from being a chain the game walks, or None."""
     count = len(nodes)
-    if not flythrough.MIN_NODES <= count <= flythrough.MAX_NODES:
-        return "%d nodes, outside %d..%d" % (
-            count, flythrough.MIN_NODES, flythrough.MAX_NODES)
+    if not flythrough.MIN_NODES <= count <= most:
+        return "%d nodes, outside %d..%d" % (count, flythrough.MIN_NODES, most)
     if [n.fields["order"] for n in nodes] != list(range(count)):
         return "orders must count up from 0 in document order"
     if any(n.fields["channel"] != flythrough.PREVIEW_CHANNEL for n in nodes):
@@ -83,7 +87,7 @@ def check_chain_shape():
     cameras = [n for n in nodes if "objectIdToSpawn" in n.fields]
     if cameras != nodes[:1] or cameras[0].fields["objectIdToSpawn"] != flythrough.ANIM_CAMERA:
         return "only node 0 spawns, and what it spawns is the animation camera"
-    if nodes[0].fields["nodeSpeed"] != flythrough.NODE_SPEED:
+    if nodes[0].fields["nodeSpeed"] != speed:
         return "node 0 sets the speed"
     if any(n.fields["nodeSpeed"] != -1 for n in nodes[1:]):
         return "later nodes keep the speed (-1)"
@@ -92,7 +96,15 @@ def check_chain_shape():
         return "only the last node loops, back to node 0"
     if any("pauseFrameCount" in n.fields for n in nodes):
         return "pauseFrameCount stays absent (-1); 0 pauses on every node"
-    print("  %d nodes on a %d-unit ring" % (count, round(2 * math.pi * RADIUS)))
+    return None
+
+
+def check_chain_shape():
+    nodes = flythrough.build(_ring())
+    problem = _chain_problem(nodes, flythrough.NODE_SPEED, flythrough.MAX_NODES)
+    if problem:
+        return problem
+    print("  %d nodes on a %d-unit ring" % (len(nodes), round(2 * math.pi * RADIUS)))
     return None
 
 
@@ -148,6 +160,99 @@ def check_author_flight_kept():
         return "a channel-0 Animation is a race cutscene, not the preview"
     if flythrough.build(ring + [other])[0].fields["actorIndex"] != 1:
         return "actor 0 is taken by the cutscene; the flight needs another"
+    return None
+
+
+ARENA = 2000.0
+
+
+def _anchor(object_id, x, y, z):
+    return gltf_io.MapObject(object_id=object_id, name=object_id,
+                             translation=[x, y, z], fields={})
+
+
+def _arena():
+    """A round arena: AI nodes on rings at floor 40, balloons, start points,
+    and a palm tree well outside that the loop must not reach for."""
+    objects = []
+    for ring in (0.3, 0.6, 0.9):
+        for i in range(12):
+            angle = 2.0 * math.pi * i / 12
+            objects.append(_anchor("ASSET_OBJECT_AINODE", ARENA * ring * math.sin(angle),
+                                   40.0, ARENA * ring * math.cos(angle)))
+    objects += [_anchor("ASSET_OBJECT_WEAPONBALLOON", x, 40.0, z)
+                for x, z in ((900, 0), (-900, 0), (0, 900), (0, -900))]
+    objects += [_anchor("ASSET_OBJECT_SETUPPOINT", 100.0 * i, 40.0, 0) for i in range(4)]
+    objects.append(_anchor("ASSET_OBJECT_PALMTREETOPCHEA", 9000.0, 900.0, 0))
+    return objects
+
+
+def check_arena_flight():
+    arena = _arena()
+    nodes = flythrough.build_arena(arena)
+    problem = _chain_problem(nodes, flythrough.ARENA_NODE_SPEED,
+                             flythrough.ARENA_MAX_NODES)
+    if problem:
+        return problem
+    for node in nodes:
+        x, y, z = node.translation
+        if not ARENA * 0.3 < math.hypot(x, z) < ARENA * 0.9:
+            return "node at %r is not on a loop inside the arena" % (node.translation,)
+        if abs(y - (40.0 + flythrough.ARENA_HEIGHT)) > 1.0:
+            return "node at height %r, expected the floor plus %r" % (
+                y, flythrough.ARENA_HEIGHT)
+        # Looking in at the middle: the yaw of the direction to the centre.
+        expected, pitch = flythrough.facing((-x, 40.0 - y, -z), 0.0)
+        if _angle_gap(node.fields["y_rotation"], expected) > 1e-6:
+            return "node at %r faces %r, the centre is at %r" % (
+                node.translation, node.fields["y_rotation"], expected)
+        if not 270.0 < node.fields["x_rotation"] < 360.0:
+            return "node at %r should look down at the floor" % (node.translation,)
+    if flythrough.build_arena(arena + nodes[:1])[0].fields["actorIndex"] != 1:
+        return "the arena flight must not reuse a taken actor index"
+    try:
+        flythrough.build_arena(arena[-3:])
+    except flythrough.FlythroughError:
+        pass
+    else:
+        return "two anchors and a tree are no arena; build_arena should refuse"
+    print("  %d nodes around a %d-unit arena" % (len(nodes), round(2 * ARENA)))
+    return None
+
+
+def check_retail_arenas():
+    """Built over each retail arena, the loop stays over the arena."""
+    by_index = {}
+    for path in find_object_maps():
+        stem = os.path.splitext(os.path.basename(path))[0]
+        by_index[stem.rsplit("_", 1)[-1]] = path
+    headers = glob.glob(os.path.join(VANILLA, "*", "levels", "headers", "*.json"))
+    arenas = 0
+    for header_path in headers:
+        with open(header_path, encoding="utf-8") as handle:
+            header = json.load(handle)
+        if "CHALLENGE" not in str(header.get("race-type")):
+            continue
+        objects = []
+        for slot in ("map-2", "map-collectables"):
+            path = by_index.get(str(header.get(slot, "")).rsplit("_", 1)[-1])
+            if path:
+                objects += gltf_io.load(path).objects
+        objects = [o for o in objects if not flythrough.is_preview_node(o)]
+        anchors = [o.translation for o in objects
+                   if o.object_id in flythrough.ARENA_ANCHORS]
+        nodes = flythrough.build_arena(objects)
+        for node in nodes:
+            x, _y, z = node.translation
+            if not (min(p[0] for p in anchors) < x < max(p[0] for p in anchors)
+                    and min(p[2] for p in anchors) < z < max(p[2] for p in anchors)):
+                return "%s: node at %r is outside the arena's objects" % (
+                    os.path.basename(header_path), node.translation)
+        arenas += 1
+    if not arenas:
+        print("  skip: no extracted retail level headers")
+        return None
+    print("  %d retail arenas flown around" % arenas)
     return None
 
 
@@ -243,6 +348,8 @@ CHECKS = [
     ("path follows the ring", check_path_follows_the_ring),
     ("checkpoint set choice", check_set_choice),
     ("author flight kept", check_author_flight_kept),
+    ("arena flight", check_arena_flight),
+    ("retail arenas", check_retail_arenas),
     ("retail angle convention", check_retail_convention),
     ("retail bytes", check_retail_bytes),
 ]

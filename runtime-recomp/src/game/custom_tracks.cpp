@@ -499,8 +499,10 @@ std::vector<TrackSelectEntry> track_select_entries() {
             continue;
         const auto header = std::find_if(track.entries.begin(), track.entries.end(),
                                          [](const Entry& entry) { return entry.section == Section::LevelHeaders; });
+        // Hub, boss and cutscene levels stay out: retail Tracks mode never
+        // offers them. Challenges join the races, as retail's sixth column does.
         if (header == track.entries.end() || header->bytes.size() < 0xC8 || header->bytes[0] != kCustomTrackWorld ||
-            header->bytes[0x4C] != 0)
+            !track_select_race_type(header->bytes[0x4C]))
             continue;
         const auto vehicles = header->bytes[0x4E];
         if (!vehicles || (vehicles & ~7U))

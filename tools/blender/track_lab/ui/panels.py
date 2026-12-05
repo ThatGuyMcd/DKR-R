@@ -614,6 +614,10 @@ class DKR_PT_track(LevelPanel, bpy.types.Panel):
                 icon="MOD_BUILD",
             )
 
+        # A race shows its flight under AI Racers; an arena has no such panel.
+        if level_types.is_challenge(_key(context)):
+            _draw_flight(layout, context)
+
 
 class DKR_PT_geometry(DkrPanel, bpy.types.Panel):
     bl_label = "Geometry"
@@ -1662,6 +1666,24 @@ def _ai_row(layout, label):
     return split.row(align=True)
 
 
+def _draw_flight(layout, context):
+    """The track select flight: whose it is, and the button that makes one."""
+    box = layout.box()
+    generated, placed = race_ai_ops.flight_nodes(context)
+    if placed:
+        _dim_label(box, "Track select flight: %d nodes of your own"
+                   % len(placed), icon="CHECKMARK")
+        return
+    if generated:
+        _dim_label(box, "Track select flight: %d generated nodes"
+                   % len(generated), icon="CHECKMARK")
+    else:
+        lines(box, context, "Track select flight: none in the scene, so export "
+              "flies the camera %s." % race_ai_ops.flight_path(_key(context)),
+              dim=True, tight=True)
+    box.operator("dkr.generate_flight", icon="CAMERA_DATA")
+
+
 class DKR_PT_race_ai(LevelPanel, bpy.types.Panel):
     """What the computer racers drive, and how hard they race."""
 
@@ -1753,20 +1775,7 @@ class DKR_PT_race_ai(LevelPanel, bpy.types.Panel):
                      "checkpoint has, so no racer ever takes them. Retail "
                      "ships ten of these." % len(route.unpaired))
 
-        box = layout.box()
-        generated, placed = race_ai_ops.flight_nodes(context)
-        if placed:
-            _dim_label(box, "Track select flight: %d nodes of your own"
-                       % len(placed), icon="CHECKMARK")
-        else:
-            if generated:
-                _dim_label(box, "Track select flight: %d generated nodes"
-                           % len(generated), icon="CHECKMARK")
-            else:
-                lines(box, context, "Track select flight: none in the scene, "
-                      "so export flies the camera along the racers' line.",
-                      dim=True, tight=True)
-            box.operator("dkr.generate_flight", icon="CAMERA_DATA")
+        _draw_flight(layout, context)
 
         if settings.show_ai_lines:
             _dim_label(layout, "Lanes 1-4: %s" % ", ".join(race_ai_ops.LANE_NAMES))

@@ -544,10 +544,28 @@ def flight_nodes(context):
     return generated, placed
 
 
+def has_flight(key) -> bool:
+    """Whether Track Select offers this level type, so it needs a flight."""
+    return level_types.needs_checkpoints(key) or level_types.is_challenge(key)
+
+
+def build_flight(context, key, objects):
+    """The flight for ``objects``: along the racers' line, or around an arena."""
+    if level_types.is_challenge(key):
+        return flythrough.build_arena(objects)
+    return flythrough.build(objects, vehicle_set(context))
+
+
+def flight_path(key) -> str:
+    return ("looping around the arena" if level_types.is_challenge(key)
+            else "along the racers' line")
+
+
 class DKR_OT_generate_flight(bpy.types.Operator):
     """Put the camera flight the track select screen plays into the scene, as
-    Animation nodes along the racers' line. Export writes the same one by
-    itself when the track has none; this is for moving its nodes by hand"""
+    Animation nodes along the racers' line, or looping around a challenge
+    arena. Export writes the same one by itself when the track has none; this
+    is for moving its nodes by hand"""
 
     bl_idname = "dkr.generate_flight"
     bl_label = "Generate Preview Flight"
@@ -563,10 +581,11 @@ class DKR_OT_generate_flight(bpy.types.Operator):
         for obj in generated:
             bpy.data.objects.remove(obj, do_unlink=True)
 
+        key = level_types.current_key(context.scene.dkr)
         catalog = catalog_module.load()
         whole = scene.export_object_map(context, catalog, resolve_scroll=False)
         try:
-            nodes = flythrough.build(whole.objects, vehicle_set(context))
+            nodes = build_flight(context, key, whole.objects)
         except flythrough.FlythroughError as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
@@ -578,8 +597,8 @@ class DKR_OT_generate_flight(bpy.types.Operator):
         scene.stamp_order(created, scene.next_order(context))
         for obj in created:
             obj[PROP_GENERATED_FLIGHT] = True
-        self.report({"INFO"}, "%d camera nodes along the racers' line; the "
-                    "camera flies them in order and loops" % len(created))
+        self.report({"INFO"}, "%d camera nodes %s; the camera flies them in "
+                    "order and loops" % (len(created), flight_path(key)))
         return {"FINISHED"}
 
 

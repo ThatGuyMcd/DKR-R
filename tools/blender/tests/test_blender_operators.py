@@ -594,6 +594,47 @@ def test_track_select_flight():
         fresh()
 
 
+def test_arena_flight():
+    print("track select flight: a challenge arena gets a loop of its own")
+    from track_lab import flythrough
+
+    fresh(level_type=None)
+    bpy.ops.dkr.set_level_type(mode="CHALLENGE", sub="BATTLE")
+    bpy.ops.dkr.generate_start_grid()
+    context = bpy.context
+    catalog = catalog_module.load()
+    root = scene.ensure_root(context)
+    order = 100
+    for object_id in ("ASSET_OBJECT_WEAPONBALLOON", "ASSET_OBJECT_AINODE"):
+        object_type = catalog.get(object_id)
+        for number in range(6):
+            angle = 2.0 * math.pi * number / 6
+            placed = gltf_io.MapObject(
+                object_id=object_id, name=object_type.node_name,
+                translation=[1500.0 * math.sin(angle), 0.0, 1500.0 * math.cos(angle)],
+                fields=object_type.fresh_fields())
+            scene.create_empty(context, placed, catalog, root)["dkr_order"] = order
+            order += 1
+
+    temporary = tempfile.mkdtemp(prefix="dkr-arena-flight-")
+    try:
+        target = os.path.join(temporary, "arena.dkrmap")
+        result = bpy.ops.dkr.export_dkrmap(filepath=target, validate_first=False)
+        check(result == {"FINISHED"}, "a battle arena exports")
+        written = gltf_io.load(os.path.join(target, "source", "objects_structure.gltf"))
+        made = [o for o in written.objects if flythrough.is_preview_node(o)]
+        check(len(made) >= flythrough.MIN_NODES,
+              "export adds a track select flight to an arena (%d nodes)" % len(made))
+        check(all(math.hypot(o.translation[0], o.translation[2]) < 1500.0 for o in made),
+              "and it loops inside the arena")
+
+        result = bpy.ops.dkr.generate_flight()
+        check(result == {"FINISHED"}, "Generate Preview Flight runs on an arena")
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
+        fresh()
+
+
 def test_skybox():
     print("skybox")
     from track_lab import prefs, skyboxes
@@ -5612,6 +5653,7 @@ def main():
         test_import_sets_level_type()
         test_race_ai()
         test_track_select_flight()
+        test_arena_flight()
         test_skybox()
         test_dkrmap_export()
         test_import_export_operators()
