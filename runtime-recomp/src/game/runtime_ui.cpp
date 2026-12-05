@@ -2632,6 +2632,10 @@ std::string RomPathKey(const std::filesystem::path& path) {
     return key;
 }
 
+bool IsInternalRomCachePath(const std::filesystem::path& path) {
+    return !path.empty() && RomPathKey(path.parent_path()) == RomPathKey(g_config_directory / "rom-cache");
+}
+
 std::string RomCatalogLabel(const dkr::runtime::rom::Identity& identity) {
     switch (identity.revision) {
     case dkr::runtime::rom::Revision::UsV77:
@@ -2692,6 +2696,10 @@ std::vector<RomCatalogEntry> LoadRomCatalog() {
         }
         const std::filesystem::path path = NormalizeRomPath(std::filesystem::u8path(encoded_path));
         const std::string key = RomPathKey(path);
+        if (IsInternalRomCachePath(path)) {
+            cleaned = true;
+            continue;
+        }
         if (std::any_of(catalog.begin(), catalog.end(),
                         [&](const RomCatalogEntry& entry) { return entry.key == key; })) {
             cleaned = true;
@@ -2708,6 +2716,7 @@ std::vector<RomCatalogEntry> LoadRomCatalog() {
         catalog.push_back({path, label, key});
     }
     if (cleaned) {
+        input.close();
         SaveRomCatalog(catalog);
     }
     return catalog;
@@ -2716,6 +2725,9 @@ std::vector<RomCatalogEntry> LoadRomCatalog() {
 void RememberRomInCatalog(const std::filesystem::path& path, const dkr::runtime::rom::Identity& identity,
                           std::vector<RomCatalogEntry>& catalog) {
     const std::filesystem::path normalized = NormalizeRomPath(path);
+    if (IsInternalRomCachePath(normalized)) {
+        return;
+    }
     const std::string key = RomPathKey(normalized);
     const std::string label = RomCatalogLabel(identity);
     const auto existing =
@@ -8321,6 +8333,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     std::filesystem::path selected_rom;
     g_mod_browser_revision = 0;
     std::filesystem::path online_manifest_rom;
+    std::filesystem::path host_sync_rom;
     dkr::runtime::rom::Identity online_manifest_identity{};
     std::optional<dkr::runtime::netplay::CompatibilityManifest> online_manifest;
     std::string rom_status = kRomChoosePrompt;
@@ -8331,8 +8344,21 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     AddDocumentsRomsToCatalog(rom_catalog);
 #endif
     dkr::runtime::startup_performance::report("rom-catalog-load", rom_catalog_started_at);
-    const std::optional<std::filesystem::path> initial_rom =
+    std::optional<std::filesystem::path> initial_rom =
         !preselected_rom.empty() ? std::optional<std::filesystem::path>{preselected_rom} : LoadLastRom();
+    if (initial_rom && IsInternalRomCachePath(*initial_rom)) {
+        const auto cached = dkr::runtime::rom::inspect(*initial_rom);
+        initial_rom.reset();
+        if (cached.supported()) {
+            for (const auto& entry : rom_catalog) {
+                const auto imported = dkr::runtime::rom::inspect(entry.path);
+                if (imported.supported() && imported.canonical_xxh3 == cached.canonical_xxh3) {
+                    initial_rom = entry.path;
+                    break;
+                }
+            }
+        }
+    }
     if (initial_rom.has_value()) {
         std::string error;
         dkr::runtime::rom::Identity identity{};
@@ -8448,12 +8474,12 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             } else {
                 const auto expected = *failed_view.compatibility_sync_offer;
 
-                if (!matching_rom.has_value()) {
+                if (!matching_rom || std::ranges::none_of(rom_catalog, [&](const RomCatalogEntry& entry) {
+                        return entry.key == matching_rom->first.key;
+                    })) {
                     g_online_action_status =
                         "The host's ROM version isn't in your library. ROM files aren't downloaded.";
                 } else {
-                    const std::filesystem::path previous_rom = selected_rom;
-                    const bool previous_rom_ready = rom_ready;
                     const std::uint32_t previous_persistent = dkr::runtime::magic_codes::persistent_mask();
                     const std::uint32_t previous_one_shot = dkr::runtime::magic_codes::queued_one_shot_mask();
                     const auto previous_manifest = online_manifest;
@@ -8474,9 +8500,6 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                             expected_codes & dkr::runtime::magic_codes::kOneShotMagicCodeMask, sync_error);
                     }
                     if (applied) {
-                        CommitRomSelection(matching_rom->first.path, matching_rom->second, selected_rom, rom_catalog,
-                                           rom_status);
-                        rom_ready = true;
                         auto candidate = BuildNetplayManifest(matching_rom->second);
                         const std::string remaining = dkr::runtime::netplay::session_content_sync_incompatibility(
                             expected, candidate, !expected.mod_manifest_hash.empty());
@@ -8496,7 +8519,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                             dkr::runtime::saves::canonical_adventure_bytes(canonical_save, save_error);
                             online.configure_session_save(std::move(canonical_save),
                                                           dkr::runtime::saves::install_synchronized_online_adventure);
-                            online_manifest_rom = selected_rom;
+                            host_sync_rom = matching_rom->first.path;
+                            online_manifest_rom = host_sync_rom;
                             online_manifest_identity = matching_rom->second;
                             online_manifest = candidate;
                             const bool friend_context =
@@ -8519,13 +8543,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                         dkr::runtime::magic_codes::set_persistent_mask(previous_persistent);
                         std::string restore_error;
                         dkr::runtime::magic_codes::set_queued_one_shot_mask(previous_one_shot, restore_error);
-                        selected_rom = previous_rom;
-                        rom_ready = previous_rom_ready;
-                        if (!selected_rom.empty())
-                            SaveLastRom(selected_rom);
+                        host_sync_rom.clear();
                         online_manifest_rom = selected_rom;
-                        online_manifest_identity = previous_rom_ready ? dkr::runtime::rom::inspect(previous_rom)
-                                                                      : dkr::runtime::rom::Identity{};
+                        online_manifest_identity =
+                            rom_ready ? dkr::runtime::rom::inspect(selected_rom) : dkr::runtime::rom::Identity{};
                         online_manifest = previous_manifest;
                         if (previous_manifest) {
                             online.configure_manifest(*previous_manifest);
@@ -8541,9 +8562,14 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 }
             }
         }
-        if (rom_ready && selected_rom != online_manifest_rom) {
-            online_manifest_identity = dkr::runtime::rom::inspect(selected_rom);
-            online_manifest_rom = selected_rom;
+        if (!host_sync_rom.empty() && !dkr::runtime::netplay::session().active()) {
+            host_sync_rom.clear();
+            online_manifest.reset();
+        }
+        const auto& online_rom = host_sync_rom.empty() ? selected_rom : host_sync_rom;
+        if (online_rom != online_manifest_rom) {
+            online_manifest_identity = dkr::runtime::rom::inspect(online_rom);
+            online_manifest_rom = online_rom;
             online_manifest.reset();
         }
         // Selecting a ROM is not the only thing that changes compatibility.
@@ -8579,7 +8605,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         }
         PumpDirectSessionIfDue();
         PumpFriendPresence();
-        g_online_mod_selected_rom = selected_rom;
+        g_online_mod_selected_rom = rom_ready ? online_rom : std::filesystem::path{};
         g_online_mod_identity = rom_ready ? online_manifest_identity : dkr::runtime::rom::Identity{};
         PumpOnlineMods();
         PumpInviteLauncher(rom_ready, online_manifest.has_value());
@@ -8617,7 +8643,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         }
         if (online_start_pending && graphics_ready && launch_fade.started() && launch_fade.finished(PaddockClock())) {
             result.start_game = true;
-            result.rom_path = selected_rom;
+            result.rom_path = online_rom;
             dkr::library_ui::runtime_intro.begin(true, launcher_theme.seconds());
             running = false;
             continue;
@@ -9083,7 +9109,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             const PlayPageContext play_context{selected_rom, rom_status, rom_ready, rom_catalog, launch_requested};
             g_launcher_rom = &play_context;
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
-            g_online_experimental_rom = selected_rom;
+            g_online_experimental_rom = rom_ready ? online_rom : std::filesystem::path{};
 #endif
             {
                 LauncherContentEnter content_enter([&] { return page; });
@@ -9373,6 +9399,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     std::fprintf(stderr, "[boot][launcher] handoff complete window-flags=0x%08X\n",
                  static_cast<unsigned>(SDL_GetWindowFlags(window)));
     g_shared_play = {selected_rom, rom_status, rom_ready, false, rom_catalog};
+    result.launcher_rom_path = selected_rom;
     return result;
 }
 
