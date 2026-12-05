@@ -1,0 +1,5 @@
+DKR-R v1.0.17 Playtest 10
+
+- Paused European v1.1 ROM support while PAL gameplay and the HUD are refined.
+- The Launcher removes the European ROM from its playable list and can select another imported ROM. Existing ROM and save files are preserved.
+- Japanese v1.0 remains available for offline play.
