@@ -2644,6 +2644,7 @@ std::string RomCatalogLabel(const dkr::runtime::rom::Identity& identity) {
     case dkr::runtime::rom::Revision::UsV80:
         return "Diddy Kong Racing - US v1.1";
     case dkr::runtime::rom::Revision::JpnV79:
+    case dkr::runtime::rom::Revision::PalV80:
         return std::string(dkr::runtime::rom::revision_name(identity.revision));
     default:
         return "Unsupported Diddy Kong Racing revision";
@@ -2714,6 +2715,10 @@ std::vector<RomCatalogEntry> LoadRomCatalog() {
             continue;
         }
         const auto identity = dkr::runtime::rom::inspect(path);
+        if (dkr::runtime::rom::is_temporarily_disabled(identity.revision)) {
+            cleaned = true;
+            continue;
+        }
         const std::string label =
             identity.supported() ? RomCatalogLabel(identity) : "Imported Game Pak - " + PathUtf8(path.filename());
         catalog.push_back({path, label, key});
@@ -8355,7 +8360,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     if (initial_rom && IsInternalRomCachePath(*initial_rom)) {
         const auto cached = dkr::runtime::rom::inspect(*initial_rom);
         initial_rom.reset();
-        if (cached.supported()) {
+        if (dkr::runtime::rom::is_temporarily_disabled(cached.revision)) {
+            SaveLastRom({});
+            rom_status = dkr::runtime::rom::describe(cached);
+        } else if (cached.supported()) {
             for (const auto& entry : rom_catalog) {
                 const auto imported = dkr::runtime::rom::inspect(entry.path);
                 if (imported.supported() && imported.canonical_xxh3 == cached.canonical_xxh3) {
@@ -8371,6 +8379,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         if (dkr::runtime::ValidateRomForLauncher(*initial_rom, identity, error)) {
             CommitRomSelection(*initial_rom, identity, selected_rom, rom_catalog, rom_status);
             rom_ready = true;
+        } else if (dkr::runtime::rom::is_temporarily_disabled(identity.revision)) {
+            SaveLastRom({});
+            rom_status = error;
         } else {
             rom_status = "Couldn't find the previous ROM. Choose it again.";
         }

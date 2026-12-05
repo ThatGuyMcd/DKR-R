@@ -14,10 +14,15 @@ enum class Revision {
     UsV77,
     UsV80,
     JpnV79,
+    PalV80,
 };
 
 [[nodiscard]] constexpr bool is_regional(Revision revision) {
-    return revision == Revision::JpnV79;
+    return revision == Revision::JpnV79 || revision == Revision::PalV80;
+}
+
+[[nodiscard]] constexpr bool is_temporarily_disabled(Revision revision) {
+    return revision == Revision::PalV80;
 }
 
 [[nodiscard]] constexpr bool supports_online_and_speedrunning(Revision revision) {
@@ -50,7 +55,8 @@ struct Identity {
     std::size_t file_size = 0;
 
     [[nodiscard]] constexpr bool supported() const {
-        return error == InspectionError::None && revision != Revision::Unsupported;
+        return error == InspectionError::None && revision != Revision::Unsupported &&
+               !is_temporarily_disabled(revision);
     }
 };
 
@@ -58,6 +64,7 @@ inline constexpr std::size_t kRetailRomSize = 12U * 1024U * 1024U;
 inline constexpr std::uint64_t kUsV77Xxh3 = 0x68512C37A6FDA951ULL;
 inline constexpr std::uint64_t kUsV80Xxh3 = 0xB55D4348B9AB07F5ULL;
 inline constexpr std::uint64_t kJpnV79Xxh3 = 0x7284BE6C25315461ULL;
+inline constexpr std::uint64_t kPalV80Xxh3 = 0xE7261E57ABFD6AA1ULL;
 
 [[nodiscard]] constexpr Revision revision_for_hash(std::uint64_t hash) {
     switch (hash) {
@@ -67,6 +74,8 @@ inline constexpr std::uint64_t kJpnV79Xxh3 = 0x7284BE6C25315461ULL;
         return Revision::UsV80;
     case kJpnV79Xxh3:
         return Revision::JpnV79;
+    case kPalV80Xxh3:
+        return Revision::PalV80;
     default:
         return Revision::Unsupported;
     }

@@ -75,6 +75,7 @@ struct GamePayload {
 const GamePayload& payload_v77();
 const GamePayload& payload_v80();
 const GamePayload& payload_jpn_v79();
+const GamePayload& payload_pal_v80();
 const GamePayload* payload_for(rom::Revision revision);
 bool select_payload(rom::Revision revision);
 const GamePayload* active_payload();

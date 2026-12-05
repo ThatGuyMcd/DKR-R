@@ -13,7 +13,7 @@ inline std::filesystem::path personal_adventure_subfolder(bool modded,
                                                           rom::Revision revision = rom::Revision::Unsupported) {
     std::filesystem::path folder;
     if (rom::is_regional(revision)) {
-        folder = std::filesystem::path("regions") / "dkr.jpn.v79";
+        folder = std::filesystem::path("regions") / (revision == rom::Revision::JpnV79 ? "dkr.jpn.v79" : "dkr.pal.v80");
     }
     if (modded) {
         folder /= kModdedAdventureFolder;
