@@ -82,6 +82,30 @@ revision, run `scripts/compose_payloads.py payload` (`--help` lists its
 inputs). Keep ROMs, generated output and
 local profiles out of source control.
 
+## Offline regional payloads
+
+Japan v1.0 (`jpn.v79`) is an optional offline CPU payload. Build its
+matching ELF and ROM in a prepared copy of the pinned decomp tree using
+`make REGION=jpn VERSION=v79 extract` and `make REGION=jpn VERSION=v79`.
+Use a locally supplied clean ROM and keep it out of distribution archives.
+
+After the standard US preparation, run the following for Japan.
+`--us-config` points to the composed US v1.1 config from
+`build/generated/v80/dkr.us.v80.toml`; use its matching US v1.1 ELF.
+
+```bash
+python3 scripts/prepare_regional_payloads.py --region jpn.v79 \
+  --us-config "$US_CONFIG" --us-elf "$US_ELF" --decomp "$JP_TREE" \
+  --elf "$JP_TREE/build/dkr.jpn.v79.elf" --rom "$JP_TREE/build/dkr.jpn.v79.z64" \
+  --recompiler "$N64RECOMP" --output "$REGIONAL_OUTPUT"
+```
+
+Configure the Windows and Linux release presets with
+`-DDKR_REGIONAL_PAYLOAD_DIR=<REGIONAL_OUTPUT>` to link the Japanese payload.
+The setting is optional for existing US-only builds. Neither the regional
+ELFs nor the ROMs belong in the Windows or Linux packages. DKR-R Online
+and Speedrunning use the US payloads exclusively.
+
 ## Release packages
 
 [Releasing](RELEASING.md) is the runbook: tag, prepare, `scripts/release/build.py`

@@ -71,9 +71,17 @@ std::shared_ptr<const PreparedModLaunch> prepare_mod_launch(const std::filesyste
     if (online)
         return out;
     namespace saves = dkr::runtime::saves;
-    out->save_subfolder = saves::personal_adventure_subfolder(out->content_enabled);
-    out->save_path = saves::personal_adventure_path(config, out->content_enabled);
+    const auto revision = dkr::runtime::rom::inspect(rom).revision;
+    out->save_subfolder = saves::personal_adventure_subfolder(out->content_enabled, revision);
+    out->save_path = saves::personal_adventure_path(config, out->content_enabled, revision);
     out->pak_directory = config;
+    if (dkr::runtime::rom::is_regional(revision)) {
+        // Regional saves and Controller Paks are independent of the US profiles.
+        // The regional payloads cannot use the US-only asset/code-mod ABI.
+        out->pak_directory = saves::personal_controller_pak_directory(config, revision);
+        out->content_enabled = false;
+        return out;
+    }
     if (!out->content_enabled)
         return out;
     std::string personal_error;
@@ -90,7 +98,6 @@ std::shared_ptr<const PreparedModLaunch> prepare_mod_launch(const std::filesyste
     const auto code_root = config / "mods" / "custom-magic-codes";
     if (std::filesystem::exists(code_root / "library.json")) {
         report("Preparing Custom Magic Codes");
-        const auto revision = dkr::runtime::rom::inspect(rom).revision;
         code::Library library(code_root, DKR_RELEASE_VERSION);
         auto frozen = std::make_shared<code::FrozenSet>(
             library.freeze(online::asset_revision(revision), false, code::GameWorld::policy().modules, stop));

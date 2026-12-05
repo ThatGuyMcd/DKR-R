@@ -23,6 +23,28 @@ macro(_dkr_generate_guest_symbols)
                     "${DKR_DEPENDENCIES_DIR}/dkr-decomp/ver/symbols/symbol_addrs.us.v${revision}.txt"
         )
     endforeach()
+    if(DKR_REGIONAL_PAYLOAD_DIR)
+        set(regional_script "${DKRPORT_ROOT}/scripts/gen_regional_symbols.py")
+        set(regional_out "${CMAKE_BINARY_DIR}/generated/regional-symbols")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${regional_script}")
+        execute_process(
+            COMMAND
+                "${Python3_EXECUTABLE}" "${regional_script}" --dependencies "${DKR_DEPENDENCIES_DIR}" --output
+                "${regional_out}/regional_revision_symbols.hpp"
+            RESULT_VARIABLE regional_status
+        )
+        if(NOT regional_status EQUAL 0)
+            message(FATAL_ERROR "Regional guest symbol headers could not be generated")
+        endif()
+        foreach(version IN ITEMS jpn.v79)
+            set_property(
+                DIRECTORY
+                APPEND
+                PROPERTY
+                    CMAKE_CONFIGURE_DEPENDS "${DKR_DEPENDENCIES_DIR}/dkr-decomp/ver/symbols/symbol_addrs.${version}.txt"
+            )
+        endforeach()
+    endif()
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" "${script}" --dependencies "${DKR_DEPENDENCIES_DIR}" --out "${out}" ${requests}
         RESULT_VARIABLE status

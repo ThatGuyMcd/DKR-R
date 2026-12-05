@@ -229,11 +229,8 @@ Identity inspect(const std::filesystem::path& path) {
 
     identity.canonical_xxh3 = XXH3_64bits(bytes.data(), bytes.size());
 
-    if (identity.canonical_xxh3 == kUsV77Xxh3) {
-        identity.revision = Revision::UsV77;
-    } else if (identity.canonical_xxh3 == kUsV80Xxh3) {
-        identity.revision = Revision::UsV80;
-    } else {
+    identity.revision = revision_for_hash(identity.canonical_xxh3);
+    if (identity.revision == Revision::Unsupported) {
         identity.error = InspectionError::UnsupportedRevision;
     }
     RememberIdentity(path, stamp, identity);
@@ -264,7 +261,7 @@ void configure_identity_cache(const std::filesystem::path& config_directory) {
               header_revision)) {
             continue;
         }
-        if (revision < static_cast<unsigned>(Revision::UsV77) || revision > static_cast<unsigned>(Revision::UsV80) ||
+        if (revision < static_cast<unsigned>(Revision::UsV77) || revision > static_cast<unsigned>(Revision::JpnV79) ||
             byte_order < static_cast<unsigned>(ByteOrder::BigEndian) ||
             byte_order > static_cast<unsigned>(ByteOrder::LittleEndian32) || entry.stamp.size != kRetailRomSize ||
             header_revision > 0xFFU) {
@@ -276,7 +273,8 @@ void configure_identity_cache(const std::filesystem::path& config_directory) {
         entry.identity.error = InspectionError::None;
         entry.identity.file_size = static_cast<std::size_t>(entry.stamp.size);
         entry.identity.header_revision = static_cast<std::uint8_t>(header_revision);
-        if (entry.identity.canonical_xxh3 != kUsV77Xxh3 && entry.identity.canonical_xxh3 != kUsV80Xxh3) {
+        if (entry.identity.revision == Revision::Unsupported ||
+            entry.identity.revision != revision_for_hash(entry.identity.canonical_xxh3)) {
             continue;
         }
         g_identity_cache.emplace(std::move(key), entry);
@@ -386,6 +384,8 @@ std::string_view revision_id(Revision revision) {
         return "dkr.us.v77";
     case Revision::UsV80:
         return "dkr.us.v80";
+    case Revision::JpnV79:
+        return "dkr.jpn.v79";
     default:
         return "unsupported";
     }
@@ -397,6 +397,8 @@ std::string_view revision_name(Revision revision) {
         return "Diddy Kong Racing - US v 1.0";
     case Revision::UsV80:
         return "Diddy Kong Racing - US Rev A / v 1.1";
+    case Revision::JpnV79:
+        return "Diddy Kong Racing - Japan v1.0 (offline only)";
     default:
         return "Unsupported Diddy Kong Racing revision";
     }

@@ -400,12 +400,12 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/src/game/save_manager.cpp": {
-      "sha256": "60d25e04c6448653efb0d5c902106988d32ef14de7a022063afc80f43288d3b3",
-      "reason": "online identity changed to cfc1d8e0d92c The release formatting pass preserved the source tokens."
+      "sha256": "9af980d5557d99790244ebb373871e9079ce6e1b2001ee78430c965111371b3f",
+      "reason": "JP save routing is local-only. US save paths, Cloud slots, lobby identity and synchronized save bytes stay the same."
     },
     "runtime-recomp/src/game/save_manager.hpp": {
-      "sha256": "937f75bd9c991a6bd1c3e0eb3c14bf05e4f79e9f0df1f496d9463d5b93a12e11",
-      "reason": "online identity changed to cfc1d8e0d92c The release formatting pass preserved the source tokens."
+      "sha256": "b0b37c6e374575468a586d68a485dd9017174fd1076f07c3b8b335005cc68935",
+      "reason": "JP save routing is local-only. US save paths, Cloud slots, lobby identity and synchronized save bytes stay the same."
     },
     "runtime-recomp/src/game/save_storage.hpp": {
       "sha256": "927931ba173914c442f62ef4e0bb414538f4b1923e122ea4e2789d91bf2f8702",

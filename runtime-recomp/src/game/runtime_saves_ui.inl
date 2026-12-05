@@ -1184,7 +1184,9 @@ void DrawSaveManagerPage(float available_width, bool live) {
     PaddockGap(8);
     if (live || lobby)
         SavesNote("Return to the launcher and leave your lobby before changing saves.", width);
-    if (state.scope == 4)
+    if (state.scope == 4 && dkr::runtime::rom::is_regional(dkr::runtime::saves::personal_adventure_revision()))
+        SavesNote("Regional Adventure saves are stored locally.", width);
+    else if (state.scope == 4)
         DrawCloudSaves(width, locked);
     else if (state.scope != 0 && state.scope != 2)
         DrawStoredSaves(state, width, locked);

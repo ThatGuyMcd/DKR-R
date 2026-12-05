@@ -3,8 +3,12 @@
 
 #include "game_payload.hpp"
 #include "revision_addresses.hpp"
+#if defined(DKR_HAS_REGIONAL_PAYLOADS)
+#include "regional_revision_symbols.hpp"
+#endif
 #include "runtime_netplay.hpp"
 #include "runtime_save_routing.hpp"
+#include "save_manager.hpp"
 #include "runtime_legacy_mods.hpp"
 #include "runtime_code_mods.hpp"
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
@@ -13,7 +17,6 @@
 
 #include "librecomp/game.hpp"
 #include "librecomp/addresses.hpp"
-#include "ultramodern/ultramodern.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -22,12 +25,26 @@ namespace {
 
 constexpr gpr kInitialCodeAddress = static_cast<gpr>(static_cast<std::int32_t>(0x80000400U));
 
-void InitialiseEntrypointContext(std::uint8_t*, recomp_context* context) {
+bool SelectGameAddressTable(dkr::runtime::rom::Revision revision) {
+    using namespace dkr::runtime;
+#if defined(DKR_HAS_REGIONAL_PAYLOADS)
+    if (rom::is_regional(revision)) {
+        using namespace revision_addresses;
+        gSelectedRevision.store(revision, std::memory_order_release);
+        gCurrentTable.store(&kJpnV79, std::memory_order_release);
+        return true;
+    }
+#endif
+    return revision_addresses::select(revision);
+}
+
+void InitialiseEntrypointContext([[maybe_unused]] std::uint8_t* rdram, recomp_context* context) {
     // The CIC 6103/bootstrap path clears BSS and establishes this stack before
     // tail-calling mainproc. RDRAM is already zeroed by N64ModernRuntime.
     context->r29 =
         static_cast<gpr>(static_cast<std::int32_t>(dkr::runtime::revision_addresses::current().EntrypointStackTop));
-    dkr::runtime::netplay::register_runtime_context(nullptr, context);
+    using namespace dkr::runtime;
+    netplay::register_runtime_context(nullptr, context);
 }
 
 void RegisterThreadContext(std::uint8_t* rdram, recomp_context* context) {
@@ -111,7 +128,11 @@ bool dkr::runtime::RegisterGame(const std::filesystem::path& config_directory, r
         error = "The selected ROM revision could not activate its CPU payload.";
         return false;
     }
-    revision_addresses::select(revision);
+    if (!SelectGameAddressTable(revision)) {
+        error = "The selected ROM revision has no guest address table.";
+        return false;
+    }
+    saves::select_personal_adventure(revision);
     recomp::register_config_path(config_directory);
     payload->register_sections();
 
@@ -164,7 +185,7 @@ bool dkr::runtime::SelectRom(const std::filesystem::path& rom_path, std::string&
         error = "The ROM is Diddy Kong Racing, but does not match its selected CPU payload.";
         break;
     case recomp::RomValidationError::IncorrectRom:
-        error = "The selected ROM is not a supported Diddy Kong Racing US revision.";
+        error = "The selected ROM is not a supported Diddy Kong Racing revision.";
         break;
     default:
         error = "The runtime rejected the selected ROM.";
@@ -178,6 +199,10 @@ bool dkr::runtime::ValidateRomForLauncher(const std::filesystem::path& rom_path,
     identity = rom::inspect(rom_path);
     if (!identity.supported()) {
         error = rom::describe(identity);
+        return false;
+    }
+    if (!rom::supports_online_and_speedrunning(identity.revision) && payload_for(identity.revision) == nullptr) {
+        error = "This build does not include the selected offline ROM revision.";
         return false;
     }
     error.clear();

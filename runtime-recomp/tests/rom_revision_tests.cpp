@@ -1,4 +1,5 @@
 #include "rom_revision.hpp"
+#include "personal_adventure_paths.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -36,6 +37,16 @@ std::vector<std::uint8_t> swap32(std::vector<std::uint8_t> bytes) {
 
 int main(int argc, char** argv) {
     assert(argc == 4);
+    using namespace dkr::runtime;
+    static_assert(rom::revision_for_hash(rom::kJpnV79Xxh3) == rom::Revision::JpnV79);
+    static_assert(rom::supports_online_and_speedrunning(rom::Revision::UsV77));
+    static_assert(rom::supports_online_and_speedrunning(rom::Revision::UsV80));
+    static_assert(!rom::supports_online_and_speedrunning(rom::Revision::JpnV79));
+    static_assert(rom::Identity{.revision = rom::Revision::JpnV79}.supported());
+    assert(saves::personal_adventure_path({}, false, rom::Revision::JpnV79) ==
+           std::filesystem::path("saves/regions/dkr.jpn.v79/dkr.us.v77.bin"));
+    assert(saves::personal_adventure_path({}, true, rom::Revision::JpnV79) ==
+           std::filesystem::path("saves/regions/dkr.jpn.v79/modded/dkr.us.v77.bin"));
     const std::filesystem::path v80_z64 = std::filesystem::u8path(argv[1]);
     const std::filesystem::path v80_swapped = std::filesystem::u8path(argv[2]);
     const std::filesystem::path v77_z64 = std::filesystem::u8path(argv[3]);

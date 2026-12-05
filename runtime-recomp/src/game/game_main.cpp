@@ -1382,6 +1382,13 @@ int DkrMain(int argc, char** argv) {
     }
 #endif
 
+    if (!dkr::runtime::rom::supports_online_and_speedrunning(rom_identity.revision) &&
+        (launch.time_trial != time_trial::Mode::None || launch.adventure != time_trial::Adventure::None ||
+         dkr::runtime::netplay::session().active())) {
+        std::fprintf(stderr, "[boot][rom] Select a US v1.0 or US v1.1 ROM for Online or Speedrunning.\n");
+        dkr::runtime::platform::shutdown();
+        return 3;
+    }
     if (!dkr::runtime::RegisterGame(config_directory, rom_identity.revision, rom_error)) {
         std::fprintf(stderr, "[boot][rom] %s\n", rom_error.c_str());
         dkr::runtime::platform::shutdown();
