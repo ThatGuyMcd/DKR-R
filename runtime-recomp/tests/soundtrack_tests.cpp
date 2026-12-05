@@ -1,0 +1,112 @@
+#include "soundtrack/race_gate.hpp"
+
+#include <cassert>
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+
+namespace {
+namespace fs = std::filesystem;
+using namespace dkr::runtime::soundtrack;
+
+void write_wav(const fs::path& path) {
+    // The same 16-bit mono header for every synthetic one-second fixture.
+    constexpr unsigned rate = 8000;
+    std::ofstream out(path, std::ios::binary);
+    const auto integer = [&](unsigned value, unsigned count) {
+        for (unsigned byte = 0; byte < count; ++byte)
+            out.put(static_cast<char>((value >> (byte * 8)) & 255U));
+    };
+    out << "RIFF";
+    integer(36 + rate * 2, 4);
+    out << "WAVEfmt ";
+    integer(16, 4);
+    integer(1, 2);
+    integer(1, 2);
+    integer(rate, 4);
+    integer(rate * 2, 4);
+    integer(2, 2);
+    integer(16, 2);
+    out << "data";
+    integer(rate * 2, 4);
+    for (unsigned frame = 0; frame < rate; ++frame)
+        integer(frame, 2);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    RaceGate gate;
+    assert(!gate.load(5, true)); // Course used in Adventure or a menu preview.
+    gate.select(5);
+    assert(!gate.active(5));
+    assert(gate.load(5, true) && gate.active(5));
+    assert(gate.load(5, true)); // Retry keeps the selected song.
+    assert(!gate.load(3, true) && !gate.active(5));
+    gate.select(27);
+    assert(gate.load(27, true)); // Retail battle arena.
+    gate.clear();
+    assert(!gate.load(27, true)); // Returning to a menu retires the race.
+    gate.select(5);
+    assert(!gate.load(5, false)); // Online or replay context.
+    gate.select(200);
+    assert(!gate.load(200, true)); // Custom course.
+
+    assert(gate.load(5, true, true) && gate.adventure());   // Enter a race from the hub.
+    assert(gate.load(5, true, true));                       // Retry the same course.
+    assert(gate.load(3, true, true) && !gate.active(5));    // Next Trophy Race leg.
+    assert(!gate.load(0, true, true) && !gate.adventure()); // Hub.
+    assert(gate.load(27, true, true));                      // Retail Adventure challenge.
+    assert(!gate.load(27, true));                           // Adventure cannot arm Track Select.
+    assert(!gate.load(200, true, true));                    // Custom track owns its music.
+    assert(!gate.load(5, false, true));                     // Ranked and Online stay ineligible.
+
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto profile = fs::temp_directory_path() / ("dkr-soundtrack-test-" + std::to_string(unique));
+    fs::create_directory(profile);
+    struct Cleanup {
+        fs::path path;
+        ~Cleanup() {
+            std::error_code error;
+            fs::remove_all(path, error);
+        }
+    } cleanup{profile};
+    const auto root = directory(profile);
+    const auto source = profile / "song.WAV";
+    write_wav(source);
+    std::string error;
+    auto song = import(root, source, {}, error);
+    assert(song && song->duration_ms == 1000 && error.empty());
+    assert(import(root, source, {}, error) == song); // Same song shares one managed file.
+    fs::remove(source);
+    auto decoded = decode(root, *song, error);
+    assert(decoded && decoded->frames == 8000); // Independent of the user's original file.
+    const auto corrupt = profile / "corrupt.mp3";
+    std::ofstream(corrupt) << "invalid";
+    assert(!import(root, corrupt, {}, error));
+    Settings settings;
+    song->loop_start_ms = 120;
+    song->loop_end_ms = 750;
+    song->volume = 72;
+    settings.courses[5] = Mix{{*song}, true, true, false};
+    assert(save(root, settings, error));
+    const auto read = load(root, error);
+    assert(read.courses.size() == 1 && read.courses.at(5).songs.at(0) == *song);
+    assert(!read.courses.at(5).final_lap_speedup);
+    settings.courses.at(5).songs.at(0).loop_end_ms = 12;
+    assert(!save(root, settings, error));
+    assert(load(root, error).courses.at(5).songs.at(0) == *song); // A rejected save preserves the last mix.
+    fs::remove(root / "audio" / (song->digest + ".wav"));
+    assert(!decode(root, *song, error));
+    assert(save(root, {}, error));
+    assert(load(root, error).courses.empty());
+
+    // Optional desktop converter smoke run uses user-supplied synthetic fixtures.
+    if (argc > 2) {
+        for (int index = 2; index < argc; ++index) {
+            auto imported = import(root, fs::u8path(argv[index]), fs::u8path(argv[1]), error);
+            if (!imported)
+                std::fprintf(stderr, "%s: %s\n", argv[index], error.c_str());
+            assert(imported && decode(root, *imported, error));
+        }
+    }
+}

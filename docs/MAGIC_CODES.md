@@ -10,7 +10,7 @@ Open Details, review and approve the exact code edition, save its settings and
 enable it for the next game. Only approve code from creators you trust. A data
 import does not automatically approve code. Revoking permission disables it.
 
-## SDK 2.0
+## SDK 2.1
 
 API 2 adds typed racer/object handles, supported live edits and batches, events,
 collision queries, checkpoint/route tools, debug drawing, bounded documents,
@@ -21,6 +21,8 @@ The SDK is not unrestricted native code or arbitrary ROM execution. Lifecycle,
 memory, permissions, budgets and online authority remain enforced. Unsupported
 operations need dedicated adapters, not guessed writes into engine internals.
 The [Modding Bible](../modding/MODDERS-GUIDE.txt) includes the exact headers.
+SDK 2.1 adds an offline Adventure capability and updates the Custom Soundtracks
+example. It uses the existing API 2 capability query.
 
 ## Supplied examples
 
@@ -31,6 +33,10 @@ The [Modding Bible](../modding/MODDERS-GUIDE.txt) includes the exact headers.
   not other creators' track assets. Missing tracks still need installing.
 - **AI & Boss Difficulty:** tune the supported AI/boss settings. Avoid enabling
   conflicting difficulty mods. The live-settings example is a separate tool.
+- **Custom Soundtracks:** choose music for original courses in Track Select
+  and offline Adventure 1 and 2. The same assignments cover Silver Coin
+  Challenges, Trophy Race legs and supported challenge arenas. See the
+  [example setup guide](../modding/examples/custom-soundtracks/README.txt).
 - **Dev Menu:** public SDK 2 inspection, watches, supported edits/teleport,
   scene tools, pause/step, routes/checkpoints, debug overlays and development
   documents. It uses isolated development progress, not your normal Adventure.

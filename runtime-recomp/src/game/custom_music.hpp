@@ -22,6 +22,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 namespace dkr::runtime::custom_music {
 
@@ -29,6 +30,13 @@ namespace dkr::runtime::custom_music {
 // the music of the custom track that owns `level` - starting a recording's
 // decode on a worker thread - or clears the binding for any other level.
 void on_level_load(std::int32_t level);
+
+struct DecodedMusic;
+// The ordinary race owns an already decoded recording. Menu and other
+// providers can retire it without interrupting a custom track's music.
+void bind_personal(std::shared_ptr<const DecodedMusic> pcm, std::uint8_t carrier, unsigned volume, bool repeat,
+                   std::uint64_t loop_start, std::uint64_t loop_end, bool follow_tempo);
+void clear_personal();
 
 // Game thread, inside music_sequence_init once a song's bytes are in `buffer`
 // and before alCSeqNew reads them (dkr_custom_music_sequence_loaded). When the

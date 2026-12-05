@@ -70,6 +70,7 @@ symbols = [
   "gViewProjMatrixF",
   "gMapId",
   "gCurrentLevelHeader",
+  "gTrackIdToLoad",
   "gSPTaskNum",
   "gIsPaused",
   "gPostRaceViewPort",
@@ -179,6 +180,7 @@ struct AddressTable {
     std::uint32_t ViewProjectionMatrix;
     std::uint32_t CurrentMapId;
     std::uint32_t CurrentLevelHeader;
+    std::uint32_t TrackIdToLoad;
     std::uint32_t SpTaskNumber;
     std::uint32_t IsPaused;
     std::uint32_t PostRaceViewport;
@@ -284,6 +286,7 @@ inline constexpr AddressTable kUsV77{
     .ViewProjectionMatrix = @gViewProjMatrixF:77@,
     .CurrentMapId = @gMapId:77@,
     .CurrentLevelHeader = @gCurrentLevelHeader:77@,
+    .TrackIdToLoad = @gTrackIdToLoad:77@,
     .SpTaskNumber = @gSPTaskNum:77@,
     .IsPaused = @gIsPaused:77@,
     .PostRaceViewport = @gPostRaceViewPort:77@,
@@ -389,6 +392,7 @@ inline constexpr AddressTable kUsV80{
     .ViewProjectionMatrix = @gViewProjMatrixF:80@,
     .CurrentMapId = @gMapId:80@,
     .CurrentLevelHeader = @gCurrentLevelHeader:80@,
+    .TrackIdToLoad = @gTrackIdToLoad:80@,
     .SpTaskNumber = @gSPTaskNum:80@,
     .IsPaused = @gIsPaused:80@,
     .PostRaceViewport = @gPostRaceViewPort:80@,

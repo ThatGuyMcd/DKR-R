@@ -450,7 +450,8 @@ FrozenSet Library::freeze(std::string_view revision, bool online, const std::map
                 bad("package ID differs from its offline profile");
             // Derive the domain from authenticated package metadata, never the
             // mutable catalogue hint. Local cameras cannot enter race/save hashes.
-            if (p->modules.contains("presentation") != presentation)
+            if (p->modules.contains("presentation") != presentation ||
+                (online && p->id == "dkr_custom_soundtracks" && p->modules.contains("soundtrack")))
                 continue;
             std::size_t resource_bytes = bytes->size() + p->binary.size() * 2;
             for (const auto& [name, r] : p->resources)

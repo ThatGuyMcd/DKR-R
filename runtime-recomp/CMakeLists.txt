@@ -1247,6 +1247,8 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         src/game/custom_tracks_hooks.cpp
         # A custom track's MP3/WAV music, played over its silent carrier song.
         src/game/custom_music.cpp
+        src/game/soundtrack/library.cpp
+        src/game/soundtrack/runtime.cpp
         src/game/custom_music_decode.cpp
         src/game/dkr_save_codec.cpp
         src/game/game_payload.cpp
@@ -3322,6 +3324,20 @@ if(BUILD_TESTING)
         PRIVATE DKR_MUSIC_FIXTURES="${DKRPORT_ROOT}/tools/blender/tests/fixtures"
     )
     add_test(NAME DKRCustomMusicDecode COMMAND DKRCustomMusicDecodeTests)
+
+    add_executable(
+        DKRSoundtrackTests
+        tests/soundtrack_tests.cpp
+        src/game/soundtrack/library.cpp
+        src/game/custom_music_decode.cpp
+        src/game/mods/legacy_mod_process.cpp
+    )
+    target_include_directories(
+        DKRSoundtrackTests
+        PRIVATE src/game third_party/dr_libs "${DKR_LIBDATACHANNEL_SOURCE}/deps/json/include"
+    )
+    target_link_libraries(DKRSoundtrackTests PRIVATE Threads::Threads)
+    add_test(NAME DKRSoundtrack COMMAND DKRSoundtrackTests)
 
     add_executable(DKRCustomMusicSequenceTests tests/custom_music_sequence_tests.cpp src/game/custom_music_sequence.cpp)
     add_executable(DKRAudioEventQueueTests tests/audio_event_queue_tests.cpp)

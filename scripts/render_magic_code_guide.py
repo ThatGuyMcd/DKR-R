@@ -134,13 +134,13 @@ nav li{break-inside:avoid}main{margin:0;padding:28px 6vw 70px}}
 pre{background:#f1f3f5;color:#111;white-space:pre-wrap;overflow:visible}pre code{white-space:pre-wrap}
 h2{break-before:page}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}}
 </style></head><body><nav aria-label="Chapters"><strong>Custom Magic Codes</strong>
-<small>DKR-R v1.0.14 · SDK 2.0 / API 1 and 2</small><ol>"""
+<small>DKR-R Modding SDK 2.1 / API 1 and 2</small><ol>"""
         + toc
         + """<li><a href="#declarations">Full SDK headers</a></li>
 </ol><a href="#section-1">Back to top</a></nav><main>"""
         + "\n".join(body)
         + """
-<footer>DKR-R Custom Magic Codes SDK 2.0 / API 1 and 2. Keep this guide with the matching headers and examples.
+<footer>DKR-R Custom Magic Codes SDK 2.1 / API 1 and 2. Keep this guide with the matching headers and examples.
 This document is self-contained and makes no network requests.</footer></main></body></html>"""
     )
     output.parent.mkdir(parents=True, exist_ok=True)

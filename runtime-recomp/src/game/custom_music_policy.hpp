@@ -72,7 +72,7 @@ struct LoopRange {
 // smooth as the author cut it. The gain ramps from `gain_from` to `gain_to`
 // across the block, so fades and the carrier stopping never click.
 inline void render(const std::int16_t* pcm, std::uint64_t source_frames, const LoopRange& loop, double& position,
-                   double step, float gain_from, float gain_to, float* out, std::size_t frames) {
+                   double step, float gain_from, float gain_to, float* out, std::size_t frames, bool repeat = true) {
     if (pcm == nullptr || source_frames == 0U || frames == 0U || loop.end <= 0.0) {
         return;
     }
@@ -81,6 +81,8 @@ inline void render(const std::int16_t* pcm, std::uint64_t source_frames, const L
     const float gain_step = (gain_to - gain_from) / static_cast<float>(frames);
     float gain = gain_from;
     for (std::size_t frame = 0; frame < frames; ++frame) {
+        if (!repeat && position >= loop.end)
+            break;
         gain += gain_step;
         if (position < 0.0) {
             position = 0.0;
@@ -89,13 +91,13 @@ inline void render(const std::int16_t* pcm, std::uint64_t source_frames, const L
         if (index > last_in_loop) {
             index = last_in_loop;
         }
-        const std::uint64_t next = index >= last_in_loop ? loop_first : index + 1U;
+        const std::uint64_t next = index >= last_in_loop ? (repeat ? loop_first : index) : index + 1U;
         const float fraction = static_cast<float>(position - static_cast<double>(index));
         const float left = pcm[index * 2U] + (pcm[next * 2U] - pcm[index * 2U]) * fraction;
         const float right = pcm[index * 2U + 1U] + (pcm[next * 2U + 1U] - pcm[index * 2U + 1U]) * fraction;
         out[frame * 2U] += left * gain;
         out[frame * 2U + 1U] += right * gain;
-        position = advance(position, step, loop);
+        position = repeat ? advance(position, step, loop) : position + step;
     }
 }
 

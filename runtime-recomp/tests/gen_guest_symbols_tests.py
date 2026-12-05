@@ -19,7 +19,7 @@ SPEC.loader.exec_module(gen_guest_symbols)
 
 GOLDEN = {
     "behaviour_site_symbols.hpp": "0e201b44",
-    "revision_symbols.hpp": "e93fe4af",
+    "revision_symbols.hpp": "48a4d348",
     "enhancements_symbols.hpp": "99c824ec",
     "hud_layout_code_symbols.hpp": "9edfa0b2",
     "hud_layout_symbols.hpp": "fa371568",

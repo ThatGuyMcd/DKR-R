@@ -281,6 +281,8 @@ void DrawCustomMagicCodeLibrary(float requested_width, bool locked) {
     DrawTextEntryKeyboard();
     ImGui::PopID();
 }
+#include "library_ui/soundtrack_settings.inl"
+
 void DrawCustomMagicCodeDetails(bool locked) {
     constexpr const char* id = "Custom Magic Code details###code-mod-details";
     const auto view = g_code_library.view();
@@ -299,8 +301,11 @@ void DrawCustomMagicCodeDetails(bool locked) {
         g_code_settings_pending = false;
         g_cup_editor = CupEditor{};
     }
-    if (!ImGui::IsPopupOpen(name))
+    if (!ImGui::IsPopupOpen(name)) {
+        if (soundtrack_ui::editor.loaded && !soundtrack_ui::busy())
+            soundtrack_ui::close();
         return;
+    }
     const PaddockFlatScope paddock;
     const auto display = ImGui::GetIO().DisplaySize;
     const ImVec2 maximum{std::max(240.0F, display.x - 32.0F), std::max(200.0F, display.y - 32.0F)};
@@ -458,6 +463,8 @@ void DrawCustomMagicCodeDetails(bool locked) {
                     if (!g_code_settings_error.empty())
                         PaddockModalText(g_code_settings_error);
                 }
+                if (item.id == dkr::runtime::soundtrack::PackageId)
+                    soundtrack_ui::draw(locked || view->busy);
                 if (PaddockButton("Revoke code permission", PaddockButtonKind::Link))
                     g_code_library.approve(item.digest, false);
             }
@@ -485,10 +492,10 @@ void DrawCustomMagicCodeDetails(bool locked) {
         }
         ImGui::EndChild();
         PaddockGap(12.0F);
-        ImGui::BeginDisabled(g_cup_editor.save_pending || g_code_settings_pending);
+        ImGui::BeginDisabled(g_cup_editor.save_pending || g_code_settings_pending || soundtrack_ui::busy());
         if (PaddockButton("Close", PaddockButtonKind::Plain) ||
             (CupTopmost() && (CupKey(ImGuiKey_GamepadFaceRight) || CupKey(ImGuiKey_Escape)))) {
-            if (g_cup_editor.dirty || g_code_settings_dirty)
+            if (g_cup_editor.dirty || g_code_settings_dirty || soundtrack_ui::editor.dirty)
                 ImGui::OpenPopup("Unsaved changes");
             else
                 close = true;
@@ -508,8 +515,10 @@ void DrawCustomMagicCodeDetails(bool locked) {
         }
         ImGui::EndPopup();
     }
-    if (close)
+    if (close) {
+        soundtrack_ui::close();
         ImGui::CloseCurrentPopup();
+    }
     DrawTextEntryKeyboard();
     ImGui::EndPopup();
 }

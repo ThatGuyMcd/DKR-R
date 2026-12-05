@@ -185,6 +185,7 @@ bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
 #include "ultramodern/ultramodern.hpp"
 #include "stb/stb_image.h"
 
+#include "soundtrack/library.hpp"
 #include <SDL.h>
 #include "launcher_gpu.hpp"
 #if defined(__APPLE__)

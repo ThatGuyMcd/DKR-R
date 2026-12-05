@@ -44,6 +44,8 @@ struct Binding {
     LoopRange loop;
     float volume = 1.0F; // the author's level, 0..2
     std::shared_ptr<const DecodedMusic> pcm;
+    bool personal = false;
+    bool repeat = true;
 };
 
 std::mutex g_mutex;
@@ -304,6 +306,33 @@ void on_level_load(std::int32_t level) {
     g_decoder.thread = std::thread(decode_for, std::weak_ptr<Binding>(binding), *info);
 }
 
+void bind_personal(std::shared_ptr<const DecodedMusic> pcm, std::uint8_t carrier, unsigned volume, bool repeat,
+                   std::uint64_t loop_start, std::uint64_t loop_end, bool follow_tempo) {
+    if (!pcm || pcm->frames == 0 || carrier == 0)
+        return;
+    std::scoped_lock lock(g_mutex);
+    if (g_sequence || (g_binding && !g_binding->personal))
+        return;
+    auto binding = std::make_shared<Binding>();
+    binding->personal = true;
+    binding->repeat = repeat;
+    binding->volume = static_cast<float>(volume) / 100.0F;
+    binding->loop = loop_range(pcm->frames, repeat ? loop_start : 0, repeat ? loop_end : 0);
+    binding->pcm = std::move(pcm);
+    g_binding = std::move(binding);
+    g_follow_tempo.store(follow_tempo, std::memory_order_release);
+    g_carrier.store(carrier, std::memory_order_release);
+}
+
+void clear_personal() {
+    std::scoped_lock lock(g_mutex);
+    if (g_binding && g_binding->personal) {
+        g_carrier.store(0, std::memory_order_release);
+        g_carrier_playing.store(false, std::memory_order_release);
+        g_binding.reset();
+    }
+}
+
 bool intercept_music_volume(std::uint8_t* rdram, std::int32_t requested) {
     const std::uint8_t carrier = g_carrier.load(std::memory_order_acquire);
     if (carrier == 0U) {
@@ -397,7 +426,7 @@ void render(float* out, std::size_t frames, std::uint32_t output_rate) {
     }
     const double step = static_cast<double>(pcm->sample_rate) / output_rate * g_tempo.load(std::memory_order_acquire);
     dkr::runtime::custom_music::render(pcm->samples.data(), pcm->frames, loop, g_position, step, g_applied_gain, target,
-                                       out, frames);
+                                       out, frames, binding->repeat);
     g_applied_gain = target;
 }
 

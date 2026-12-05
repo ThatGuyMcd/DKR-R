@@ -89,7 +89,7 @@ experiments must not be inferred from a successful desktop compile.
 
 ## Current code-mod API
 
-The implemented SDK 2.0 is additive to API 1. Use the
+SDK 2.1 supports API 1 and API 2. Use the
 [Modding Bible](../modding/MODDERS-GUIDE.txt) and exact SDK headers.
 [Modding architecture](MODDING_ARCHITECTURE.md) is the historical design,
 not a statement that the current SDK is only a proposal.
