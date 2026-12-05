@@ -142,11 +142,17 @@ def verification_environment(output: Path, xvfb: bool) -> dict[str, str]:
     return env
 
 
-def first_adventure_checkpoint_diverged(log: str, rules: str) -> bool:
+def adventure_scenery_checkpoint_diverged(log: str, rules: str) -> bool:
     if rules != ADVENTURE_SCENERY_RULES:
         return False
-    rows = ADVENTURE_CHECKPOINT.findall(log)
-    return len(rows) == 1 and ADVENTURE_DIVERGENCE.findall(log) == [rows[0][0]]
+    checkpoints = ADVENTURE_CHECKPOINT.findall(log)
+    if not checkpoints or ADVENTURE_DIVERGENCE.findall(log) != [checkpoints[-1][0]]:
+        return False
+    # An older replay may spend several checkpoints at the title or save menu
+    # before any scenery is loaded. Those zero-clock checkpoints still match.
+    if len(checkpoints) == 1:
+        return True
+    return checkpoints[-1][1] != "0" and all(clock == "0" for _, clock, _ in checkpoints[:-1])
 
 
 def verify(
@@ -213,7 +219,7 @@ def verify(
         return code, error, log
 
     code, error, log = play(output)
-    if not error and code == 6 and first_adventure_checkpoint_diverged(log, rules):
+    if not error and code == 6 and adventure_scenery_checkpoint_diverged(log, rules):
         retry = output / "legacy-scenery"
         retry.mkdir(mode=0o700)
         code, error, log = play(retry, extended_scenery=True)
