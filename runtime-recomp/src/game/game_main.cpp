@@ -59,6 +59,7 @@
 #endif
 #if DKR_RUNTIME_HAS_RT64
 #include "custom_tracks.hpp"
+#include "application_layout.hpp"
 #include "graphics_launch.hpp"
 #include "runtime_enhancements.hpp"
 #include "rt64_renderer.hpp"
@@ -1071,6 +1072,11 @@ int DkrMain(int argc, char** argv) {
     {
         dkr::runtime::startup_performance::ScopedPhase phase("platform-initialise");
         if (!dkr::runtime::platform::initialise()) {
+#if DKR_RUNTIME_HAS_RT64
+            if (argc == 1 && dkr::runtime::graphics_launch::show_native_warning(
+                                 std::string("The Launcher could not start the display system.\n") + SDL_GetError()))
+                return dkr::runtime::layout::native_graphics_error_shown;
+#endif
             return 4;
         }
     }
@@ -1135,8 +1141,10 @@ int DkrMain(int argc, char** argv) {
     if (window_handle == nullptr) {
 #endif
         std::fprintf(stderr, "[boot][window] failed to create the DKR-R window\n");
+        const bool shown = argc == 1 && dkr::runtime::graphics_launch::show_native_warning(
+                                            std::string("The Launcher could not create a window.\n") + SDL_GetError());
         dkr::runtime::platform::shutdown();
-        return 4;
+        return shown ? dkr::runtime::layout::native_graphics_error_shown : 4;
     }
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     if (owned_check) {

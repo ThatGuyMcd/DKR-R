@@ -1537,7 +1537,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
                 DKRPortGameCore
                 PRIVATE "${DKR_RT64_SOURCE}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/include"
             )
-            target_link_libraries(DKRPortGameCore PRIVATE SDL2)
+            target_link_libraries(DKRPortGameCore PRIVATE SDL2 setupapi)
             if(TARGET DKRPortGame)
                 target_link_directories(
                     DKRPortGame
@@ -3433,6 +3433,32 @@ if(BUILD_TESTING)
     add_executable(DKRLauncherRenderPolicyTests tests/launcher_render_policy_tests.cpp)
     target_include_directories(DKRLauncherRenderPolicyTests PRIVATE src/game)
     add_test(NAME DKRLauncherRenderPolicy COMMAND DKRLauncherRenderPolicyTests)
+    if(DKR_RUNTIME_BUILD_RT64 AND TARGET rt64 AND NOT ANDROID AND NOT IOS)
+        add_executable(DKRGraphicsLaunchTests tests/graphics_launch_tests.cpp src/game/graphics_launch.cpp)
+        target_include_directories(DKRGraphicsLaunchTests PRIVATE src/game)
+        target_link_libraries(DKRGraphicsLaunchTests PRIVATE ultramodern librecomp DKRUpdateInstall)
+        if(WIN32)
+            target_compile_definitions(DKRGraphicsLaunchTests PRIVATE NOMINMAX)
+            target_include_directories(
+                DKRGraphicsLaunchTests
+                PRIVATE "${DKR_RT64_SOURCE}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/include"
+            )
+            target_link_libraries(DKRGraphicsLaunchTests PRIVATE SDL2 setupapi)
+            add_custom_command(
+                TARGET DKRGraphicsLaunchTests
+                POST_BUILD
+                COMMAND
+                    "${CMAKE_COMMAND}" -E copy_if_different
+                    "${DKR_RT64_SOURCE}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.dll"
+                    "$<TARGET_FILE_DIR:DKRGraphicsLaunchTests>/SDL2.dll"
+            )
+        else()
+            target_include_directories(DKRGraphicsLaunchTests PRIVATE ${SDL2_INCLUDE_DIRS})
+            target_link_libraries(DKRGraphicsLaunchTests PRIVATE ${SDL2_LIBRARIES})
+        endif()
+        add_test(NAME DKRGraphicsLaunch COMMAND DKRGraphicsLaunchTests)
+    endif()
+
     if(DKR_RUNTIME_BUILD_RT64 AND TARGET rt64)
         add_executable(
             DKRLauncherSoftwarePixelsTests
