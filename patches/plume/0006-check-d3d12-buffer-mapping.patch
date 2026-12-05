@@ -1,0 +1,14 @@
+diff --git a/plume_d3d12.cpp b/plume_d3d12.cpp
+--- a/plume_d3d12.cpp
++++ b/plume_d3d12.cpp
+@@ -2840,7 +2840,9 @@
+         }
+ 
+         void *outputData = nullptr;
+-        d3d->Map(subresource, (readRange != nullptr) ? &range : nullptr, &outputData);
++        if (d3d == nullptr || FAILED(d3d->Map(subresource, (readRange != nullptr) ? &range : nullptr, &outputData))) {
++            return nullptr;
++        }
+         return outputData;
+     }
+ 

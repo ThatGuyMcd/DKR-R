@@ -48,8 +48,10 @@
 #include "netplay/session_links/qualification.hpp"
 #include <cwchar>
 #endif
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(_WIN32)
 #include "graphics_health.hpp"
+#endif
+#if defined(__ANDROID__)
 #include "../android/android_platform.hpp"
 #endif
 #if defined(DKR_IOS)
@@ -71,6 +73,11 @@
 #include "camera_runtime.hpp"
 #include "runtime_hud_layout.hpp"
 #include <SDL.h>
+#if defined(_M_X64)
+#include <intrin.h>
+#elif defined(__x86_64__)
+#include <cpuid.h>
+#endif
 #endif
 
 #include "librecomp/game.hpp"
@@ -929,6 +936,27 @@ int DkrMain(int argc, char** argv) {
                      rom_error.c_str());
         return 2;
     }
+#if DKR_RUNTIME_HAS_RT64 && (defined(__x86_64__) || defined(_M_X64))
+    // The generated x86-64 RSP calls the SIMD vector implementation before
+    // there is a game frame. Check its actual CPU requirements before boot.
+#if defined(_M_X64)
+    int features[4]{};
+    __cpuid(features, 1);
+    const bool has_ssse3 = (features[2] & (1 << 9)) != 0;
+#else
+    unsigned eax, ebx, ecx, edx;
+    const bool has_ssse3 = __get_cpuid(1, &eax, &ebx, &ecx, &edx) && (ecx & bit_SSSE3);
+#endif
+    if (!has_ssse3 || SDL_HasSSE41() != SDL_TRUE) {
+        constexpr auto message =
+            "This x64 build requires CPU support for SSSE3 and SSE4.1 to run the Nintendo 64 signal processor.";
+        std::fprintf(stderr, "[boot][cpu] %s\n", message);
+        if (launch.rom_path.empty() &&
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "DKR-R CPU compatibility", message, nullptr) == 0)
+            return dkr::runtime::layout::native_graphics_error_shown;
+        return 5;
+    }
+#endif
     std::filesystem::path& rom_path = launch.rom_path;
     std::filesystem::path launcher_rom_path = rom_path;
     std::shared_ptr<const dkr::mods::PreparedModLaunch> prepared_mods;
@@ -1801,8 +1829,10 @@ int DkrMain(int argc, char** argv) {
         std::fprintf(stderr, "[boot] runtime initialized; waiting for first safe VI state\n");
         dkr::runtime::invites::game_running(true);
         std::atomic<bool> runtime_finished{false};
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(_WIN32)
         dkr::runtime::graphics_health::reset();
+#endif
+#if defined(__ANDROID__)
         dkr::runtime::graphics_health::resource_failure_reporter.store(
             +[](dkr::runtime::graphics_health::Stage stage, std::int32_t result) {
                 char message[192];
@@ -1908,6 +1938,9 @@ int DkrMain(int argc, char** argv) {
         bool startup_wait_reported = false;
 #endif
         bool timeout_requested = false;
+#if defined(_WIN32)
+        std::string graphics_error;
+#endif
         auto next_task_check = runtime_started_at;
         unsigned task_stalls_reported = 0;
         while (!runtime_finished.load(std::memory_order_acquire)) {
@@ -1959,6 +1992,18 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::android::report_task_stall(message);
             }
 #endif
+#if defined(_WIN32)
+            if (const auto failure = dkr::runtime::graphics_health::failure.load(); failure && graphics_error.empty()) {
+                char message[192];
+                std::snprintf(message, sizeof(message), "Direct3D 12 stopped at %s (0x%08lX). Try Vulkan in Graphics.",
+                              dkr::runtime::graphics_health::stage_name(
+                                  static_cast<dkr::runtime::graphics_health::Stage>(failure >> 32)),
+                              static_cast<unsigned long>(static_cast<std::uint32_t>(failure)));
+                graphics_error = message;
+                std::fprintf(stderr, "[graphics][runtime] %s\n", message);
+                ultramodern::quit();
+            }
+#endif
 #if DKR_RUNTIME_HAS_RT64
             // The SDL video subsystem and native window were created on this
             // thread. Keep all window/input event pumping here for Windows,
@@ -1981,6 +2026,10 @@ int DkrMain(int argc, char** argv) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         runtime_thread.join();
+#if defined(_WIN32)
+        if (!graphics_error.empty() && !runtime_failure)
+            runtime_failure = std::make_exception_ptr(std::runtime_error(graphics_error));
+#endif
 #if DKR_RUNTIME_HAS_RT64
         if (time_trial::active() && !time_trial::preparing_ghost() && !time_trial::takeover_pending())
             dkr::runtime::ui::show_run_return_cover(true);

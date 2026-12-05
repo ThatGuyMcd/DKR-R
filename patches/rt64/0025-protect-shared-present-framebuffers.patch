@@ -1,0 +1,79 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -95,6 +95,11 @@
+     void PresentQueue::threadPresent(const Present &present, bool &swapChainValid) {
+         FramebufferManager &fbManager = ext.sharedResources->framebufferManager;
+         RenderTargetManager &targetManager = ext.sharedResources->renderTargetManager;
++        // The workload queue mutates the shared framebuffer and render
++        // target maps. Keep their entries alive through the initial draw.
++        std::unique_lock<std::mutex> workloadLock(ext.sharedResources->workloadMutex, std::defer_lock);
++        std::unique_lock<std::mutex> managerLock(ext.sharedResources->managerMutex, std::defer_lock);
++        std::lock(workloadLock, managerLock);
+         const bool usingMSAA = (targetManager.multisampling.sampleCount > 1);
+         const auto *capture = offlineCapture.load(std::memory_order_acquire);
+         hlslpp::float2 resolutionScale;
+@@ -117,15 +122,8 @@
+ 
+         RenderTarget *colorTarget = nullptr;
+         int32_t framesToPresent = 1;
+-        bool lockedWorkloadMutex = false;
+         InterpolatedFrameCounters &frameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
+ 
+-        // TODO: There's a possible race condition interactions that can happen while the workload
+-        // queue is rendering extra frames and the present event is processed while it's generating
+-        // interpolated frames. When the framebuffer manager or the render target manager maps are
+-        // modified while the present queue is retrieving the framebuffer or the target. These can
+-        // likely be solved by locking the access to the managers during modification.
+-        
+         // Perform any external write operations indicated by the event.
+         if (!present.fbOperations.empty()) {
+             const std::scoped_lock lock(screenFbChangePoolMutex);
+@@ -194,10 +192,6 @@
+                 if (presentFb->interpolationEnabled) {
+                     framesToPresent = frameCounters.count;
+                 }
+-                else {
+-                    lockedWorkloadMutex = true;
+-                    ext.sharedResources->workloadMutex.lock();
+-                }
+ 
+                 RenderTargetKey colorTargetKey(presentFb->addressStart, presentFb->width, presentFb->siz, Framebuffer::Type::Color);
+                 colorTarget = &targetManager.get(colorTargetKey, true);
+@@ -231,9 +225,6 @@
+                 scratchFb.height = fbSize.y;
+                 scratchFb.siz = present.screenVI.fbSiz();
+ 
+-                lockedWorkloadMutex = true;
+-                ext.sharedResources->workloadMutex.lock();
+-
+                 RenderTargetKey colorTargetKey(fbAddress, scratchFb.width, scratchFb.siz, Framebuffer::Type::Color);
+                 colorTarget = &targetManager.get(colorTargetKey, true);
+                 colorTarget->resize(ext.presentGraphicsWorker, scratchFb.width, scratchFb.height);
+@@ -274,7 +265,12 @@
+         for (int32_t i = 0; i < framesToPresent; i++) {
+             uint32_t frameCountersNextPresented = 0;
+             if ((framesToPresent > 1) && (usingMSAA || (i > 0))) {
+-                // Stall until the interpolated color target is available.
++                // An interpolated target belongs to the producer until it
++                // signals availability. Release the maps before waiting for it.
++                if (workloadLock.owns_lock()) {
++                    managerLock.unlock();
++                    workloadLock.unlock();
++                }
+                 const uint32_t targetIndex = usingMSAA ? i : (i - 1);
+                 std::unique_lock<std::mutex> interpolatedLock(ext.sharedResources->interpolatedMutex);
+                 ext.sharedResources->interpolatedCondition.wait(interpolatedLock, [&]() {
+@@ -384,9 +380,9 @@
+                 }
+             }
+ 
+-            if (lockedWorkloadMutex) {
+-                ext.sharedResources->workloadMutex.unlock();
+-                lockedWorkloadMutex = false;
++            if (workloadLock.owns_lock()) {
++                managerLock.unlock();
++                workloadLock.unlock();
+             }
+             
+             if (frameCountersNextPresented > 0) {

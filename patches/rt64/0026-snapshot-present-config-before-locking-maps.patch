@@ -1,0 +1,30 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -95,12 +95,6 @@
+     void PresentQueue::threadPresent(const Present &present, bool &swapChainValid) {
+         FramebufferManager &fbManager = ext.sharedResources->framebufferManager;
+         RenderTargetManager &targetManager = ext.sharedResources->renderTargetManager;
+-        // The workload queue mutates the shared framebuffer and render
+-        // target maps. Keep their entries alive through the initial draw.
+-        std::unique_lock<std::mutex> workloadLock(ext.sharedResources->workloadMutex, std::defer_lock);
+-        std::unique_lock<std::mutex> managerLock(ext.sharedResources->managerMutex, std::defer_lock);
+-        std::lock(workloadLock, managerLock);
+-        const bool usingMSAA = (targetManager.multisampling.sampleCount > 1);
+         const auto *capture = offlineCapture.load(std::memory_order_acquire);
+         hlslpp::float2 resolutionScale;
+         EnhancementConfiguration::Presentation::Mode presentationMode;
+@@ -119,6 +113,13 @@
+             viOriginalRate = ext.sharedResources->viOriginalRate;
+             targetRate = ext.sharedResources->targetRate;
+         }
++
++        // The workload queue mutates the shared framebuffer and render
++        // target maps. Keep their entries alive through the initial draw.
++        std::unique_lock<std::mutex> workloadLock(ext.sharedResources->workloadMutex, std::defer_lock);
++        std::unique_lock<std::mutex> managerLock(ext.sharedResources->managerMutex, std::defer_lock);
++        std::lock(workloadLock, managerLock);
++        const bool usingMSAA = (targetManager.multisampling.sampleCount > 1);
+ 
+         RenderTarget *colorTarget = nullptr;
+         int32_t framesToPresent = 1;

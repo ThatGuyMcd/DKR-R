@@ -74,7 +74,8 @@ class RT64Renderer final : public ultramodern::renderer::RendererContext {
 #endif
 
   private:
-    friend graphics_launch::Result graphics_launch::probe_renderer(graphics_launch::GraphicsApi);
+    friend graphics_launch::Result graphics_launch::probe_renderer(graphics_launch::GraphicsApi,
+                                                                   const std::filesystem::path&);
     void render_dl_locked(const OSTask* task, std::uint8_t* rdram_snapshot,
                           const presentation::ReplayPresentation* replay = nullptr);
     bool present_theatre_frame(std::chrono::steady_clock::time_point now);

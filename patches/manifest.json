@@ -254,6 +254,26 @@
         {
           "path": "patches/rt64/0023-exact-native-pixel-remainder.patch",
           "sha256": "a2195102b3599408029af86306beb04ea53a6c9e8c6943c6fabfb0099bdc7605"
+        },
+        {
+          "path": "patches/rt64/0024-harden-replacement-references-and-framebuffer-upload.patch",
+          "sha256": "7569401e3fa5e1d0b5b4079792a4328d09372ee788d61e45193414c0313cf3c0"
+        },
+        {
+          "path": "patches/rt64/0025-protect-shared-present-framebuffers.patch",
+          "sha256": "0eecc3c1631157b01055016fb5bc4acf1731351f3a7df7fe2a4d8b956a2e4714"
+        },
+        {
+          "path": "patches/rt64/0026-snapshot-present-config-before-locking-maps.patch",
+          "sha256": "7f016863fb5eab12022d411fecaa3fe575e81a822541831b752234eb3ece9882"
+        },
+        {
+          "path": "patches/rt64/0027-check-framebuffer-change-readback.patch",
+          "sha256": "fa75a8b0e04929f009070a860d25d7b3dc596ab41a8034b6f354f70c9eda4919"
+        },
+        {
+          "path": "patches/rt64/0028-skip-unsupported-framebuffer-upload-results.patch",
+          "sha256": "2419bcf0dc6df2f96fa238505ea7302f9952fa9b4d2b148f0288b0e44ee4f8aa"
         }
       ]
     },
@@ -354,6 +374,18 @@
         {
           "path": "patches/plume/0004-cocoa-window-lifetime.patch",
           "sha256": "3a46c47243ae0de3d7d3274686fee0e42b8d7d328c0b193d621fb985591eee09"
+        },
+        {
+          "path": "patches/plume/0005-validate-d3d12-pipelines-and-swapchain.patch",
+          "sha256": "70df062a6b5a026a90251f42bf6960262f116a676e13315c03c3192156de5f91"
+        },
+        {
+          "path": "patches/plume/0006-check-d3d12-buffer-mapping.patch",
+          "sha256": "1f18e1735fe76a6b6e6861cca0e542500426b848ba660fad81aea86bdfed3886"
+        },
+        {
+          "path": "patches/plume/0007-probe-required-d3d12-shader-model.patch",
+          "sha256": "feab334e92d2e32c725b48ee0d4d344ea9553816e8f75844067b4cd3316f42ca"
         }
       ]
     },

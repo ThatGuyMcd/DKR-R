@@ -5,6 +5,11 @@
 #include <string_view>
 #include <thread>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 namespace graphics = dkr::runtime::graphics_launch;
 using graphics::GraphicsApi;
 using graphics::Status;
@@ -24,9 +29,19 @@ const GraphicsConfig& get_graphics_config() {
 }
 } // namespace ultramodern::renderer
 
-graphics::Result graphics::probe_renderer(GraphicsApi api) {
+graphics::Result graphics::probe_renderer(GraphicsApi api, const std::filesystem::path& progress) {
     const char* selected = std::getenv("DKR_GRAPHICS_TEST_RESULT");
     const std::string_view scenario = selected ? selected : "";
+    if (scenario == "first-pipeline-crash" || (scenario == "first-pipeline-fallback" && api != GraphicsApi::Vulkan)) {
+        write_probe_progress(progress, {Status::PresentationFailed, api, "Legacy test adapter", "Legacy test driver",
+                                        "Binding the first game rendering pipeline"});
+#ifdef _WIN32
+        TerminateProcess(GetCurrentProcess(), 0xC0000005U);
+#endif
+        std::_Exit(27);
+    }
+    if (scenario == "first-pipeline-fallback" && api == GraphicsApi::Vulkan)
+        return {Status::Ready, api, "Test adapter", "Test driver", {}};
     if (scenario == "one-usable-api" && api == GraphicsApi::Vulkan)
         return {Status::Ready, api, "Test adapter", "Test driver", {}};
     if (scenario == "renderer-crashed")
@@ -83,6 +98,15 @@ int main(int argc, char** argv) {
     require(std::string_view(graphics::failure_title(probe.result(), probe.alternate())) == "Graphics startup failed",
             "Unexpected exit should not be described as incompatible hardware");
 
+    check(probe, "first-pipeline-crash", GraphicsApi::Auto);
+    require(probe.result().status == Status::DriverExited && probe.result().adapter == "Legacy test adapter" &&
+                probe.result().driver == "Legacy test driver" &&
+                probe.result().detail.find("Binding the first game rendering pipeline") != std::string::npos,
+            "First-pipeline crash lost its adapter, driver or stage");
+#ifdef _WIN32
+    require(probe.result().detail.find("0xC0000005") != std::string::npos, "Windows exception code was lost");
+#endif
+
 #if defined(_WIN32) || defined(__APPLE__)
 #if defined(_WIN32)
     constexpr auto configured = GraphicsApi::D3D12;
@@ -98,6 +122,14 @@ int main(int argc, char** argv) {
     check(probe, "one-usable-api", GraphicsApi::Auto);
     require(probe.result().status == Status::Ready && probe.launch_override() == GraphicsApi::Vulkan,
             "Automatic mode should use the working graphics backend");
+
+    check(probe, "first-pipeline-fallback", configured);
+    require(probe.result().status == Status::DriverExited && probe.alternate() &&
+                probe.alternate()->status == Status::Ready && probe.launch_override() == GraphicsApi::Auto,
+            "An explicit backend must report the pipeline crash before using an alternate");
+    check(probe, "first-pipeline-fallback", GraphicsApi::Auto);
+    require(probe.result().status == Status::Ready && probe.launch_override() == GraphicsApi::Vulkan,
+            "Auto must recover from a first-pipeline crash when the alternate backend works");
 #endif
 
     check(probe, "one-usable-api", GraphicsApi::Vulkan);

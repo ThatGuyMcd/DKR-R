@@ -72,6 +72,32 @@ GraphicsApi alternate_api(GraphicsApi primary) {
 #endif
 }
 
+bool write_result(const std::filesystem::path& path, const Result& result) {
+    std::ofstream file(path, std::ios::binary);
+    file << static_cast<int>(result.status) << ' ' << static_cast<int>(result.api) << ' ' << std::quoted(result.adapter)
+         << ' ' << std::quoted(result.driver) << ' ' << std::quoted(result.detail);
+    file.close();
+    return static_cast<bool>(file);
+}
+
+std::optional<Result> read_result(const std::filesystem::path& path) {
+    std::error_code error;
+    if (std::filesystem::file_size(path, error) > 2048 || error)
+        return {};
+    std::ifstream file(path, std::ios::binary);
+    int status = 0;
+    int api = -1;
+    Result result;
+    if (!(file >> status >> api >> std::quoted(result.adapter) >> std::quoted(result.driver) >>
+          std::quoted(result.detail)) ||
+        status < static_cast<int>(Status::Ready) || status > static_cast<int>(Status::DriverExited) ||
+        !supported_api(static_cast<GraphicsApi>(api)))
+        return {};
+    result.status = static_cast<Status>(status);
+    result.api = static_cast<GraphicsApi>(api);
+    return result;
+}
+
 #if defined(_WIN32)
 std::string utf8(std::wstring_view value) {
     if (value.empty())
@@ -248,6 +274,11 @@ GraphicsApi effective_api(GraphicsApi configured) {
     return choice == GraphicsApi::Auto ? configured : choice;
 }
 
+void write_probe_progress(const std::filesystem::path& path, const Result& result) {
+    if (!path.empty())
+        write_result(path, result);
+}
+
 int run_probe(const char* argument, const std::filesystem::path& output) {
     const std::string_view text(argument);
     int value = -1;
@@ -256,18 +287,19 @@ int run_probe(const char* argument, const std::filesystem::path& output) {
         !supported_api(static_cast<GraphicsApi>(value)))
         return 2;
     const auto api = static_cast<GraphicsApi>(value);
+    auto progress = output;
+    progress += ".progress";
     auto result = Result{Status::DriverExited, api, {}, {}, {}};
     try {
-        result = probe_renderer(api);
+        result = probe_renderer(api, progress);
     } catch (const std::exception& error) {
+        if (auto last = read_result(progress))
+            result = std::move(*last);
+        result.status = Status::DriverExited;
         result.detail = error.what();
         result.detail.resize(std::min(result.detail.size(), std::size_t{256}));
     }
-    std::ofstream file(output, std::ios::binary);
-    file << static_cast<int>(result.status) << ' ' << static_cast<int>(result.api) << ' ' << std::quoted(result.adapter)
-         << ' ' << std::quoted(result.driver) << ' ' << std::quoted(result.detail);
-    file.close();
-    return file ? 0 : 1;
+    return write_result(output, result) ? 0 : 1;
 }
 
 Check::Check() = default;
@@ -292,20 +324,20 @@ void Check::request(GraphicsApi api, bool retry) {
 }
 
 void Check::start_probe(GraphicsApi api) {
-    probing_ = api;
+    probing_ = primary_api(api);
     try {
         directory_ = std::filesystem::temp_directory_path() / ("dkrr-graphics-" + dkr::updates::unique_id());
         if (!std::filesystem::create_directory(directory_))
             throw std::runtime_error("Could not create a graphics check directory.");
         child_ = std::make_unique<dkr::updates::Child>(
             dkr::updates::application_executable(),
-            std::vector<std::string>{std::string(probe_argument), std::to_string(static_cast<int>(api)),
+            std::vector<std::string>{std::string(probe_argument), std::to_string(static_cast<int>(probing_)),
                                      dkr::updates::path_utf8(directory_ / "result")},
             dkr::updates::application_directory());
-        result_ = {Status::Checking, api, {}, {}, {}};
+        result_ = {Status::Checking, probing_, {}, {}, {}};
         deadline_ = std::chrono::steady_clock::now() + timeout;
     } catch (const std::exception& error) {
-        finish({Status::DriverExited, api, {}, {}, error.what()});
+        finish({Status::DriverExited, probing_, {}, {}, error.what()});
     }
 }
 
@@ -314,31 +346,33 @@ void Check::poll() {
         return;
     try {
         const int exit = child_->wait(0);
+        const auto failure = [&](Status status, std::string detail) {
+            auto result = read_result(directory_ / "result.progress").value_or(Result{status, probing_, {}, {}, {}});
+            result.status = status;
+            if (!result.detail.empty() && !detail.empty())
+                result.detail += '\n';
+            result.detail += detail;
+            return result;
+        };
         if (exit < 0) {
             if (std::chrono::steady_clock::now() >= deadline_)
-                finish({Status::TimedOut, probing_, {}, {}, {}});
+                finish(failure(Status::TimedOut, {}));
             return;
         }
         if (exit == 0) {
-            const auto path = directory_ / "result";
-            std::error_code error;
-            if (std::filesystem::file_size(path, error) <= 2048 && !error) {
-                std::ifstream file(path, std::ios::binary);
-                int status = 0;
-                int api = -1;
-                Result checked;
-                if (file >> status >> api >> std::quoted(checked.adapter) >> std::quoted(checked.driver) >>
-                        std::quoted(checked.detail) &&
-                    status >= static_cast<int>(Status::Ready) && status <= static_cast<int>(Status::DriverExited) &&
-                    supported_api(static_cast<GraphicsApi>(api))) {
-                    checked.status = static_cast<Status>(status);
-                    checked.api = static_cast<GraphicsApi>(api);
-                    finish(std::move(checked));
-                    return;
-                }
+            if (auto checked = read_result(directory_ / "result")) {
+                finish(std::move(*checked));
+                return;
             }
         }
-        finish({Status::DriverExited, probing_, {}, {}, "Graphics check exit code: " + std::to_string(exit)});
+#ifdef _WIN32
+        char code[48];
+        std::snprintf(code, sizeof(code), "Graphics check exit code: 0x%08lX",
+                      static_cast<unsigned long>(child_->windows_exit_code()));
+        finish(failure(Status::DriverExited, code));
+#else
+        finish(failure(Status::DriverExited, "Graphics check exit code: " + std::to_string(exit)));
+#endif
     } catch (const std::exception& error) {
         finish({Status::DriverExited, probing_, {}, {}, error.what()});
     }
@@ -356,6 +390,7 @@ void Check::cancel() {
     if (!directory_.empty()) {
         std::error_code error;
         std::filesystem::remove(directory_ / "result", error);
+        std::filesystem::remove(directory_ / "result.progress", error);
         std::filesystem::remove(directory_, error);
         directory_.clear();
     }

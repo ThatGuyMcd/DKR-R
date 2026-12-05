@@ -1,0 +1,100 @@
+diff --git a/src/render/rt64_texture_cache.h b/src/render/rt64_texture_cache.h
+--- a/src/render/rt64_texture_cache.h
++++ b/src/render/rt64_texture_cache.h
+@@ -74,7 +74,7 @@
+         };
+ 
+         typedef std::unordered_map<uint64_t, MapEntry> LoadedTextureMap;
+-        typedef std::unordered_map<Texture *, LoadedTextureMap::iterator> LoadedTextureReverseMap;
++        typedef std::unordered_map<Texture *, uint64_t> LoadedTextureReverseMap;
+ 
+         LoadedTextureMap loadedTextureMap;
+         LoadedTextureReverseMap loadedTextureReverseMap;
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -74,8 +74,9 @@
+ 
+             // Erase from the maps and the relative path set.
+             auto it = loadedTextureReverseMap.find(lastUnusedTexture);
+-            fileSystemStreamSets[it->second->second.fileSystemIndex].erase(it->second->second.relativePath);
+-            loadedTextureMap.erase(it->second);
++            const auto loaded = loadedTextureMap.find(it->second);
++            fileSystemStreamSets[loaded->second.fileSystemIndex].erase(loaded->second.relativePath);
++            loadedTextureMap.erase(loaded);
+             loadedTextureReverseMap.erase(it);
+ 
+             // Take texture off the unused list.
+@@ -131,7 +132,7 @@
+ 
+         if (referenceCounted) {
+             entry.unusedTextureListIterator = unusedTextureList.insert(unusedTextureList.begin(), texture);
+-            loadedTextureReverseMap[texture] = loadedTextureMap.find(pathHash);
++            loadedTextureReverseMap[texture] = pathHash;
+             cachedTexturePoolSize += texture->memorySize;
+         }
+     }
+@@ -156,11 +157,11 @@
+     }
+ 
+     void ReplacementMap::incrementReference(Texture *texture) {
+-        auto it = loadedTextureReverseMap.find(texture);
+-        assert(it != loadedTextureReverseMap.end());
++        // Look up the stable key. Iterators into the forward unordered_map
++        // are invalidated when new replacements trigger a rehash.
++        MapEntry &entry = loadedTextureMap.at(loadedTextureReverseMap.at(texture));
+ 
+         // Remove entry from unused list if reference count was zero.
+-        MapEntry &entry = it->second->second;
+         if (entry.references == 0) {
+             assert(entry.unusedTextureListIterator != unusedTextureList.end());
+             unusedTextureList.erase(entry.unusedTextureListIterator);
+@@ -172,8 +173,7 @@
+     }
+ 
+     void ReplacementMap::decrementReference(Texture *texture) {
+-        auto it = loadedTextureReverseMap.find(texture);
+-        MapEntry &entry = it->second->second;
++        MapEntry &entry = loadedTextureMap.at(loadedTextureReverseMap.at(texture));
+         assert(entry.references > 0);
+         entry.references--;
+ 
+diff --git a/src/render/rt64_native_target.cpp b/src/render/rt64_native_target.cpp
+--- a/src/render/rt64_native_target.cpp
++++ b/src/render/rt64_native_target.cpp
+@@ -95,7 +95,6 @@
+ 
+         ReadBuffer &readBuffer = readBufferHistory[readBufferHistoryCount];
+         ReadBuffer *previousReadBuffer = hasCurrentResource ? &readBufferHistory[readBufferHistoryCount - 1] : nullptr;
+-        readBufferHistoryCount++;
+ 
+         if (readBuffer.nativeBufferSize < bufferSize) {
+             createReadBuffer(worker, readBuffer, bufferSize);
+@@ -104,6 +103,16 @@
+         if (readBuffer.nativeUploadBuffer == nullptr) {
+             readBuffer.nativeUploadBuffer = worker->device->createBuffer(RenderBufferDesc::UploadBuffer(readBuffer.nativeBufferSize));
+         }
++
++        void *dstData = readBuffer.nativeUploadBuffer ? readBuffer.nativeUploadBuffer->map() : nullptr;
++        if (dstData == nullptr) {
++            fprintf(stderr, "Could not map the framebuffer upload buffer (%u bytes).\n", bufferSize);
++            readBuffer.nativeUploadBuffer.reset();
++            return 0;
++        }
++        memcpy(dstData, data, bufferSize);
++        readBuffer.nativeUploadBuffer->unmap();
++        readBufferHistoryCount++;
+ 
+         if ((readBuffer.nativeBufferView == nullptr) || (readBuffer.nativeBufferViewFormat != siz)) {
+             readBuffer.nativeBufferView = readBuffer.nativeBuffer->createBufferFormattedView(getBufferFormat(siz));
+@@ -134,10 +143,6 @@
+             readBuffer.readDescSet->setBuffer(readBuffer.readDescSet->gCurInput, previousReadBuffer->nativeBuffer.get(), previousReadBuffer->nativeBufferSize, previousBufferView);
+         }
+ 
+-        void *dstData = readBuffer.nativeUploadBuffer->map();
+-        memcpy(dstData, data, bufferSize);
+-        readBuffer.nativeUploadBuffer->unmap();
+-
+         if (hasCurrentResource) {
+             // Clear the change count resource with a compute shader.
+             worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderBufferBarrier(changeCountBuffer.get(), RenderBufferAccess::WRITE));
