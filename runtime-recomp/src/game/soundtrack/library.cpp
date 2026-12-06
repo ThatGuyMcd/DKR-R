@@ -177,6 +177,8 @@ Settings load(const fs::path& root, std::string& error) {
         settings.courses = read_mixes(doc.at("courses"), Courses);
         if (doc.contains("hubs"))
             settings.hubs = read_mixes(doc.at("hubs"), Hubs);
+        if (doc.contains("bosses"))
+            settings.bosses = read_mixes(doc.at("bosses"), BossRaces);
         return settings;
     } catch (const std::exception&) {
         error = "Soundtrack settings could not be read. The saved file was kept.";
@@ -185,9 +187,10 @@ Settings load(const fs::path& root, std::string& error) {
 }
 
 bool save(const fs::path& root, const Settings& settings, std::string& error) {
-    const auto write_mixes = [](Json& output, const std::map<int, Mix>& mixes, bool hub) {
+    const auto write_mixes = [](Json& output, const std::map<int, Mix>& mixes, const auto& locations,
+                                bool allow_lap_speedup = false) {
         for (const auto& [level, mix] : mixes) {
-            if (!(hub ? retail_hub(level) : retail_course(level)) || mix.songs.size() > SongsPerLocation ||
+            if (!contains_level(locations, level) || mix.songs.size() > SongsPerLocation ||
                 !std::ranges::all_of(mix.songs, valid_song))
                 return false;
             Json songs = Json::array();
@@ -195,14 +198,18 @@ bool save(const fs::path& root, const Settings& settings, std::string& error) {
                 songs.push_back(song_json(song));
             auto& entry = output[std::to_string(level)];
             entry = {{"songs", std::move(songs)}, {"shuffle", mix.shuffle}, {"loop", mix.loop}};
-            if (!hub)
+            if (allow_lap_speedup)
                 entry["finalLapSpeedup"] = mix.final_lap_speedup;
         }
         return true;
     };
-    Json doc{
-        {"schema", 1}, {"ffmpeg", utf8(settings.converter)}, {"courses", Json::object()}, {"hubs", Json::object()}};
-    if (!write_mixes(doc["courses"], settings.courses, false) || !write_mixes(doc["hubs"], settings.hubs, true)) {
+    Json doc{{"schema", 1},
+             {"ffmpeg", utf8(settings.converter)},
+             {"courses", Json::object()},
+             {"hubs", Json::object()},
+             {"bosses", Json::object()}};
+    if (!write_mixes(doc["courses"], settings.courses, Courses, true) ||
+        !write_mixes(doc["hubs"], settings.hubs, Hubs) || !write_mixes(doc["bosses"], settings.bosses, BossRaces)) {
         error = "Check the song volumes and loop points before saving.";
         return false;
     }

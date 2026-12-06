@@ -31,19 +31,21 @@ See [custom tracks](CUSTOM_TRACKS.md) and [legacy mods](LEGACY-MODS-BETA.md).
 
 ## Custom Soundtracks
 
-Import **Custom Soundtracks 1.2.0** through **Installed Mods > Custom Magic
+Import **Custom Soundtracks 1.3.0** through **Installed Mods > Custom Magic
 Codes**, open **Details**, then approve and enable it. Under **Soundtrack
-Settings**, choose **Courses** or **Adventure Hubs**. Select a location, add
+Settings**, choose **Courses**, **Adventure Hubs** or **Boss Races**. Select a location, add
 songs and save. Start the game with **Session Mods** enabled. Course playlists
 work in Track Select and offline Adventure 1 and 2 on both US ROM revisions.
-Set a separate playlist for Timber's Island and each of the five world hubs.
+Set a separate playlist for Timber's Island, each world hub and all ten
+boss encounters, including rematches and both Wizpig races.
 Custom Soundtracks 1.1.0 remains available for DKR-R 1.0.18.
 
 MP3 and uncompressed WAV import directly. Other supported formats need
 FFmpeg at import. Shuffle picks one song per race or hub visit and
 keeps the same song on a race retry. If the file is missing or invalid,
 the game plays its original music. A hub switches to your song when it
-finishes loading. Track-supplied music, bosses and jingles keep their own audio. Online, Speedrunning and replays use their usual mix.
+finishes loading. Boss intros, result cues, jingles and track-supplied music
+keep their own audio. Online, Speedrunning and replays use their usual mix.
 See the [example guide](../modding/examples/custom-soundtracks/README.txt).
 
 ## If music disappears

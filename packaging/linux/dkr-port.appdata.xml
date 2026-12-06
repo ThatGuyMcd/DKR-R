@@ -16,6 +16,9 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19-playtest.2" date="2026-12-06" type="development">
+      <description><p>Choose separate Custom Soundtracks playlists for all ten offline Adventure boss races.</p></description>
+    </release>
     <release version="1.0.19-playtest.1" date="2026-12-06" type="development">
       <description><p>Choose separate Custom Soundtracks playlists for Timber's Island and all five offline Adventure world hubs.</p></description>
     </release>

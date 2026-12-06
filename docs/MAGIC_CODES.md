@@ -36,7 +36,8 @@ example. It uses the existing API 2 capability query.
 - **Custom Soundtracks:** choose music for original courses in Track Select
   and offline Adventure 1 and 2. The same assignments cover Silver Coin
   Challenges, Trophy Race legs and supported challenge arenas. Version 1.2.0
-  also adds separate music for the six offline Adventure hubs. See the
+  adds separate music for the six offline Adventure hubs. Version 1.3.0
+  adds individual playlists for ten boss encounters. See the
   [example setup guide](../modding/examples/custom-soundtracks/README.txt).
 - **Dev Menu:** public SDK 2 inspection, watches, supported edits/teleport,
   scene tools, pause/step, routes/checkpoints, debug overlays and development

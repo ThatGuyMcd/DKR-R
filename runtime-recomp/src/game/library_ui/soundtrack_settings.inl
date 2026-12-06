@@ -20,7 +20,9 @@ struct Editor {
     std::string message;
     SDL_AudioDeviceID preview = 0;
     bool loaded = false, dirty = false, confirm_reset = false;
-    int location_type = 0, world = 0, course_level = 5, hub_level = 0, import_level = 5;
+    int location_type = 0, world = 0, import_level = 5;
+    std::array<int, 3> selected_levels{music::Courses.front().level, music::Hubs.front().level,
+                                       music::BossRaces.front().level};
 } editor;
 
 void stop_preview() {
@@ -96,7 +98,7 @@ void poll(bool locked) {
     if (editor.importing.valid() && editor.importing.wait_for(0ms) == std::future_status::ready) {
         auto result = editor.importing.get();
         if (result.song) {
-            auto& assignments = music::retail_hub(editor.import_level) ? editor.settings.hubs : editor.settings.courses;
+            auto& assignments = editor.settings.assignments(music::playlist_type(editor.import_level));
             auto& songs = assignments[editor.import_level].songs;
             if (songs.size() < music::SongsPerLocation &&
                 std::ranges::none_of(songs, [&](const auto& song) { return song.digest == result.song->digest; })) {
@@ -135,19 +137,20 @@ void draw(bool locked) {
     const float width = ImGui::GetContentRegionAvail().x;
     PaddockBox card(width, {16, 14});
     PaddockHeading("Soundtrack Settings", 25, 0xFFF0C2, card.Inner());
-    PaddockModalText("Choose music for courses and hubs. Adventure Hubs requires Custom Soundtracks 1.2 or later.");
+    PaddockModalText("Choose music for courses, hubs and boss races. Boss Races requires Custom Soundtracks 1.3.");
     ImGui::BeginDisabled(locked || busy());
 
     const float select_width = std::min(card.Inner(), 440.0F);
     const int previous_type = editor.location_type;
-    PaddockSelect("soundtrack-location", "Location type", &editor.location_type, {"Courses", "Adventure Hubs"},
-                  select_width);
+    PaddockSelect("soundtrack-location", "Location type", &editor.location_type,
+                  {"Courses", "Adventure Hubs", "Boss Races"}, select_width);
     if (editor.location_type != previous_type)
         location_changed();
 
-    const bool hub = editor.location_type == 1;
-    auto& level = hub ? editor.hub_level : editor.course_level;
-    auto& assignments = hub ? editor.settings.hubs : editor.settings.courses;
+    const auto section = static_cast<std::size_t>(editor.location_type);
+    const auto type = static_cast<music::LocationType>(section);
+    auto& level = editor.selected_levels[section];
+    auto& assignments = editor.settings.assignments(type);
     std::vector<std::string> names;
     std::vector<int> levels;
     int index = 0;
@@ -157,18 +160,28 @@ void draw(bool locked) {
         names.emplace_back(name);
         levels.push_back(id);
     };
-    if (hub) {
-        for (const auto& area : music::Hubs)
-            append(area.level, area.name);
-    } else {
+    switch (type) {
+    case music::LocationType::Course: {
         const std::vector<std::string> worlds(music::Worlds.begin(), music::Worlds.end());
         PaddockSelect("soundtrack-world", "World", &editor.world, worlds, select_width);
         for (const auto& course : music::Courses) {
             if (course.world == static_cast<std::size_t>(editor.world))
                 append(course.level, course.name);
         }
+        PaddockSelect("soundtrack-course", "Course", &index, names, select_width);
+        break;
     }
-    PaddockSelect(hub ? "soundtrack-hub" : "soundtrack-course", hub ? "Hub" : "Course", &index, names, select_width);
+    case music::LocationType::Hub:
+        for (const auto& hub : music::Hubs)
+            append(hub.level, hub.name);
+        PaddockSelect("soundtrack-hub", "Hub", &index, names, select_width);
+        break;
+    case music::LocationType::BossRace:
+        for (const auto& race : music::BossRaces)
+            append(race.level, race.name);
+        PaddockSelect("soundtrack-boss", "Boss race", &index, names, select_width);
+        break;
+    }
     if (!levels.empty() && levels[static_cast<std::size_t>(index)] != level) {
         level = levels[static_cast<std::size_t>(index)];
         location_changed();
@@ -251,11 +264,12 @@ void draw(bool locked) {
     }
     if (!mix.songs.empty()) {
         editor.dirty |= ImGui::Checkbox("Loop music", &mix.loop);
-        if (!hub)
+        if (type == music::LocationType::Course)
             editor.dirty |= ImGui::Checkbox("Final lap speed-up", &mix.final_lap_speedup);
         if (mix.songs.size() > 1)
-            editor.dirty |= ImGui::Checkbox(hub ? "Shuffle on each visit" : "Shuffle songs each race", &mix.shuffle);
-        if (PaddockButton(hub ? "Restore this hub" : "Restore this course", PaddockButtonKind::Link)) {
+            editor.dirty |= ImGui::Checkbox(
+                type == music::LocationType::Hub ? "Shuffle on each visit" : "Shuffle songs each race", &mix.shuffle);
+        if (PaddockButton("Restore original music", PaddockButtonKind::Link)) {
             stop_preview();
             assignments.erase(level);
             editor.dirty = true;
@@ -277,11 +291,12 @@ void draw(bool locked) {
         }
     }
     if (editor.confirm_reset) {
-        PaddockModalText("Restore the original soundtrack for all courses and hubs?");
+        PaddockModalText("Restore the original music for all courses, hubs and boss races?");
         if (PaddockButton("Restore all originals", PaddockButtonKind::Stop)) {
             stop_preview();
             editor.settings.courses.clear();
             editor.settings.hubs.clear();
+            editor.settings.bosses.clear();
             editor.confirm_reset = false;
             editor.dirty = true;
         }

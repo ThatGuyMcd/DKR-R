@@ -32,8 +32,8 @@ The authoring kit is SDK 2.1. Old packages may remain api: 1. Only new packages
 that need API 2 opt into api: 2 and named version-2 modules. Do not change all
 old requires entries to 2 or rewrite existing trophy/difficulty/camera mods.
 
-For your own race or hub music, import Custom Soundtracks 1.2.0 and open its
-Details. Pick Courses or Adventure Hubs in Soundtrack Settings and assign
+For your own race, hub or boss music, import Custom Soundtracks 1.3.0 and open its
+Details. Pick Courses, Adventure Hubs or Boss Races in Soundtrack Settings and assign
 songs. Enable the mod and Session Mods before playing Track Select or offline
 Adventure. See
 examples/custom-soundtracks/README.txt for formats, loops and compatibility.

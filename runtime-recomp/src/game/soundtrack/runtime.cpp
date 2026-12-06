@@ -1,6 +1,7 @@
 #include "runtime.hpp"
 
 #include "../custom_music.hpp"
+#include "../quick_restart_policy.hpp"
 #include "../revision_addresses.hpp"
 #include "../runtime_legacy_mods.hpp"
 #include "../time_trial/session.hpp"
@@ -26,6 +27,14 @@ struct Playback {
     std::shared_ptr<const custom_music::DecodedMusic> pcm;
 };
 
+const char* location_label(int level) {
+    if (retail_hub(level))
+        return "hub";
+    if (retail_boss(level))
+        return "boss race";
+    return "course";
+}
+
 Playback prepare(const std::filesystem::path& directory, int level, const Mix& mix, std::size_t first,
                  const std::atomic<bool>* cancel) {
     const auto count = mix.shuffle ? mix.songs.size() : 1U;
@@ -38,8 +47,8 @@ Playback prepare(const std::filesystem::path& directory, int level, const Mix& m
             return {song, std::move(pcm)};
     }
     if (!cancel || !cancel->load(std::memory_order_relaxed))
-        std::fprintf(stderr, "[soundtrack] %s %d uses original music: %s\n", retail_hub(level) ? "hub" : "course",
-                     level, error.c_str());
+        std::fprintf(stderr, "[soundtrack] %s %d uses original music: %s\n", location_label(level), level,
+                     error.c_str());
     return {};
 }
 
@@ -96,12 +105,8 @@ bool eligible() {
     return session_mode != SessionMode::Disabled && !time_trial::active() && !legacy::frozen_online_resources();
 }
 
-const std::map<int, Mix>& assignments(int level) {
-    return retail_hub(level) ? settings.hubs : settings.courses;
-}
-
 void prepare_level(int level) {
-    const auto& mixes = assignments(level);
+    const auto& mixes = settings.assignments(playlist_type(level));
     const auto found = mixes.find(level);
     if (found == mixes.end() || found->second.songs.empty())
         return;
@@ -136,20 +141,16 @@ bool playback_ready() {
 }
 
 void bind_playback(int level, std::uint8_t carrier) {
-    const bool hub = retail_hub(level);
-    const auto& mix = assignments(level).at(level);
+    const auto type = playlist_type(level);
+    const auto& mix = settings.assignments(type).at(level);
     const auto frames = [&](unsigned milliseconds) {
         return std::uint64_t{milliseconds} * playback.pcm->sample_rate / 1000U;
     };
     custom_music::bind_personal(playback.pcm, carrier, playback.song.volume, mix.loop,
                                 frames(playback.song.loop_start_ms), frames(playback.song.loop_end_ms),
-                                !hub && mix.final_lap_speedup);
-    if (hub) {
-        std::fprintf(stderr, "[soundtrack] hub %d prepared for Adventure\n", level);
-    } else {
-        std::fprintf(stderr, "[soundtrack] course %d prepared for %s\n", level,
-                     area.adventure() ? "Adventure" : "Track Select");
-    }
+                                type == LocationType::Course && mix.final_lap_speedup);
+    std::fprintf(stderr, "[soundtrack] %s %d prepared for %s\n", location_label(level), level,
+                 area.adventure() ? "Adventure" : "Track Select");
 }
 
 } // namespace
@@ -163,8 +164,8 @@ void begin_session(const std::filesystem::path& profile, SessionMode mode) {
     settings = load(root, error);
     if (!error.empty())
         std::fprintf(stderr, "[soundtrack] %s\n", error.c_str());
-    if (error.empty() &&
-        (!settings.courses.empty() || (mode == SessionMode::AdventureHubs && !settings.hubs.empty()))) {
+    if (error.empty() && (!settings.courses.empty() || (hubs_enabled(mode) && !settings.hubs.empty()) ||
+                          (mode == SessionMode::AdventureBosses && !settings.bosses.empty()))) {
         session_mode = mode;
         if (adventure_enabled(mode))
             decoder = std::jthread(decode_pending);
@@ -233,8 +234,8 @@ extern "C" void dkr_soundtrack_load_game(std::uint8_t* rdram, recomp_context* ct
     const bool in_game = MEM_W(0, guest(addresses.GameMode)) == kInGame;
     const bool adventure = adventure_enabled(session_mode) && MEM_W(0, guest(addresses.TracksMode)) == 0;
     const bool same_level = area.active(level) && adventure == area.adventure();
-    if (!area.load(level, eligible() && (!adventure || in_game), adventure,
-                   session_mode == SessionMode::AdventureHubs)) {
+    const auto mode = adventure ? session_mode : SessionMode::TrackSelect;
+    if (!area.load(level, eligible() && (!adventure || in_game), mode)) {
         leave_level();
     } else if (!same_level) {
         clear_playback();
@@ -254,19 +255,32 @@ extern "C" void dkr_soundtrack_level_music(std::uint8_t* rdram) {
     const auto header = static_cast<std::uint32_t>(MEM_W(0, guest(addresses.CurrentLevelHeader)));
     if (header == 0)
         return;
-    const bool hub = retail_hub(level);
-    const auto type = MEM_BU(kHeaderRaceType, guest(header));
-    if (area.adventure() &&
-        (MEM_W(0, guest(addresses.GameMode)) != kInGame || MEM_W(0, guest(addresses.TracksMode)) != 0 ||
-         !(hub ? type == kHubRaceType : custom_tracks::track_select_race_type(type))))
-        return;
+    const auto race_type = MEM_BU(kHeaderRaceType, guest(header));
+    if (area.adventure()) {
+        if (MEM_W(0, guest(addresses.GameMode)) != kInGame || MEM_W(0, guest(addresses.TracksMode)) != 0)
+            return;
+        switch (playlist_type(level)) {
+        case LocationType::Course:
+            if (!custom_tracks::track_select_race_type(race_type))
+                return;
+            break;
+        case LocationType::Hub:
+            if (race_type != kHubRaceType)
+                return;
+            break;
+        case LocationType::BossRace:
+            if (race_type != quick_restart::kBossRaceType)
+                return;
+            break;
+        }
+    }
     const auto carrier = MEM_BU(custom_tracks::kHeaderMusic, guest(header));
     if (carrier == 0)
         return;
     if (playback_ready()) {
         pending_hub_carrier = 0;
         bind_playback(level, carrier);
-    } else if (hub && result.valid()) {
+    } else if (retail_hub(level) && result.valid()) {
         // A hub can take over once decoding finishes. A timed race keeps
         // its original soundtrack for the entire attempt if preload misses.
         pending_hub_carrier = carrier;

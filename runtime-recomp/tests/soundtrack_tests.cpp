@@ -51,27 +51,39 @@ int main(int argc, char** argv) {
     gate.select(200);
     assert(!gate.load(200, true)); // Custom course.
 
-    assert(gate.load(5, true, true) && gate.adventure());   // Enter a race from the hub.
-    assert(gate.load(5, true, true));                       // Retry the same course.
-    assert(gate.load(3, true, true) && !gate.active(5));    // Next Trophy Race leg.
-    assert(!gate.load(0, true, true) && !gate.adventure()); // Hub.
-    assert(gate.load(27, true, true));                      // Retail Adventure challenge.
-    assert(!gate.load(27, true));                           // Adventure cannot arm Track Select.
-    assert(!gate.load(200, true, true));                    // Custom track owns its music.
-    assert(!gate.load(5, false, true));                     // Ranked and Online stay ineligible.
+    assert(gate.load(5, true, SessionMode::Adventure) && gate.adventure());   // Enter a race from the hub.
+    assert(gate.load(5, true, SessionMode::Adventure));                       // Retry the same course.
+    assert(gate.load(3, true, SessionMode::Adventure) && !gate.active(5));    // Next Trophy Race leg.
+    assert(!gate.load(0, true, SessionMode::Adventure) && !gate.adventure()); // Hub.
+    assert(gate.load(27, true, SessionMode::Adventure));                      // Retail Adventure challenge.
+    assert(!gate.load(27, true));                                             // Adventure cannot arm Track Select.
+    assert(!gate.load(200, true, SessionMode::Adventure));                    // Custom track owns its music.
+    assert(!gate.load(5, false, SessionMode::Adventure));                     // Ranked and Online stay ineligible.
 
     for (const auto& hub : Hubs) {
         assert(retail_hub(hub.level) && !retail_course(hub.level));
         gate.select(hub.level);
-        assert(!gate.load(hub.level, true, false, true)); // No hub music in Track Select.
-        assert(!gate.load(hub.level, true, true));        // Older soundtrack mod.
-        assert(!gate.load(hub.level, false, true, true)); // Ineligible session.
-        assert(gate.load(hub.level, true, true, true) && gate.active(hub.level));
-        assert(gate.load(5, true, true, true) && !gate.active(hub.level));
-        assert(gate.load(hub.level, true, true, true) && !gate.active(5));
+        assert(!gate.load(hub.level, true, SessionMode::TrackSelect));    // No hub music in Track Select.
+        assert(!gate.load(hub.level, true, SessionMode::Adventure));      // Older soundtrack mod.
+        assert(!gate.load(hub.level, false, SessionMode::AdventureHubs)); // Ineligible session.
+        assert(gate.load(hub.level, true, SessionMode::AdventureHubs) && gate.active(hub.level));
+        assert(gate.load(5, true, SessionMode::AdventureHubs) && !gate.active(hub.level));
+        assert(gate.load(hub.level, true, SessionMode::AdventureHubs) && !gate.active(5));
     }
-    assert(!gate.load(21, true, true, true));  // A boss scene can have the hub race type.
-    assert(!gate.load(200, true, true, true)); // Custom hubs own their music.
+    assert(!gate.load(60, true, SessionMode::AdventureBosses)); // Wizpig's introduction.
+    assert(!gate.load(16, true, SessionMode::AdventureBosses)); // Taj has separate challenge music.
+    for (const auto& boss : BossRaces) {
+        assert(playlist_type(boss.level) == LocationType::BossRace);
+        assert(!retail_hub(boss.level) && !retail_course(boss.level));
+        gate.select(boss.level);
+        assert(!gate.load(boss.level, true));
+        assert(!gate.load(boss.level, true, SessionMode::AdventureHubs));
+        assert(!gate.load(boss.level, false, SessionMode::AdventureBosses));
+        assert(gate.load(boss.level, true, SessionMode::AdventureBosses) && gate.active(boss.level));
+        assert(gate.load(boss.level, true, SessionMode::AdventureBosses));
+        assert(gate.load(0, true, SessionMode::AdventureBosses) && !gate.active(boss.level));
+    }
+    assert(!gate.load(200, true, SessionMode::AdventureHubs)); // Custom hubs own their music.
 
     const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto profile = fs::temp_directory_path() / ("dkr-soundtrack-test-" + std::to_string(unique));
@@ -114,6 +126,20 @@ int main(int argc, char** argv) {
     settings.hubs[5] = settings.hubs.at(0);
     assert(!save(root, settings, error)); // A course ID cannot be stored as a hub.
     settings.hubs.erase(5);
+    settings.bosses[38] = Mix{{*song}, false, true, false};
+    auto rematch_song = *song;
+    rematch_song.volume = 55;
+    settings.bosses[46] = Mix{{rematch_song}, true, false, false};
+    assert(save(root, settings, error));
+    const auto with_bosses = load(root, error);
+    assert(with_bosses.bosses.size() == 2);
+    assert(with_bosses.bosses.at(38).songs.at(0) == *song);
+    assert(with_bosses.bosses.at(46).songs.at(0) == rematch_song);
+    assert(with_bosses.hubs.at(0).songs.at(0) == *song);
+    assert(with_bosses.courses.at(5).songs.at(0) == *song);
+    settings.bosses[60] = settings.bosses.at(38);
+    assert(!save(root, settings, error)); // The intro cannot get a boss playlist.
+    settings.bosses.erase(60);
     settings.courses.at(5).songs.at(0).loop_end_ms = 12;
     assert(!save(root, settings, error));
     assert(load(root, error).courses.at(5).songs.at(0) == *song); // A rejected save preserves the last mix.
@@ -121,7 +147,7 @@ int main(int argc, char** argv) {
     assert(!decode(root, *song, error));
     assert(save(root, {}, error));
     const auto cleared = load(root, error);
-    assert(cleared.courses.empty() && cleared.hubs.empty());
+    assert(cleared.courses.empty() && cleared.hubs.empty() && cleared.bosses.empty());
 
     // Optional desktop converter smoke run uses user-supplied synthetic fixtures.
     if (argc > 2) {

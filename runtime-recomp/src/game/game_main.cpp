@@ -1636,10 +1636,13 @@ int DkrMain(int argc, char** argv) {
                 });
                 if (mod != code_set->ordered.end()) {
                     soundtrack_mode = soundtrack::SessionMode::TrackSelect;
-                    if ((*mod)->modules.contains(soundtrack::AdventureCapability))
-                        soundtrack_mode = (*mod)->modules.contains(soundtrack::HubsCapability)
-                                              ? soundtrack::SessionMode::AdventureHubs
-                                              : soundtrack::SessionMode::Adventure;
+                    if ((*mod)->modules.contains(soundtrack::AdventureCapability)) {
+                        soundtrack_mode = soundtrack::SessionMode::Adventure;
+                        if ((*mod)->modules.contains(soundtrack::HubsCapability))
+                            soundtrack_mode = (*mod)->modules.contains(soundtrack::BossesCapability)
+                                                  ? soundtrack::SessionMode::AdventureBosses
+                                                  : soundtrack::SessionMode::AdventureHubs;
+                    }
                 }
             }
             soundtrack::begin_session(config_directory, soundtrack_mode);

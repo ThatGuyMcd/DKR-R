@@ -103,6 +103,7 @@ LinkPolicy GameWorld::policy(DispatchTable table, bool online) {
         p.modules.emplace(soundtrack::Capability, 1);
         p.modules.emplace(soundtrack::AdventureCapability, 1);
         p.modules.emplace(soundtrack::HubsCapability, 1);
+        p.modules.emplace(soundtrack::BossesCapability, 1);
     }
     p.services.insert({"dkr2_driving_input", "dkr2_driving_apply"});
     p.modules.emplace("game-hooks", 1);

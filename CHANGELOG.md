@@ -1,5 +1,9 @@
 # DKR-R changelog
 
+## 1.0.19 playtest 2
+
+- Add Custom Soundtracks 1.3.0 playlists for the ten offline Adventure boss encounters, including rematches and both Wizpig races.
+
 ## 1.0.19 playtest 1
 
 - Add Custom Soundtracks 1.2.0 playlists for Timber's Island and all five offline Adventure world hubs.
