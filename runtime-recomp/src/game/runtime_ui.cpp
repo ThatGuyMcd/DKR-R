@@ -113,6 +113,7 @@
 #include "mods/online_preparation_notice.hpp"
 #include "mods/legacy_mod_library.hpp"
 #include "mods/magic_codes_menu.hpp"
+#include "runtime_legacy_mods.hpp"
 #include "soundtrack/runtime.hpp"
 #include "mods/legacy_mod_launch.hpp"
 #include "vehicle_library.hpp"

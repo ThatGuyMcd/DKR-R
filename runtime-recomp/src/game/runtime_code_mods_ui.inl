@@ -405,7 +405,7 @@ void DrawGameMagicCodeSettings(const std::string& digest) {
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 14.F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {20.F, 16.F});
     ImGui::BeginChild("Custom Magic Code", {display.x - 2 * margin, display.y - margin},
-                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
+                      ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding);
     bool back = false;
     const bool session_locked = dkr::runtime::legacy::frozen_online_resources() || dkr::runtime::time_trial::active();
     if (found == view->items.end()) {

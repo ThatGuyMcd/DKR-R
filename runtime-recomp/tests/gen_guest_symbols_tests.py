@@ -36,6 +36,7 @@ GOLDEN = {
     "title_text_symbols.hpp": "33ca82db",
     "water_symbols.hpp": "f8992cae",
     "achievement_symbols.hpp": "36b9daa3",
+    "magic_codes_menu_symbols.hpp": "1d8c0283",
     "autopilot_symbols.hpp": "087c8295",
     "time_trial_symbols.hpp": "299d54ed",
     "polish_symbols.hpp": "4eac568d",

@@ -9,7 +9,9 @@
 Set your own music for original courses, all six Adventure hubs and all ten
 boss races with **Custom Soundtracks 1.3.0**. Course playlists work in Track
 Select and offline Adventure and Adventure 2. Import the supplied mod and
-choose a location in its Details. Modding SDK 2.1 includes the example.
+choose a location in its Details. You can also edit Custom Magic Codes in
+the game under **Options > Magic Codes > View Codes**. Modding SDK 2.1
+includes the soundtrack example.
 
 Race your best ghost straight from the finish card, or pause your own replay
 and choose **Take the wheel** to practise a section. Track Select also lists
