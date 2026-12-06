@@ -97,7 +97,9 @@ def prerelease_label(data: bytes, allowed: str | None = None) -> str | None:
     views = (data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore"))
     for text in views:
         for label in PRERELEASE.finditer(text):
-            if label[0] != allowed:
+            # Embedded __FILE__ paths can include a versioned build directory.
+            following = text[label.end() : label.end() + 1]
+            if label[0] != allowed and following not in {"/", "\\"}:
                 return label[0]
     return None
 

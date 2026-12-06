@@ -1,13 +1,13 @@
 # DKR-R updates
 
-## Updating to v1.0.17
+## Updating to v1.0.18
 
 Use **Check for updates** in Play or About DKR-R. Choose **Download update**,
 then **Install update and restart** after playing. Startup checks can be turned
 off, a version can be skipped, and beta/playtest releases are optional. Stable
 releases are the default. A failed check does not stop offline play.
 
-v1.0.17 has Windows x64, Linux x86_64 and Linux ARM64 update packages. Steam
+v1.0.18 has Windows x64, Linux x86_64 and Linux ARM64 update packages. Steam
 Deck uses the Linux x86_64 package. Android, macOS and iOS are excluded from
 this release. Android releases are no longer supported. Older installations
 on excluded platforms must not be pointed at a different platform's download.
@@ -43,7 +43,7 @@ If you installed DKR-R through Quiver Launcher, open DKR-R in Quiver and
 choose **Update**. Quiver manages the AppImage or ZIP and its installed-version
 record together. DKR-R shows this instruction in **Updates** for managed copies.
 New Linux and Steam Deck asset filenames include the exact release tag
-(for example, `DKR-R-Version1.0.17-Linux-x86_64.AppImage`). Quiver can
+(for example, `DKR-R-Version1.0.18-Linux-x86_64.AppImage`). Quiver can
 then install the AppImage under a stable filename and retire older builds
 of the same download variant.
 Developer/package-manager installs use their existing manual/package route.
@@ -64,12 +64,12 @@ DKR-R-Updater --recover <that-folder/request.json>
 Recovery checks the signed manifest and the exact recorded backup. It does
 not search other folders or delete user data. Do not remove the only backup.
 Older Android/Apple builds retain their own installer and distribution rules;
-there is no new APK, app bundle or IPA in the v1.0.17 set.
+there is no new APK, app bundle or IPA in the v1.0.18 set.
 
 ## Preparing the release update files
 
 The exact filenames are **DKR-R-update.json** and **DKR-R-update.sig**. Upload
-both beside the final downloads. The stable tag is **Version1.0.17**, and must
+both beside the final downloads. The stable tag is **Version1.0.18**, and must
 match the manifest. The source commit must contain the reviewed first-party source, pinned build inputs and final release metadata.
 
 The manifest records each package's version, size, SHA256, platform and minimum

@@ -1,5 +1,8 @@
 # Custom tracks
 
+Supported custom battle, bananas and eggs arenas now appear alongside custom
+races in Track Select. Track Lab uses an orbiting preview for these arenas.
+
 ## v1.0.12 release contract
 
 Modern tracks have library enable/disable controls. Store ZIP imports accept one complete course inside wrapper folders, require declared music/HD resources and reject ambiguous multiple courses. Added-course records live outside stock EEPROM. Cup exports are definitions, not bundled course assets.

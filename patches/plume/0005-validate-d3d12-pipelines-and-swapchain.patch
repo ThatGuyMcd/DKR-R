@@ -1,0 +1,334 @@
+diff --git a/plume_d3d12.h b/plume_d3d12.h
+--- a/plume_d3d12.h
++++ b/plume_d3d12.h
+@@ -9,6 +9,7 @@
+ 
+ #include "plume_render_interface.h"
+ 
++#include <atomic>
+ #include <map>
+ #include <mutex>
+ #include <unordered_map>
+@@ -129,7 +130,8 @@
+         bool isEmpty() const override;
+         uint32_t getRefreshRate() const override;
+         void getWindowSize(uint32_t &dstWidth, uint32_t &dstHeight) const;
+-        void setTextures();
++        bool texturesReady = false;
++        bool setTextures();
+     };
+ 
+     struct D3D12Framebuffer : RenderFramebuffer {
+@@ -180,6 +182,7 @@
+         const D3D12PipelineLayout *activeComputePipelineLayout = nullptr;
+         const D3D12PipelineLayout *activeGraphicsPipelineLayout = nullptr;
+         const D3D12GraphicsPipeline *activeGraphicsPipeline = nullptr;
++        bool pipelineBound = false;
+         bool descriptorHeapsSet = false;
+         D3D12_PRIMITIVE_TOPOLOGY activeTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+         uint32_t activeStencilRef = 0;
+@@ -379,6 +382,8 @@
+         D3D12Device *device = nullptr;
+         Type type = Type::Unknown;
+ 
++        HRESULT creationResult = S_OK;
++
+         D3D12Pipeline(D3D12Device *device, Type type);
+         virtual ~D3D12Pipeline() override;
+     };
+@@ -437,6 +442,8 @@
+         IDXGIAdapter1 *adapter = nullptr;
+         D3D12MA::Allocator *allocator = nullptr;
+         D3D_SHADER_MODEL shaderModel = D3D_SHADER_MODEL(0);
++        std::atomic<HRESULT> pipelineError{S_OK};
++        void reportPipelineError(HRESULT result, const char *type);
+         std::unique_ptr<RenderPipelineLayout> rtDummyGlobalPipelineLayout;
+         std::unique_ptr<RenderPipelineLayout> rtDummyLocalPipelineLayout;
+         std::unique_ptr<D3D12DescriptorHeapAllocator> viewHeapAllocator;
+diff --git a/plume_d3d12.cpp b/plume_d3d12.cpp
+--- a/plume_d3d12.cpp
++++ b/plume_d3d12.cpp
+@@ -1350,13 +1350,19 @@
+             return;
+         }
+ 
++        res = swapChain1->QueryInterface(IID_PPV_ARGS(&d3d));
++        swapChain1->Release();
++        if (FAILED(res)) {
++            fprintf(stderr, "QueryInterface for IDXGISwapChain3 failed with error code 0x%lX.\n", res);
++            return;
++        }
++
+         res = dxgiFactory->MakeWindowAssociation(desc.renderWindow, DXGI_MWA_NO_ALT_ENTER);
+         if (FAILED(res)) {
++            // Alt-Enter handling is optional. The swapchain is still usable.
+             fprintf(stderr, "MakeWindowAssociation failed with error code 0x%lX.\n", res);
+-            return;
+-        }
+-
+-        d3d = static_cast<IDXGISwapChain3 *>(swapChain1);
++        }
++
+         d3d->SetMaximumFrameLatency(desc.maxFrameLatency);
+         waitableObject = d3d->GetFrameLatencyWaitableObject();
+ 
+@@ -1372,15 +1378,19 @@
+             textures[i].desc.flags = RenderTextureFlag::RENDER_TARGET;
+         }
+ 
+-        setTextures();
++        texturesReady = setTextures();
+     }
+ 
+     D3D12SwapChain::~D3D12SwapChain() {
+-        for (uint32_t i = 0; i < desc.textureCount; i++) {
+-            if (textures[i].d3d != nullptr) {
+-                textures[i].d3d->Release();
+-                textures[i].d3d = nullptr;
+-            }
++        for (auto &texture : textures) {
++            if (texture.d3d != nullptr) {
++                texture.d3d->Release();
++                texture.d3d = nullptr;
++            }
++        }
++
++        if (waitableObject != nullptr) {
++            CloseHandle(waitableObject);
+         }
+ 
+         if (d3d != nullptr) {
+@@ -1393,6 +1403,9 @@
+         const bool tearingAllowed = (swapChainFlags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) != 0U;
+         UINT syncInterval = (vsyncEnabled && !desc.enablePresentWait) ? 1 : 0;
+         UINT flags = (!vsyncEnabled && tearingAllowed) ? DXGI_PRESENT_ALLOW_TEARING : 0;
++        if (isEmpty()) {
++            return false;
++        }
+         HRESULT res = d3d->Present(syncInterval, flags);
+         return SUCCEEDED(res);
+     }
+@@ -1406,16 +1419,18 @@
+     }
+ 
+     bool D3D12SwapChain::resize() {
+-        getWindowSize(width, height);
+-
+-        // Don't resize the swap chain at all if the window doesn't have a valid size.
+-        if ((width == 0) || (height == 0)) {
++        uint32_t newWidth, newHeight;
++        getWindowSize(newWidth, newHeight);
++        if (d3d == nullptr || newWidth == 0 || newHeight == 0) {
+             return false;
+         }
+ 
+-        for (uint32_t i = 0; i < desc.textureCount; i++) {
+-            textures[i].d3d->Release();
+-            textures[i].d3d = nullptr;
++        texturesReady = false;
++        for (auto &texture : textures) {
++            if (texture.d3d != nullptr) {
++                texture.d3d->Release();
++                texture.d3d = nullptr;
++            }
+         }
+ 
+         HRESULT res = d3d->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, swapChainFlags);
+@@ -1424,14 +1439,16 @@
+             return false;
+         }
+ 
+-        setTextures();
+-        return true;
++        width = newWidth;
++        height = newHeight;
++        texturesReady = setTextures();
++        return texturesReady;
+     }
+ 
+     bool D3D12SwapChain::needsResize() const {
+         uint32_t windowWidth, windowHeight;
+         getWindowSize(windowWidth, windowHeight);
+-        return (d3d == nullptr) || (windowWidth != width) || (windowHeight != height);
++        return !texturesReady || windowWidth != width || windowHeight != height;
+     }
+ 
+     void D3D12SwapChain::setVsyncEnabled(bool vsyncEnabled) {
+@@ -1451,23 +1468,28 @@
+     }
+ 
+     void D3D12SwapChain::getWindowSize(uint32_t &dstWidth, uint32_t &dstHeight) const {
+-        RECT rect;
++        RECT rect = {};
+         GetClientRect(desc.renderWindow, &rect);
+         dstWidth = rect.right - rect.left;
+         dstHeight = rect.bottom - rect.top;
+     }
+ 
+-    void D3D12SwapChain::setTextures() {
++    bool D3D12SwapChain::setTextures() {
+         assert(desc.textureCount == textures.size());
+ 
+         for (uint32_t i = 0; i < desc.textureCount; i++) {
+-            d3d->GetBuffer(i, IID_PPV_ARGS(&textures[i].d3d));
++            const HRESULT result = d3d->GetBuffer(i, IID_PPV_ARGS(&textures[i].d3d));
++            if (FAILED(result)) {
++                fprintf(stderr, "GetBuffer failed for swapchain image %u (0x%08lX).\n", i, result);
++                return false;
++            }
+ 
+             textures[i].desc.width = width;
+             textures[i].desc.height = height;
+             textures[i].resourceStates = D3D12_RESOURCE_STATE_PRESENT;
+             textures[i].layout = RenderTextureLayout::PRESENT;
+         }
++        return true;
+     }
+ 
+     RenderTexture *D3D12SwapChain::getTexture(uint32_t textureIndex) {
+@@ -1480,6 +1502,9 @@
+ 
+     bool D3D12SwapChain::acquireTexture(RenderCommandSemaphore *signalSemaphore, uint32_t *textureIndex) {
+         assert(textureIndex != nullptr);
++        if (isEmpty()) {
++            return false;
++        }
+         *textureIndex = d3d->GetCurrentBackBufferIndex();
+         return true;
+     }
+@@ -1489,7 +1514,7 @@
+     }
+ 
+     bool D3D12SwapChain::isEmpty() const {
+-        return (d3d == nullptr) || (width == 0) || (height == 0);
++        return !texturesReady || width == 0 || height == 0;
+     }
+ 
+     uint32_t D3D12SwapChain::getRefreshRate() const {
+@@ -1896,6 +1921,7 @@
+         activeComputePipelineLayout = nullptr;
+         activeGraphicsPipelineLayout = nullptr;
+         activeGraphicsPipeline = nullptr;
++        pipelineBound = false;
+         activeTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+         activeStencilRef = 0;
+         descriptorHeapsSet = false;
+@@ -1979,12 +2005,18 @@
+     }
+ 
+     void D3D12CommandList::dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) {
++        if (!pipelineBound) {
++            return;
++        }
+         assert(activeComputePipelineLayout != nullptr);
+ 
+         d3d->Dispatch(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
+     }
+ 
+     void D3D12CommandList::traceRays(uint32_t width, uint32_t height, uint32_t depth, RenderBufferReference shaderBindingTable, const RenderShaderBindingGroupsInfo &shaderBindingGroupsInfo) {
++        if (!pipelineBound) {
++            return;
++        }
+         assert(d3dV4 != nullptr);
+         assert(activeComputePipelineLayout != nullptr); // Ray tracing uses compute layout
+ 
+@@ -2016,6 +2048,9 @@
+     }
+     
+     void D3D12CommandList::drawInstanced(uint32_t vertexCountPerInstance, uint32_t instanceCount, uint32_t startVertexLocation, uint32_t startInstanceLocation) {
++        if (activeGraphicsPipeline == nullptr) {
++            return;
++        }
+         assert(activeGraphicsPipelineLayout != nullptr);
+         checkTopology();
+         checkStencilRef();
+@@ -2025,6 +2060,9 @@
+     }
+ 
+     void D3D12CommandList::drawIndexedInstanced(uint32_t indexCountPerInstance, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation) {
++        if (activeGraphicsPipeline == nullptr) {
++            return;
++        }
+         assert(activeGraphicsPipelineLayout != nullptr);
+         checkTopology();
+         checkStencilRef();
+@@ -2034,25 +2072,45 @@
+     }
+ 
+     void D3D12CommandList::setPipeline(const RenderPipeline *pipeline) {
+-        assert(pipeline != nullptr);
++        pipelineBound = false;
++        activeGraphicsPipeline = nullptr;
++        if (pipeline == nullptr) {
++            queue->device->reportPipelineError(E_POINTER, "missing");
++            return;
++        }
+ 
+         const D3D12Pipeline *interfacePipeline = static_cast<const D3D12Pipeline *>(pipeline);
+         switch (interfacePipeline->type) {
+         case D3D12Pipeline::Type::Compute: {
+             const D3D12ComputePipeline *computePipeline = static_cast<const D3D12ComputePipeline *>(interfacePipeline);
++            if (computePipeline->d3d == nullptr) {
++                queue->device->reportPipelineError(computePipeline->creationResult, "compute");
++                return;
++            }
+             d3d->SetPipelineState(computePipeline->d3d);
++            pipelineBound = true;
+             break;
+         }
+         case D3D12Pipeline::Type::Graphics: {
+             const D3D12GraphicsPipeline *graphicsPipeline = static_cast<const D3D12GraphicsPipeline *>(interfacePipeline);
++            if (graphicsPipeline->d3d == nullptr) {
++                queue->device->reportPipelineError(graphicsPipeline->creationResult, "graphics");
++                return;
++            }
+             d3d->SetPipelineState(graphicsPipeline->d3d);
++            pipelineBound = true;
+             activeGraphicsPipeline = graphicsPipeline;
+             break;
+         }
+         case D3D12Pipeline::Type::Raytracing: {
+             assert(d3dV4 != nullptr);
+             const D3D12RaytracingPipeline *raytracingPipeline = static_cast<const D3D12RaytracingPipeline *>(interfacePipeline);
++            if (d3dV4 == nullptr || raytracingPipeline->stateObject == nullptr) {
++                queue->device->reportPipelineError(E_POINTER, "raytracing");
++                return;
++            }
+             d3dV4->SetPipelineState1(raytracingPipeline->stateObject);
++            pipelineBound = true;
+             break;
+         }
+         default:
+@@ -3054,7 +3112,7 @@
+         psoDesc.pRootSignature = rootSignature->rootSignature;
+         psoDesc.CS.pShaderBytecode = computeShader->d3d.data();
+         psoDesc.CS.BytecodeLength = computeShader->d3d.size();
+-        device->d3d->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(&d3d));
++        creationResult = device->d3d->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(&d3d));
+     }
+ 
+     D3D12ComputePipeline::~D3D12ComputePipeline() {
+@@ -3199,7 +3257,7 @@
+ 
+         psoDesc.InputLayout = { inputElements.data(), UINT(inputElements.size()) };
+ 
+-        device->d3d->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&d3d));
++        creationResult = device->d3d->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&d3d));
+     }
+ 
+     D3D12GraphicsPipeline::~D3D12GraphicsPipeline() {
+@@ -3640,6 +3698,14 @@
+ 
+     // D3D12Device
+ 
++    void D3D12Device::reportPipelineError(HRESULT result, const char *type) {
++        HRESULT expected = S_OK;
++        const HRESULT error = FAILED(result) ? result : E_POINTER;
++        if (pipelineError.compare_exchange_strong(expected, error)) {
++            fprintf(stderr, "D3D12 %s pipeline unavailable on %s (0x%08lX).\n", type, description.name.c_str(), error);
++        }
++    }
++
+     D3D12Device::D3D12Device(D3D12Interface *renderInterface, const std::string &preferredDeviceName) {
+         assert(renderInterface != nullptr);
+ 

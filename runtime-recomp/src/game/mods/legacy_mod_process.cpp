@@ -1,6 +1,7 @@
 #include "legacy_mod_process.hpp"
 #include "legacy_mod_format.hpp"
 #include <thread>
+#include <vector>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -134,15 +135,23 @@ void sandbox_import_worker(const std::filesystem::path& writable_directory) {
 }
 WorkerResult run_worker(const std::filesystem::path& executable, const std::filesystem::path& request,
                         const std::function<bool()>& keep_running, std::chrono::milliseconds timeout) {
+    if (!request.is_absolute())
+        throw Error("Importer requires an absolute private request path.");
+    return run_bounded_process(executable, std::span(&request, 1), keep_running, timeout);
+}
+
+WorkerResult run_bounded_process(const std::filesystem::path& executable,
+                                 std::span<const std::filesystem::path> arguments,
+                                 const std::function<bool()>& keep_running, std::chrono::milliseconds timeout) {
 #if defined(DKR_IOS)
     (void)executable;
-    (void)request;
+    (void)arguments;
     (void)keep_running;
     (void)timeout;
     throw Error("Legacy mod import is not available in the iOS app.");
 #else
-    if (!executable.is_absolute() || !request.is_absolute() || timeout.count() <= 0)
-        throw Error("Importer requires absolute private executable/request paths and a bounded timeout.");
+    if (!executable.is_absolute() || timeout.count() <= 0)
+        throw Error("Import requires an absolute executable path and a bounded timeout.");
     if (keep_running && !keep_running())
         return {WorkerOutcome::Cancelled, 0};
     const auto deadline = std::chrono::steady_clock::now() + timeout;
@@ -158,7 +167,9 @@ WorkerResult run_worker(const std::filesystem::path& executable, const std::file
     limits.ProcessMemoryLimit = WorkerMemory;
     if (!SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
         throw Error("Could not set the import job's resource limits.");
-    auto command = quoted(executable) + L" " + quoted(request);
+    auto command = quoted(executable);
+    for (const auto& argument : arguments)
+        command += L" " + quoted(argument);
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION info{};
@@ -201,8 +212,13 @@ WorkerResult run_worker(const std::filesystem::path& executable, const std::file
             return {WorkerOutcome::TimedOut, 0};
     }
 #else
-    auto exe = executable.native(), argument = request.native();
-    char* arguments[] = {exe.data(), argument.data(), nullptr};
+    std::vector<std::string> values{executable.native()};
+    for (const auto& argument : arguments)
+        values.push_back(argument.native());
+    std::vector<char*> argv;
+    for (auto& value : values)
+        argv.push_back(value.data());
+    argv.push_back(nullptr);
     posix_spawnattr_t attributes;
     if (posix_spawnattr_init(&attributes))
         throw Error("Could not initialize the import process.");
@@ -215,7 +231,7 @@ WorkerResult run_worker(const std::filesystem::path& executable, const std::file
     if (posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP) || posix_spawnattr_setpgroup(&attributes, 0))
         throw Error("Could not isolate the import process group.");
     pid_t child = 0;
-    if (posix_spawn(&child, exe.c_str(), nullptr, &attributes, arguments, environ))
+    if (posix_spawn(&child, executable.c_str(), nullptr, &attributes, argv.data(), environ))
         throw Error("The private mod importer could not be started.");
     struct Reap {
         pid_t child;

@@ -136,6 +136,11 @@ class PackageCheckTests(unittest.TestCase):
                     self.assertIsNotNone(package_release.prerelease_label(data))
         self.assertIsNone(package_release.prerelease_label(b"DKR-R 1.0.11 Release Build\0"))
 
+    def test_versioned_source_directories_are_ignored(self):
+        for path in ("/build/DKR-R-1.0.16-playtest.1/src/game.cpp", r"C:\build\1.0.16-playtest.1\game.cpp"):
+            for encoding in ("utf-8", "utf-16-le"):
+                self.assertIsNone(package_release.prerelease_label(path.encode(encoding)))
+
     def test_current_playtest_does_not_hide_other_prerelease_labels(self):
         current = "1.0.16-playtest.1"
         for encoding in ("utf-8", "utf-16-le"):

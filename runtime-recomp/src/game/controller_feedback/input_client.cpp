@@ -106,6 +106,12 @@ bool ReceiveAll(NativeSocket socket, void* data, std::size_t size) {
     return true;
 }
 
+template <typename Packet> bool ReceiveBody(NativeSocket socket, Packet& packet) {
+    static_assert(offsetof(Packet, header) == 0);
+    auto* bytes = reinterpret_cast<std::uint8_t*>(&packet);
+    return ReceiveAll(socket, bytes + sizeof(PacketHeader), sizeof(Packet) - sizeof(PacketHeader));
+}
+
 bool WaitReadable(NativeSocket socket, std::chrono::milliseconds timeout, std::stop_token stop_token) {
     constexpr auto kCancellationPoll = std::chrono::milliseconds(50);
     const auto deadline = std::chrono::steady_clock::now() + timeout;
@@ -316,15 +322,25 @@ struct dkr::runtime::sdl3_input::Client::Impl {
     void read_states() {
         while (running.load(std::memory_order_acquire)) {
             StatePacket packet{};
-            if (!ReceiveAll(socket, &packet, sizeof(packet))) {
+            if (!ReceiveAll(socket, &packet.header, sizeof(packet.header))) {
                 if (running.load(std::memory_order_acquire)) {
                     set_failed("The SDL3 input host disconnected; SDL2 fallback is required.");
                 }
                 return;
             }
-            if (!valid_header(packet.header, PacketType::State, sizeof(packet), token) ||
-                packet.device_count > packet.devices.size()) {
-                set_failed("The SDL3 input host sent an invalid protocol packet.");
+            // A stale helper may use a shorter wire format. Reject its header
+            // before waiting for its body or interpreting any controller data.
+            if (!valid_header(packet.header, PacketType::State, sizeof(packet), token)) {
+                set_failed("The SDL3 input host sent an incompatible state packet header; using SDL2 fallback.");
+                return;
+            }
+            if (!ReceiveBody(socket, packet)) {
+                if (running.load(std::memory_order_acquire))
+                    set_failed("The SDL3 input host disconnected during a state update; using SDL2 fallback.");
+                return;
+            }
+            if (packet.device_count > packet.devices.size()) {
+                set_failed("The SDL3 input host reported an invalid device count; using SDL2 fallback.");
                 return;
             }
             State next{};
@@ -453,8 +469,9 @@ bool dkr::runtime::sdl3_input::Client::start(const std::filesystem::path& host,
         return false;
     }
     HelloPacket hello{};
-    if (!ReceiveAll(impl_->socket, &hello, sizeof(hello)) ||
-        !valid_header(hello.header, PacketType::Hello, sizeof(hello), impl_->token)) {
+    if (!ReceiveAll(impl_->socket, &hello.header, sizeof(hello.header)) ||
+        !valid_header(hello.header, PacketType::Hello, sizeof(hello), impl_->token) ||
+        !ReceiveBody(impl_->socket, hello)) {
         error = "The SDL3 input host handshake was invalid.";
         stop();
         return false;

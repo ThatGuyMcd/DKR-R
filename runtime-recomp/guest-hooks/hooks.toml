@@ -75,6 +75,37 @@ replace = '''ctx->f6.u32l = MEM_W(ctx->r17, 0XA8);
         MEM_W(0XA8, ctx->r17) = ctx->f6.u32l;
     }'''
 
+# Personal soundtracks follow confirmed Track Select and offline Adventure races.
+[[hook]]
+id = "soundtrack-track-selected"
+function = "menu_track_select_loop"
+payloads = ["funcs"]
+returns = "extern void dkr_soundtrack_track_selected(uint8_t*, recomp_context*); dkr_soundtrack_track_selected(rdram, ctx);"
+
+[[hook]]
+id = "soundtrack-come-from-menu"
+function = "mode_menu"
+payloads = ["funcs"]
+entry = "extern void dkr_soundtrack_menu(void); dkr_soundtrack_menu();"
+
+[[hook]]
+id = "soundtrack-return-to-menu"
+function = "load_menu_with_level_background"
+payloads = ["funcs"]
+entry = "extern void dkr_soundtrack_menu(void); dkr_soundtrack_menu();"
+
+[[hook]]
+id = "soundtrack-race-load"
+function = "load_level_game"
+payloads = ["funcs"]
+entry = "extern void dkr_soundtrack_load_game(uint8_t*, recomp_context*); dkr_soundtrack_load_game(rdram, ctx);"
+
+[[hook]]
+id = "soundtrack-level-music"
+function = "level_music_start"
+payloads = ["funcs"]
+entry = "extern void dkr_soundtrack_level_music(uint8_t*); dkr_soundtrack_level_music(rdram);"
+
 # Local Time Trial recording and playback have their own input cadence.
 # These hooks are inert outside a prepared solo replay session.
 [[hook]]
@@ -548,3 +579,34 @@ entry = '''    dkr_road_wheel_call road_call={0};
     dkr_native_road_wheel_scope(rdram,0x1000000U,&road_call);
 '''
 returns = '''road_call.event=203;dkr_native_road_wheel_scope(rdram,0x1000000U,&road_call);'''
+
+# Use the stock unlocked list and navigation until the Custom Magic Codes rows.
+[[hook]]
+id = "magic-codes-list-input"
+function = "menu_magic_codes_list_loop"
+payloads = ["funcs"]
+entry = '''    extern int dkr_magic_codes_list_input(uint8_t*, recomp_context*, void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*));
+    if (dkr_magic_codes_list_input(rdram, ctx, input_pressed, cheatlist_render, sound_play)) {
+        ctx->r2 = 0;
+        return;
+    }
+'''
+
+[[hook]]
+id = "magic-codes-list-rows"
+function = "cheatlist_render"
+payloads = ["funcs"]
+[hook.vars.77]
+tail = "8008A824"
+epilogue = "8008A8C8"
+[hook.vars.80]
+tail = "8008ACDC"
+epilogue = "8008AD80"
+[[hook.edits]]
+match = "L_{tail}:"
+replace = '''L_{tail}:
+    {
+        extern int dkr_magic_codes_draw_rows(uint8_t*, recomp_context*, void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*));
+        if (dkr_magic_codes_draw_rows(rdram, ctx, set_text_colour, draw_text, get_text_width))
+            goto L_{epilogue};
+    }'''

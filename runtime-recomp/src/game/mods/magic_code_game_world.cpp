@@ -1,4 +1,5 @@
 #include "../guest_call_context.hpp"
+#include "../soundtrack/library.hpp"
 #include "analog_driving/input.hpp"
 #include "magic_code_game_world.hpp"
 #include "magic_code_game_services.hpp"
@@ -97,6 +98,13 @@ LinkPolicy GameWorld::policy(DispatchTable table, bool online) {
     p.modules.emplace("overrides2", 2);
     p.services.insert("dkr2_override");
     p.modules.emplace("analogue-driving", 1);
+    if (!online) {
+        namespace soundtrack = dkr::runtime::soundtrack;
+        p.modules.emplace(soundtrack::Capability, 1);
+        p.modules.emplace(soundtrack::AdventureCapability, 1);
+        p.modules.emplace(soundtrack::HubsCapability, 1);
+        p.modules.emplace(soundtrack::BossesCapability, 1);
+    }
     p.services.insert({"dkr2_driving_input", "dkr2_driving_apply"});
     p.modules.emplace("game-hooks", 1);
     p.modules.emplace("game-events", 1);

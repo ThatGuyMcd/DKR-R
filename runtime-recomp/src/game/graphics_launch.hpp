@@ -64,7 +64,8 @@ GraphicsApi effective_api(GraphicsApi configured);
 
 // Runs in a separate copy of the runtime. It uses real RT64 startup and never
 // opens the user's ROM, saves, settings or crash-report queue.
-Result probe_renderer(GraphicsApi api);
+Result probe_renderer(GraphicsApi api, const std::filesystem::path& progress);
+void write_probe_progress(const std::filesystem::path& path, const Result& result);
 int run_probe(const char* api, const std::filesystem::path& output);
 
 class Check {

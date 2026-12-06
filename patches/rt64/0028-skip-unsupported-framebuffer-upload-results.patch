@@ -1,0 +1,57 @@
+diff --git a/src/render/rt64_native_target.cpp b/src/render/rt64_native_target.cpp
+--- a/src/render/rt64_native_target.cpp
++++ b/src/render/rt64_native_target.cpp
+@@ -108,7 +108,9 @@
+         if (dstData == nullptr) {
+             fprintf(stderr, "Could not map the framebuffer upload buffer (%u bytes).\n", bufferSize);
+             readBuffer.nativeUploadBuffer.reset();
+-            return 0;
++            // No change texture was written. Distinguish this from a
++            // successful upload with zero changed pixels.
++            return UINT32_MAX;
+         }
+         memcpy(dstData, data, bufferSize);
+         readBuffer.nativeUploadBuffer->unmap();
+diff --git a/src/hle/rt64_framebuffer.cpp b/src/hle/rt64_framebuffer.cpp
+--- a/src/hle/rt64_framebuffer.cpp
++++ b/src/hle/rt64_framebuffer.cpp
+@@ -101,6 +101,10 @@
+         
+         FramebufferChange &changeUsed = fbChangePool.use(worker, (type == Type::Depth) ? FramebufferChange::Type::Depth : FramebufferChange::Type::Color, width, rowCount, shaderLibrary->usesHDR);
+         uint32_t readPixels = copyRAMToNativeAndChanges(worker, changeUsed, src, rowStart, rowCount, fmt, true, shaderLibrary);
++        if (readPixels == UINT32_MAX) {
++            fbChangePool.release(changeUsed.id);
++            return nullptr;
++        }
+         if (readPixels > 0) {
+             return &changeUsed;
+         }
+diff --git a/src/hle/rt64_framebuffer_manager.cpp b/src/hle/rt64_framebuffer_manager.cpp
+--- a/src/hle/rt64_framebuffer_manager.cpp
++++ b/src/hle/rt64_framebuffer_manager.cpp
+@@ -862,6 +862,10 @@
+             const uint32_t DifferenceFractionNum = 1;
+             const uint32_t DifferenceFractionDiv = 4;
+             const uint32_t differentPixels = fb->copyRAMToNativeAndChanges(renderWorker, fbChange, fbRAM, 0, fb->height, fb->lastWriteFmt, false, shaderLibrary);
++            if (differentPixels == UINT32_MAX) {
++                fbChangePool.release(fbChange.id);
++                continue;
++            }
+             const uint32_t differentBytes = differentPixels << fb->siz >> 1;
+             fb->modifiedBytes += differentBytes;
+ 
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -2000,8 +2000,9 @@
+                                 renderTargetManager, resolutionScale, 0, workloadCounter, nullptr);
+                         }
+ 
+-                        // Only update the hash if it's not a discard.
+-                        if (present.fbOperations.front().type == FramebufferOperation::Type::WriteChanges) {
++                        // Keep the previous hash when the upload failed.
++                        if (!present.fbOperations.empty() &&
++                            present.fbOperations.front().type == FramebufferOperation::Type::WriteChanges) {
+                             screenFb->RAMHash = currentHash;
+                             fbChangesMade = true;
+                         }

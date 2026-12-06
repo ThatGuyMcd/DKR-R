@@ -31,7 +31,7 @@ class GuideTests(unittest.TestCase):
             page = (root / "guide.html").read_text(encoding="utf-8")
             self.assertEqual(report["chapters"], 2)
             self.assertEqual(report["public_functions"], 3)
-            self.assertIn("SDK 2.0 / API 1 and 2", page)
+            self.assertIn("SDK 2.1 / API 1 and 2", page)
             self.assertIn("driving.h", page)
             self.assertNotIn("v1.0.7 beta", page)
             self.assertFalse(report["executed_mod_code"])

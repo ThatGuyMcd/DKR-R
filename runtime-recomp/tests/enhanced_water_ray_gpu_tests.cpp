@@ -1335,6 +1335,40 @@ int main(int argc, char** argv) {
         RenderWorker worker(device.get(), "Headless water probes", RenderCommandListType::DIRECT);
         if (!worker.commandQueue || !worker.commandList || !worker.commandFence)
             throw std::runtime_error("No headless command resources");
+#ifdef _WIN32
+        if (argc == 2 && std::strcmp(argv[1], "pipeline-failure") == 0) {
+            // Model a real native failure. Plume returns a pipeline wrapper
+            // even when the driver rejected its shader and has no native PSO.
+            const std::array<std::uint8_t, 32> invalid_bytecode{};
+            auto shader = required(device->createShader(invalid_bytecode.data(), invalid_bytecode.size(), "CSMain",
+                                                        RenderShaderFormat::DXIL));
+            auto layout = required(device->createPipelineLayout({}));
+            auto pipeline =
+                required(device->createComputePipeline(RenderComputePipelineDesc(layout.get(), shader.get(), 1, 1, 1)));
+            const auto* failed = static_cast<const plume::D3D12ComputePipeline*>(pipeline.get());
+            if (failed->d3d || SUCCEEDED(failed->creationResult))
+                throw std::runtime_error("Invalid shader was not rejected by Direct3D 12");
+            {
+                RenderWorkerExecution execution(&worker);
+                worker.commandList->setComputePipelineLayout(layout.get());
+                worker.commandList->setPipeline(pipeline.get());
+                worker.commandList->dispatch(1, 1, 1);
+            }
+            auto* d3d = static_cast<plume::D3D12Device*>(device.get());
+            if (d3d->pipelineError.load() != failed->creationResult || FAILED(d3d->d3d->GetDeviceRemovedReason()))
+                throw std::runtime_error("Failed PSO was not contained with its original error");
+
+            RenderSwapChainDesc desc{};
+            desc.renderWindow = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(1));
+            desc.format = RenderFormat::B8G8R8A8_UNORM;
+            desc.textureCount = 2;
+            auto incomplete = required(worker.commandQueue->createSwapChain(desc));
+            if (incomplete->resize() || !incomplete->isEmpty())
+                throw std::runtime_error("Incomplete swapchain remained usable");
+            std::puts("PASS: rejected D3D12 pipeline and incomplete swapchain were contained.");
+            return 0;
+        }
+#endif
         waterfallDrawProbe(worker, format, api.get());
         projectionProbe(worker, format);
         {

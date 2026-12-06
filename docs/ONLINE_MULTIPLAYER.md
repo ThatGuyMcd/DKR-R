@@ -16,7 +16,8 @@ workers with the installation.
 1. Select your original ROM and local input profile. Your local controller
    mapping is independent of the online player number.
 2. Reuse your existing Mod Library Discord account or select **Sign in with
-   Discord** in Online. Finish the normal browser pairing flow.
+   Discord** in Online. Finish the browser pairing flow or choose
+   **Sign in on another device** from Play to use a QR code or link.
 3. Connect Online. **Public** lists worldwide public lobbies; **Friends** keeps
    the friend/invitation list. Public cards offer **Request to join** or
    **Spectate**; friend/code joining also has **Racer / Watch Race** selection.
@@ -93,6 +94,9 @@ on wide windows. **Before you race** sits below **Your online view**. On
 narrow windows, the lobby filters remain above the list.
 
 ## Host a lobby
+
+**Sync with Host** uses a matching ROM already imported on your device.
+Temporary selections and verified cache files stay out of the Play ROM list.
 
 1. Enable the mods you want before hosting. In **Host settings**, choose racer
    capacity, menu ownership, input delay/prediction and spectator support.

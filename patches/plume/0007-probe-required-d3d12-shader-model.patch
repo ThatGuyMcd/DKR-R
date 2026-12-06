@@ -1,0 +1,40 @@
+diff --git a/plume_d3d12.cpp b/plume_d3d12.cpp
+--- a/plume_d3d12.cpp
++++ b/plume_d3d12.cpp
+@@ -3732,25 +3732,17 @@
+                 continue;
+             }
+ 
+-            // Determine the shader model supported by the device.
+-#       if SM_5_1_SUPPORTED
+-            const D3D_SHADER_MODEL supportedShaderModels[] = { D3D_SHADER_MODEL_6_0, D3D_SHADER_MODEL_5_1 };
+-#       else
+-            const D3D_SHADER_MODEL supportedShaderModels[] = { D3D_SHADER_MODEL_6_0 };
+-#       endif
+-            D3D12_FEATURE_DATA_SHADER_MODEL dataShaderModel = {};
+-            for (uint32_t i = 0; i < _countof(supportedShaderModels); i++) {
+-                dataShaderModel.HighestShaderModel = supportedShaderModels[i];
+-                res = deviceOption->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &dataShaderModel, sizeof(dataShaderModel));
+-                if (res != E_INVALIDARG) {
+-                    if (FAILED(res)) {
+-                        deviceOption->Release();
+-                        adapterOption->Release();
+-                        continue;
+-                    }
+-
+-                    break;
+-                }
++            // RT64 ships Shader Model 6.3 DXIL for its core render pipelines.
++            // A device that only accepts 6.0 can create the device but cannot
++            // build these pipelines.
++            D3D12_FEATURE_DATA_SHADER_MODEL dataShaderModel = { D3D_SHADER_MODEL_6_3 };
++            res = deviceOption->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &dataShaderModel, sizeof(dataShaderModel));
++            if (FAILED(res) || dataShaderModel.HighestShaderModel < D3D_SHADER_MODEL_6_3) {
++                fprintf(stderr, "D3D12 adapter %s requires Shader Model 6.3 for RT64 (reported 0x%X, query 0x%08lX).\n",
++                    Utf16ToUtf8(adapterDesc.Description).c_str(), unsigned(dataShaderModel.HighestShaderModel), res);
++                deviceOption->Release();
++                adapterOption->Release();
++                continue;
+             }
+ 
+             // Determine if the device supports sample locations.

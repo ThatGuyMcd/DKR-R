@@ -2,6 +2,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 
 namespace dkr::mods {
@@ -17,6 +18,10 @@ struct WorkerResult {
 WorkerResult run_worker(const std::filesystem::path& executable, const std::filesystem::path& request,
                         const std::function<bool()>& keep_running,
                         std::chrono::milliseconds timeout = std::chrono::minutes(3));
+// Launches an explicitly selected local tool, with bounded lifetime and no shell.
+WorkerResult run_bounded_process(const std::filesystem::path& executable,
+                                 std::span<const std::filesystem::path> arguments,
+                                 const std::function<bool()>& keep_running, std::chrono::milliseconds timeout);
 void constrain_import_worker();
 // Where the platform can (macOS Seatbelt), deny network, fork/exec and
 // filesystem writes outside the transaction directory (except /dev/null).

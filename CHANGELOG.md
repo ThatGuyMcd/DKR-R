@@ -1,5 +1,23 @@
 # DKR-R changelog
 
+## 1.0.18
+
+- Open installed Custom Magic Codes from the in-game Magic Codes List. See which codes are active and edit their settings without leaving the game.
+- Keep Adventure boss playlists attached to the race entered through the boss door, including when the introduction plays first or the song loads after the race music starts.
+- Add Custom Soundtracks 1.3.0 for original courses in Track Select and offline Adventure and Adventure 2. Course playlists also work in Silver Coin Challenges, Trophy Race legs and supported challenge arenas.
+- Choose separate playlists for Timber's Island, all five world hubs, and ten boss races, including the four rematches and both Wizpig races.
+- Update the Modding SDK to 2.1 with the Custom Soundtracks source and guide. Retain API 1 and API 2 compatibility.
+- Race your personal-best ghost or the run you just finished from the Time Trial finish card, and watch the lap you lost most time on.
+- Take the wheel from a paused replay for unranked practice against your recorded ghost.
+- Complete controller-first ROM setup and sign in with Discord on another device.
+- Show actionable graphics startup errors with detected hardware, the startup stage and copyable details. Check framebuffer upload, handle Direct3D 12 allocation failures safely, and protect texture replacement references and presentation state.
+- Check CPU support before starting the x64 signal processor and validate SDL3 input state before reading it.
+- Play the Japanese v1.0 ROM offline. Keep European play paused and preserve its files. Keep host-sync ROM copies out of Play.
+- Retry older Full Game replays at their first gameplay checkpoint.
+- List custom challenge arenas in Track Select and give them a Track Lab preview flight.
+
+See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt) for details.
+
 ## 1.0.17 — 2026-11-28
 
 - Add Casual Gameplay and Speedrunning launch actions side by side, plus Discord sign-in and a persistent session option.

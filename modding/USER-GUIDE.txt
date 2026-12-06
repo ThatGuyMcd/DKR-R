@@ -1,5 +1,5 @@
-DKR-R MODDING SDK 2.0
-v1.0.14 release — SDK 2.0 retained
+DKR-R MODDING SDK 2.1
+Executable APIs 1 and 2
 
 Right - start with the Modding Bible. It explains both executable APIs, the
 authoring workflow, settings, hooks, game behaviour, tools UI, online commands,
@@ -28,9 +28,15 @@ Do not enable it alongside the original AI difficulty mod: both own ai-pace.
 The existing API 1 examples and per-revision references remain available.
 DKR-R-Dev-Menu.nrm is manually importable; it is never enabled automatically.
 
-The authoring kit is SDK 2.0. Old packages may remain api: 1. Only new packages
+The authoring kit is SDK 2.1. Old packages may remain api: 1. Only new packages
 that need API 2 opt into api: 2 and named version-2 modules. Do not change all
 old requires entries to 2 or rewrite existing trophy/difficulty/camera mods.
+
+For your own race, hub or boss music, import Custom Soundtracks 1.3.0 and open its
+Details. Pick Courses, Adventure Hubs or Boss Races in Soundtrack Settings and assign
+songs. Enable the mod and Session Mods before playing Track Select or offline
+Adventure. See
+examples/custom-soundtracks/README.txt for formats, loops and compatibility.
 
 Development tools use isolated/temporary saves. Online requires a Development
 lobby, consent, matching compatible app/package editions and host authority. Normal

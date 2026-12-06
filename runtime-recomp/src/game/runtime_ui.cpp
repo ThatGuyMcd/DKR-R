@@ -112,7 +112,9 @@
 #include "mods/online_game_pak.hpp"
 #include "mods/online_preparation_notice.hpp"
 #include "mods/legacy_mod_library.hpp"
-#include "mods/magic_code_library_jobs.hpp"
+#include "mods/magic_codes_menu.hpp"
+#include "runtime_legacy_mods.hpp"
+#include "soundtrack/runtime.hpp"
 #include "mods/legacy_mod_launch.hpp"
 #include "vehicle_library.hpp"
 #include "vehicle_protocol.hpp"
@@ -185,6 +187,7 @@ bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
 #include "ultramodern/ultramodern.hpp"
 #include "stb/stb_image.h"
 
+#include "soundtrack/library.hpp"
 #include <SDL.h>
 #include "launcher_gpu.hpp"
 #if defined(__APPLE__)
@@ -460,7 +463,7 @@ std::filesystem::path g_config_directory;
 bool g_skip_intro = false;
 int g_skip_intro_destination = 0;
 dkr::mods::ModLibrary g_legacy_imports;
-dkr::mods::code::LibraryJobs g_code_library;
+auto& g_code_library = dkr::runtime::magic_menu::library();
 dkr::mods::ModLaunch g_mod_launch;
 std::unique_ptr<dkr::runtime::netplay::DirectModSyncLink> g_online_mod_link;
 std::unique_ptr<dkr::mods::online::ModSync> g_online_mod_sync;
@@ -9562,7 +9565,8 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
         dkr::library_ui::runtime_intro.active() ||
         (dkr::runtime::netplay::session().runtime_view().active &&
          dkr::runtime::netplay::session().runtime_view().state == dkr::runtime::netplay::ConnectionState::Loading);
-    const bool show_overlay = g_overlay_visible.load(std::memory_order_acquire);
+    const auto magic_code = dkr::runtime::magic_menu::selection();
+    const bool show_overlay = g_overlay_visible.load(std::memory_order_acquire) && !magic_code;
     const bool show_time_trial = dkr::runtime::time_trial::active();
     const bool show_fps = g_fps_overlay_enabled && dkr::runtime::enhancements::modern_presentation_enabled();
     const bool show_crt = g_crt_enabled && g_crt_strength > 0.0F &&
@@ -9593,7 +9597,7 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
         !show_starting_game && !show_achievement_toast && !show_saving_progress && !show_overlay && !show_fps &&
         !show_crt && !show_online_error && !show_online_failure_modal && !show_online_notification && !show_network &&
         !show_controller_input && !show_online_countdown && !show_online_waiting && !show_mipmap_loading &&
-        !show_camera_tuning && !show_session_chat && !show_time_trial && !keep_owned_ui &&
+        !show_camera_tuning && !show_session_chat && !show_time_trial && !keep_owned_ui && !magic_code &&
         !dkr::sdk2::tools_open.load() && !dkr::sdk2::debug_available()) {
         if (application.presentQueue->inspector != nullptr) {
             detach(application);
@@ -9609,8 +9613,8 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
     if (application.presentQueue->inspector == nullptr) {
         return;
     }
-    if (show_starting_game || show_overlay || dkr::runtime::time_trial::watching() || show_camera_tuning ||
-        dkr::chat::typing.load() || dkr::runtime::invites::dialog()) {
+    if (show_starting_game || show_overlay || magic_code || dkr::runtime::time_trial::watching() ||
+        show_camera_tuning || dkr::chat::typing.load() || dkr::runtime::invites::dialog()) {
         dkr::runtime::platform::update_ui_gamepad_navigation();
     }
     RT64::Inspector* inspector = application.presentQueue->inspector.get();
@@ -9874,6 +9878,8 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
         PumpFeedbackUi(true);
         DrawTextEntryKeyboard();
     }
+    if (magic_code)
+        DrawGameMagicCodeSettings(*magic_code);
     // Over the race, not the menu: the panel is for tuning while driving.
     if (show_camera_tuning && !show_overlay)
         DrawCameraTuningPanel();
@@ -10038,8 +10044,9 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
         (event->type == SDL_CONTROLLERDEVICEREMOVED ||
          (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_FOCUS_LOST)))
         dkr::runtime::hud::editor::interrupt_move();
-    if (!dkr::runtime::time_trial::watching() && !dkr::runtime::hud::editor::active() && event->type == SDL_KEYDOWN &&
-        event->key.repeat == 0 && event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+    if (!dkr::runtime::time_trial::watching() && !dkr::runtime::hud::editor::active() &&
+        !dkr::runtime::magic_menu::selection() && event->type == SDL_KEYDOWN && event->key.repeat == 0 &&
+        event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
         toggle_overlay();
         return true;
     }
@@ -10102,6 +10109,7 @@ bool dkr::runtime::ui::input_capture_active() {
         return true;
     return dkr::library_ui::runtime_intro_visible.load() || dkr::runtime::time_trial::watching() ||
            trial::restart_confirmation_pending() || dkr::chat::captures_game_input() ||
+           static_cast<bool>(dkr::runtime::magic_menu::selection()) ||
 #if defined(__ANDROID__) || defined(DKR_IOS)
            dkr::runtime::mobile::editing() ||
 #endif
@@ -10112,6 +10120,8 @@ bool dkr::runtime::ui::input_capture_active() {
 }
 
 void dkr::runtime::ui::toggle_overlay() {
+    if (dkr::runtime::magic_menu::selection())
+        return;
 #if defined(__ANDROID__) || defined(DKR_IOS)
     dkr::runtime::mobile::clear();
 #endif

@@ -18,7 +18,8 @@ void FeedbackStart() {
                 }
             if (!pad)
                 return false;
-            const bool ok = SDL_GameControllerRumble(pad, o.left, o.right, (o.left || o.right) ? 250 : 0) == 0;
+            const bool ok = SDL_GameControllerGetAttached(pad) == SDL_TRUE &&
+                            SDL_GameControllerRumble(pad, o.left, o.right, (o.left || o.right) ? 250 : 0) == 0;
             SDL_GameControllerClose(pad);
             return ok;
 #else
@@ -70,8 +71,9 @@ void FeedbackPublishInput(unsigned player, bool native, bool allowed) {
             for (unsigned i = 0; i < std::min(p.audio_count, 4U); ++i)
                 device.audio.emplace_back(p.audio_ids[i], std::string(p.audio_names[i].data()));
         }
-    } else if (auto* pad = g_controllers[player]) {
-        device.instance = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad));
+    } else if (auto* pad = g_controllers[player]; pad && SDL_GameControllerGetAttached(pad) == SDL_TRUE) {
+        if (auto* joystick = SDL_GameControllerGetJoystick(pad))
+            device.instance = SDL_JoystickInstanceID(joystick);
         const auto* name = SDL_GameControllerName(pad);
         device.name = name ? name : "Controller";
         device.capabilities = SDL_GameControllerHasRumble(pad) ? f::Rumble : 0;

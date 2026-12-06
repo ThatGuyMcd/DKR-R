@@ -1,0 +1,22 @@
+diff --git a/src/render/rt64_native_target.cpp b/src/render/rt64_native_target.cpp
+--- a/src/render/rt64_native_target.cpp
++++ b/src/render/rt64_native_target.cpp
+@@ -225,8 +225,16 @@
+             worker->commandList->begin();
+             RenderRange readRange(0, sizeof(uint32_t));
+             uint32_t *readbackData = reinterpret_cast<uint32_t *>(changeReadbackBuffer->map(0, &readRange));
+-            modifiedCount = *readbackData;
+-            changeReadbackBuffer->unmap();
++            if (readbackData != nullptr) {
++                modifiedCount = *readbackData;
++                changeReadbackBuffer->unmap();
++            }
++            else {
++                // The shader already wrote the per-pixel change mask. Only
++                // its skip optimization is unavailable when readback fails.
++                fprintf(stderr, "Could not map the framebuffer change counter.\n");
++                modifiedCount = width * height;
++            }
+         }
+         // Consider all pixels as modified.
+         else {
