@@ -1,7 +1,9 @@
 DKR-R v1.0.18
 
-Music
-- Custom Soundtracks: choose your own music for the original courses in Track Select. Open the mod's Details to set up songs, loops and shuffle. Offline only.
+Music and modding
+- Import the separately supplied Custom Soundtracks 1.1.0 mod to choose your own music for the original courses in Track Select and offline Adventure 1 and 2. Open Details to assign songs, preview them and set volume, loop points, shuffle and final-lap speed-up. Keep Session Mods on when starting the game.
+- The same assignments apply to Silver Coin Challenges, Trophy Race legs and supported challenge arenas. A retry keeps the same song. The game uses original music if the assigned file is missing or still loading when the race starts. Menus, hubs, boss scenes, online play, Speedrunning and replay playback keep their usual audio.
+- Modding SDK 2.1 includes the updated example and guides. Existing API 1 and API 2 mods retain compatibility.
 
 Time Trial and replays
 - Finishing a single-track Time Trial brings the result to the top of the Launcher, with the finish time, the gap to your previous personal best and each lap. Race this run, Race my best, Watch lap and Watch Replay start from that card.
@@ -13,6 +15,8 @@ Launcher
 - Accept the first-run prompt and set up a ROM with a controller. The ROM browser takes the D-pad in either sidebar mode, shows rejected files inline and focuses Start Game after a supported ROM.
 - Sign in with Discord on a phone or another computer with a QR code or a copyable link when the Launcher cannot open a browser.
 - Graphics startup failures show the detected graphics hardware and copyable details. Windows and macOS can test an alternate graphics mode before launch, and a native dialog explains failures that happen before the Launcher can draw.
+- The graphics check exercises framebuffer upload and presentation. On Windows, failed Direct3D 12 pipelines and swapchain allocations return an error with the adapter and failing stage where available. Renderer fixes protect upload mappings, texture references and shared presentation state.
+- The x64 build checks SSSE3 and SSE4.1 before starting the Nintendo 64 signal processor. Controller input validates SDL3 state before using it.
 
 ROMs and regions
 - The clean Japanese v1.0 ROM plays offline. Japanese Adventure and Controller Pak saves stay in their own local profile. Online, Speedrunning and US-only code mods still need a supported US ROM.
@@ -24,4 +28,4 @@ Custom tracks
 
 Build and distribution
 - Download Windows x64, Linux x86-64 or Linux ARM64. The Steam Deck download uses the Linux x86-64 build.
-- Extract the full Windows ZIP or make the AppImage executable. Keep your profile and supply your own US v1.0 or US Rev A/v1.1 ROM. Some legacy mods need v1.0 to install.
+- Extract the full Windows ZIP or make the AppImage executable. Keep your profile and supply your own supported ROM. Some legacy mods need US v1.0 to install. Quiver-managed installs update through Quiver.

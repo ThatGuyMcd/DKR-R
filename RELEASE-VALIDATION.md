@@ -1,5 +1,14 @@
 # Release validation
 
+## v1.0.18 desktop release
+
+The local release handoff records the exact source commit, per-platform
+build and archive checks, updater verification and device coverage. The
+Windows ZIP and both Linux AppImages use the same release source and include
+the Japanese offline payload. The Steam Deck download uses the same bytes
+as the Linux x86_64 AppImage. Consult the handoff evidence for the results,
+including which checks ran under emulation.
+
 ## v1.0.16 local review
 
 The candidate includes the contributor history through upstream commit 669b916

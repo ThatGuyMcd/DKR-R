@@ -27,7 +27,9 @@ software fallback remains. The log identifies the SDL renderer and, for OpenGL,
 the rasterizer. llvmpipe/softpipe indicates software graphics; it is not evidence
 of Steam Deck AMD hardware acceleration. See [launcher performance](TROUBLESHOOTING.md#linux-and-steam-deck-launcher-performance).
 
-Both supported US ROM revisions are linked into the application. Ranked uploads accept compatible Windows, Linux, macOS, iOS and Android builds
+Both supported US ROM revisions and the Japanese offline payload are linked
+into the release packages. Windows and Linux x86_64 require SSSE3 and SSE4.1.
+Ranked uploads accept compatible Windows, Linux, macOS, iOS and Android builds
 when their recordings pass verification. Online still
 checks architecture, build, floating-point mode, ROM and session content. Two
 downloads for different architectures are not a promise of unrestricted cross-play.

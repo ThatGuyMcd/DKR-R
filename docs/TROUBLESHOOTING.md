@@ -1,5 +1,14 @@
 # Troubleshooting DKR-R
 
+## Graphics or CPU compatibility at launch
+
+When a graphics check fails, copy the details from Play. Include the adapter,
+driver, backend and failed stage if shown. Windows players can select Vulkan
+in Graphics and retry after a Direct3D 12 failure. Graphics cards with the same
+model name can use different hardware and drivers, so the launch check tests
+the available backend and resources. The x64 build also checks for SSSE3 and
+SSE4.1 before it starts the Nintendo 64 signal processor.
+
 For slow mod joins, use **Copy Join Diagnostics** and include whether the wait
 is Downloading, Preparing or waiting for the host. Send the joining client log
 as well as the host log. Restarting through the updater now hands logging to

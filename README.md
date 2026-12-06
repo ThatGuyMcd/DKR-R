@@ -6,18 +6,18 @@
 
 ## DKR-R v1.0.18
 
-Open **Speedrunning & Leaderboards** beside **Start Casual Gameplay**. The
-Getting Started guide and tour show how to race and post your first run.
-Full Game and single-track replays start after a short buffer and support
-seeking. Sign in with Discord from Play and choose whether to stay logged in.
+Put your own music on the original courses with **Custom Soundtracks** in
+Track Select and offline Adventure 1 and 2. Import the separately supplied
+mod and assign songs in its Details. Modding SDK 2.1 includes the example.
 
-This release fixes an online checkpoint crash, reports graphics startup
-failures in the Launcher and repairs Linux AppImage updates. The DKR-R
-website now has a community homepage, News & Updates, expanded player
-profiles and optional push notifications.
+Race your best ghost straight from the finish card, or pause your own replay
+and choose **Take the wheel** to practise a section. Track Select also lists
+custom challenge arenas. The launcher supports Discord sign-in from another
+device and shows more detail when graphics startup fails.
 
 Use matching builds for online play. Bring your own legally obtained
-**US v1.0 or US Rev A/v1.1 ROM**. See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt),
+**US v1.0 or US Rev A/v1.1 ROM**. The clean **Japanese v1.0 ROM** is
+supported for offline play. See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt),
 [documentation index](docs/README.md) and
 [validation record](RELEASE-VALIDATION.md).
 
@@ -124,7 +124,8 @@ formats. Track Lab imports `.dkrmap` courses and supports Blender authoring,
 music, minimaps and matching HD packs. A battle map needs valid mode-specific
 objects and connected AI paths; selecting a battle type alone is not enough.
 
-SDK 2.1 supports API 1 and API 2. See [mods](docs/LEGACY-MODS-BETA.md),
+SDK 2.1 supports API 1 and API 2. See [Custom Soundtracks](docs/SOUND.md#custom-soundtracks),
+[mods](docs/LEGACY-MODS-BETA.md),
 [vehicles](docs/VEHICLES.md), [Track Lab](tools/blender/README.md) and the
 [Modding Bible](modding/MODDERS-GUIDE.txt). Distribute only assets you have
 permission to share; keep original-game texture dumps private.

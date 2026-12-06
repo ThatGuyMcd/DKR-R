@@ -10,8 +10,8 @@ the previous location, or closes the browser when you first open it. Escape and
 **Cancel** close it from anywhere. If a file is rejected, the browser explains
 why and lets you choose another. **System file picker** opens your desktop dialog.
 
-DKR-R's game engines support these clean US revisions after byte-order
-normalisation:
+Both of these clean US revisions support offline play, Online and Speedrunning
+after byte-order normalisation.
 
 | Original ROM | SHA-1 |
 |---|---|
@@ -29,7 +29,11 @@ registration and renderer/audio startup.
 Import a legacy patch through Installed Mods, not by selecting its patched ROM
 as the game. Xdelta decoding requires the exact original source revision, even
 when prepared content can later target both supported engines.
-PAL/Japanese native engines are not included.
+The clean Japanese v1.0 ROM is also supported for offline play in the desktop
+release packages. It has separate local Adventure and Controller Pak saves.
+Online, Speedrunning, regional Cloud Saves and US-only Custom Magic Codes are
+unavailable on that ROM. European v1.1 play is paused while PAL timing and
+HUD support are refined. Existing European ROM and save files are preserved.
 
 For development, keep each revision's ELF/ROM/generated files in separate
 local build directories and use [Building](BUILDING.md).

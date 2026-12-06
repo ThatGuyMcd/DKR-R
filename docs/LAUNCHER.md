@@ -152,6 +152,10 @@ The pinned footer has **Start Casual Gameplay** and **Speedrunning &
 Leaderboards**. Casual Gameplay receives initial focus when a ROM is ready.
 Sign in with Discord on Play, choose **Stay logged in**, and see your account
 name, avatar and Discord ID above the launch options.
+If this device cannot open a browser, choose **Sign in on another device**.
+Scan the QR code or open the displayed link on a phone or another computer,
+then finish Discord sign-in there. Keep the launcher open while it waits for
+confirmation.
 The scrollbar appears only when needed, against the right edge. The scroll area
 uses the parent panel's background rather than an extra opaque layer.
 Play shows Community Spotlight above this card after a ROM is ready.

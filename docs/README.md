@@ -11,7 +11,7 @@ Start here for DKR-R v1.0.18. See the [release notes](releases/1.0.18/RELEASE-NO
 | [ROM setup](ROM_SETUP.md) | Supported original revisions, hashes and byte orders. |
 | [Graphics and camera](GRAPHICS.md) | Presentation, scenery, HUD, camera and optional water/reflections. |
 | [HUD layouts](HUD-WORKSHOP.md) | Grouped 4:3/Fit to window; disabled editor and separate 3/4-player layouts. |
-| [Sound](SOUND.md) | Volume, EQ, multiplayer music and rollback mixing restrictions. |
+| [Sound](SOUND.md) | Volume, EQ, Custom Soundtracks, multiplayer music and rollback mixing. |
 | [Controls](CONTROLLERS.md) | Profiles, N64 setup, SDL2/SDL3, gyro and Android touch groups. |
 | [Saves and portable mode](SAVES.md) | Offline/online/modded storage, recovery and profile switching. |
 | [Application updates](UPDATES.md) | GitHub checks, signed packages, installation, backups and publishing. |

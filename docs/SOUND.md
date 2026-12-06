@@ -29,6 +29,21 @@ Track Lab supports a track's own MP3/WAV music and converted MIDI/native
 sequences. Keep custom music with its matching track package.
 See [custom tracks](CUSTOM_TRACKS.md) and [legacy mods](LEGACY-MODS-BETA.md).
 
+## Custom Soundtracks
+
+Import **Custom Soundtracks 1.1.0** through **Installed Mods > Custom Magic
+Codes**, open **Details**, then approve and enable it. In the Vanilla Track
+Music Manager, choose a world and course, add songs and save your settings.
+Start the game with **Session Mods** enabled. The same assignments work in
+Track Select and offline Adventure 1 and 2 on both US ROM revisions.
+
+MP3 and uncompressed WAV import directly. Other supported formats need
+FFmpeg at import. Shuffle picks one song per race and keeps it on retry.
+If the file is missing, invalid or still loading when the race starts, the
+game plays its original music. Track-supplied music, hubs, bosses and jingles
+keep their own audio. Online, Speedrunning and replays use their usual mix.
+See the [example guide](../modding/examples/custom-soundtracks/README.txt).
+
 ## If music disappears
 
 Check Master/Music, multiplayer music and any custom-track music first.
