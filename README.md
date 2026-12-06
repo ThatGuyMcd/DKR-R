@@ -6,9 +6,10 @@
 
 ## DKR-R v1.0.18
 
-Put your own music on the original courses with **Custom Soundtracks** in
-Track Select and offline Adventure 1 and 2. Import the separately supplied
-mod and assign songs in its Details. Modding SDK 2.1 includes the example.
+Set your own music for original courses, all six Adventure hubs and all ten
+boss races with **Custom Soundtracks 1.3.0**. Course playlists work in Track
+Select and offline Adventure and Adventure 2. Import the supplied mod and
+choose a location in its Details. Modding SDK 2.1 includes the example.
 
 Race your best ghost straight from the finish card, or pause your own replay
 and choose **Take the wheel** to practise a section. Track Select also lists

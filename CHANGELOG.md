@@ -1,16 +1,9 @@
 # DKR-R changelog
 
-## 1.0.19 playtest 2
-
-- Add Custom Soundtracks 1.3.0 playlists for the ten offline Adventure boss encounters, including rematches and both Wizpig races.
-
-## 1.0.19 playtest 1
-
-- Add Custom Soundtracks 1.2.0 playlists for Timber's Island and all five offline Adventure world hubs.
-
 ## 1.0.18
 
-- Add Custom Soundtracks 1.1.0 for original courses in Track Select and offline Adventure 1 and 2. Reuse assignments for Silver Coin Challenges, Trophy Race legs and supported challenge arenas.
+- Add Custom Soundtracks 1.3.0 for original courses in Track Select and offline Adventure and Adventure 2. Course playlists also work in Silver Coin Challenges, Trophy Race legs and supported challenge arenas.
+- Choose separate playlists for Timber's Island, all five world hubs, and ten boss races, including the four rematches and both Wizpig races.
 - Update the Modding SDK to 2.1 with the Custom Soundtracks source and guide. Retain API 1 and API 2 compatibility.
 - Race your personal-best ghost or the run you just finished from the Time Trial finish card, and watch the lap you lost most time on.
 - Take the wheel from a paused replay for unranked practice against your recorded ghost.

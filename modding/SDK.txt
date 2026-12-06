@@ -32,9 +32,10 @@ The authoring kit is SDK 2.1. Old packages may remain api: 1. Only new packages
 that need API 2 opt into api: 2 and named version-2 modules. Do not change all
 old requires entries to 2 or rewrite existing trophy/difficulty/camera mods.
 
-examples/custom-soundtracks demonstrates the soundtrack and
-soundtrack-adventure version-1 capabilities. The updated example uses the same
-per-course music settings for Track Select and offline Adventure 1 and 2.
+examples/custom-soundtracks uses version 1 of soundtrack,
+soundtrack-adventure, soundtrack-hubs and soundtrack-bosses. It demonstrates
+course playlists for Track Select and offline Adventure, plus separate
+playlists for Adventure hubs and boss races.
 
 Development tools use isolated/temporary saves. Online requires a Development
 lobby, consent, matching compatible app/package editions and host authority. Normal

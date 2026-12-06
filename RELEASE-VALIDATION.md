@@ -7,7 +7,9 @@ build and archive checks, updater verification and device coverage. The
 Windows ZIP and both Linux AppImages use the same release source and include
 the Japanese offline payload. The Steam Deck download uses the same bytes
 as the Linux x86_64 AppImage. Consult the handoff evidence for the results,
-including which checks ran under emulation.
+including which checks ran under emulation. It records captured soundtrack
+playback in Adventure test sessions on both US revisions and the fallback
+to original music when a configured file is missing.
 
 ## v1.0.16 local review
 

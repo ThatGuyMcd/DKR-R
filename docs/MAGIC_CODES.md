@@ -21,8 +21,8 @@ The SDK is not unrestricted native code or arbitrary ROM execution. Lifecycle,
 memory, permissions, budgets and online authority remain enforced. Unsupported
 operations need dedicated adapters, not guessed writes into engine internals.
 The [Modding Bible](../modding/MODDERS-GUIDE.txt) includes the exact headers.
-SDK 2.1 adds an offline Adventure capability and updates the Custom Soundtracks
-example. It uses the existing API 2 capability query.
+The SDK 2.1 Custom Soundtracks example uses the existing API 2 capability
+query for course, Adventure hub and boss race music.
 
 ## Supplied examples
 
@@ -35,9 +35,9 @@ example. It uses the existing API 2 capability query.
   conflicting difficulty mods. The live-settings example is a separate tool.
 - **Custom Soundtracks:** choose music for original courses in Track Select
   and offline Adventure 1 and 2. The same assignments cover Silver Coin
-  Challenges, Trophy Race legs and supported challenge arenas. Version 1.2.0
-  adds separate music for the six offline Adventure hubs. Version 1.3.0
-  adds individual playlists for ten boss encounters. See the
+  Challenges, Trophy Race legs and supported challenge arenas. Version 1.3.0
+  also supports separate playlists for the six Adventure hubs and ten boss
+  races, including rematches. See the
   [example setup guide](../modding/examples/custom-soundtracks/README.txt).
 - **Dev Menu:** public SDK 2 inspection, watches, supported edits/teleport,
   scene tools, pause/step, routes/checkpoints, debug overlays and development

@@ -1,8 +1,10 @@
 DKR-R v1.0.18
 
 Music and modding
-- Import the separately supplied Custom Soundtracks 1.1.0 mod to choose your own music for the original courses in Track Select and offline Adventure 1 and 2. Open Details to assign songs, preview them and set volume, loop points, shuffle and final-lap speed-up. Keep Session Mods on when starting the game.
-- The same assignments apply to Silver Coin Challenges, Trophy Race legs and supported challenge arenas. A retry keeps the same song. The game uses original music if the assigned file is missing or still loading when the race starts. Menus, hubs, boss scenes, online play, Speedrunning and replay playback keep their usual audio.
+- Import Custom Soundtracks 1.3.0 to set your own music for original courses in Track Select and offline Adventure and Adventure 2. Course playlists also apply to Silver Coin Challenges, Trophy Race legs and supported challenge arenas.
+- Set a separate playlist for Timber's Island, all five world hubs and all ten boss races. That includes the four rematches and both Wizpig races. In the mod's Details, open Soundtrack Settings and choose Courses, Adventure Hubs or Boss Races. Save and start with Session Mods enabled.
+- Preview songs, adjust their volume and loop points or shuffle on each new race or hub visit. Course music can follow the final-lap tempo. A race retry keeps the same song. Your existing playlists carry over.
+- Missing files fall back to original music. Boss introductions, countdowns and result cues keep their original audio, as do Online, Speedrunning and replay playback.
 - Modding SDK 2.1 includes the updated example and guides. Existing API 1 and API 2 mods retain compatibility.
 
 Time Trial and replays

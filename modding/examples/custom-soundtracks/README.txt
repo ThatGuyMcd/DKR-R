@@ -1,7 +1,7 @@
 CUSTOM SOUNDTRACKS
 DKR-R Custom Magic Code, version 1.3.0
 
-1. In Installed Mods, import DKR-R-Custom-Soundtracks.nrm.
+1. In Installed Mods, import DKR-R-Custom-Soundtracks-1.3.0.nrm.
 2. Open Details, approve it and enable it for the next game.
 3. Under Soundtrack Settings, choose Courses, Adventure Hubs or Boss Races.
    Each boss encounter has its own playlist, including the four rematches
@@ -33,5 +33,5 @@ Speedrunning and replay playback use their normal audio.
 
 Build this example with SDK 2.1 and the usual API 2 workflow. The package
 requires version 1 of soundtrack, soundtrack-adventure, soundtrack-hubs
-and soundtrack-bosses. Use Custom Soundtracks 1.1.0 with DKR-R 1.0.18,
-or 1.2.0 with DKR-R 1.0.19 Playtest 1. Existing playlists carry over.
+and soundtrack-bosses. Use this edition with DKR-R 1.0.18. Existing
+course and hub playlists carry over.

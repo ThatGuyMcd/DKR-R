@@ -25,10 +25,11 @@ start with one small change at a time.
 CUSTOM SOUNDTRACKS IN ADVENTURE
 -------------------------------
 
-The custom-soundtracks example requires soundtrack: 1, soundtrack-adventure: 1
-soundtrack-hubs: 1 and soundtrack-bosses: 1 in dkr.json. Query these offline capabilities for
-both US revisions with dkr2_capability. The launcher owns imported audio and
-separate course, hub and boss race assignments. The runtime applies each location's
+The custom-soundtracks example requires version 1 of soundtrack,
+soundtrack-adventure, soundtrack-hubs and soundtrack-bosses in dkr.json.
+Query these offline capabilities for both US revisions with dkr2_capability.
+The launcher owns imported audio and separate course, hub and boss race
+assignments. The runtime applies each location's
 loop, volume and shuffle settings.
 There is no new audio API or guest header to import.
 
