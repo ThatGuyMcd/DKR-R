@@ -283,6 +283,205 @@ void DrawCustomMagicCodeLibrary(float requested_width, bool locked) {
 }
 #include "library_ui/soundtrack_settings.inl"
 
+void ResetMagicCodeEditor() {
+    g_code_consent = false;
+    g_code_details_generation = UINT64_MAX;
+    g_code_settings_error.clear();
+    g_code_settings_dirty = false;
+    g_code_settings_pending = false;
+    g_cup_editor = CupEditor{};
+}
+
+void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::mods::code::LibraryView& view,
+                          bool locked) {
+    if (g_code_details_generation != view.generation && !g_code_settings_dirty) {
+        g_code_settings = item.settings;
+        g_code_details_generation = view.generation;
+    }
+    if (g_code_settings_pending && !view.busy) {
+        g_code_settings_pending = false;
+        if (item.settings == g_code_settings) {
+            g_code_settings_dirty = false;
+            g_code_settings_error.clear();
+        } else
+            g_code_settings_error =
+                view.error.empty() ? "Your settings could not be saved. Please try again." : view.error;
+    }
+    for (const auto& option : item.options) {
+        const auto id = option.at("id").get<std::string>();
+        const auto label = option.value("name", id);
+        const auto type = option.at("type").get<std::string>();
+        ImGui::PushID(id.c_str());
+        const float option_width = std::max(180.0F, ImGui::GetContentRegionAvail().x);
+        PaddockBox card(option_width, {16, 14});
+        PaddockHeading(label, 21, 0xFFF0C2, card.Inner());
+        PaddockGap(8);
+        if (type == "Enum") {
+            int selected = g_code_settings.at(id).get<int>();
+            const auto& choices = option.at("options");
+            std::vector<std::string> names;
+            for (const auto& choice : choices)
+                names.push_back(choice.get<std::string>());
+            if (PaddockSelect("setting", "", &selected, names, card.Inner())) {
+                g_code_settings[id] = selected;
+                g_code_settings_dirty = true;
+            }
+        } else if (type == "Number") {
+            double value = g_code_settings.at(id).get<double>();
+            const double low = option.at("min").get<double>(), high = option.at("max").get<double>();
+            ImGui::SetNextItemWidth(card.Inner());
+            if (ImGui::SliderScalar("##value", ImGuiDataType_Double, &value, &low, &high, "%.1f",
+                                    ImGuiSliderFlags_AlwaysClamp)) {
+                g_code_settings[id] = std::clamp(value, low, high);
+                g_code_settings_dirty = true;
+            }
+        } else if (type == "String") {
+            std::array<char, 4097> text{};
+            const auto& value = g_code_settings.at(id).get_ref<const std::string&>();
+            std::copy_n(value.data(), std::min(value.size(), text.size() - 1), text.data());
+            const auto field = PaddockSearch("value", text.data(), text.size(), label.c_str(), card.Inner());
+            if (field == PaddockFieldResult::Edited) {
+                g_code_settings[id] = std::string(text.data());
+                g_code_settings_dirty = true;
+            }
+            if (field == PaddockFieldResult::GamepadActivated) {
+                const auto digest = item.digest;
+                RequestCustomTextKeyboard(label.c_str(), value, text.size(), [id, digest](const std::string& result) {
+                    if (g_code_details == digest) {
+                        g_code_settings[id] = result;
+                        g_code_settings_dirty = true;
+                    }
+                });
+            }
+        }
+        card.End(CupCardBackground);
+        ImGui::PopID();
+        PaddockGap(12);
+    }
+    if (!item.options.empty()) {
+        if (PaddockButton("Save settings", PaddockButtonKind::Primary) &&
+            g_code_library.settings(item.digest, g_code_settings))
+            g_code_settings_pending = true;
+        CupNextAction("Reset settings");
+        if (PaddockButton("Reset settings", PaddockButtonKind::Link)) {
+            for (const auto& option : item.options) {
+                auto value = option.at("default");
+                if (option.at("type") == "Enum" && value.is_string()) {
+                    const auto& choices = option.at("options");
+                    value = int(std::distance(choices.begin(), std::find(choices.begin(), choices.end(), value)));
+                }
+                g_code_settings[option.at("id").get<std::string>()] = value;
+            }
+            g_code_settings_dirty = true;
+        }
+        if (g_code_settings_dirty)
+            PaddockModalText(g_code_settings_pending ? "Saving settings..." : "Unsaved settings");
+        if (!g_code_settings_error.empty())
+            PaddockModalText(g_code_settings_error);
+    }
+    if (item.id == dkr::runtime::soundtrack::PackageId)
+        soundtrack_ui::draw(locked || view.busy);
+}
+
+void DrawGameMagicCodeSettings(const std::string& digest) {
+    namespace menu = dkr::runtime::magic_menu;
+    static std::string previous;
+    const bool opening = previous != digest;
+    if (opening) {
+        previous = digest;
+        g_code_details = digest;
+        ResetMagicCodeEditor();
+        ImGui::SetNextWindowFocus();
+    }
+    const PaddockFlatScope paddock;
+    BeginMainWindow("Custom Magic Codes##game-menu", ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+    const auto view = g_code_library.view();
+    const auto found = std::ranges::find(view->items, digest, &dkr::mods::code::LibraryItem::digest);
+    const auto display = ImGui::GetContentRegionAvail();
+    const float margin = std::clamp(display.x * 0.05F, 16.F, 72.F);
+    ImGui::SetCursorPos({margin, std::clamp(display.y * 0.04F, 12.F, 36.F)});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(7, 25, 49, 238));
+    ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(255, 196, 80, 225));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 14.F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {20.F, 16.F});
+    ImGui::BeginChild("Custom Magic Code", {display.x - 2 * margin, display.y - margin},
+                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
+    bool back = false;
+    const bool session_locked = dkr::runtime::legacy::frozen_online_resources() || dkr::runtime::time_trial::active();
+    if (found == view->items.end()) {
+        PaddockHeading("Custom Magic Codes", 32, 0xFFCD67, ImGui::GetContentRegionAvail().x);
+        PaddockModalText("This code is no longer installed.");
+    } else {
+        const auto& item = *found;
+        PaddockHeading(item.name, 32, 0xFFCD67, ImGui::GetContentRegionAvail().x);
+        PaddockModalText(std::string(menu::status(item)));
+        if (!item.description.empty())
+            PaddockModalText(item.description);
+        const bool editable = !session_locked && item.selected && item.approved && item.compatibility.empty();
+        if (session_locked)
+            PaddockModalText("Changes are available in offline casual play.");
+        else if (!item.compatibility.empty())
+            PaddockModalText(item.compatibility);
+        else if (!item.approved)
+            PaddockModalText("Approve this code in Installed Mods to enable it.");
+        bool enabled = item.enabled;
+        const bool trophy = item.id == "dkr_custom_trophies";
+        ImGui::BeginDisabled(!editable || view->busy || (trophy && !item.data.contains("trophies")));
+        if (ImGui::Checkbox("Enabled for next game", &enabled))
+            g_code_library.enable(item.digest, enabled);
+        ImGui::EndDisabled();
+        if (editable)
+            PaddockModalText(item.id == dkr::runtime::soundtrack::PackageId
+                                 ? "Saved playlists apply the next time you enter an area."
+                                 : "Saved code settings apply the next time you start the game.");
+        if (trophy && editable) {
+            DrawCustomCupEditor(item, session_locked);
+            back = std::exchange(g_cup_editor.close_requested, false);
+        } else if (editable) {
+            ImGui::BeginDisabled(view->busy);
+            DrawMagicCodeOptions(item, *view, false);
+            ImGui::EndDisabled();
+        }
+        DrawInstalledAnalogueSettings(item);
+    }
+    if (!view->error.empty())
+        PaddockModalText(view->error);
+    ImGui::BeginDisabled(g_code_settings_pending || g_cup_editor.save_pending || soundtrack_ui::busy());
+    back |= PaddockButton("Back to Magic Codes List", PaddockButtonKind::Plain);
+    if (opening)
+        ImGui::SetItemDefaultFocus();
+    back |=
+        g_cup_editor.move_origin < 0 && CupTopmost() && (CupKey(ImGuiKey_GamepadFaceRight) || CupKey(ImGuiKey_Escape));
+    const auto close_editor = [&] {
+        soundtrack_ui::close();
+        previous.clear();
+        menu::close();
+    };
+    if (back && !g_code_settings_pending && !g_cup_editor.save_pending && !soundtrack_ui::busy()) {
+        if (g_code_settings_dirty || g_cup_editor.dirty || soundtrack_ui::editor.dirty)
+            ImGui::OpenPopup("Discard unsaved changes?");
+        else
+            close_editor();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::BeginPopup("Discard unsaved changes?")) {
+        PaddockModalText("Your saved settings will be kept.");
+        if (PaddockButton("Keep editing")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (PaddockButton("Discard changes", PaddockButtonKind::Stop)) {
+            ImGui::CloseCurrentPopup();
+            close_editor();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+    ImGui::End();
+}
+
 void DrawCustomMagicCodeDetails(bool locked) {
     constexpr const char* id = "Custom Magic Code details###code-mod-details";
     const auto view = g_code_library.view();
@@ -294,12 +493,7 @@ void DrawCustomMagicCodeDetails(bool locked) {
     if (g_code_details_request) {
         ImGui::OpenPopup(name);
         g_code_details_request = false;
-        g_code_consent = false;
-        g_code_details_generation = UINT64_MAX;
-        g_code_settings_error.clear();
-        g_code_settings_dirty = false;
-        g_code_settings_pending = false;
-        g_cup_editor = CupEditor{};
+        ResetMagicCodeEditor();
     }
     if (!ImGui::IsPopupOpen(name)) {
         if (soundtrack_ui::editor.loaded && !soundtrack_ui::busy())
@@ -375,96 +569,7 @@ void DrawCustomMagicCodeDetails(bool locked) {
                 if (ImGui::Checkbox("Enabled for next game", &enabled))
                     g_code_library.enable(item.digest, enabled);
                 ImGui::EndDisabled();
-                if (g_code_details_generation != view->generation && !g_code_settings_dirty) {
-                    g_code_settings = item.settings;
-                    g_code_details_generation = view->generation;
-                }
-                if (g_code_settings_pending && !view->busy) {
-                    g_code_settings_pending = false;
-                    if (item.settings == g_code_settings) {
-                        g_code_settings_dirty = false;
-                        g_code_settings_error.clear();
-                    } else
-                        g_code_settings_error =
-                            view->error.empty() ? "Your settings could not be saved. Please try again." : view->error;
-                }
-                for (const auto& option : item.options) {
-                    const auto id = option.at("id").get<std::string>();
-                    const auto label = option.value("name", id);
-                    const auto type = option.at("type").get<std::string>();
-                    ImGui::PushID(id.c_str());
-                    const float option_width = std::max(180.0F, ImGui::GetContentRegionAvail().x);
-                    PaddockBox card(option_width, {16, 14});
-                    PaddockHeading(label, 21, 0xFFF0C2, card.Inner());
-                    PaddockGap(8);
-                    if (type == "Enum") {
-                        int selected = g_code_settings.at(id).get<int>();
-                        const auto& choices = option.at("options");
-                        std::vector<std::string> names;
-                        for (const auto& choice : choices)
-                            names.push_back(choice.get<std::string>());
-                        if (PaddockSelect("setting", "", &selected, names, card.Inner())) {
-                            g_code_settings[id] = selected;
-                            g_code_settings_dirty = true;
-                        }
-                    } else if (type == "Number") {
-                        double value = g_code_settings.at(id).get<double>();
-                        const double low = option.at("min").get<double>(), high = option.at("max").get<double>();
-                        ImGui::SetNextItemWidth(card.Inner());
-                        if (ImGui::SliderScalar("##value", ImGuiDataType_Double, &value, &low, &high, "%.1f",
-                                                ImGuiSliderFlags_AlwaysClamp)) {
-                            g_code_settings[id] = std::clamp(value, low, high);
-                            g_code_settings_dirty = true;
-                        }
-                    } else if (type == "String") {
-                        std::array<char, 4097> text{};
-                        const auto& value = g_code_settings.at(id).get_ref<const std::string&>();
-                        std::copy_n(value.data(), std::min(value.size(), text.size() - 1), text.data());
-                        const auto field =
-                            PaddockSearch("value", text.data(), text.size(), label.c_str(), card.Inner());
-                        if (field == PaddockFieldResult::Edited) {
-                            g_code_settings[id] = std::string(text.data());
-                            g_code_settings_dirty = true;
-                        }
-                        if (field == PaddockFieldResult::GamepadActivated) {
-                            const auto digest = item.digest;
-                            RequestCustomTextKeyboard(label.c_str(), value, text.size(),
-                                                      [id, digest](const std::string& result) {
-                                                          if (g_code_details == digest) {
-                                                              g_code_settings[id] = result;
-                                                              g_code_settings_dirty = true;
-                                                          }
-                                                      });
-                        }
-                    }
-                    card.End(CupCardBackground);
-                    ImGui::PopID();
-                    PaddockGap(12);
-                }
-                if (!item.options.empty()) {
-                    if (PaddockButton("Save settings", PaddockButtonKind::Primary) &&
-                        g_code_library.settings(item.digest, g_code_settings))
-                        g_code_settings_pending = true;
-                    CupNextAction("Reset settings");
-                    if (PaddockButton("Reset settings", PaddockButtonKind::Link)) {
-                        for (const auto& option : item.options) {
-                            auto value = option.at("default");
-                            if (option.at("type") == "Enum" && value.is_string()) {
-                                const auto& choices = option.at("options");
-                                value = int(
-                                    std::distance(choices.begin(), std::find(choices.begin(), choices.end(), value)));
-                            }
-                            g_code_settings[option.at("id").get<std::string>()] = value;
-                        }
-                        g_code_settings_dirty = true;
-                    }
-                    if (g_code_settings_dirty)
-                        PaddockModalText(g_code_settings_pending ? "Saving settings..." : "Unsaved settings");
-                    if (!g_code_settings_error.empty())
-                        PaddockModalText(g_code_settings_error);
-                }
-                if (item.id == dkr::runtime::soundtrack::PackageId)
-                    soundtrack_ui::draw(locked || view->busy);
+                DrawMagicCodeOptions(item, *view, locked);
                 if (PaddockButton("Revoke code permission", PaddockButtonKind::Link))
                     g_code_library.approve(item.digest, false);
             }

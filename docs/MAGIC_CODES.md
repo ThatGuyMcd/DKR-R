@@ -10,6 +10,20 @@ Open Details, review and approve the exact code edition, save its settings and
 enable it for the next game. Only approve code from creators you trust. A data
 import does not automatically approve code. Revoking permission disables it.
 
+## Edit a code in game
+
+Open **Options > Magic Codes > View Codes**. Installed Custom Magic Codes
+appear below the original codes. Select one and press **A** to open its
+settings. **ON** shows a code loaded for this game. **ON NEXT** and **OFF NEXT**
+show a change queued for the next game. **LOCKED** codes still need approval
+through Installed Mods or a compatible package. Press **B** or choose **Back
+to Magic Codes List** to return to the selected code.
+
+You can save Custom Soundtracks playlists from this screen and hear them the
+next time you enter the assigned area. Changes to enabled codes and other
+package settings take effect when you start the next game. Online and
+speedrun sessions keep their approved configuration.
+
 ## SDK 2.1
 
 API 2 adds typed racer/object handles, supported live edits and batches, events,

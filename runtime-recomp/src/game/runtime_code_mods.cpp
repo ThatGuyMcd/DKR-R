@@ -1,6 +1,7 @@
 #include "analog_driving/native.hpp"
 #include "mods/magic_code_dispatch.h"
 #include "runtime_code_mods.hpp"
+#include "mods/magic_codes_menu.hpp"
 #include "runtime_legacy_mods.hpp"
 #include "atomic_snapshot.hpp"
 #include "mods/online_game_pak.hpp"
@@ -87,6 +88,7 @@ void begin(std::shared_ptr<const mods::code::FrozenSet> code, rom::Revision revi
     ordinary.store(std::move(next));
 }
 void reset() {
+    magic_menu::close();
     dkr::sdk2::end();
     ordinary.store(nullptr);
     std::lock_guard lock(error_mutex);

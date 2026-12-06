@@ -310,6 +310,7 @@ void draw(bool locked) {
     ImGui::BeginDisabled(!editor.dirty);
     if (PaddockButton("Save Soundtrack Settings", PaddockButtonKind::Primary) &&
         music::save(editor.root, editor.settings, editor.message)) {
+        music::use_saved_settings(editor.settings);
         editor.dirty = false;
         editor.message = "Soundtrack settings saved.";
     }

@@ -1249,6 +1249,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         src/game/custom_music.cpp
         src/game/soundtrack/library.cpp
         src/game/soundtrack/runtime.cpp
+        src/game/mods/magic_codes_menu.cpp
         src/game/custom_music_decode.cpp
         src/game/dkr_save_codec.cpp
         src/game/game_payload.cpp

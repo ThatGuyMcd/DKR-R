@@ -1,0 +1,23 @@
+# Retail menu fields used to append installed Custom Magic Codes.
+schema = 1
+header = "magic_codes_menu_symbols.hpp"
+table = "sdk"
+hex = "lower"
+symbols = [
+  "gOptionsMenuItemIndex",
+  "gMenuStage",
+  "gNumOnscreenMagicCodes",
+  "gMenuDelay",
+  "gOptionBlinkTimer",
+  "gIgnorePlayerInputTime",
+  "gControllersYAxisDirection",
+]
+template = '''#pragma once
+namespace dkr::runtime::magic_menu {
+struct Symbols {
+    std::uint32_t selected, first, visible, delay, blink, ignore, vertical;
+};
+inline constexpr Symbols symbols77{@ALL:77@};
+inline constexpr Symbols symbols80{@ALL:80@};
+}
+'''

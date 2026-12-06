@@ -1,5 +1,6 @@
 #include "runtime.hpp"
 
+#include "../atomic_snapshot.hpp"
 #include "../custom_music.hpp"
 #include "../quick_restart_policy.hpp"
 #include "../revision_addresses.hpp"
@@ -57,10 +58,12 @@ Playback prepare(const std::filesystem::path& directory, int level, const Mix& m
 // future, which is discarded when its level is left.
 std::filesystem::path root;
 Settings settings;
+AtomicSnapshot<const Settings> saved_settings;
+std::shared_ptr<const Settings> applied_settings;
 LevelGate area;
 SessionMode session_mode = SessionMode::Disabled;
 Playback playback;
-std::uint8_t pending_hub_carrier = 0;
+std::uint8_t pending_carrier = 0;
 std::future<Playback> result;
 std::shared_ptr<std::atomic<bool>> cancellation;
 
@@ -92,7 +95,7 @@ void clear_playback() {
     cancellation.reset();
     result = {};
     playback = {};
-    pending_hub_carrier = 0;
+    pending_carrier = 0;
     custom_music::clear_personal();
 }
 
@@ -103,6 +106,14 @@ void leave_level() {
 
 bool eligible() {
     return session_mode != SessionMode::Disabled && !time_trial::active() && !legacy::frozen_online_resources();
+}
+
+void refresh_saved_settings() {
+    auto updated = saved_settings.load();
+    if (updated && updated != applied_settings) {
+        settings = *updated;
+        applied_settings = std::move(updated);
+    }
 }
 
 void prepare_level(int level) {
@@ -122,6 +133,8 @@ void prepare_level(int level) {
         return;
     }
 
+    if (!decoder.joinable())
+        decoder = std::jthread(decode_pending);
     cancellation = std::make_shared<std::atomic<bool>>(false);
     std::packaged_task<Playback()> task([directory = root, level, mix, first, cancel = cancellation] {
         return prepare(directory, level, mix, first, cancel.get());
@@ -164,12 +177,7 @@ void begin_session(const std::filesystem::path& profile, SessionMode mode) {
     settings = load(root, error);
     if (!error.empty())
         std::fprintf(stderr, "[soundtrack] %s\n", error.c_str());
-    if (error.empty() && (!settings.courses.empty() || (hubs_enabled(mode) && !settings.hubs.empty()) ||
-                          (mode == SessionMode::AdventureBosses && !settings.bosses.empty()))) {
-        session_mode = mode;
-        if (adventure_enabled(mode))
-            decoder = std::jthread(decode_pending);
-    }
+    session_mode = mode;
 }
 
 void end_session() {
@@ -181,24 +189,30 @@ void end_session() {
     }
     decoder = {};
     settings = {};
+    saved_settings.store(nullptr);
+    applied_settings.reset();
     root.clear();
 }
 
-bool bind_ready_hub(std::uint8_t* rdram) {
-    if (pending_hub_carrier == 0 || !eligible())
+void use_saved_settings(Settings value) {
+    saved_settings.store(std::make_shared<const Settings>(std::move(value)));
+}
+
+bool bind_ready_music(std::uint8_t* rdram) {
+    if (pending_carrier == 0 || !eligible())
         return false;
     const auto& addresses = revision_addresses::current();
     const int level = MEM_W(0, guest(addresses.CurrentMapId));
-    const auto carrier = pending_hub_carrier;
+    const auto carrier = pending_carrier;
     const auto next = MEM_BU(0, guest(addresses.MusicNextSequence));
     if (!area.active(level) || MEM_BU(0, guest(addresses.CurrentSequence)) != carrier || (next != 0 && next != carrier))
         return false;
 
-    // Let the original sequence play until the file is ready. Only replace
-    // the hub's background sequence, even when a cutscene changes the music.
+    // Keep the original music until the file is ready, then replace only
+    // the background sequence for the level that requested it.
     const bool ready = playback_ready();
     if (!result.valid())
-        pending_hub_carrier = 0;
+        pending_carrier = 0;
     if (ready)
         bind_playback(level, carrier);
     return ready;
@@ -239,6 +253,7 @@ extern "C" void dkr_soundtrack_load_game(std::uint8_t* rdram, recomp_context* ct
         leave_level();
     } else if (!same_level) {
         clear_playback();
+        refresh_saved_settings();
         prepare_level(level);
     }
 }
@@ -250,12 +265,25 @@ extern "C" void dkr_soundtrack_level_music(std::uint8_t* rdram) {
         return;
     const auto& addresses = revision_addresses::current();
     const int level = MEM_W(0, guest(addresses.CurrentMapId));
-    if (!area.active(level) || !legacy::current_course().empty() || custom_tracks::music_for_level(level))
+    if (!legacy::current_course().empty() || custom_tracks::music_for_level(level))
         return;
     const auto header = static_cast<std::uint32_t>(MEM_W(0, guest(addresses.CurrentLevelHeader)));
     if (header == 0)
         return;
     const auto race_type = MEM_BU(kHeaderRaceType, guest(header));
+    const bool boss =
+        session_mode == SessionMode::AdventureBosses && retail_boss(level) && race_type == quick_restart::kBossRaceType;
+    if (!area.active(level)) {
+        // Adventure can resolve a requested scene to a boss introduction
+        // before control reaches the race. Arm the actual race if the load
+        // request did not already prepare it.
+        if (!boss || MEM_W(0, guest(addresses.GameMode)) != kInGame || MEM_W(0, guest(addresses.TracksMode)) != 0)
+            return;
+        clear_playback();
+        refresh_saved_settings();
+        area.load(level, true, session_mode);
+        prepare_level(level);
+    }
     if (area.adventure()) {
         if (MEM_W(0, guest(addresses.GameMode)) != kInGame || MEM_W(0, guest(addresses.TracksMode)) != 0)
             return;
@@ -278,11 +306,9 @@ extern "C" void dkr_soundtrack_level_music(std::uint8_t* rdram) {
     if (carrier == 0)
         return;
     if (playback_ready()) {
-        pending_hub_carrier = 0;
+        pending_carrier = 0;
         bind_playback(level, carrier);
-    } else if (retail_hub(level) && result.valid()) {
-        // A hub can take over once decoding finishes. A timed race keeps
-        // its original soundtrack for the entire attempt if preload misses.
-        pending_hub_carrier = carrier;
+    } else if ((boss || retail_hub(level)) && result.valid()) {
+        pending_carrier = carrier;
     }
 }

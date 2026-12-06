@@ -5,6 +5,8 @@ Music and modding
 - Set a separate playlist for Timber's Island, all five world hubs and all ten boss races. That includes the four rematches and both Wizpig races. In the mod's Details, open Soundtrack Settings and choose Courses, Adventure Hubs or Boss Races. Save and start with Session Mods enabled.
 - Preview songs, adjust their volume and loop points or shuffle on each new race or hub visit. Course music can follow the final-lap tempo. A race retry keeps the same song. Your existing playlists carry over.
 - Missing files fall back to original music. Boss introductions, countdowns and result cues keep their original audio, as do Online, Speedrunning and replay playback.
+- Open Options > Magic Codes > View Codes to see installed Custom Magic Codes alongside original codes. Select a custom code to edit it in game. Soundtrack changes apply when you next enter the area. Other code settings and enable changes apply the next time you start the game.
+- Boss door transitions preserve the assigned race playlist through the introduction and start it when the song is ready.
 - Modding SDK 2.1 includes the updated example and guides. Existing API 1 and API 2 mods retain compatibility.
 
 Time Trial and replays

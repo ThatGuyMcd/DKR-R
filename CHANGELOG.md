@@ -2,6 +2,8 @@
 
 ## 1.0.18
 
+- Open installed Custom Magic Codes from the in-game Magic Codes List. See which codes are active and edit their settings without leaving the game.
+- Keep Adventure boss playlists attached to the race entered through the boss door, including when the introduction plays first or the song loads after the race music starts.
 - Add Custom Soundtracks 1.3.0 for original courses in Track Select and offline Adventure and Adventure 2. Course playlists also work in Silver Coin Challenges, Trophy Race legs and supported challenge arenas.
 - Choose separate playlists for Timber's Island, all five world hubs, and ten boss races, including the four rematches and both Wizpig races.
 - Update the Modding SDK to 2.1 with the Custom Soundtracks source and guide. Retain API 1 and API 2 compatibility.
