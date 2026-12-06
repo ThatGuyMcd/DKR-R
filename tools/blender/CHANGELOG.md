@@ -5,7 +5,14 @@ releases the version `track_lab/blender_manifest.toml` names, with its section
 from this file. Bump the version in the manifest and in `bl_info`
 (`track_lab/__init__.py`), and add the section here, in the same commit.
 
-## Unreleased
+## 0.2.0
+
+Battle, Bananas, Eggs, hubs and boss races become playable modes, not just
+races.
+
+**Needs** Blender 4.2 or newer, and DKR-R 1.0.18 or newer. DKR-R 1.0.16 and
+1.0.17 load the 127 checkpoints and the hub links, but do not list custom
+challenge arenas in Track Select.
 
 - **Up to 127 checkpoints per vehicle set**, up from 60, for finer control of
   the AI racing line. The limit is the runtime's: a DKR-R build carrying the
@@ -50,6 +57,17 @@ from this file. Bump the version in the manifest and in `bl_info`
   The exporter refuses a link whose offset is outside the object map (below
   `0x3000`) and an exit destination outside level ids 0 to 127; Validate
   reports the same. Links are resolved offline only.
+- **Preview flight for challenge arenas.** An arena has no racer line, so
+  export loops the camera around the area its AI nodes, weapon balloons,
+  start points, eggs and bananas cover, looking in at the middle. DKR-R lists
+  custom Battle, Bananas and Eggs arenas in Track Select and flies that loop
+  behind the menu. For a challenge, *Generate Preview Flight* sits in the
+  Track panel.
+- **Vertex Paint reaches the export.** Painting the baked colour layer used
+  to change only the viewport; the exporter now writes it, and a mesh without
+  a baked layer exports its active colour layer.
+- A `.blend` that was moved or shared finds its base model beside it, instead
+  of looking only at the absolute path it was saved with.
 - A few raw fields now have names: an AI node's destination class, a
   Head-For Point's kind and racer, and the racer a chest or flag belongs to.
 

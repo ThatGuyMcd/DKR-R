@@ -15,7 +15,7 @@ from __future__ import annotations
 bl_info = {
     "name": "Track Lab",
     "author": "DKR-R",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > Track Lab",
     "description": "Author Diddy Kong Racing tracks and export .dkrmap packages",
