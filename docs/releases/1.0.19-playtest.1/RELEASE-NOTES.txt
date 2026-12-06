@@ -1,0 +1,10 @@
+DKR-R v1.0.19 Playtest 1
+
+Custom Soundtracks 1.2.0 lets you choose music for Timber's Island and each
+of the five world hubs in offline Adventure 1 and 2. Import the updated
+mod, approve and enable it, then choose Adventure Hubs under Soundtrack
+Settings in the mod's Details. Add songs, save and start with Session Mods on.
+
+Hub playlists support preview, volume, loop points and shuffle on each visit.
+Existing course playlists carry over. Unsupported or missing songs fall back
+to the original music.

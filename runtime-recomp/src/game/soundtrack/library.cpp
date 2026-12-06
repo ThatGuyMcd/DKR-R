@@ -149,25 +149,34 @@ Settings load(const fs::path& root, std::string& error) {
             return {};
         const auto bytes = read_file(path, MaxSettingsBytes);
         const auto doc = Json::parse(bytes);
-        if (doc.at("schema") != 1 || !doc.at("courses").is_object() || doc.at("courses").size() > Courses.size())
+        if (doc.at("schema") != 1)
             throw std::runtime_error("Unsupported soundtrack settings.");
+        const auto read_mixes = [](const Json& entries, const auto& locations) {
+            if (!entries.is_object() || entries.size() > locations.size())
+                throw std::runtime_error("Unsupported soundtrack settings.");
+            std::map<int, Mix> mixes;
+            for (const auto& location : locations) {
+                const Json::const_iterator entry = entries.find(std::to_string(location.level));
+                if (entry == entries.end())
+                    continue;
+                const auto& songs = entry->at("songs");
+                if (!songs.is_array() || songs.size() > SongsPerLocation)
+                    throw std::runtime_error("Invalid soundtrack song list.");
+                Mix mix;
+                mix.shuffle = entry->at("shuffle").get<bool>();
+                mix.loop = entry->at("loop").get<bool>();
+                mix.final_lap_speedup = entry->value("finalLapSpeedup", false);
+                for (const auto& song : songs)
+                    mix.songs.push_back(parse_song(song));
+                mixes.emplace(location.level, std::move(mix));
+            }
+            return mixes;
+        };
         Settings settings;
         settings.converter = fs::u8path(doc.value("ffmpeg", std::string{}));
-        for (const auto& course : Courses) {
-            const auto entry = doc.at("courses").find(std::to_string(course.level));
-            if (entry == doc.at("courses").end())
-                continue;
-            const auto& songs = entry->at("songs");
-            if (!songs.is_array() || songs.size() > SongsPerCourse)
-                throw std::runtime_error("Invalid soundtrack song list.");
-            Mix mix;
-            mix.shuffle = entry->at("shuffle").get<bool>();
-            mix.loop = entry->at("loop").get<bool>();
-            mix.final_lap_speedup = entry->at("finalLapSpeedup").get<bool>();
-            for (const auto& song : songs)
-                mix.songs.push_back(parse_song(song));
-            settings.courses.emplace(course.level, std::move(mix));
-        }
+        settings.courses = read_mixes(doc.at("courses"), Courses);
+        if (doc.contains("hubs"))
+            settings.hubs = read_mixes(doc.at("hubs"), Hubs);
         return settings;
     } catch (const std::exception&) {
         error = "Soundtrack settings could not be read. The saved file was kept.";
@@ -176,21 +185,28 @@ Settings load(const fs::path& root, std::string& error) {
 }
 
 bool save(const fs::path& root, const Settings& settings, std::string& error) {
-    Json courses = Json::object();
-    for (const auto& [level, mix] : settings.courses) {
-        if (!retail_course(level) || mix.songs.size() > SongsPerCourse || !std::ranges::all_of(mix.songs, valid_song)) {
-            error = "Check the song volumes and loop points before saving.";
-            return false;
+    const auto write_mixes = [](Json& output, const std::map<int, Mix>& mixes, bool hub) {
+        for (const auto& [level, mix] : mixes) {
+            if (!(hub ? retail_hub(level) : retail_course(level)) || mix.songs.size() > SongsPerLocation ||
+                !std::ranges::all_of(mix.songs, valid_song))
+                return false;
+            Json songs = Json::array();
+            for (const auto& song : mix.songs)
+                songs.push_back(song_json(song));
+            auto& entry = output[std::to_string(level)];
+            entry = {{"songs", std::move(songs)}, {"shuffle", mix.shuffle}, {"loop", mix.loop}};
+            if (!hub)
+                entry["finalLapSpeedup"] = mix.final_lap_speedup;
         }
-        Json songs = Json::array();
-        for (const auto& song : mix.songs)
-            songs.push_back(song_json(song));
-        courses[std::to_string(level)] = {{"songs", std::move(songs)},
-                                          {"shuffle", mix.shuffle},
-                                          {"loop", mix.loop},
-                                          {"finalLapSpeedup", mix.final_lap_speedup}};
+        return true;
+    };
+    Json doc{
+        {"schema", 1}, {"ffmpeg", utf8(settings.converter)}, {"courses", Json::object()}, {"hubs", Json::object()}};
+    if (!write_mixes(doc["courses"], settings.courses, false) || !write_mixes(doc["hubs"], settings.hubs, true)) {
+        error = "Check the song volumes and loop points before saving.";
+        return false;
     }
-    const auto data = Json{{"schema", 1}, {"ffmpeg", utf8(settings.converter)}, {"courses", std::move(courses)}}.dump();
+    const auto data = doc.dump();
     if (data.size() > MaxSettingsBytes) {
         error = "Soundtrack settings exceed the storage limit.";
         return false;

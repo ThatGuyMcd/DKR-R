@@ -1,5 +1,9 @@
 # DKR-R changelog
 
+## 1.0.19 playtest 1
+
+- Add Custom Soundtracks 1.2.0 playlists for Timber's Island and all five offline Adventure world hubs.
+
 ## 1.0.18
 
 - Add Custom Soundtracks 1.1.0 for original courses in Track Select and offline Adventure 1 and 2. Reuse assignments for Silver Coin Challenges, Trophy Race legs and supported challenge arenas.

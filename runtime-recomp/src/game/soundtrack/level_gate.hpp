@@ -4,11 +4,15 @@
 
 namespace dkr::runtime::soundtrack {
 
-enum class SessionMode { Disabled, TrackSelect, Adventure };
+enum class SessionMode { Disabled, TrackSelect, Adventure, AdventureHubs };
+
+constexpr bool adventure_enabled(SessionMode mode) {
+    return mode == SessionMode::Adventure || mode == SessionMode::AdventureHubs;
+}
 
 // Track Select requires a confirmation, while Adventure can load a course
-// directly from a hub or the previous Trophy Race leg.
-class RaceGate {
+// directly from a hub or the previous Trophy Race leg, and may also load hubs.
+class LevelGate {
   public:
     void clear() {
         pending_ = -1;
@@ -21,8 +25,9 @@ class RaceGate {
         active_ = -1;
     }
 
-    bool load(int level, bool eligible, bool adventure = false) {
-        if (!eligible || !retail_course(level) ||
+    bool load(int level, bool eligible, bool adventure = false, bool allow_hubs = false) {
+        const bool hub = adventure && allow_hubs && retail_hub(level);
+        if (!eligible || (!hub && !retail_course(level)) ||
             (!adventure && pending_ != level && (adventure_ || active_ != level))) {
             clear();
             return false;

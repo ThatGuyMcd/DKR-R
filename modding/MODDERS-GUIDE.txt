@@ -25,17 +25,17 @@ start with one small change at a time.
 CUSTOM SOUNDTRACKS IN ADVENTURE
 -------------------------------
 
-The custom-soundtracks example requires soundtrack: 1 and
-soundtrack-adventure: 1 in dkr.json. Test availability with
-dkr2_capability("soundtrack-adventure"). It is an offline presentation
-capability for both US revisions. The launcher owns imported audio and
-course assignments. The runtime watches the active race, then uses the
-selected course's song and existing loop, volume and shuffle settings.
+The custom-soundtracks example requires soundtrack: 1, soundtrack-adventure: 1
+and soundtrack-hubs: 1 in dkr.json. Query these offline capabilities for
+both US revisions with dkr2_capability. The launcher owns imported audio and
+the separate course and hub assignments. The runtime applies each location's
+loop, volume and shuffle settings.
 There is no new audio API or guest header to import.
 
 An existing soundtrack: 1 package still supports Track Select. With
 Custom Soundtracks 1.1.0, the same assignments also cover offline Adventure,
-including Silver Coin Challenges and Trophy Race legs. See the example
+including Silver Coin Challenges and Trophy Race legs. Custom Soundtracks
+1.2.0 adds playlists for Timber's Island and the five world hubs. See the example
 README for import, build and verification instructions.
 
 HOW THIS BOOK IS BUILT

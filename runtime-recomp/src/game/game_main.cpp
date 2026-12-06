@@ -1635,9 +1635,11 @@ int DkrMain(int argc, char** argv) {
                     return package->id == soundtrack::PackageId && package->modules.contains(soundtrack::Capability);
                 });
                 if (mod != code_set->ordered.end()) {
-                    soundtrack_mode = (*mod)->modules.contains(soundtrack::AdventureCapability)
-                                          ? soundtrack::SessionMode::Adventure
-                                          : soundtrack::SessionMode::TrackSelect;
+                    soundtrack_mode = soundtrack::SessionMode::TrackSelect;
+                    if ((*mod)->modules.contains(soundtrack::AdventureCapability))
+                        soundtrack_mode = (*mod)->modules.contains(soundtrack::HubsCapability)
+                                              ? soundtrack::SessionMode::AdventureHubs
+                                              : soundtrack::SessionMode::Adventure;
                 }
             }
             soundtrack::begin_session(config_directory, soundtrack_mode);

@@ -4,6 +4,6 @@
   "activation": "restart",
   "online": "offline-only",
   "revisions": ["us.v77", "us.v80"],
-  "requires": {"core": 1, "soundtrack": 1, "soundtrack-adventure": 1},
-  "systems": ["track-select-music", "adventure-music"]
+  "requires": {"core": 1, "soundtrack": 1, "soundtrack-adventure": 1, "soundtrack-hubs": 1},
+  "systems": ["track-select-music", "adventure-music", "adventure-hub-music"]
 }

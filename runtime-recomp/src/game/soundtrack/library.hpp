@@ -13,7 +13,8 @@ namespace dkr::runtime::soundtrack {
 inline constexpr std::string_view PackageId = "dkr_custom_soundtracks";
 inline constexpr char Capability[] = "soundtrack";
 inline constexpr char AdventureCapability[] = "soundtrack-adventure";
-inline constexpr std::size_t SongsPerCourse = 8;
+inline constexpr char HubsCapability[] = "soundtrack-hubs";
+inline constexpr std::size_t SongsPerLocation = 8;
 
 struct Course {
     int level;
@@ -45,6 +46,24 @@ constexpr bool retail_course(int level) {
     return false;
 }
 
+struct Hub {
+    int level;
+    std::string_view name;
+};
+
+// Retail level IDs from the Track Lab level catalogue. Boss introductions
+// can also have the hub race type, so the type alone cannot identify a hub.
+inline constexpr std::array Hubs{Hub{0, "Timber's Island"}, Hub{12, Worlds[0]}, Hub{24, Worlds[1]},
+                                 Hub{14, Worlds[2]},        Hub{2, Worlds[3]},  Hub{35, Worlds[4]}};
+
+constexpr bool retail_hub(int level) {
+    for (const auto& hub : Hubs) {
+        if (hub.level == level)
+            return true;
+    }
+    return false;
+}
+
 struct Song {
     std::string digest;
     std::string name;
@@ -66,6 +85,7 @@ struct Mix {
 
 struct Settings {
     std::map<int, Mix> courses;
+    std::map<int, Mix> hubs;
     std::filesystem::path converter;
 };
 

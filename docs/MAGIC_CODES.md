@@ -35,7 +35,8 @@ example. It uses the existing API 2 capability query.
   conflicting difficulty mods. The live-settings example is a separate tool.
 - **Custom Soundtracks:** choose music for original courses in Track Select
   and offline Adventure 1 and 2. The same assignments cover Silver Coin
-  Challenges, Trophy Race legs and supported challenge arenas. See the
+  Challenges, Trophy Race legs and supported challenge arenas. Version 1.2.0
+  also adds separate music for the six offline Adventure hubs. See the
   [example setup guide](../modding/examples/custom-soundtracks/README.txt).
 - **Dev Menu:** public SDK 2 inspection, watches, supported edits/teleport,
   scene tools, pause/step, routes/checkpoints, debug overlays and development

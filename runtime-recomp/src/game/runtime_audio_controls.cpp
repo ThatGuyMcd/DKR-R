@@ -6,6 +6,7 @@
 #include "runtime_enhancements.hpp"
 #include "revision_addresses.hpp"
 #include "runtime_legacy_mods.hpp"
+#include "soundtrack/runtime.hpp"
 
 #include "recomp.h"
 
@@ -94,9 +95,10 @@ extern "C" void dkr_scale_sequence_player_volume(std::uint8_t* rdram, recomp_con
 }
 
 extern "C" void dkr_audio_mix_tick(std::uint8_t* rdram, recomp_context* context) {
+    const bool hub_started = dkr::runtime::soundtrack::bind_ready_hub(rdram);
     if (!dkr::runtime::enhancements::modern_presentation_enabled()) {
         const float previous = g_music_applied.exchange(1.0F, std::memory_order_acq_rel);
-        if (previous != 1.0F) {
+        if (previous != 1.0F || hub_started) {
             dkr::runtime::GuestCallContext call(*context);
             call->r4 = MEM_BU(0, RdramAddress(music_base_volume_address()));
             dkr::runtime::invoke_music_volume_set(rdram, call.get());
@@ -105,7 +107,7 @@ extern "C" void dkr_audio_mix_tick(std::uint8_t* rdram, recomp_context* context)
     }
     const float current = g_music_applied.load(std::memory_order_acquire);
     const float next = dkr::runtime::audio::advance_mix_volume(current, dkr::runtime::audio::music_volume());
-    if (next == current) {
+    if (next == current && !hub_started) {
         return;
     }
     g_music_applied.store(next, std::memory_order_release);

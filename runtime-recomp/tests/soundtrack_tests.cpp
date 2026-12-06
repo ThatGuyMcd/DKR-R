@@ -1,4 +1,4 @@
-#include "soundtrack/race_gate.hpp"
+#include "soundtrack/level_gate.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -35,7 +35,7 @@ void write_wav(const fs::path& path) {
 } // namespace
 
 int main(int argc, char** argv) {
-    RaceGate gate;
+    LevelGate gate;
     assert(!gate.load(5, true)); // Course used in Adventure or a menu preview.
     gate.select(5);
     assert(!gate.active(5));
@@ -59,6 +59,19 @@ int main(int argc, char** argv) {
     assert(!gate.load(27, true));                           // Adventure cannot arm Track Select.
     assert(!gate.load(200, true, true));                    // Custom track owns its music.
     assert(!gate.load(5, false, true));                     // Ranked and Online stay ineligible.
+
+    for (const auto& hub : Hubs) {
+        assert(retail_hub(hub.level) && !retail_course(hub.level));
+        gate.select(hub.level);
+        assert(!gate.load(hub.level, true, false, true)); // No hub music in Track Select.
+        assert(!gate.load(hub.level, true, true));        // Older soundtrack mod.
+        assert(!gate.load(hub.level, false, true, true)); // Ineligible session.
+        assert(gate.load(hub.level, true, true, true) && gate.active(hub.level));
+        assert(gate.load(5, true, true, true) && !gate.active(hub.level));
+        assert(gate.load(hub.level, true, true, true) && !gate.active(5));
+    }
+    assert(!gate.load(21, true, true, true));  // A boss scene can have the hub race type.
+    assert(!gate.load(200, true, true, true)); // Custom hubs own their music.
 
     const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto profile = fs::temp_directory_path() / ("dkr-soundtrack-test-" + std::to_string(unique));
@@ -91,14 +104,24 @@ int main(int argc, char** argv) {
     assert(save(root, settings, error));
     const auto read = load(root, error);
     assert(read.courses.size() == 1 && read.courses.at(5).songs.at(0) == *song);
-    assert(!read.courses.at(5).final_lap_speedup);
+    assert(!read.courses.at(5).final_lap_speedup && read.hubs.empty());
+    settings.hubs[0] = Mix{{*song}, true, true, true};
+    assert(save(root, settings, error));
+    const auto with_hub = load(root, error);
+    assert(with_hub.hubs.size() == 1 && with_hub.hubs.at(0).songs.at(0) == *song);
+    assert(with_hub.hubs.at(0).shuffle && !with_hub.hubs.at(0).final_lap_speedup);
+    assert(with_hub.courses.at(5).songs.at(0) == *song);
+    settings.hubs[5] = settings.hubs.at(0);
+    assert(!save(root, settings, error)); // A course ID cannot be stored as a hub.
+    settings.hubs.erase(5);
     settings.courses.at(5).songs.at(0).loop_end_ms = 12;
     assert(!save(root, settings, error));
     assert(load(root, error).courses.at(5).songs.at(0) == *song); // A rejected save preserves the last mix.
     fs::remove(root / "audio" / (song->digest + ".wav"));
     assert(!decode(root, *song, error));
     assert(save(root, {}, error));
-    assert(load(root, error).courses.empty());
+    const auto cleared = load(root, error);
+    assert(cleared.courses.empty() && cleared.hubs.empty());
 
     // Optional desktop converter smoke run uses user-supplied synthetic fixtures.
     if (argc > 2) {
