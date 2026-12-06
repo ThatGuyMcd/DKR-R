@@ -32,6 +32,8 @@
 #include "virtual_pak.hpp"
 #include "runtime_legacy_mods.hpp"
 #include "runtime_code_mods.hpp"
+#include "soundtrack/library.hpp"
+#include "soundtrack/runtime.hpp"
 #include "mods/online_mod_runtime.hpp"
 #include "host_task_lifetime.hpp"
 #include "crash_reports/signal_safe_text.hpp"
@@ -1547,6 +1549,7 @@ int DkrMain(int argc, char** argv) {
         dkr::runtime::netplay::reset_runtime_state();
         dkr::runtime::rev_a_asset_mutex::reset_statistics();
         dkr::runtime::legacy::begin_session(nullptr);
+        dkr::runtime::soundtrack::end_session();
         dkr::runtime::code_mods::reset();
         dkr::runtime::camera::reset();
         bool selecting_save_owner = false;
@@ -1597,6 +1600,19 @@ int DkrMain(int argc, char** argv) {
                                            online_save.launch_descriptor ? online_save.launch_descriptor->match_id
                                                                          : 0x444B52434F444531ULL,
                                            online_save.active);
+            namespace soundtrack = dkr::runtime::soundtrack;
+            auto soundtrack_mode = soundtrack::SessionMode::Disabled;
+            if (!online_save.active && !time_trial::active() && code_set) {
+                const auto mod = std::ranges::find_if(code_set->ordered, [](const auto& package) {
+                    return package->id == soundtrack::PackageId && package->modules.contains(soundtrack::Capability);
+                });
+                if (mod != code_set->ordered.end()) {
+                    soundtrack_mode = (*mod)->modules.contains(soundtrack::AdventureCapability)
+                                          ? soundtrack::SessionMode::Adventure
+                                          : soundtrack::SessionMode::TrackSelect;
+                }
+            }
+            soundtrack::begin_session(config_directory, soundtrack_mode);
             const bool development_code = code_set && std::any_of(code_set->ordered.begin(), code_set->ordered.end(),
                                                                   [](const auto& p) { return p->development; });
             const bool development_session =
@@ -1713,6 +1729,7 @@ int DkrMain(int argc, char** argv) {
                 }
                 dkr::runtime::saves::retire_runtime_save_context();
                 dkr::runtime::legacy::begin_session(nullptr);
+                dkr::runtime::soundtrack::end_session();
                 dkr::runtime::code_mods::reset();
                 dkr::runtime::camera::reset();
                 prepared_mods.reset();
@@ -2049,6 +2066,7 @@ int DkrMain(int argc, char** argv) {
                 mod_failure += "; ";
             mod_failure += code_failure;
         }
+        dkr::runtime::soundtrack::end_session();
         dkr::runtime::code_mods::reset();
         dkr::runtime::camera::reset();
         dkr::runtime::legacy::begin_session(nullptr);

@@ -124,7 +124,7 @@ formats. Track Lab imports `.dkrmap` courses and supports Blender authoring,
 music, minimaps and matching HD packs. A battle map needs valid mode-specific
 objects and connected AI paths; selecting a battle type alone is not enough.
 
-SDK 2.0 remains additive to API 1. See [mods](docs/LEGACY-MODS-BETA.md),
+SDK 2.1 supports API 1 and API 2. See [mods](docs/LEGACY-MODS-BETA.md),
 [vehicles](docs/VEHICLES.md), [Track Lab](tools/blender/README.md) and the
 [Modding Bible](modding/MODDERS-GUIDE.txt). Distribute only assets you have
 permission to share; keep original-game texture dumps private.

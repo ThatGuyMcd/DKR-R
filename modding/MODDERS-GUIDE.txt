@@ -1,11 +1,11 @@
-DKR-R Modding Bible - SDK 2.0
+DKR-R Modding Bible - SDK 2.1
 =============================
-v1.0.14 release — SDK 2.0 retained
+Executable APIs 1 and 2
 
 RIGHT - LET'S GET STARTED
 -------------------------
 
-SDK 2.0 gives Custom Magic Codes a proper development toolset. We can inspect
+SDK 2.1 gives Custom Magic Codes a proper development toolset. We can inspect
 racers and objects, change supported values while a game is running, build our
 own controller-friendly tools, probe collision, rebuild checkpoints and send
 agreed edits through DKR-R Online. The Dev Menu is an ordinary mod using these
@@ -13,14 +13,30 @@ public services. There is no secret Dev Menu package ID unlocking extra powers.
 
 We have kept API 1. Existing trophy cups, AI difficulty mods, code packages and
 ModernCamera++ do not need to be rewritten just because the authoring kit now
-says SDK 2.0. New executable API 2 packages opt into the additional services.
+says SDK 2.1. New executable API 2 packages opt into the additional services.
 The exact supported modules and limits are part of the reference below.
 
-This book is for v1.0.14 with the retained SDK 2.0/API 1 compatibility. Compilation and package inspection are
+This book covers SDK 2.1 and both executable APIs. Compilation and package inspection are
 not a promise that every possible combination of mods is bug free. Gameplay,
 visual, performance, multiplayer and headset testing are carried out by the
 players testing the build. Keep backups, work in a development session and
 start with one small change at a time.
+
+CUSTOM SOUNDTRACKS IN ADVENTURE
+-------------------------------
+
+The custom-soundtracks example requires soundtrack: 1 and
+soundtrack-adventure: 1 in dkr.json. Test availability with
+dkr2_capability("soundtrack-adventure"). It is an offline presentation
+capability for both US revisions. The launcher owns imported audio and
+course assignments. The runtime watches the active race, then uses the
+selected course's song and existing loop, volume and shuffle settings.
+There is no new audio API or guest header to import.
+
+An existing soundtrack: 1 package still supports Track Select. With
+Custom Soundtracks 1.1.0, the same assignments also cover offline Adventure,
+including Silver Coin Challenges and Trophy Race legs. See the example
+README for import, build and verification instructions.
 
 HOW THIS BOOK IS BUILT
 ----------------------
@@ -148,7 +164,7 @@ overlay entry remains available if a controller already uses that combination.
 API 1 IS STILL HERE
 -------------------
 
-SDK 2.0 is the authoring kit name. Executable API 1 still reports 1 from
+SDK 2.1 is the authoring kit name. Executable API 1 still reports 1 from
 dkr_sdk_version. Executable API 2 reports 2. Old import names, struct layouts,
 settings, callbacks, dependency ordering and .nrm metadata have not been
 renamed. You do not need to convert every existing mod to use the new kit.
@@ -1175,7 +1191,7 @@ should report app version, mod digest/edition, ROM revision, backend and the
 first useful runtime error.
 
 Do not advertise 'changes absolutely anything safely' or 'bug free' just because
-the VM admitted a package. The point of SDK 2.0 is that we can do a lot more,
+the VM admitted a package. The point of SDK 2.1 is that we can do a lot more,
 with proper tools and explicit ownership. Keep the power, keep the limits
 honest, and give the next modder enough information to build on your work.
 
@@ -1344,7 +1360,7 @@ EXACT PUBLIC HEADER REFERENCE
 -----------------------------
 
 The following appendices are extracted from the same staged kit as the packaged
-SDK 2.0. They include the original API, convenience game snapshots/setters,
+SDK 2.1. They include the original API, convenience game snapshots/setters,
 new development services, C++ helpers, bounded JSON writer/reader and local
 presentation ABI. Read the comments as part of the contract, not optional hints.
 

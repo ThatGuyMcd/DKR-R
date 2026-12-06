@@ -90,6 +90,15 @@ int main() {
         assert(near(ramp[0], 250.0, 1e-2) && near(ramp[6], 1000.0, 1e-2));
     }
 
+    // A one-shot ends without replaying the start of the song.
+    {
+        std::vector<float> one_shot(8U, 0.0F);
+        position = 98;
+        render(pcm.data(), 100U, loop, position, 1.0, 1.0F, 1.0F, one_shot.data(), 4U, false);
+        assert(near(one_shot[0], 9800.0) && near(one_shot[2], 9900.0));
+        assert(one_shot[4] == 0.0F && one_shot[6] == 0.0F && position == 100);
+    }
+
     // Nothing to read renders nothing.
     {
         std::vector<float> none(4U, 0.0F);

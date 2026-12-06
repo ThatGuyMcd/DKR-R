@@ -97,6 +97,10 @@ LinkPolicy GameWorld::policy(DispatchTable table, bool online) {
     p.modules.emplace("overrides2", 2);
     p.services.insert("dkr2_override");
     p.modules.emplace("analogue-driving", 1);
+    if (!online) {
+        p.modules.emplace("soundtrack", 1);
+        p.modules.emplace("soundtrack-adventure", 1);
+    }
     p.services.insert({"dkr2_driving_input", "dkr2_driving_apply"});
     p.modules.emplace("game-hooks", 1);
     p.modules.emplace("game-events", 1);
