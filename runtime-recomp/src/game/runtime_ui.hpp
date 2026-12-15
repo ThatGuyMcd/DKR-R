@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace dkr::mods {
 struct PreparedModLaunch;
@@ -77,6 +78,10 @@ void report_mod_error(std::string error);
 void report_graphics_launch_error(std::string error);
 // Main/event thread only, after both experimental game workers have joined.
 void report_online_game_end(std::string message, bool lobby_retained);
+// --online-host / --online-join <code>: open DKR-R Online and press CREATE LOBBY (then
+// copy the new lobby code) or REQUEST TO JOIN once the launcher could do it by hand.
+// False for an invalid code.
+bool queue_online_launch(bool host, std::string_view join_code);
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
 // Isolated diagnostic entry: same manifest/save/host actions as the real UI.
 bool configure_owned_online_check(const rom::Identity& identity, const std::filesystem::path& rom, bool host,

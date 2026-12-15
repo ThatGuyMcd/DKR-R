@@ -128,6 +128,21 @@ under the lobby code on wide windows. **Close lobby** removes the hosted room
 without restarting the launcher. Your account can stay Online. A crash or lost
 connection still uses the directory lease expiry.
 
+## Starting from another app
+
+A launcher or chat app that starts DKR-R for its players can press the first
+button for them:
+
+- `DKR-R --online-host` opens DKR-R Online and presses **CREATE LOBBY** with
+  the saved host settings, then copies the new lobby code (as **Copy code**)
+  and prints `[online][launch] lobby code XXXXX`.
+- `DKR-R --online-join XXXXX` opens DKR-R Online and presses **REQUEST TO
+  JOIN** with that code.
+
+Each waits until the button would be enabled (ROM ready, Online connected).
+Nothing else changes: the host still lets each racer in, and every lobby rule
+applies as for a click.
+
 ## Rollback connection Scoreboard
 
 **Check Rollback connection** takes about ten seconds while the lobby is

@@ -454,6 +454,8 @@ struct LaunchOptions {
     std::filesystem::path rom_path;
     std::filesystem::path config_directory;
     unsigned timeout_seconds = 0;
+    bool online_host = false;
+    std::string online_join;
     dkr::runtime::time_trial::Mode time_trial = dkr::runtime::time_trial::Mode::None;
     std::filesystem::path replay_path;
     std::filesystem::path ghost_replay;
@@ -611,6 +613,14 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
                 error = "--timeout requires a non-negative whole number.";
                 return false;
             }
+        } else if (argument == "--online-host") {
+            options.online_host = true;
+        } else if (argument == "--online-join") {
+            const char* value = require_value("--online-join");
+            if (value == nullptr) {
+                return false;
+            }
+            options.online_join = value;
         } else if (argument.starts_with("--")) {
             error = "Unknown DKR-R option: " + std::string(argument);
             return false;
@@ -1136,6 +1146,13 @@ int DkrMain(int argc, char** argv) {
     {
         dkr::runtime::startup_performance::ScopedPhase phase("ui-configure");
         dkr::runtime::ui::configure(config_directory);
+    }
+    if (launch.online_host || !launch.online_join.empty()) {
+        // Launcher only: the same CREATE LOBBY / REQUEST TO JOIN a player would press.
+        if (!launch.rom_path.empty() || (launch.online_host && !launch.online_join.empty()) ||
+            !dkr::runtime::ui::queue_online_launch(launch.online_host, launch.online_join))
+            std::fprintf(stderr, "[online][launch] ignored: use --online-host or --online-join <code> "
+                                 "(a valid five-character Quick Join code), without a ROM\n");
     }
     if (launch.legacy_adventure_scenery) {
         // Early v7 recordings didn't identify the guest scenery settings. Reproduce the
