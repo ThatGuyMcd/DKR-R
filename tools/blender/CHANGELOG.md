@@ -5,6 +5,21 @@ releases the version `track_lab/blender_manifest.toml` names, with its section
 from this file. Bump the version in the manifest and in `bl_info`
 (`track_lab/__init__.py`), and add the section here, in the same commit.
 
+## 0.2.1
+
+Collision gets its own tools, so invisible walls can be found and fixed in
+Blender before a race finds them.
+
+**Needs** Blender 4.2 or newer, and DKR-R 1.0.18 or newer, as 0.2.0 does.
+
+- **Collision tools** in Geometry. **Solid** and **No Collision** set whether
+  racers hit the selected faces, with no attribute to type into, and move the
+  faces to the material for their kind. **Select Collision Risks** selects the
+  colliding faces the game can stretch into invisible walls: low walls such as
+  curbs (3 units tall is below the exporter's corner tolerance), sliver
+  triangles and faces with no area. **Collision View** colours the track grey
+  where it collides and green where it does not. The panel counts both.
+
 ## 0.2.0
 
 Battle, Bananas, Eggs, hubs and boss races become playable modes, not just
