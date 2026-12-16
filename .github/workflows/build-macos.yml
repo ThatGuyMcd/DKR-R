@@ -36,7 +36,18 @@ jobs:
       - name: Prepare compiler cache
         id: compiler
         run: |
-          brew install ccache
+          # ccache's own universal binary, not Homebrew: on macos-15-intel,
+          # `brew install ccache` rebuilt its dependencies (cmake, libssh2)
+          # from source and ran past the job's 30 minutes.
+          tool_dir="$RUNNER_TEMP/ccache"
+          mkdir -p "$tool_dir"
+          curl --fail --silent --show-error --location \
+            https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz \
+            --output "$tool_dir/ccache.tar.gz"
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  $tool_dir/ccache.tar.gz" | shasum -a 256 --check
+          tar -xzf "$tool_dir/ccache.tar.gz" -C "$tool_dir" --strip-components=1 ccache-4.14.4-darwin/ccache
+          echo "$tool_dir" >>"$GITHUB_PATH"
+          export PATH="$tool_dir:$PATH"
           mkdir -p build
           {
             xcrun clang --version
