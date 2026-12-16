@@ -15,7 +15,7 @@ from __future__ import annotations
 bl_info = {
     "name": "Track Lab",
     "author": "DKR-R",
-    "version": (0, 2, 0),
+    "version": (0, 2, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > Track Lab",
     "description": "Author Diddy Kong Racing tracks and export .dkrmap packages",
@@ -36,7 +36,8 @@ def _module_classes():
     on a plain Python.
     """
     from . import prefs, props
-    from .operators import (ai, checks, custom_textures, edit, geometry,
+    from .operators import (ai, checks, collision, custom_textures, edit,
+                            geometry,
                             header, io_objects, level_type, minimap,
                             mode_checklist, music, new_track, pack, placeholders, race_ai, rom_assets,
                             skybox, start_grid, textures, water, waterfall)
@@ -53,6 +54,7 @@ def _module_classes():
     classes += list(io_objects.CLASSES)
     classes += list(geometry.CLASSES)
     classes += list(textures.CLASSES)
+    classes += list(collision.CLASSES)
     classes += list(custom_textures.CLASSES)
     classes += list(water.CLASSES)
     classes += list(waterfall.CLASSES)

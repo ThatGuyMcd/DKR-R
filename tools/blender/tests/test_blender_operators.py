@@ -2819,6 +2819,105 @@ def test_faded_own_texture_is_drawn_last():
         fresh()
 
 
+def test_face_collision():
+    """Set Collision flips one bit on the chosen faces and moves their material.
+
+    Collision is ``RENDER_NO_COLLISION`` on the batch, carried per face, so the
+    button has to change that bit and nothing else, land the face on the
+    material for its new kind with the same texture entry, reach the export as
+    a reflagged batch, and undo exactly. Select Collision Risks has to pick only
+    faces that still collide.
+    """
+    print("face collision")
+    from track_lab import level_model
+    from track_lab.operators import collision as collision_ops
+    from track_lab.operators import geometry as geometry_ops
+    from track_lab.operators import geometry_export
+
+    path, obj = _import_lake()
+    if path is None:
+        print("  skip: no extracted level models")
+        return
+    mesh = obj.data
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+
+    original = _read_flags(mesh)
+    solid = [index for index, value in enumerate(original)
+             if geometry_ops.category_of(geometry_ops.to_unsigned32(value))
+             == geometry_ops.SURFACE]
+    if len(solid) < 5:
+        print("  skip: not enough solid faces")
+        return
+    chosen = solid[:5]
+    textures_before = [mesh.materials[mesh.polygons[i].material_index]
+                       .get(geometry_ops.PROP_TEXTURE_INDEX) for i in chosen]
+    before = collision_ops.collision_counts(obj)
+
+    selection = [False] * len(mesh.polygons)
+    for index in chosen:
+        selection[index] = True
+    mesh.polygons.foreach_set("select", selection)
+
+    result = bpy.ops.dkr.set_face_collision(mode=collision_ops.NONE)
+    check(result == {"FINISHED"}, "No Collision runs on selected faces")
+    after = _read_flags(mesh)
+    check(all(geometry_ops.to_unsigned32(after[i])
+              == geometry_ops.to_unsigned32(original[i])
+              | level_model.RENDER_NO_COLLISION for i in chosen),
+          "the chosen faces gain RENDER_NO_COLLISION and keep every other bit")
+    check(all(after[i] == original[i] for i in range(len(after))
+              if i not in set(chosen)),
+          "no other face changes")
+    materials = [mesh.materials[mesh.polygons[i].material_index] for i in chosen]
+    check(all(m.get(geometry_ops.PROP_CATEGORY) == geometry_ops.DECORATION
+              for m in materials),
+          "the faces move to a decoration material")
+    check([m.get(geometry_ops.PROP_TEXTURE_INDEX) for m in materials]
+          == textures_before,
+          "drawing the same texture table entry as before")
+    counts = collision_ops.collision_counts(obj)
+    check(counts[0] == before[0] - 5 and counts[1] == before[1] + 5,
+          "the panel counts move by five (%r -> %r)" % (before, counts))
+
+    edit = geometry_export.build_edited_model(bpy.context)
+    # Five faces out of a larger batch split it, so this takes the rebuilding
+    # path rather than reflagging a whole batch in place.
+    check(edit.rebuilt or edit.summary.flags >= 1,
+          "the export sees the change")
+    passing = sum(batch.face_count for segment in edit.model.segments
+                  for batch in segment.batches
+                  if batch.flags & level_model.RENDER_NO_COLLISION)
+    shipped = sum(batch.face_count for segment in level_model.load(path).segments
+                  for batch in segment.batches
+                  if batch.flags & level_model.RENDER_NO_COLLISION)
+    check(passing == shipped + 5,
+          "five more triangles reach the file without collision "
+          "(%d -> %d)" % (shipped, passing))
+
+    result = bpy.ops.dkr.set_face_collision(mode=collision_ops.SOLID)
+    check(result == {"FINISHED"}, "Solid runs on the same faces")
+    check(_read_flags(mesh) == original, "and puts every flag back exactly")
+    check(all(mesh.materials[mesh.polygons[i].material_index]
+              .get(geometry_ops.PROP_CATEGORY) == geometry_ops.SURFACE
+              for i in chosen),
+          "on a surface material again")
+
+    result = bpy.ops.dkr.select_collision_risks(max_wall_height=4.0,
+                                                min_angle=5.0)
+    check(result == {"FINISHED"}, "Select Collision Risks runs")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    picked = [p.index for p in mesh.polygons if p.select]
+    expected = collision_ops.risky_faces(
+        obj, 4.0, 5.0, ("low_wall", "sliver", "degenerate"))
+    check(sorted(picked) == sorted(expected),
+          "it selects exactly the risky faces (%d)" % len(picked))
+    flags = _read_flags(mesh)
+    check(not any(geometry_ops.to_unsigned32(flags[i])
+                  & level_model.RENDER_NO_COLLISION for i in picked),
+          "and only faces that still collide")
+
+
 def test_surface_types():
     """What the ground behaves like rides on the texture table entry.
 
@@ -5678,6 +5777,7 @@ def main():
         test_header_from_scratch()
         test_header_reaches_the_package()
         test_surface_types()
+        test_face_collision()
         test_material_opacity()
         test_faded_water_is_drawn_last()
         test_faded_own_texture_is_drawn_last()

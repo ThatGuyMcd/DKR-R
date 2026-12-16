@@ -26,6 +26,7 @@ from .. import (ai_graph, catalog as catalog_module, level_links, level_types,
                 mode_checklist, prefs, race_ai, scene, skyboxes,
                 transparency as looks)
 from ..operators import ai as ai_ops
+from ..operators import collision as collision_ops
 from ..operators import geometry as geometry_ops
 from ..operators import header as header_ops
 from ..operators import level_type as level_type_ops
@@ -699,6 +700,7 @@ class DKR_PT_geometry(DkrPanel, bpy.types.Panel):
             )
 
         _draw_surface(layout, context, objects)
+        _draw_collision(layout, context, objects)
 
         column = layout.column(align=True)
         column.operator("dkr.edit_geometry", icon="EDITMODE_HLT")
@@ -921,6 +923,41 @@ def _draw_chosen_texture(layout, context, settings, texture_ops):
             layout.label(
                 text="%d texture(s) added to this track" % added, icon="PLUS"
             )
+
+
+def _draw_collision(layout, context, objects):
+    """Which faces a racer hits, and the tools to change it.
+
+    Shown with the counts because the default surprises: every face of a track
+    made from a mesh collides, curbs and trims included, and the low and thin
+    ones become invisible walls in game.
+    """
+    if not objects:
+        return
+    box = layout.box()
+    box.label(text="Collision", icon="MOD_PHYSICS")
+    counts = collision_ops.collision_counts(objects[0])
+    if counts is not None:
+        solid, none, walls = counts
+        text = "%d solid, %d pass-through" % (solid, none)
+        if walls:
+            text += ", %d invisible wall" % walls
+        _dim_label(box, text)
+
+    column = box.column(align=True)
+    row = column.row(align=True)
+    row.operator("dkr.set_face_collision", text="Solid",
+                 icon="CUBE").mode = collision_ops.SOLID
+    row.operator("dkr.set_face_collision", text="No Collision",
+                 icon="GHOST_ENABLED").mode = collision_ops.NONE
+    column.operator("dkr.select_collision_risks", icon="ERROR")
+    on = collision_ops.collision_view_on(context)
+    column.operator("dkr.collision_view",
+                    text="Hide Collision View" if on else "Collision View",
+                    icon="HIDE_OFF" if on else "SHADING_SOLID",
+                    depress=on)
+    if on:
+        _dim_label(box, "Grey collides, green does not")
 
 
 def _draw_surface(layout, context, objects):
