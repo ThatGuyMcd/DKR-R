@@ -5,10 +5,10 @@
 <h1 align="center">Diddy Kong Racing Recompiled</h1>
 
 <p align="center">
-  <strong><a href="#downloads">Download</a></strong>  ·
-  <strong><a href="https://positron-portal.com/dkr-r/play/">Play in Browser</a></strong>  ·
-  <strong><a href="https://positron-portal.com/dkr-r/#library">Mod Library</a></strong>  ·
-  <strong><a href="https://discord.com/invite/AMWfXdBjNP">Join Discord</a></strong>
+  <a href="#downloads"><img src="docs/images/button-download.png" width="162" alt="Download for Windows and Linux"></a>
+  <a href="https://positron-portal.com/dkr-r/play/"><img src="docs/images/button-play.png" width="162" alt="Play in Browser"></a>
+  <a href="https://positron-portal.com/dkr-r/#library"><img src="docs/images/button-library.png" width="162" alt="Mod Library"></a>
+  <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="162" alt="Join Discord"></a>
 </p>
 
 <h2 align="center">What's New in v1.0.19</h2>
