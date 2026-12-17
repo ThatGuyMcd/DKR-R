@@ -3921,6 +3921,31 @@ void DrawOlMain(float width, const OnlineFrame& frame) {
 
 #include "online_stability/lobby_ui.inl"
 
+// --online-host / --online-join <code> (game_main.cpp): one button press for a
+// launcher that starts DKR-R for its players, done when the button would be
+// enabled. Host approval and every lobby rule stay exactly as for a click.
+bool g_online_launch_host = false;
+std::string g_online_launch_code;
+bool g_online_launch_copy = false; // the host's new lobby code goes to the clipboard once
+
+void RunQueuedOnlineLaunch(const OnlineFrame& frame) {
+    if (g_online_launch_copy && frame.in_lobby && frame.view.host && !frame.view.invite.empty()) {
+        g_online_launch_copy = false;
+        if (CopyOnlineInviteToClipboard(frame.view.invite))
+            std::printf("[online][launch] lobby code %s\n", NormalizeOnlineInvite(frame.view.invite).substr(0U, 5U).c_str());
+    }
+    if (!g_online_launch_host && g_online_launch_code.empty())
+        return;
+    if (!frame.launcher || !frame.rom_ready || frame.active || OnlineModSelectionLocked() ||
+        (dkr::online::view()->feature_enabled && !dkr::online::view()->connected))
+        return;
+    if (std::exchange(g_online_launch_host, false)) {
+        g_online_launch_copy = CreateOnlineLobby();
+    } else if (SetOnlineInvite(std::exchange(g_online_launch_code, {}))) {
+        OlRequestJoin(frame);
+    }
+}
+
 void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
     using namespace dkr::runtime::netplay;
     DirectSession& online = session();
@@ -3953,6 +3978,7 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
         has_space = in_lobby && view.host && !view.lobby_locked && !g_ol_party.link.stopping &&
                     !g_ol_rollback_check.active && g_ol_party.link.party.members.size() < lobby_party::MaximumMembers;
     const OnlineFrame frame{view, launcher, rom_ready, active, joining, in_lobby, busy, has_space};
+    RunQueuedOnlineLaunch(frame);
     if (!launcher || active)
         DrawInviteInbox(std::max(available_width, 1.F));
     // A new session opens its lobby; leaving goes back to where you were.

@@ -10278,6 +10278,17 @@ std::shared_ptr<const dkr::mods::online::RuntimeResources> dkr::runtime::ui::onl
     return std::static_pointer_cast<const dkr::mods::online::RuntimeResources>(proof.runtime);
 }
 
+bool dkr::runtime::ui::queue_online_launch(bool host, std::string_view join_code) {
+    const std::string code = NormalizeOnlineInvite(join_code);
+    if (!host && !dkr::runtime::netplay::valid_quick_join_code(code))
+        return false;
+    g_online_launch_host = host;
+    g_online_launch_code = host ? std::string{} : code;
+    g_page_navigation_request = kPageOnlineMp;
+    g_online_page.section = OlSection::Play;
+    return true;
+}
+
 void dkr::runtime::ui::report_online_game_end(std::string message, bool lobby_retained) {
     if (dkr::runtime::invites::return_pending())
         return;
