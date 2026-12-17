@@ -64,7 +64,7 @@ The Steam Deck download uses the same build as Linux x64. Already playing? Choos
 
 **You'll need your own legally obtained Diddy Kong Racing ROM.** DKR-R doesn't include one.
 
-1. Open **Play → Add a ROM…** and select your original **US v1.0** or **US Rev A/v1.1** ROM. On a fresh install, choose **Browse for ROM**.
+1. Open **Play → Add a ROM…** and select your original **US v1.0** or **US Rev A/v1.1** ROM. **Japan v1.0** is compatible for offline play. On a fresh install, choose **Browse for ROM**.
 2. Open **Controls** and pick your controller or keyboard.
 3. For your original Adventure, leave **Session Mods** off. Switch it on for Modded Adventure. Each has its own save slots, balloons and unlocks.
 4. Hit **Start Casual Gameplay** and you're off!
