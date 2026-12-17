@@ -284,8 +284,8 @@
       "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_presentation.hpp": {
-      "sha256": "4e9562b16a750f0a4a5f53792f67639707a9b7066aad980c3e883f3f80d84bd6",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "e941003d5bbe0cef00cc53dbb70272dd07640fcf40e98b417913492350d139f1",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer. The final layout pass is token-identical to the reviewed source."
     },
     "runtime-recomp/src/game/netplay/experimental_process.cpp": {
       "sha256": "ebbfba4aa3f500c843dcedacb2f15bf605b8c8abe4e9f83224ab5aff6b549a31",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "9a8a57c1451f528ae818682b83a6e42c4946ffb86c74109ef00d65776ebf6a16",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "70bedfdeda12e8443bc2bd92d34da559967d1d409c649049cf982ec0a6d7d820",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer. The final layout pass is token-identical to the reviewed source."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "3b7e493d697fc2a5835da9a991be748260c763b2c07be8fbefd22a7d6504c2fb",
@@ -568,8 +568,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "17adcde314fdf7735f5c630b360cf151295ec70dacf7b2e9fe6f638e68d03a15",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "265c4bce0198fe111306777d523748aff5718377f9a04f83b36698f43838dd3b",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer. The final layout pass is token-identical to the reviewed source."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
