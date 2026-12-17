@@ -17,17 +17,17 @@ int main(int argc, char** argv) try {
     if (!dkr::profile::bridge::verify(card.public_key, card.identity, card.friend_code))
         throw std::runtime_error("Profile binding failed");
     const auto contacts = dkr::profile::bridge::address_book();
-     if (contacts.key != card.public_key || (!fixture && !contacts.entries.empty()))
-         throw std::runtime_error("Unexpected portable address book");
-     if (fixture) {
+    if (contacts.key != card.public_key || (!fixture && !contacts.entries.empty()))
+        throw std::runtime_error("Unexpected portable address book");
+    if (fixture) {
         const auto proof = dkr::profile::bridge::proof(argv[3]);
         std::cout << "{\"publicKey\":\"" << card.public_key << "\",\"identity\":\"" << card.identity
                   << "\",\"friendCode\":\"" << card.friend_code << "\",\"proof\":\"" << proof << "\"}\n";
     }
     service.shutdown();
     if (!dkr::profile::bridge::address_book().key.empty())
-         throw std::runtime_error("Retired contact list was still accessible");
-     if (!dkr::profile::bridge::proof(card.public_key).empty())
+        throw std::runtime_error("Retired contact list was still accessible");
+    if (!dkr::profile::bridge::proof(card.public_key).empty())
         throw std::runtime_error("Retired profile key was still accessible");
     if (!fixture) {
         std::filesystem::remove_all(root);

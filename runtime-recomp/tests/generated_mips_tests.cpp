@@ -43,9 +43,14 @@ static void cpu() {
     {
         OptimizerCacheSPIRV cache;
         cache.initialize();
-        respv::Shader* shaders[] = {&cache.rasterVS,             &cache.rasterVSFlat, &cache.rasterPS,
-                                    &cache.rasterPSMS,           &cache.rasterPSFlat, &cache.rasterPSFlatMS,
-                                    &cache.rasterPSSingleLevel, &cache.rasterPSSingleLevelFlat};
+        respv::Shader* shaders[] = {&cache.rasterVS,
+                                    &cache.rasterVSFlat,
+                                    &cache.rasterPS,
+                                    &cache.rasterPSMS,
+                                    &cache.rasterPSFlat,
+                                    &cache.rasterPSFlatMS,
+                                    &cache.rasterPSSingleLevel,
+                                    &cache.rasterPSSingleLevelFlat};
         interop::RenderFlags texturedFlags{};
         texturedFlags.usesTexture0 = true;
         texturedFlags.usesTexture1 = true;

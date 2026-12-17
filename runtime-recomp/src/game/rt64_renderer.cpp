@@ -145,7 +145,6 @@ bool software_triangle_batching_enabled() {
     return enabled;
 }
 
-
 class CanonicalViPresentationScope {
   public:
     explicit CanonicalViPresentationScope(RT64::Application& application) : v_start_(application.core.VI_V_START_REG) {
@@ -991,8 +990,9 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         camera_frame.aspect = float(application_->userConfig.aspectTarget);
     const auto camera_online = netplay::online_input_broker().view();
     camera_frame.online = camera_online.enabled;
-    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && software_single_raster && !owned_mode_ &&
-                                           !camera_frame.online && !application_->userConfig.developerMode);
+    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && software_single_raster &&
+                                           !owned_mode_ && !camera_frame.online &&
+                                           !application_->userConfig.developerMode);
     if (camera_requested)
         camera_pass_->prepare({rdram_snapshot, 0x800000}, camera_decoder_, camera_frame, {}, camera_online.local_slot,
                               unsigned(platform::online_input_profile()));
@@ -1809,8 +1809,8 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
         // Owned frames have a separate decode path. Keep the same single-raster
         // batching rules for eligible CPU draws without affecting guest RAM.
         f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && render_mode_ == Mode::CpuOnly &&
-                                              !application_->emulatorConfig.framebuffer.renderToRAM &&
-                                              !application_->userConfig.developerMode && !modern);
+                                               !application_->emulatorConfig.framebuffer.renderToRAM &&
+                                               !application_->userConfig.developerMode && !modern);
         // Read CPU-authored pixels from each newly leased image even
         // when the previous display list did not request a writeback.
         if (!application_->emulatorConfig.framebuffer.renderToRAM)
@@ -1864,9 +1864,9 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
         update_screen();
     }
     if (lease)
-        dkr::online_stability::response::reached(lease->epoch(), lease->descriptor().frame,
-                                                 dkr::online_stability::response::Stage::Renderer,
-                                                 std::chrono::steady_clock::now(), lease->queued_at(), lease->taken_at());
+        dkr::online_stability::response::reached(
+            lease->epoch(), lease->descriptor().frame, dkr::online_stability::response::Stage::Renderer,
+            std::chrono::steady_clock::now(), lease->queued_at(), lease->taken_at());
     {
         netplay::experimental::performance::Scope upload_timing(netplay::experimental::performance::Stage::UploadWait);
         application_->drawDataUploader->wait();

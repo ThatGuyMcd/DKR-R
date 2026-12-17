@@ -1720,8 +1720,8 @@ class Component final : public SceneSimulation {
         std::vector<std::uint8_t> state;
         return prepared_image(scene_hash, baseline, state, error);
     }
-    PreparationStep prepared_image(std::uint64_t scene_hash, std::uint64_t& baseline,
-                                   std::vector<std::uint8_t>& state, std::string& error) {
+    PreparationStep prepared_image(std::uint64_t scene_hash, std::uint64_t& baseline, std::vector<std::uint8_t>& state,
+                                   std::string& error) {
         if (!presentation_ || (retain_proofs_ && preparations_.size() >= 2) || !has_confirmed_scene()) {
             error = "Unagreed or excess private scene transaction.";
             return PreparationStep::Failed;

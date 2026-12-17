@@ -668,10 +668,10 @@ struct PartyRuntime::Impl {
                 send(host, Msg::Need);
         }
         if (prepared_at != Clock::time_point{}) {
-            std::fprintf(stderr, "[party][arrival] epoch=%llu release-wait-us=%lld\n",
-                         static_cast<unsigned long long>(at.epoch),
-                         static_cast<long long>(
-                             std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - prepared_at).count()));
+            std::fprintf(
+                stderr, "[party][arrival] epoch=%llu release-wait-us=%lld\n", static_cast<unsigned long long>(at.epoch),
+                static_cast<long long>(
+                    std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - prepared_at).count()));
             prepared_at = {};
         }
         activated_release = std::pair{at, controls};
@@ -1703,10 +1703,9 @@ struct PartyRuntime::Impl {
             const auto micros = [](Clock::duration t) {
                 return static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(t).count());
             };
-            std::fprintf(stderr,
-                         "[party][arrival] epoch=%llu vote-drain-us=%lld prepare-us=%lld seal-us=%lld\n",
-                         static_cast<unsigned long long>(cursor.epoch), micros(began - voted_at), micros(loaded - began),
-                         micros(prepared_at - loaded));
+            std::fprintf(stderr, "[party][arrival] epoch=%llu vote-drain-us=%lld prepare-us=%lld seal-us=%lld\n",
+                         static_cast<unsigned long long>(cursor.epoch), micros(began - voted_at),
+                         micros(loaded - began), micros(prepared_at - loaded));
             held = b;
             phase = Phase::SceneReady;
             phase_at = now;
@@ -2135,7 +2134,8 @@ struct PartyRuntime::Impl {
                         if (next().frame == authored && !delay_fill && live_delay.clock_frontier() == authored) {
                             const auto pad = deadline_input ? deadline_input() : input;
                             if (!live_delay.refresh_input({pad.buttons, pad.stick_x, pad.stick_y, pad.accelerator,
-                                                          pad.brake, pad.driving_flags}, finished))
+                                                           pad.brake, pad.driving_flags},
+                                                          finished))
                                 throw std::runtime_error("Dynamic input transition queue exceeded its safe bound.");
                             const auto held = live_delay.take();
                             live_delay.authored(authored);

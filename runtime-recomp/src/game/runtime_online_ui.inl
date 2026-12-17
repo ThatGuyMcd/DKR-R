@@ -3150,8 +3150,8 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
     } else {
         const auto directory = dkr::online::view();
         if (!view.host && !directory->official_room.empty()) {
-            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                directory->launch_deadline - dkr::online::Clock::now())
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(directory->launch_deadline -
+                                                                                  dkr::online::Clock::now())
                                 .count();
             hint = ms > 0 ? "All ready. Launching in " + std::to_string((ms + 999) / 1000) + " s"
                           : "All ready. Waiting for the automatic launch...";

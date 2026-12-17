@@ -41,8 +41,7 @@ class PeerClock final {
         // cursor. Reject duplicate batches, stale reports and implausible skew.
         if (reference_rtt_ms_ >= 40 && reference_rtt_ms_ <= 240 && age_ms(now) <= 600) {
             const auto offset = remaining + 500LL * reference_rtt_ms_ - 2000;
-            if (offset < -50000 || offset > 50000 ||
-                (wan_samples_ && (sample <= wan_frame_ || now < wan_at_)))
+            if (offset < -50000 || offset > 50000 || (wan_samples_ && (sample <= wan_frame_ || now < wan_at_)))
                 return;
             if (!wan_samples_ || now - wan_at_ > std::chrono::milliseconds(160)) {
                 wan_offset_ = int(offset);
@@ -79,8 +78,8 @@ class PeerClock final {
         const auto phase = error(local, now);
         // Refine only within one tick of the authoritative clock. A packet
         // burst cannot reorder ticks, change the lead or force a catch-up.
-        if (phase && reference_rtt_ms_ >= 40 && reference_rtt_ms_ <= 240 && age_ms(now) <= 600 &&
-            wan_samples_ >= 8 && now >= wan_at_ && now - wan_at_ < std::chrono::milliseconds(120) &&
+        if (phase && reference_rtt_ms_ >= 40 && reference_rtt_ms_ <= 240 && age_ms(now) <= 600 && wan_samples_ >= 8 &&
+            now >= wan_at_ && now - wan_at_ < std::chrono::milliseconds(120) &&
             std::abs(*phase + .5 - wan_offset_ * .00003) < 1.) {
             const int residual = wan_offset_ - std::clamp(wan_offset_, -3500, 3500);
             return Tick - std::chrono::microseconds(std::clamp(residual / 12, -1000, 1000));

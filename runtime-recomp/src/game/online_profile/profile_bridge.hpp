@@ -50,7 +50,7 @@ inline AddressBook address_book() {
     }
     return call ? call() : AddressBook{};
 }
- inline Card card() {
+inline Card card() {
     std::function<Card()> call;
     {
         auto& s = state();

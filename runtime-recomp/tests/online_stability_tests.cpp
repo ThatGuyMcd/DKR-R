@@ -815,8 +815,7 @@ void responsiveness_checks() {
            measured[3].maximum_us == 80000 && measured[3].count == 1);
     const auto& worst = trace::trace().slowest;
     assert(worst.valid && worst.frame == 10 && worst.submitted == 11);
-    assert(worst.age_us[0] == 5000 && worst.age_us[1] == 30000 && worst.age_us[2] == 40000 &&
-           worst.age_us[3] == 80000);
+    assert(worst.age_us[0] == 5000 && worst.age_us[1] == 30000 && worst.age_us[2] == 40000 && worst.age_us[3] == 80000);
     trace::reset(124);
     assert(!trace::trace().slowest.valid);
     trace::reached(123, 20, trace::Stage::Execute, start);

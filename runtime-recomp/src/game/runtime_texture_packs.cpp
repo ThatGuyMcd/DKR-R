@@ -1252,8 +1252,8 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
                 total == 0 ? 0.08F : 0.08F + 0.82F * static_cast<float>(completed) / static_cast<float>(total);
             return ReportImportProgress(progress, conversion_fraction, stage);
         };
-        if (!rice_texture::convert_archive(*archive, temporary, Utf8(source.filename()), conversion,
-                                           conversion_error, rice_progress)) {
+        if (!rice_texture::convert_archive(*archive, temporary, Utf8(source.filename()), conversion, conversion_error,
+                                           rice_progress)) {
             std::filesystem::remove_all(temporary, error);
             status_text = conversion_error == "Import cancelled." ? "Texture-pack import cancelled."
                                                                   : "Rice import failed: " + conversion_error;

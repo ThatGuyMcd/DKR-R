@@ -107,7 +107,8 @@ inline void reached(std::uint64_t epoch, std::uint32_t frame, Stage stage, Clock
         work_us = std::chrono::duration_cast<std::chrono::microseconds>(now - taken).count();
         auto& d = t.delivery;
         if (d.previous != Clock::time_point{} && now >= d.previous) {
-            const auto gap = std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now - d.previous).count());
+            const auto gap =
+                std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now - d.previous).count());
             ++d.samples;
             d.over40 += gap > 40000;
             d.over50 += gap > 50000;
@@ -176,23 +177,25 @@ inline void report(Clock::time_point now) {
         delivery = t.delivery;
     } // A slow log sink must never hold the renderer's measurement mutex.
     if (slowest.valid)
-        std::fprintf(stderr,
-                     "[online][slowest-submit] epoch=%llu frame=%u submitted=%u stages=%u assign-us=%llu execute-us=%llu publish-us=%llu submit-us=%llu\n",
-                     static_cast<unsigned long long>(epoch), unsigned(slowest.frame), unsigned(slowest.submitted),
-                     slowest.stages, static_cast<unsigned long long>(slowest.age_us[0]),
-                     static_cast<unsigned long long>(slowest.age_us[1]),
-                     static_cast<unsigned long long>(slowest.age_us[2]),
-                     static_cast<unsigned long long>(slowest.age_us[3]));
+        std::fprintf(
+            stderr,
+            "[online][slowest-submit] epoch=%llu frame=%u submitted=%u stages=%u assign-us=%llu execute-us=%llu publish-us=%llu submit-us=%llu\n",
+            static_cast<unsigned long long>(epoch), unsigned(slowest.frame), unsigned(slowest.submitted),
+            slowest.stages, static_cast<unsigned long long>(slowest.age_us[0]),
+            static_cast<unsigned long long>(slowest.age_us[1]), static_cast<unsigned long long>(slowest.age_us[2]),
+            static_cast<unsigned long long>(slowest.age_us[3]));
     if (delivery.samples)
-        std::fprintf(stderr,
+        std::fprintf(
+            stderr,
             "[online][handoff] epoch=%llu intervals=%llu over40=%llu over50=%llu peak-us=%llu frame=%u queue-us=%llu work-us=%llu input-frame=%u input-queue-us=%llu input-work-us=%llu superseded=%llu same-max-us=%llu later-max-us=%llu\n",
-                     static_cast<unsigned long long>(epoch), static_cast<unsigned long long>(delivery.samples),
-                     static_cast<unsigned long long>(delivery.over40), static_cast<unsigned long long>(delivery.over50),
-                     static_cast<unsigned long long>(delivery.peak_us), unsigned(delivery.frame),
-                     static_cast<unsigned long long>(delivery.queue_us), static_cast<unsigned long long>(delivery.work_us),
-                     unsigned(slowest.frame), static_cast<unsigned long long>(slowest.queue_us),
+            static_cast<unsigned long long>(epoch), static_cast<unsigned long long>(delivery.samples),
+            static_cast<unsigned long long>(delivery.over40), static_cast<unsigned long long>(delivery.over50),
+            static_cast<unsigned long long>(delivery.peak_us), unsigned(delivery.frame),
+            static_cast<unsigned long long>(delivery.queue_us), static_cast<unsigned long long>(delivery.work_us),
+            unsigned(slowest.frame), static_cast<unsigned long long>(slowest.queue_us),
             static_cast<unsigned long long>(slowest.work_us), static_cast<unsigned long long>(delivery.superseded),
-            static_cast<unsigned long long>(delivery.max_same_us), static_cast<unsigned long long>(delivery.max_later_us));
+            static_cast<unsigned long long>(delivery.max_same_us),
+            static_cast<unsigned long long>(delivery.max_later_us));
     constexpr const char* names[]{"assign", "execute", "publish", "renderer-submit"};
     for (unsigned i = 0; i < counters.size(); ++i) {
         const auto& c = counters[i];

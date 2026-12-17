@@ -39,8 +39,12 @@ class RenderSnapshot final {
     // Browser consumers hand a picture to the game worker without a native
     // present queue. Record that handoff against this exact live lease.
     void note_browser_submission() const;
-    std::chrono::steady_clock::time_point queued_at() const { return queued_; }
-    std::chrono::steady_clock::time_point taken_at() const { return taken_; }
+    std::chrono::steady_clock::time_point queued_at() const {
+        return queued_;
+    }
+    std::chrono::steady_clock::time_point taken_at() const {
+        return taken_;
+    }
     const RenderDescriptor& descriptor() const {
         return descriptor_;
     }

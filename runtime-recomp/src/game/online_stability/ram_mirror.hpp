@@ -36,8 +36,7 @@ class RamSource {
     }
     // The simulation owner can attest that no guest write has occurred
     // since this exact capture. Other callers pass an empty live stamp.
-    virtual void rewind_capture(std::span<const std::uint8_t> image, const MirrorStamp& target,
-                                const MirrorStamp&) {
+    virtual void rewind_capture(std::span<const std::uint8_t> image, const MirrorStamp& target, const MirrorStamp&) {
         rewind(image, target);
     }
     virtual std::size_t page_size() const noexcept {
