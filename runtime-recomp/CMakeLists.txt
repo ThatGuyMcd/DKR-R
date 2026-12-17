@@ -1005,7 +1005,6 @@ if(DKR_RUNTIME_BUILD_RT64)
     # rt64_workload_queue and rt64_present_queue, the only chain v1.0.11
     # shipped; without those stages the renderer keeps its earlier behaviour.
     set(rt64_chain "${CMAKE_BINARY_DIR}/generated/hle-command-guard")
-    set(rt64_texture_chain "${rt64_chain}")
     if(DKR_EXPERIMENTAL_RENDER_QUALIFICATION OR DKR_EXPERIMENTAL_RACE_TEST)
         # Same change as 0001 for the Apple chain, where enhanced water is off
         # and rt64_framebuffer_renderer.cpp has no WaterProjection.h include.
@@ -1034,57 +1033,50 @@ if(DKR_RUNTIME_BUILD_RT64)
             src/hle/rt64_present_queue.cpp
             KEEP_INCLUDE_DIRECTORIES
         )
+        # Upload batching uses the rollback state layout and its tracing hooks.
+        dkr_stage_patch(
+            rt64
+            "${rt64_texture_chain}"
+            rt64-software-framebuffer-upload
+            "${DKRPORT_ROOT}/patches/rt64/staged/0018-batch-software-framebuffer-uploads.patch"
+            src/hle/rt64_state.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${rt64_chain}"
+            rt64-software-framebuffer-counters
+            "${DKRPORT_ROOT}/patches/rt64/staged/0019-defer-software-framebuffer-counters.patch"
+            src/hle/rt64_framebuffer_manager.cpp
+            src/render/rt64_native_target.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        # Menu preloads rely on the generated-mips overload from render stability.
+        dkr_stage_patch(
+            rt64
+            "${rt64_texture_chain}"
+            rt64-prepared-textures
+            "${DKRPORT_ROOT}/patches/rt64/staged/0007-prepare-texture-replacements.patch"
+            src/render/rt64_texture_cache.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-prepared-textures"
+            rt64-reused-texture-databases
+            "${DKRPORT_ROOT}/patches/rt64/staged/0008-reuse-texture-pack-databases.patch"
+            src/render/rt64_texture_cache.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-reused-texture-databases"
+            rt64-batched-menu-preloads
+            "${DKRPORT_ROOT}/patches/rt64/staged/0009-batch-menu-texture-preloads.patch"
+            src/render/rt64_texture_cache.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
     endif()
-    dkr_stage_patch(
-        rt64
-        "${rt64_texture_chain}"
-        rt64-software-framebuffer-upload
-        "${DKRPORT_ROOT}/patches/rt64/staged/0018-batch-software-framebuffer-uploads.patch"
-        src/hle/rt64_state.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${rt64_chain}"
-        rt64-software-framebuffer-counters
-        "${DKRPORT_ROOT}/patches/rt64/staged/0019-defer-software-framebuffer-counters.patch"
-        src/hle/rt64_framebuffer_manager.cpp
-        src/render/rt64_native_target.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${rt64_texture_chain}"
-        rt64-prepared-textures
-        "${DKRPORT_ROOT}/patches/rt64/staged/0007-prepare-texture-replacements.patch"
-        src/render/rt64_texture_cache.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${CMAKE_BINARY_DIR}/generated/rt64-prepared-textures"
-        rt64-reused-texture-databases
-        "${DKRPORT_ROOT}/patches/rt64/staged/0008-reuse-texture-pack-databases.patch"
-        src/render/rt64_texture_cache.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${CMAKE_BINARY_DIR}/generated/rt64-reused-texture-databases"
-        rt64-batched-menu-preloads
-        "${DKRPORT_ROOT}/patches/rt64/staged/0009-batch-menu-texture-preloads.patch"
-        src/render/rt64_texture_cache.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${rt64_chain}"
-        rt64-ready-waits
-        "${DKRPORT_ROOT}/patches/rt64/staged/0010-renderer-ready-waits.patch"
-        src/hle/rt64_present_queue.cpp
-        src/hle/rt64_workload_queue.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
     dkr_stage_patch(
         rt64
         "${rt64_chain}"
@@ -1101,30 +1093,54 @@ if(DKR_RUNTIME_BUILD_RT64)
         src/render/rt64_raster_shader_cache.cpp
         KEEP_INCLUDE_DIRECTORIES
     )
-    dkr_stage_patch(
-        rt64
-        "${CMAKE_BINARY_DIR}/generated/rt64-ready-waits"
-        rt64-workload-pass-profile
-        "${DKRPORT_ROOT}/patches/rt64/staged/0013-profile-workload-render-passes.patch"
-        src/hle/rt64_workload_queue.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${CMAKE_BINARY_DIR}/generated/rt64-ready-waits"
-        rt64-present-trace
-        "${DKRPORT_ROOT}/patches/rt64/staged/0020-trace-presented-frame-source.patch"
-        src/hle/rt64_present_queue.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
-    dkr_stage_patch(
-        rt64
-        "${CMAKE_BINARY_DIR}/generated/rt64-workload-pass-profile"
-        rt64-workload-trace
-        "${DKRPORT_ROOT}/patches/rt64/staged/0021-trace-raster-workloads.patch"
-        src/hle/rt64_workload_queue.cpp
-        KEEP_INCLUDE_DIRECTORIES
-    )
+    # The queue patches require the rollback retirement and pacing stages.
+    # Keep the original queues for builds without those stages.
+    if(DKR_EXPERIMENTAL_RENDER_QUALIFICATION OR DKR_EXPERIMENTAL_RACE_TEST)
+        dkr_stage_patch(
+            rt64
+            "${rt64_chain}"
+            rt64-ready-waits
+            "${DKRPORT_ROOT}/patches/rt64/staged/0010-renderer-ready-waits.patch"
+            src/hle/rt64_present_queue.cpp
+            src/hle/rt64_workload_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-ready-waits"
+            rt64-workload-pass-profile
+            "${DKRPORT_ROOT}/patches/rt64/staged/0013-profile-workload-render-passes.patch"
+            src/hle/rt64_workload_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-ready-waits"
+            rt64-present-trace
+            "${DKRPORT_ROOT}/patches/rt64/staged/0020-trace-presented-frame-source.patch"
+            src/hle/rt64_present_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-workload-pass-profile"
+            rt64-workload-trace
+            "${DKRPORT_ROOT}/patches/rt64/staged/0021-trace-raster-workloads.patch"
+            src/hle/rt64_workload_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        # RT64 otherwise builds as C++17. These two translation units use
+        # atomic_ref to retain the queue layout shared with the rest of RT64.
+        set_property(
+            SOURCE
+                "${CMAKE_BINARY_DIR}/generated/rt64-present-trace/src/hle/rt64_present_queue.cpp"
+                "${CMAKE_BINARY_DIR}/generated/rt64-workload-trace/src/hle/rt64_workload_queue.cpp"
+                TARGET_DIRECTORY
+                rt64
+            APPEND
+            PROPERTY COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/std:c++20,-std=c++20>"
+        )
+    endif()
     if(DKR_ENHANCED_WATER)
         dkr_stage_patch(
             rt64
@@ -1145,17 +1161,6 @@ if(DKR_RUNTIME_BUILD_RT64)
             KEEP_INCLUDE_DIRECTORIES
         )
     endif()
-    # RT64 otherwise builds as C++17. These two translation units use
-    # atomic_ref to retain the queue layout shared with the rest of RT64.
-    set_property(
-        SOURCE
-            "${CMAKE_BINARY_DIR}/generated/rt64-present-trace/src/hle/rt64_present_queue.cpp"
-            "${CMAKE_BINARY_DIR}/generated/rt64-workload-trace/src/hle/rt64_workload_queue.cpp"
-            TARGET_DIRECTORY
-            rt64
-        APPEND
-        PROPERTY COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/std:c++20,-std=c++20>"
-    )
     dkr_stage_patch(
         rt64
         "${rt64_chain}"
