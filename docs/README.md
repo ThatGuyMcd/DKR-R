@@ -1,6 +1,6 @@
 # DKR-R documentation
 
-Start here for DKR-R v1.0.18. See the [release notes](releases/1.0.18/RELEASE-NOTES.txt) for changes since v1.0.17.
+Start here for DKR-R v1.0.19. See the [release notes](releases/1.0.19/RELEASE-NOTES.txt) for changes since v1.0.18.
 
 ## Playing and settings
 
@@ -21,7 +21,7 @@ Start here for DKR-R v1.0.18. See the [release notes](releases/1.0.18/RELEASE-NO
 | [Texture packs](TEXTURE_PACKS.md) | Imports, priorities, track-owned HD packs and texture export/capture. |
 | [Custom tracks and characters](LEGACY-MODS-BETA.md) | Legacy imports, roster browsing, AI, adapters and mod management. |
 | [Magic Codes](MAGIC_CODES.md) | Launch selection, online rules and one-shot actions. |
-| [DKR-R Online](ONLINE_MULTIPLAYER.md) | Public/private hosting, Rollback, Scoreboard, session mods, saves and connection limits. |
+| [DKR-R Online](ONLINE_MULTIPLAYER.md) | Official lobbies, player-hosted races, Rollback, Scoreboard, session mods and saves. |
 | [Rollback self-test](ROLLBACK-SELF-TEST.md) | Running an automated online race on one machine or two, its logs and switches. |
 | [Cross-architecture play](CROSS-ARCHITECTURE.md) | Which CPU architectures may race each other, the evidence, and how to check another. |
 | [Public lobbies](PUBLIC_LOBBIES.md) | Shared Discord sign-in, Public/Friends, account count and directory privacy. |

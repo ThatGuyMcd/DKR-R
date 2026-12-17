@@ -7,6 +7,7 @@
 #include "atomic_snapshot.hpp"
 #include "capture_symbols.hpp"
 #include "custom_tracks.hpp"
+#include "diagnostics.hpp"
 #include "game_payload.hpp"
 #include "guest_call_context.hpp"
 #include "mods/magic_code_package.hpp"
@@ -953,6 +954,11 @@ bool active() {
     return mode.load() != Mode::None;
 }
 
+bool allows_fast_retrace_recovery() {
+    // Full Game owns a different menu/scene cadence, including replay.
+    return !active() || (adventure_goal == Adventure::None && !exporting_video());
+}
+
 bool recording() {
     return mode.load() == Mode::Record;
 }
@@ -1732,6 +1738,10 @@ extern "C" int dkr_time_trial_frame_begin(std::uint8_t* rdram, unsigned revision
     if (adventure_goal != Adventure::None || MEM_W(0, guest(a.GameMode)) == 0)
         MEM_W(0, guest(a.LogicUpdateRate)) = LogicRate;
     return 0;
+}
+
+extern "C" int dkr_owned_mixer_only() {
+    return dkr::lobby_stability::local_bootstrap_mixer.load();
 }
 
 extern "C" int dkr_theatre_audio_begin() {

@@ -1,0 +1,11 @@
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "rt64_raster_shader.h"
+ 
++#include <algorithm>
+ #include <cstdlib>
+ 
+ #include "xxHash/xxh3.h"

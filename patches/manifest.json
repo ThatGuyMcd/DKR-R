@@ -274,6 +274,38 @@
         {
           "path": "patches/rt64/0028-skip-unsupported-framebuffer-upload-results.patch",
           "sha256": "2419bcf0dc6df2f96fa238505ea7302f9952fa9b4d2b148f0288b0e44ee4f8aa"
+        },
+        {
+          "path": "patches/rt64/0029-preserve-ordered-dither-seeds-for-software-batches.patch",
+          "sha256": "81296474248e57e5d899daa0346ed834e52d09fcd981a131b16fc5085381155f"
+        },
+        {
+          "path": "patches/rt64/0030-reuse-equivalent-software-shaders.patch",
+          "sha256": "317f0296a0a6d257c744b3ffc6f3234df0735a78f88c9ffa5cbaf6b8559c6dae"
+        },
+        {
+          "path": "patches/rt64/0032-reuse-texture-tap-address-setup.patch",
+          "sha256": "50cb6ddf95a1488bf99e59ada82b0d3591ee8494d670640f1f0456d2cf0c7c6f"
+        },
+        {
+          "path": "patches/rt64/0033-track-compiled-shader-headers.patch",
+          "sha256": "3e281603f732d60f5ac2a7e1798eb3928d89d3b8724134179001672201873db0"
+        },
+        {
+          "path": "patches/rt64/0036-compile-single-level-software-raster-variants.patch",
+          "sha256": "4ba3bbe40fc008688841a42aeab666c1bd58724a1c08be4b8c3172692f6e1e7a"
+        },
+        {
+          "path": "patches/rt64/0040-specialize-cpu-raster-fallback-texture-use.patch",
+          "sha256": "0058e257dcec235e7a35b5554d0e1ca86ca3df82b3535a581636c823441560c1"
+        },
+        {
+          "path": "patches/rt64/0041-bound-single-level-cpu-raster-fallback.patch",
+          "sha256": "7a347764534afe9c9f6378f8c37685485b0c91a74fefce97d6d9a55cf3efb3ca"
+        },
+        {
+          "path": "patches/rt64/0042-include-algorithm-for-cpu-raster-fallback.patch",
+          "sha256": "5c75e6111c395223612a1f84c07194b25d2b46eac1cf66bc96d8cab1e59ac573"
         }
       ]
     },
@@ -586,12 +618,20 @@
       "sha256": "1bbd2534efc86bf666f53e71db5fc83c4e42c1195fea34ce3c5ef300ec241649"
     },
     {
+      "path": "patches/enhanced-water/dkr-vulkan-disabled-blend.patch",
+      "sha256": "99538d521228f67c131e73f821cfff4ab82ad859d90091d97cfcc2cec102af39"
+    },
+    {
       "path": "patches/enhanced-water/dkr-waterfall.patch",
       "sha256": "6c4c8e915bde3adfd899470b9d656b8a4e0b28933a83a6826a2699c8e8d521ff"
     },
     {
       "path": "patches/enhanced-water/renderer.patch",
       "sha256": "5570a4cfee2853cdb15894d1ee61c892c52ae5edd3d8c1336884e00ba398e3d2"
+    },
+    {
+      "path": "patches/n64-modern-runtime/staged/0002-replay-snapshot-handoff.patch",
+      "sha256": "0a36ce6f96f442958e067797e65fbb9e3ea7d9d3543b210cc237a1fb90efd3a5"
     },
     {
       "path": "patches/n64-modern-runtime/staged/0001-graphics-handoff-events.patch",
@@ -680,6 +720,62 @@
     {
       "path": "patches/performance/workload-queue-wait.patch",
       "sha256": "a36a946498f9ccf96781c30025c8baefbf3c78ae37f73d76a1574e8fa1711aa5"
+    },
+    {
+      "path": "patches/rt64/staged/0007-prepare-texture-replacements.patch",
+      "sha256": "313f1ef99899abc855f26841ac936ef94f4b787d0877f761eab7aa5ffc42b399"
+    },
+    {
+      "path": "patches/rt64/staged/0008-reuse-texture-pack-databases.patch",
+      "sha256": "64d8467a7262724b99342458317b132eee9d56bb080f804219a2ca52d222412c"
+    },
+    {
+      "path": "patches/rt64/staged/0017-select-vulkan-cpu-device.patch",
+      "sha256": "7627d7e5c22c173532092803eba6bd4f10674511d8f128fca052e0e0d9955f6b"
+    },
+    {
+      "path": "patches/rt64/staged/0018-batch-software-framebuffer-uploads.patch",
+      "sha256": "18f1f2c94b48aa65e926e4fc839612571bc6318768f14494717bbe6365163d77"
+    },
+    {
+      "path": "patches/rt64/staged/0019-defer-software-framebuffer-counters.patch",
+      "sha256": "fbbb26f152ceddb4eac42ccf3b76c6ded58fcbcef8577632536ac1fe033936be"
+    },
+    {
+      "path": "patches/rt64/staged/0020-trace-presented-frame-source.patch",
+      "sha256": "137e207cbcaadcf467ed6e5cb240b234e47219ff91eee978e7ac74a4a3d29d5c"
+    },
+    {
+      "path": "patches/rt64/staged/0021-trace-raster-workloads.patch",
+      "sha256": "a4d988dd3bd88b091467b16f937253f8342550fb1600c0177da329654fdafb21"
+    },
+    {
+      "path": "patches/rt64/staged/0015-warm-common-raster-keys.patch",
+      "sha256": "ffb9a59f02746817d2c46401ffed24ef1db1d66cfa59a2d0ae9f20fd9509df4c"
+    },
+    {
+      "path": "patches/rt64/staged/0011-raster-compile-wakeups.patch",
+      "sha256": "7bdb7c2b46bd481a9d9e123613900a6e3c7ab6b533a6e6888cc68a9cdb9bbf83"
+    },
+    {
+      "path": "patches/rt64/staged/0012-water-pipeline-keys.patch",
+      "sha256": "85eccbe32afbb742864d23c190dfcb1282ecd8296d11e7ff7894f425c004fe13"
+    },
+    {
+      "path": "patches/rt64/staged/0013-profile-workload-render-passes.patch",
+      "sha256": "ace2ee11e92d5cd38f43cc27f84f7005bf8b95e0367b455c74af1c6dcbeb8ad5"
+    },
+    {
+      "path": "patches/rt64/staged/0014-reuse-water-sample-support.patch",
+      "sha256": "b1e4ca71e210e0805e98d739fc17ccf427d1372e33e6536881485ad735240e4c"
+    },
+    {
+      "path": "patches/rt64/staged/0010-renderer-ready-waits.patch",
+      "sha256": "9ffbc6970a62c90c4340a25266e169ebaf4997ea33224c301b0d2d20e53ff8dd"
+    },
+    {
+      "path": "patches/rt64/staged/0009-batch-menu-texture-preloads.patch",
+      "sha256": "4e4a812e12e7c35e5d9adc4025825bf0670c9df66432a449d21620024c28fb04"
     },
     {
       "path": "patches/rt64/staged/0001-render-stability.patch",

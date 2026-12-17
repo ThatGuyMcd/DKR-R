@@ -474,6 +474,12 @@ void determinism_case() {
     view[0].boost_timer = 0;
     const auto first = check_autopilot_input(view, 0, 5000);
     assert(check_autopilot_input(view, 0, 5000) == first);
+    view[0].race_finished = true;
+    assert(check_autopilot_input(view, 0, 5009) == PackedInput{});
+    const auto confirm = check_autopilot_input(view, 0, 5010);
+    assert(confirm.buttons == A && !confirm.stick_x && !confirm.stick_y);
+    assert(check_autopilot_input(view, 0, 5010) == confirm);
+    assert(check_autopilot_input(view, 0, 5011) == PackedInput{});
 }
 
 void mode_cases() {

@@ -8,6 +8,7 @@
 #include "online_mod_runtime.hpp"
 #include <algorithm>
 #include <map>
+#include <set>
 #include <cstdio>
 #include <thread>
 
@@ -409,6 +410,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
     dkr::lobby_stability::PhaseBudget deadlines;
     dkr::online_stability::TransferWindow transfer;
     Download download;
+    std::set<std::string> verified;
     ChunkInbox inbox;
     std::unique_ptr<PayloadFile> file;
     std::shared_ptr<const Profile> profile;
@@ -638,9 +640,9 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                     verify_online_worker(settings.worker, settings.online_root, stop);
                 }
                 progress("Checking installed patches to avoid unnecessary downloads");
-                cache_installed_payloads(download.manifest(), settings.online_root / "payloads",
-                                         settings.offline_legacy_root, stop, settings.offline_tracks_root,
-                                         settings.offline_code_root, settings.host_version);
+                verified = cache_installed_payloads(download.manifest(), settings.online_root / "payloads",
+                                                    settings.offline_legacy_root, stop, settings.offline_tracks_root,
+                                                    settings.offline_code_root, settings.host_version);
                 heartbeat.request_stop();
                 heartbeat.join();
                 download.consent();
@@ -661,14 +663,11 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             continue;
         }
         while (download.phase() == TransferPhase::Payloads && !file) {
-            const auto request = transfer.request(download.request(link_.chunk_budget()));
-            const auto& items = download.manifest().payloads;
-            const auto found =
-                std::find_if(items.begin(), items.end(), [&](const auto& p) { return p.digest == request.payload; });
-            if (found == items.end())
-                throw Error("Required payload disappeared from the frozen host manifest.");
+            require_running(stop);
+            const auto* found = &download.current_payload();
             dkr::lobby_stability::package(this, found->digest, "required host payload");
-            if (dkr::lobby_stability::verify_or_repair_download(settings.online_root, "payloads", *found, stop)) {
+            if (verified.erase(found->digest) ||
+                dkr::lobby_stability::verify_or_repair_download(settings.online_root, "payloads", *found, stop)) {
                 cached_bytes += found->size;
                 download.cached(found->digest, found->size);
                 continue;

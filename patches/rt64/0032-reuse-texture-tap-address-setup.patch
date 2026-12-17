@@ -1,0 +1,92 @@
+diff --git a/src/shaders/TextureSampler.hlsli b/src/shaders/TextureSampler.hlsli
+--- a/src/shaders/TextureSampler.hlsli
++++ b/src/shaders/TextureSampler.hlsli
+@@ -83,22 +83,46 @@
+ }
+ 
+-float4 clampWrapMirrorSample(const RDPTile rdpTile, const GPUTile gpuTile, float2 tcScale, int2 texelInt, uint tlut, bool gpuTileUsesTMEM, uint mipLevel) {
+-    if (gpuTileFlagGeneratedMipmaps(gpuTile.flags) && mipLevel > 0) {
++struct TextureTileAddress {
++    float2 clampMax;
++    int2 mask;
++    int2 mipDimensions;
++    bool generatedMip;
++};
++
++TextureTileAddress textureTileAddress(const RDPTile rdpTile, const GPUTile gpuTile, float2 tcScale, uint mipLevel) {
++    TextureTileAddress address;
++    address.generatedMip = gpuTileFlagGeneratedMipmaps(gpuTile.flags) && mipLevel > 0;
++    address.mipDimensions = int2(1, 1);
++    address.mask = int2(0, 0);
++    address.clampMax = float2(0.0f, 0.0f);
++    if (address.generatedMip) {
++        address.mipDimensions = max(int2(gpuTile.textureDimensions.xy) >> mipLevel, int2(1, 1));
++    }
++    else {
++        address.clampMax.x = (round(tcScale.x * rdpTile.lrs) / 4) - (round(tcScale.x * rdpTile.uls) / 4) + round(tcScale.x - 1.0f);
++        address.clampMax.y = (round(tcScale.y * rdpTile.lrt) / 4) - (round(tcScale.y * rdpTile.ult) / 4) + round(tcScale.y - 1.0f);
++        address.mask = int2(round(rdpTile.masks * tcScale.x), round(rdpTile.maskt * tcScale.y));
++    }
++
++    return address;
++}
++
++float4 clampWrapMirrorSample(const RDPTile rdpTile, const GPUTile gpuTile, const TextureTileAddress address, int2 texelInt, uint tlut, bool gpuTileUsesTMEM, uint mipLevel) {
++    if (address.generatedMip) {
+         // Eligible generated chains cover the whole image. Actual dimensions also
+         // handle the short axis reaching 1 before the long axis, and NPOT levels.
+-        int2 dims = max(int2(gpuTile.textureDimensions.xy) >> mipLevel, int2(1, 1));
+-        texelInt.x = generatedMipTexel(texelInt.x, dims.x, rdpTile.cms);
+-        texelInt.y = generatedMipTexel(texelInt.y, dims.y, rdpTile.cmt);
++        texelInt.x = generatedMipTexel(texelInt.x, address.mipDimensions.x, rdpTile.cms);
++        texelInt.y = generatedMipTexel(texelInt.y, address.mipDimensions.y, rdpTile.cmt);
+         return gTextures[NonUniformResourceIndex(gpuTile.textureIndex)].Load(int3(texelInt, mipLevel));
+     }
+     if (rdpTile.cms & G_TX_CLAMP) {
+-        texelInt.x = clamp(texelInt.x, 0, (round(tcScale.x * rdpTile.lrs) / 4) - (round(tcScale.x * rdpTile.uls) / 4) + round(tcScale.x - 1.0f));
++        texelInt.x = clamp(texelInt.x, 0, address.clampMax.x);
+     }
+ 
+     if (rdpTile.cmt & G_TX_CLAMP) {
+-        texelInt.y = clamp(texelInt.y, 0, (round(tcScale.y * rdpTile.lrt) / 4) - (round(tcScale.y * rdpTile.ult) / 4) + round(tcScale.y - 1.0f));
+-    }
+-    
+-    const int masks = round(rdpTile.masks * tcScale.x);
++        texelInt.y = clamp(texelInt.y, 0, address.clampMax.y);
++    }
++    
++    const int masks = address.mask.x;
+     if ((rdpTile.cms & G_TX_MIRROR) && (masks > 0) && (modulo(texelInt.x, masks * 2) >= masks)) {
+         texelInt.x = (masks - 1) - modulo(texelInt.x, masks);
+@@ -108,5 +132,5 @@
+     }
+ 
+-    const int maskt = round(rdpTile.maskt * tcScale.y);
++    const int maskt = address.mask.y;
+     if ((rdpTile.cmt & G_TX_MIRROR) && (maskt > 0) && (modulo(texelInt.y, maskt * 2) >= maskt)) {
+         texelInt.y = (maskt - 1) - modulo(texelInt.y, maskt);
+@@ -173,17 +197,19 @@
+     bool gpuTileUsesTMEM = canDecodeTMEM && gpuTileFlagRawTMEM(gpuTile.flags);
+     if ((nativeSampler == NATIVE_SAMPLER_NONE) || gpuTileUsesTMEM) {
++        // Each tap uses the same clamp bounds and wrapping mask.
++        const TextureTileAddress address = textureTileAddress(rdpTile, gpuTile, tcScale, mipLevel);
+ #if USE_FOR_LOOPS
+         int numSamples = select_uint(filtering, 4, 1);
+         [unroll]
+         for (int i = 0; i < numSamples; i++) {
+-            samples[i] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt + int2(i >> 1, i & 1), tlut, gpuTileUsesTMEM, mipLevel);
++            samples[i] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt + int2(i >> 1, i & 1), tlut, gpuTileUsesTMEM, mipLevel);
+         }
+ #else
+-        samples[0] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt, tlut, gpuTileUsesTMEM, mipLevel);
++        samples[0] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt, tlut, gpuTileUsesTMEM, mipLevel);
+         
+         if (filtering) {
+-            samples[1] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt + int2(0, 1), tlut, gpuTileUsesTMEM, mipLevel);
+-            samples[2] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt + int2(1, 0), tlut, gpuTileUsesTMEM, mipLevel);
+-            samples[3] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt + int2(1, 1), tlut, gpuTileUsesTMEM, mipLevel);
++            samples[1] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt + int2(0, 1), tlut, gpuTileUsesTMEM, mipLevel);
++            samples[2] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt + int2(1, 0), tlut, gpuTileUsesTMEM, mipLevel);
++            samples[3] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt + int2(1, 1), tlut, gpuTileUsesTMEM, mipLevel);
+         }
+ #endif

@@ -1,0 +1,47 @@
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -9,5 +9,6 @@
+ #include "performance_trace.hpp"
+ #include "renderer_queue_completion.hpp"
+ #include "gpu_workload_profile.hpp"
++#include "renderer_benchmark_trace.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -892,3 +901,18 @@
+             if (profilePasses) {
+                 gpuProfile::sample(frameTimestamps, fbPairCount);
++                namespace bench = dkr::runtime::renderer_benchmark;
++                if (bench::output() != nullptr) {
++                    for (uint32_t f = 0; f < std::min<uint32_t>(fbPairCount, gpuProfile::PairCount); ++f) {
++                        const auto &pair = workload.fbPairs[f];
++                        uint64_t triangles = 0;
++                        for (uint32_t p = 0; p < pair.projectionCount; ++p) {
++                            const auto &projection = pair.projections[p];
++                            for (uint32_t c = 0; c < projection.gameCallCount; ++c) {
++                                triangles += projection.gameCalls[c].callDesc.triangleCount;
++                            }
++                        }
++                        const auto begin = frameTimestamps[gpuProfile::pair_start(f)];
++                        const auto end = frameTimestamps[gpuProfile::pair_end(f)];
++                        bench::record("pair", workload.workloadId, f, pair.colorImage.address,
++                            pair.gameCallCount, triangles, end >= begin ? end - begin : 0);
++                    }
++                }
+             }
+@@ -960,2 +961,6 @@
+                 Workload &workload = workloads[processCursor];
++                namespace bench = dkr::runtime::renderer_benchmark;
++                bench::record("workload_begin", workload.workloadId, workload.presentId,
++                    workload.submissionFrame, workload.fbPairCount, workload.gameCallCount,
++                    workload.drawData.vertexCount());
+                 ext.presentQueue->waitForPresentId(workload.presentId);
+@@ -1206,7 +1211,9 @@
+                     int64_t renderTimeMicro = workloadTimer.elapsedMicroseconds();
++                    bench::record("draw_begin", workload.workloadId, workload.presentId, frame);
+                     threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, curFrameWeight, prevFrameWeight, deltaTimeMs,
+                         interpolationTargetKey, interpolationTargetFbPairIndex, overrideTarget, overrideModifier, velocityUploaderUsed, uploadExtras, tileInterpolationUsed, lookAtInterpolationUsed);
++                    bench::record("draw_done", workload.workloadId, workload.presentId, frame);
+ 
+                     // Add total time the frame took to render.
+                     renderTimeTotalMicro += workloadTimer.elapsedMicroseconds() - renderTimeMicro;

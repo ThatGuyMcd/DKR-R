@@ -81,6 +81,13 @@ class Simulation {
         return RestoreStep::Ready;
     }
     virtual bool capture(std::span<std::uint8_t> state, std::string& error) = 0;
+    // Only direct, private slots may reuse a previous RAM image. Unaware
+    // adapters always replace the entire image and clear the previous stamp.
+    virtual bool capture_slot(std::span<std::uint8_t> state, online_stability::CaptureStamp& stamp,
+                              std::string& error) {
+        stamp = {};
+        return capture(state, error);
+    }
     // Called after checkpoint integrity validation, BEFORE any rewind writes.
     // An adapter publishing speculative render work must retire its generation
     // here. Existing leases keep immutable bytes until the consumer drains;
@@ -99,6 +106,10 @@ class Simulation {
     // Validate all participants before mutating any of them. Failure leaves
     // the entire world unchanged; native stacks/OS queues are not checkpoints.
     virtual bool restore(std::span<const std::uint8_t> state, std::string& error) = 0;
+    virtual bool restore_slot(std::span<const std::uint8_t> state, const online_stability::MirrorStamp&,
+                              std::string& error) {
+        return restore(state, error);
+    }
     virtual bool development_command(std::uint64_t, std::uint32_t, const dkr::sdk2::Command& command,
                                      std::string& error) {
         if (command.empty())
@@ -205,6 +216,23 @@ class Driver final {
         return active_ && error_.empty();
     }
     bool correcting() const;
+    // A controller transition can also happen with no speculative frames.
+    // Verify the retained copy without disturbing a staged correction.
+    std::optional<std::uint64_t> confirmed_proof() const {
+        if (!active() || correcting())
+            return {};
+        std::uint64_t expected = 0;
+        if (checkpoints_->direct()) {
+            const auto image = checkpoints_->retained(statistics_.confirmed_frames, expected);
+            if (image.empty() || checkpoint_hash(image) != expected)
+                return {};
+            return expected;
+        }
+        std::vector<std::uint8_t> proof(contract_.state_bytes);
+        if (!checkpoints_->load(statistics_.confirmed_frames, proof, &expected) || checkpoint_hash(proof) != expected)
+            return {};
+        return expected;
+    }
     unsigned prediction_window() const {
         return configuration_.prediction_window;
     }
@@ -258,6 +286,7 @@ class Driver final {
     FrameInputs confirmed_inputs_{};
     std::unique_ptr<dkr::online_stability::SnapshotHistory<RollbackStateStore>> checkpoints_;
     std::vector<std::uint8_t> scratch_;
+    CaptureHash capture_hash_;
     std::optional<std::uint32_t> prepared_restore_;
     static constexpr std::size_t kStateSamples = 16U;
     bool state_samples_on_ = false;

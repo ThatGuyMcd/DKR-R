@@ -34,6 +34,7 @@ enum class Stage : unsigned {
     SceneryCapture,
     SceneryUpload,
     SceneryDraw,
+    Confirm,
     Count
 };
 struct Counter {
@@ -213,16 +214,44 @@ inline void begin_report_window() noexcept {
         report_window.events[i] = events[i].load(std::memory_order_relaxed);
     report_window.started = std::chrono::steady_clock::now();
 }
+// stderr is unbuffered for crash reports. Keep it that way, but issue one
+// write for the normal five-second snapshot instead of one per metric.
+// A line that does not fit is printed in full after the previous lines.
+struct ReportBatch {
+    char bytes[8192];
+    std::size_t used = 0;
+    template <class... Args> bool append(const char* format, Args... args) {
+        const auto room = sizeof(bytes) - used;
+        const int n = std::snprintf(bytes + used, room, format, args...);
+        if (n < 0 || std::size_t(n) >= room)
+            return false;
+        used += std::size_t(n);
+        return true;
+    }
+    void flush() {
+        if (used) {
+            std::fwrite(bytes, 1, used, stderr);
+            used = 0;
+        }
+    }
+    template <class... Args> void line(const char* format, Args... args) {
+        if (!append(format, args...)) {
+            flush();
+            std::fprintf(stderr, format, args...);
+        }
+    }
+};
 inline void report() {
     if (!enabled())
         return;
     constexpr const char* names[]{
-        "capture",         "hash",           "store",       "load",      "restore",        "tick",        "publish",
-        "decode",          "process",        "present",     "drain",     "metadata",       "upload-wait", "matching",
-        "render-setup",    "frame-interval", "guest-tick",  "audio-dsp", "effect-journal", "video-proof", "identity",
-        "scenery-capture", "scenery-upload", "scenery-draw"};
+        "capture",         "hash",           "store",        "load",      "restore",        "tick",        "publish",
+        "decode",          "process",        "present",      "drain",     "metadata",       "upload-wait", "matching",
+        "render-setup",    "frame-interval", "guest-tick",   "audio-dsp", "effect-journal", "video-proof", "identity",
+        "scenery-capture", "scenery-upload", "scenery-draw", "confirm"};
     static_assert(sizeof(names) / sizeof(names[0]) == unsigned(Stage::Count));
     const auto now = std::chrono::steady_clock::now();
+    ReportBatch batch;
     const double interval_ms = report_window.started.time_since_epoch().count()
                                    ? std::chrono::duration<double, std::milli>(now - report_window.started).count()
                                    : 0.0;
@@ -235,8 +264,7 @@ inline void report() {
         report_window.stages[i] = current;
         if (!current.count)
             continue;
-        std::fprintf(
-            stderr,
+        batch.line(
             "[rollback][timing] stage=%s count=%llu mean-us=%.1f p95-upper-us=%llu p99-upper-us=%llu max-us=%.1f interval-ms=%.1f interval-count=%llu interval-mean-us=%.1f interval-p95-upper-us=%llu interval-p99-upper-us=%llu\n",
             names[i], static_cast<unsigned long long>(current.count),
             double(current.nanos) / double(current.count) / 1000.0,
@@ -269,11 +297,12 @@ inline void report() {
     for (unsigned i = 0; i < unsigned(Event::Count); ++i) {
         const auto current = events[i].load(std::memory_order_relaxed);
         const auto previous = report_window.events[i];
-        std::fprintf(stderr, "[rollback][counter] %s=%llu interval=%llu\n", event_names[i],
-                     static_cast<unsigned long long>(current),
-                     static_cast<unsigned long long>(current >= previous ? current - previous : 0));
+        batch.line("[rollback][counter] %s=%llu interval=%llu\n", event_names[i],
+                   static_cast<unsigned long long>(current),
+                   static_cast<unsigned long long>(current >= previous ? current - previous : 0));
         report_window.events[i] = current;
     }
+    batch.flush();
     report_window.started = now;
 }
 } // namespace dkr::runtime::netplay::experimental::performance

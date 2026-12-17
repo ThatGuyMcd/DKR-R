@@ -4,7 +4,7 @@
     // a member who left, nor overlap a race, seat swap, invitation or download.
     if (links.request) {
         const auto target = std::exchange(links.request, 0);
-        if (is_host_ && waiting && !roster.handover && !direct::busy(links)) {
+        if (is_host_ && !party->host_routes_only && waiting && !roster.handover && !direct::busy(links)) {
             const bool directory = method_ == ConnectionMethod::QuickJoin && dkr::online::hosting_mode(this) == 2;
             if (directory && !dkr::online::view()->host_handover) {
                 links.status = "This directory has not enabled host handover yet.";

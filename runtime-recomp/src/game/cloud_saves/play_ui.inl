@@ -57,7 +57,7 @@ constexpr float kPlayCloudGap = 6.F;
 constexpr float kPlayCloudIconWidth = 42.F;
 
 float PlayCloudSwitchWidth() {
-    return std::ceil(PaddockMeasure(PaddockReading(13.F, true, 1.3F), dkr::localisation::source("Cloud Saves"))) + 61.F;
+    return std::ceil(PaddockMeasure(PaddockReading(13.F, true, 1.3F), dkr::localisation::source("Cloud Saves"))) + 68.F;
 }
 
 void DrawPlayCloudSaves(float width, bool locked) {

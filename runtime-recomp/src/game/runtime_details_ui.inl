@@ -212,7 +212,7 @@ void DrawTexturePackLibrary(float width) {
         },
         [&](float cell) {
             if (DetailRaceButton("REFRESH PACKS", cell, 0x0A6EA1, busy))
-                texture_packs::refresh();
+                texture_packs::request_refresh();
         });
     PaddockGap(16.0F);
 

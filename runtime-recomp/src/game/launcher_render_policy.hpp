@@ -2,9 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 #include <vector>
 
 namespace dkr::runtime::launcher {
+
+constexpr bool software_gl_rasterizer(std::string_view name) {
+    return name.starts_with("llvmpipe") || name.starts_with("softpipe") || name == "Software Rasterizer";
+}
 
 struct BackgroundTile {
     float left, top, right, bottom;

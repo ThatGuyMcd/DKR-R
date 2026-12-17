@@ -2,6 +2,7 @@
 #include "online_mod_bundle.hpp"
 #include "legacy_track_catalog.hpp"
 #include <functional>
+#include <set>
 
 namespace dkr::mods::online {
 struct Profile {
@@ -35,10 +36,13 @@ void retain_profile(const Profile& profile, const std::filesystem::path& legacy_
                     const std::filesystem::path& code_library = {}, std::string_view host_version = "1.0.7");
 // Consent must precede this read-only library scan. Only exact size/SHA-matched
 // locally installed patch/course bytes can be reused instead of downloaded.
-void cache_installed_payloads(const Manifest& manifest, const std::filesystem::path& payload_directory,
-                              const std::filesystem::path& legacy_library, std::stop_token stop = {},
-                              const std::filesystem::path& track_library = {},
-                              const std::filesystem::path& code_library = {}, std::string_view host_version = "1.0.7");
+// Return full hash hits for this one accepted manifest. Newly copied files are
+// still verified from the destination before crediting any transfer bytes.
+std::set<std::string> cache_installed_payloads(const Manifest& manifest, const std::filesystem::path& payload_directory,
+                                               const std::filesystem::path& legacy_library, std::stop_token stop = {},
+                                               const std::filesystem::path& track_library = {},
+                                               const std::filesystem::path& code_library = {},
+                                               std::string_view host_version = "1.0.7");
 std::shared_ptr<const Profile> prepare_profile(const Manifest& manifest, const std::filesystem::path& payload_directory,
                                                const std::vector<std::filesystem::path>& imported_roms,
                                                const std::filesystem::path& online_root,

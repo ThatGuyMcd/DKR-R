@@ -4,25 +4,24 @@
 
 [Join our Discord](https://discord.com/invite/AMWfXdBjNP) · [Open the Mod Library](https://positron-portal.com/dkr-r/) · [Downloads](https://github.com/ThatGuyMcd/DKR-R/releases)
 
-## DKR-R v1.0.18
+## DKR-R v1.0.19
 
-Set your own music for original courses, all six Adventure hubs and all ten
-boss races with **Custom Soundtracks 1.3.0**. Course playlists work in Track
-Select and offline Adventure and Adventure 2. Import the supplied mod and
-choose a location in its Details. You can also edit Custom Magic Codes in
-the game under **Options > Magic Codes > View Codes**. Modding SDK 2.1
-includes the soundtrack example.
+**[Download DKR-R](https://github.com/ThatGuyMcd/DKR-R/releases)** · **[Play in your browser](https://positron-portal.com/dkr-r/play)** · [What's new](docs/releases/1.0.19/RELEASE-NOTES.txt)
 
-Race your best ghost straight from the finish card, or pause your own replay
-and choose **Take the wheel** to practise a section. Track Select also lists
-custom challenge arenas. The launcher supports Discord sign-in from another
-device and shows more detail when graphics startup fails.
+Pick **DKR-R Online → Open lobbies → Public** to join one of three official
+lobbies. Everyone starts with a completed save, so the tracks are unlocked
+without touching your own Adventure. Prefer a custom lineup? Host a game,
+share the code and let your friends use **Sync with Host**.
 
-Use matching builds for online play. Bring your own legally obtained
-**US v1.0 or US Rev A/v1.1 ROM**. The clean **Japanese v1.0 ROM** is
-supported for offline play. See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt),
-[documentation index](docs/README.md) and
-[validation record](RELEASE-VALIDATION.md).
+This release adds software rendering options for PCs with limited graphics
+support, fixes a title-screen crash with enhanced water on Intel Iris Xe and
+handles Windows texture pack imports in folders with non-ASCII names.
+Rollback now reuses more work during corrections.
+
+Bring your own legally obtained **US v1.0 or US Rev A/v1.1 ROM**. For Online,
+use the same revision as the other racers and matching builds. The clean
+**Japanese v1.0 ROM** works offline. See the [guides](docs/README.md)
+and [validation record](RELEASE-VALIDATION.md).
 
 ## Get started
 
@@ -74,6 +73,11 @@ You can render above the display's resolution if your GPU can handle it.
 Hardware ray tracing remains experimental. CRT controls and standalone Look
 behind are in **Graphics > HUD & effects**. Look behind works online too.
 
+Choose **CPU Only Software Rendering** for Accurate at 1× or 2×, or
+**GPU Assisted Software Rendering** for up to 8× on compatible devices.
+Hardware backends support Accurate up to 4× and can also use Modern.
+Find the performance overlay in **Graphics → Game display**.
+
 The optional **Analogue Acceleration & Braking** Custom Magic Code adds proper
 trigger travel for all three standard vehicle types. Its bindings, calibration
 and live bars are in the mod's **Details**. It must be installed and enabled.
@@ -93,6 +97,11 @@ or host a Private/Public lobby. Up to four racers and eight spectators can share
 a supported lobby; Adventure supports two racers. Host approval, compatible
 ROM/build/settings, verified mods and save admission still apply.
 
+The Web Launcher and desktop builds share player-hosted lobby codes.
+Your signed-in Friends list syncs across devices. In official lobbies,
+the countdown starts when at least two racers are present and all are ready.
+To continue a host-owned Online Adventure, create a player-hosted lobby.
+
 Lobby cards show connection timing for hosts and clients. **Check Rollback
 connection** opens the shared Scoreboard. Ping and route readings describe the
 connection; they do not guarantee a frame rate. Initial startup uses the new
@@ -107,8 +116,8 @@ and correction work. Spectators never supply racing inputs; loading and catching
 up can take longer than the initial 1.5-second playback-buffer target.
 
 See [Online](docs/ONLINE_MULTIPLAYER.md), [public lobbies](docs/PUBLIC_LOBBIES.md)
-and [spectators](docs/SPECTATORS.md). Gameplay uses the admitted peer transport.
-The website handles discovery and accounts. In a supported waiting lobby, the
+and [spectators](docs/SPECTATORS.md). The portal handles discovery and accounts.
+In a supported player-hosted waiting lobby, the
 host can offer ownership to another connected player. Everyone stays in the
 lobby once the new host accepts and the transfer completes. If the current host
 disconnects before a transfer completes, the lobby closes.
@@ -158,7 +167,7 @@ controls. Saves, ROMs and installed content are kept. See [Storage](docs/STORAGE
 
 ## Documentation and contributing
 
-- [All current guides](docs/README.md), [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt)
+- [All current guides](docs/README.md), [release notes](docs/releases/1.0.19/RELEASE-NOTES.txt)
   and [known limitations/validation](RELEASE-VALIDATION.md).
 - [Troubleshooting](docs/TROUBLESHOOTING.md), [building](docs/BUILDING.md),
   [development](docs/DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).

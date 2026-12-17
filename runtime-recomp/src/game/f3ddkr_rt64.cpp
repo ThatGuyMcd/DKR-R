@@ -70,6 +70,7 @@
 #include <cstring>
 #include <limits>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 
 namespace {
@@ -2959,9 +2960,12 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
     // Validate the complete batch before changing RT64 state. F3DDKR has a
     // 32-entry vertex cache; an index outside it is stale/recycled data, not a
     // drawable triangle.
+    std::array<StateData::PendingShadowBatch::Triangle, 16> triangles;
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t address = source + i * 16U;
-        const std::array<std::uint8_t, 3> vertices{
+        auto& triangle = triangles[i];
+        auto& vertices = triangle.vertices;
+        vertices = {
             ReadU8(state->RDRAM, address + 1U),
             ReadU8(state->RDRAM, address + 2U),
             ReadU8(state->RDRAM, address + 3U),
@@ -2980,6 +2984,17 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
             RejectTask(display_list);
             return;
         }
+        triangle.flag = ReadU8(state->RDRAM, address);
+        triangle.s = {
+            ReadS16(state->RDRAM, address + 4U),
+            ReadS16(state->RDRAM, address + 8U),
+            ReadS16(state->RDRAM, address + 12U),
+        };
+        triangle.t = {
+            ReadS16(state->RDRAM, address + 6U),
+            ReadS16(state->RDRAM, address + 10U),
+            ReadS16(state->RDRAM, address + 14U),
+        };
     }
 
     const bool canonical_shadow =
@@ -3002,22 +3017,7 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
                    dkr::runtime::presentation::kCanonicalShadowBatchVertices>
             current_texcoords{};
         for (std::uint32_t i = 0U; i < count; ++i) {
-            const std::uint32_t address = source + i * 16U;
-            const std::array<std::uint8_t, 3> vertices{
-                ReadU8(state->RDRAM, address + 1U),
-                ReadU8(state->RDRAM, address + 2U),
-                ReadU8(state->RDRAM, address + 3U),
-            };
-            const std::array<std::int16_t, 3> s{
-                ReadS16(state->RDRAM, address + 4U),
-                ReadS16(state->RDRAM, address + 8U),
-                ReadS16(state->RDRAM, address + 12U),
-            };
-            const std::array<std::int16_t, 3> t{
-                ReadS16(state->RDRAM, address + 6U),
-                ReadS16(state->RDRAM, address + 10U),
-                ReadS16(state->RDRAM, address + 14U),
-            };
+            const auto& [flag, vertices, s, t] = triangles[i];
             for (std::size_t corner = 0U; corner < vertices.size(); ++corner) {
                 const std::size_t vertex = vertices[corner];
                 if (vertex >= pending.count) {
@@ -3055,26 +3055,7 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
 
         pending.texcoords = current_texcoords;
         pending.triangle_count = count;
-        for (std::uint32_t i = 0U; i < count; ++i) {
-            const std::uint32_t address = source + i * 16U;
-            auto& triangle = pending.triangles[i];
-            triangle.flag = ReadU8(state->RDRAM, address + 0U);
-            triangle.vertices = {
-                ReadU8(state->RDRAM, address + 1U),
-                ReadU8(state->RDRAM, address + 2U),
-                ReadU8(state->RDRAM, address + 3U),
-            };
-            triangle.s = {
-                ReadS16(state->RDRAM, address + 4U),
-                ReadS16(state->RDRAM, address + 8U),
-                ReadS16(state->RDRAM, address + 12U),
-            };
-            triangle.t = {
-                ReadS16(state->RDRAM, address + 6U),
-                ReadS16(state->RDRAM, address + 10U),
-                ReadS16(state->RDRAM, address + 14U),
-            };
-        }
+        std::copy_n(triangles.begin(), count, pending.triangles.begin());
         data.pending_shadow_batches[data.shadow_batch_count] = pending;
         ++data.shadow_batch_count;
         data.pending_shadow_batch = {};
@@ -3123,6 +3104,13 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
 #endif
     const bool skip_equal_uv = procedural_water && water::equal_uv_enabled();
     const bool coalesce_water = procedural_water && water::coalesce_enabled();
+    const auto& other_mode = state->rdp->otherMode;
+    const auto& combiner = state->rdp->colorCombinerStack[state->rdp->colorCombinerStackSize - 1];
+    const bool coalesce_software = active_->software_triangle_batching_ && !coalesce_water &&
+                                   !state->addLightsOnFlush && !state->activeSpriteCommand.replacementHash &&
+                                   !state->extended.vertexTestZActive && other_mode.alphaCompare() != G_AC_DITHER &&
+                                   combiner.decodeColorInput(0, false) != interop::ColorCombiner::C_NOISE &&
+                                   combiner.decodeColorInput(0, true) != interop::ColorCombiner::C_NOISE;
     const bool profile_water = procedural_water && water::enabled();
     if (profile_water) {
         static thread_local std::uint8_t last_scroll_tag = 0U;
@@ -3134,40 +3122,43 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
         }
     }
     auto& draw = state->ext.workloadQueue->workloads[state->ext.workloadQueue->writeCursor].drawData;
+    static const bool reuse_software_texcoords = [] {
+        const auto* setting = std::getenv("DKR_SOFTWARE_REUSE_TEXCOORDS");
+        return setting == nullptr || std::string_view(setting) != "0";
+    }();
+    // An unchanged ST on an already-used vertex otherwise makes RT64 copy
+    // all of its attributes. Keep distinct vertices for screen-position
+    // edits and for water flow, which can modify the selected vertex below.
+    bool reuse_static_texcoords =
+        reuse_software_texcoords && coalesce_software && !procedural_water && draw.modifyPosUints.empty();
+#if defined(DKR_ENHANCED_WATER)
+    reuse_static_texcoords = reuse_static_texcoords && flow_period[0] < 1;
+#endif
+    const bool reuse_texcoords = skip_equal_uv || reuse_static_texcoords;
     const auto before_vertices = profile_water ? draw.vertexCount() : 0U;
     const auto started = profile_water ? track_performance::Clock::now() : track_performance::Clock::time_point{};
     std::uint64_t skipped = 0U;
     std::uint64_t skipped_culling = 0U;
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t address = source + i * 16U;
-        const std::uint8_t flag = ReadU8(state->RDRAM, address + 0U);
-        const std::array<std::uint8_t, 3> vertices{
-            ReadU8(state->RDRAM, address + 1U),
-            ReadU8(state->RDRAM, address + 2U),
-            ReadU8(state->RDRAM, address + 3U),
-        };
-        const std::array<std::int16_t, 3> s{
-            ReadS16(state->RDRAM, address + 4U),
-            ReadS16(state->RDRAM, address + 8U),
-            ReadS16(state->RDRAM, address + 12U),
-        };
-        const std::array<std::int16_t, 3> t{
-            ReadS16(state->RDRAM, address + 6U),
-            ReadS16(state->RDRAM, address + 10U),
-            ReadS16(state->RDRAM, address + 14U),
-        };
+        const auto& [flag, vertices, s, t] = triangles[i];
         std::uint32_t requested_culling = 0U;
         if ((flag & 0x40U) == 0) {
             const bool positive_x = rsp.viewportStack[rsp.viewportStackSize - 1].scale.x > 0.0F;
             requested_culling = positive_x ? active_->gbi_->constants[F3DENUM::G_CULL_BACK]
                                            : active_->gbi_->constants[F3DENUM::G_CULL_FRONT];
         }
-        // Never merge across authored batches, matrices, material changes or
-        // changed per-triangle culling. Non-water keeps the exact old path.
-        skipped_culling += water::set_culling(rsp, requested_culling, coalesce_water && i != 0U);
+        // Only skip state changes within one authored command. The shader
+        // still receives the original draw position for later noisy draws.
+        const auto previous_triangles = state->drawCall.triangleCount;
+        const bool can_coalesce =
+            i != 0U &&
+            (coalesce_water || (coalesce_software && !state->drawStatus.isChanged() && previous_triangles != 0U));
+        const bool reused_culling = water::set_culling(rsp, requested_culling, can_coalesce);
+        skipped_culling += reused_culling;
 
         for (std::size_t corner = 0; corner < vertices.size(); ++corner) {
-            skipped += water::set_texcoord(rsp, draw, vertices[corner], s[corner], t[corner], skip_equal_uv);
+            skipped += water::set_texcoord(rsp, draw, vertices[corner], s[corner], t[corner], reuse_texcoords);
 #if defined(DKR_ENHANCED_WATER)
             // set_texcoord first restores raw authored ST on the actual
             // current/cloned vertex. Adding the remainder here never
@@ -3218,8 +3209,11 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
             }
         }
 #endif
-        if (!data.cars || !data.cars->suppress(address))
+        if (!data.cars || !data.cars->suppress(address)) {
             rsp.drawIndexedTri(vertices[0], vertices[1], vertices[2]);
+            if (coalesce_software && reused_culling && state->drawCall.triangleCount == previous_triangles + 1U)
+                ++state->drawCall.softwareTriangleOffset;
+        }
 #if defined(DKR_ENHANCED_WATER)
         if (flow_period[0] >= 1 && flow_period[1] >= 1) {
             ++data.flow_faces;

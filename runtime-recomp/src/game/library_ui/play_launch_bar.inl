@@ -140,7 +140,7 @@ float PlayLaunchBarHeight(float width, const std::string& summary) {
            kPlayStartHeight + 10.F;
 }
 
-void DrawPlayLaunchSummary(float width, const std::string& summary) {
+void DrawPlayLaunchSummary(float width, const std::string& summary, float row_width) {
     const auto at = ImGui::GetCursorScreenPos();
     auto* window = ImGui::GetCurrentWindow();
     const auto panel = PanelFooterBounds(window);
@@ -159,5 +159,5 @@ void DrawPlayLaunchSummary(float width, const std::string& summary) {
     PaddockText(PaddockReading(13.F, false, 1.4F), PaddockRgb(0xB0C9CC), summary, width - 8.F);
     PaddockGap(8.F);
     ImGui::SetCursorScreenPos(
-        {std::floor((panel.Min.x + panel.Max.x - PlayLaunchRowWidth(width)) * .5F), ImGui::GetCursorScreenPos().y});
+        {std::floor((panel.Min.x + panel.Max.x - row_width) * .5F), ImGui::GetCursorScreenPos().y});
 }

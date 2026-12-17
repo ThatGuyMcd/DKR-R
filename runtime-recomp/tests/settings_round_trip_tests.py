@@ -112,6 +112,59 @@ def main() -> int:
             difference = compare(golden, written)
             if difference:
                 failures.append(f"{name}: save(load(golden)) differs from the golden\n{difference}")
+        # Older Accurate profiles wrote Automatic in graphics_api and kept the
+        # selected backend in modern_graphics_api. Both spellings should migrate
+        # to the same preference without changing the Accurate presentation.
+        defaults = fixtures / "defaults.ini"
+        for backend_key in ("graphics_api", "modern_graphics_api"):
+            source = rewrite(defaults, scratch_path / f"{backend_key}.ini", {backend_key: "2"})
+            round_trip = run_round_trip(executable, source, scratch_path / f"{backend_key}-round-trip")
+            values = read(round_trip)
+            if (values.get("presentation_profile"), values.get("graphics_api"), values.get("modern_graphics_api")) != (
+                "0",
+                "2",
+                "2",
+            ):
+                failures.append(f"{backend_key}: Accurate mode lost the selected hardware backend")
+        # A profile with the software renderer selected must still load on a
+        # platform where the option is unavailable.
+        golden = fixtures / "non-default.ini"
+        source = scratch_path / "software.ini"
+        source.write_text(golden.read_text() + "software_rendering=1\n")
+        first_software = run_round_trip(executable, source, scratch_path / "software-first")
+        values = read(first_software)
+        if sys.platform.startswith(("linux", "win")):
+            # Keep the remembered Modern settings for the next GPU launch.
+            if values.get("software_rendering") != "1" or values.get("presentation_profile") != "0":
+                failures.append(f"software rendering did not persist as Accurate: {first_software}")
+            if values.get("accurate_resolution_scale") != "3" or values.get("modern_downsample") != "2":
+                failures.append("selecting Software Rendering did not preserve both resolution preferences")
+            if values.get("cpu_software_resolution_scale") != "2":
+                failures.append("legacy Software Rendering resolution did not migrate to the CPU limit")
+            second_software = run_round_trip(executable, first_software, scratch_path / "software-second")
+            if compare(first_software, second_software):
+                failures.append("software rendering settings changed after reloading")
+            assisted = scratch_path / "assisted.ini"
+            assisted.write_text(
+                golden.read_text() + "software_rendering=2\ncpu_software_resolution_scale=8\n"
+                "gpu_software_resolution_scale=9\n"
+            )
+            result = read(run_round_trip(executable, assisted, scratch_path / "assisted-round-trip"))
+            if (
+                result.get("software_rendering"),
+                result.get("presentation_profile"),
+                result.get("cpu_software_resolution_scale"),
+                result.get("gpu_software_resolution_scale"),
+                result.get("accurate_resolution_scale"),
+            ) != ("2", "0", "2", "8", "3"):
+                failures.append("GPU assistance did not preserve independently capped, Accurate resolution preferences")
+        elif compare(golden, first_software):
+            failures.append("an unavailable software renderer changed hardware graphics settings")
+        for supplied, expected in (("-1", "1"), ("5", "4")):
+            source = rewrite(defaults, scratch_path / f"scale-{supplied}.ini", {"accurate_resolution_scale": supplied})
+            written = run_round_trip(executable, source, scratch_path / f"scale-{supplied}")
+            if read(written).get("accurate_resolution_scale") != expected:
+                failures.append(f"Accurate resolution {supplied} did not clamp to {expected}")
         # No file at all: a fresh install writes the defaults golden at once,
         # and reloading that settles on the same bytes. (The shared default
         # controller sources used to be unbound by the reload.)

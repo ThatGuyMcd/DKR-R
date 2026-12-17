@@ -65,7 +65,8 @@ void configure(const std::filesystem::path& config_directory);
 // Starts one non-blocking validation pass when the texture library is first
 // opened. Enabled packs are already validated synchronously by configure().
 void request_background_refresh();
-void refresh();
+// Queue a full metadata rescan and publish its result when ready.
+void request_refresh();
 // Monotonically increases whenever the library or its visible state changes.
 // UI code can use this cheap value to avoid copying and sorting an unchanged
 // texture-pack catalog every rendered frame.
@@ -112,7 +113,7 @@ bool delete_managed(const std::string& id, std::string& status);
 void request_reload();
 // Called on the renderer thread after a fresh RT64 Application is ready.
 // Applied-cache bookkeeping belongs to that instance, not the saved settings.
-void renderer_started();
+void renderer_started(bool modern_profile);
 void apply_pending(RT64::Application& application, bool modern_profile);
 std::string status();
 

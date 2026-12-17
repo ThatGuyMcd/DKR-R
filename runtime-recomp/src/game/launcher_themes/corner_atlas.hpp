@@ -39,7 +39,8 @@ inline void atlas_corners(ImDrawList* draw, ImVec2 at, ImVec2 extent, Theme them
     };
     draw->PushClipRect(at, {at.x + extent.x, at.y + extent.y}, true);
     image(first, {at.x + inset, at.y + inset});
-    image(second, {at.x + extent.x - size - inset, at.y + extent.y - size - inset});
+    if (footer_has_room_for_art(extent.x, extent.y))
+        image(second, {at.x + extent.x - size - inset, at.y + extent.y - size - inset});
     draw->PopClipRect();
 }
 } // namespace dkr::launcher_themes

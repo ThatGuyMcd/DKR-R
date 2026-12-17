@@ -2,18 +2,23 @@
 #include "display_settings/policy.hpp"
 #include "crash_reports/native_context.hpp"
 #include "render_provenance.hpp"
+#include "decode_snapshot_copy.hpp"
+#include "producer_snapshot.hpp"
 #include "online_stability/render_probe.hpp"
 #include "online_stability/response_trace.hpp"
 #include "online_presentation/frame_policy.hpp"
 #include "online_stability/battle_view.hpp"
 #include "vehicle_binding.hpp"
 #include "rt64_renderer.hpp"
+#include "software_renderer.hpp"
+#include "software_vulkan_windows.hpp"
 #include "time_trial/session.hpp"
 #include "time_trial/theatre_frames.hpp"
 #include "camera_rt64.hpp"
 #include "revision_addresses.hpp"
 #include "netplay/online_input_broker.hpp"
 #include "render_power_policy.hpp"
+#include "renderer_benchmark_trace.hpp"
 #include "performance_trace.hpp"
 #include "water_performance.hpp"
 #if defined(DKR_ENHANCED_WATER)
@@ -24,7 +29,6 @@
 #include "android_surface_state.hpp"
 #include "android_frame_budget.hpp"
 #endif
-#include "mobile_graphics_preset.hpp"
 #include "render/rt64_generated_mip_config.h"
 
 #include "game_registration.hpp"
@@ -53,6 +57,9 @@
 #include "performance_switches.hpp"
 #include "runtime_platform.hpp"
 #include "runtime_ui.hpp"
+#if defined(_WIN32) || defined(__linux__)
+#include "plume_vulkan.h"
+#endif
 #if defined(_WIN32)
 #include <Unknwn.h>
 #include <oaidl.h>
@@ -130,6 +137,14 @@ struct OwnedDecodeScratch {
 #endif
 
 namespace {
+bool software_triangle_batching_enabled() {
+    static const bool enabled = [] {
+        const char* value = std::getenv("DKR_SOFTWARE_TRIANGLE_BATCHING");
+        return value == nullptr || std::string_view(value) != "0";
+    }();
+    return enabled;
+}
+
 
 class CanonicalViPresentationScope {
   public:
@@ -265,19 +280,65 @@ int DetectDisplayRate() {
 
 #include "display_settings/renderer.inl"
 
-void ApplyConfig(RT64::Application& application, const ultramodern::renderer::GraphicsConfig& config) {
-    application.userConfig.idleWorkActive = dkr::runtime::render_power::gpu_keep_awake.load();
+// An ordinary graphics choice controls API and presentation independently.
+// Compatibility modes always use the original timing and a bounded target.
+using dkr::runtime::software_renderer::Mode;
+
+int QualifyAssistedScale(const RT64::Application& application, int requested_limit) {
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    using namespace plume;
+    const auto& device = application.device;
+    if (!device || device->getDescription().type == RenderDeviceType::CPU)
+        return 0;
+    const auto texture_valid = [](const std::unique_ptr<RenderTexture>& texture) {
+        if (const auto* vk = dynamic_cast<const VulkanTexture*>(texture.get()))
+            return vk->vk != VK_NULL_HANDLE && vk->imageView != VK_NULL_HANDLE;
+#if defined(_WIN32)
+        if (const auto* dx = dynamic_cast<const D3D12Texture*>(texture.get()))
+            return dx->d3d != nullptr;
+#endif
+        return false;
+    };
+    using namespace dkr::runtime::presentation;
+    const auto max_extent = device->getCapabilities().maxTextureSize;
+    const auto upper = static_cast<int>(std::min<std::uint64_t>(requested_limit, max_extent / kCanonicalViWidth));
+    for (int scale = upper; scale > 0; --scale) {
+        const auto width = kCanonicalViWidth * scale;
+        const auto height = kCanonicalViHeight * scale;
+        // Keep two color buffers and depth alive together. A single small
+        // allocation would miss devices that cannot hold both VI buffers.
+        const auto color_desc = RenderTextureDesc::Texture2D(width, height, 1, RenderFormat::R8G8B8A8_UNORM,
+                                                             RenderTextureFlag::RENDER_TARGET);
+        const auto depth_desc =
+            RenderTextureDesc::Texture2D(width, height, 1, RenderFormat::D32_FLOAT, RenderTextureFlag::DEPTH_TARGET);
+        const auto front = device->createTexture(color_desc);
+        const auto back = device->createTexture(color_desc);
+        const auto depth = device->createTexture(depth_desc);
+        if (texture_valid(front) && texture_valid(back) && texture_valid(depth))
+            return scale;
+    }
+#else
+    (void)application;
+    (void)requested_limit;
+#endif
+    return 0;
+}
+
+void ApplyConfig(RT64::Application& application, const ultramodern::renderer::GraphicsConfig& config, Mode mode,
+                 int assisted_limit) {
+    namespace software = dkr::runtime::software_renderer;
+    application.userConfig.idleWorkActive = mode == Mode::Hardware && dkr::runtime::render_power::gpu_keep_awake.load();
 #if defined(__ANDROID__)
     std::fprintf(stderr, "[graphics][power] Android GPU keep-awake=%s\n",
                  application.userConfig.idleWorkActive ? "on" : "off");
 #endif
     const bool modern = dkr::runtime::enhancements::modern_presentation_enabled();
-    const auto effective_api = modern ? config.api_option : ultramodern::renderer::GraphicsApi::Auto;
     const auto effective_aspect = modern ? config.ar_option : ultramodern::renderer::AspectRatio::Original;
     dkr::runtime::enhancements::set_fit_to_window_enabled(modern && effective_aspect ==
                                                                         ultramodern::renderer::AspectRatio::Expand);
-    application.userConfig.graphicsAPI = ToRT64(effective_api);
-    application.userConfig.antialiasing = ToRT64(config.msaa_option);
+    application.userConfig.graphicsAPI = ToRT64(config.api_option);
+    application.userConfig.antialiasing =
+        mode == Mode::Hardware ? ToRT64(config.msaa_option) : RT64::UserConfiguration::Antialiasing::None;
     application.userConfig.aspectRatio = ToRT64(effective_aspect);
     // HUD placement remains authored at its original 4:3 coordinates in both
     // presets. Modern widescreen expands only qualified world/background
@@ -289,7 +350,13 @@ void ApplyConfig(RT64::Application& application, const ultramodern::renderer::Gr
     application.userConfig.resolutionMultiplier = config.res_option == ultramodern::renderer::Resolution::Original2x
                                                       ? 2.0 * std::max(config.ds_option, 1)
                                                       : static_cast<double>(std::max(config.ds_option, 1));
-    application.userConfig.downsampleMultiplier = std::max(config.ds_option, 1);
+    if (mode != Mode::Hardware) {
+        application.userConfig.resolution = RT64::UserConfiguration::Resolution::Manual;
+        application.userConfig.resolutionMultiplier =
+            mode == Mode::CpuOnly ? software::clamp_cpu_scale(software::cpu_scale.load())
+                                  : software::clamp_assisted_scale(software::assisted_scale.load(), assisted_limit);
+    }
+    application.userConfig.downsampleMultiplier = modern ? std::max(config.ds_option, 1) : 1;
     ApplyDisplayRequest(application, false);
     // Accurate is a hard renderer boundary, not a cosmetic launcher preset.
     // Modern may request presentation-only interpolation after DKR's sky,
@@ -331,19 +398,22 @@ void ApplyConfig(RT64::Application& application, const ultramodern::renderer::Gr
         application.userConfig.refreshRateTarget = 30;
     }
     application.userConfig.displayBuffering = RT64::UserConfiguration::DisplayBuffering::Triple;
+    using ColorFormat = RT64::UserConfiguration::InternalColorFormat;
+    // Lavapipe exposes host RAM as device memory. RT64's Automatic heuristic
+    // interprets that as headroom for HDR targets, which cost extra CPU and
+    // memory bandwidth. Accurate software uses standard colour buffers.
     application.userConfig.internalColorFormat =
-        config.hpfb_option == ultramodern::renderer::HighPrecisionFramebuffer::On
-            ? RT64::UserConfiguration::InternalColorFormat::High
-        : config.hpfb_option == ultramodern::renderer::HighPrecisionFramebuffer::Off
-            ? RT64::UserConfiguration::InternalColorFormat::Standard
-            : RT64::UserConfiguration::InternalColorFormat::Automatic;
+        mode != Mode::Hardware || config.hpfb_option == ultramodern::renderer::HighPrecisionFramebuffer::Off
+            ? ColorFormat::Standard
+        : config.hpfb_option == ultramodern::renderer::HighPrecisionFramebuffer::On ? ColorFormat::High
+                                                                                    : ColorFormat::Automatic;
 #if defined(__ANDROID__)
     dkr::runtime::android_surface::target_rate.store(g_effective_refresh_target);
     std::fprintf(stderr,
                  "[android][graphics] resolution-mode=%u multiplier=%.1f downsample=%d "
                  "msaa=%u precision=%u target=%d display=%d\n",
                  static_cast<unsigned>(application.userConfig.resolution), application.userConfig.resolutionMultiplier,
-                 std::max(config.ds_option, 1), static_cast<unsigned>(config.msaa_option),
+                 application.userConfig.downsampleMultiplier, static_cast<unsigned>(config.msaa_option),
                  static_cast<unsigned>(config.hpfb_option), g_effective_refresh_target, g_detected_display_rate);
 #endif
 }
@@ -496,33 +566,50 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         }
     }
 #endif
+    using graphics_launch::GraphicsApi;
+    const auto launch_api = probe.value_or(graphics_launch::effective_api(graphics_launch::requested_api()));
+    auto mode = launch_api == GraphicsApi::Software      ? Mode::CpuOnly
+                : launch_api == GraphicsApi::GpuAssisted ? Mode::GpuAssisted
+                                                         : Mode::Hardware;
+    auto api = launch_api;
     auto config = ultramodern::renderer::get_graphics_config();
+    const auto apply_presentation_profile = [&] {
+        if (mode != Mode::Hardware)
+            enhancements::set_presentation_profile(enhancements::PresentationProfile::Accurate);
+        if (!probe)
+            texture_packs::renderer_started(enhancements::modern_presentation_enabled());
+        const auto effective_anisotropy = static_cast<std::uint32_t>(
 #if defined(__ANDROID__)
-    if (!dkr::runtime::enhancements::modern_presentation_enabled()) {
-        dkr::runtime::mobile_graphics::apply_accurate_budget(config);
-    }
+            !dkr::runtime::enhancements::modern_presentation_enabled() ? 4 :
 #endif
-    const auto effective_anisotropy = static_cast<std::uint32_t>(
-#if defined(__ANDROID__)
-        !dkr::runtime::enhancements::modern_presentation_enabled() ? 4 :
-#endif
-                                                                   dkr::runtime::enhancements::anisotropy_level());
-    RT64::setDefaultSamplerAnisotropy(effective_anisotropy);
-    const float texture_lod_bias = dkr::runtime::enhancements::effective_texture_lod_bias();
-    RT64::setDefaultSamplerMipLODBias(texture_lod_bias);
-    RT64::beginGeneratedMipSession(dkr::runtime::enhancements::generated_mipmaps_requested());
-    RT64::setGeneratedMipSampling(dkr::runtime::enhancements::modern_presentation_enabled());
-    std::fprintf(stderr, "[boot][graphics] generated_texture_mipmaps=%s (sampling=%s)\n",
-                 RT64::generatedMipSessionEnabled() ? "on" : "off", RT64::generatedMipSamplingEnabled() ? "on" : "off");
-    std::fprintf(stderr, "[boot][graphics] texture_lod_bias=%+.2f anisotropy=%u\n",
-                 static_cast<double>(texture_lod_bias), effective_anisotropy);
+            mode == Mode::Hardware ? dkr::runtime::enhancements::anisotropy_level()
+                                   : 1);
+        RT64::setDefaultSamplerAnisotropy(effective_anisotropy);
+        const float texture_lod_bias = dkr::runtime::enhancements::effective_texture_lod_bias();
+        RT64::setDefaultSamplerMipLODBias(texture_lod_bias);
+        RT64::beginGeneratedMipSession(mode == Mode::Hardware && enhancements::generated_mipmaps_requested());
+        RT64::setGeneratedMipSampling(dkr::runtime::enhancements::modern_presentation_enabled());
+        std::fprintf(stderr, "[boot][graphics] generated_texture_mipmaps=%s (sampling=%s)\n",
+                     RT64::generatedMipSessionEnabled() ? "on" : "off",
+                     RT64::generatedMipSamplingEnabled() ? "on" : "off");
+        std::fprintf(stderr, "[boot][graphics] texture_lod_bias=%+.2f anisotropy=%u\n",
+                     static_cast<double>(texture_lod_bias), effective_anisotropy);
+    };
     const auto create_application = [&] {
         const auto application_started_at = dkr::runtime::startup_performance::Clock::now();
         application_ = std::make_unique<RT64::Application>(core, application_config);
-        ApplyConfig(*application_, config);
-        application_->userConfig.graphicsAPI =
-            ToRT64(probe.value_or(graphics_launch::effective_api(graphics_launch::requested_api())));
+        ApplyConfig(*application_, config, mode, assisted_limit_);
+        application_->userConfig.graphicsAPI = mode == Mode::CpuOnly ? RT64::UserConfiguration::GraphicsAPI::Vulkan
+                                               : mode == Mode::GpuAssisted
+                                                   ? RT64::UserConfiguration::GraphicsAPI::Automatic
+                                                   : ToRT64(static_cast<ultramodern::renderer::GraphicsApi>(api));
         application_->userConfig.developerMode = developer_mode;
+        if (!probe && (owned_mode_ || mode != Mode::Hardware)) {
+            // Snapshot decoders own disposable copies. The raster is never used
+            // by the simulation. Explicit RT64 writeback commands still win.
+            application_->emulatorConfig.framebuffer.renderToRAM = false;
+            std::fprintf(stderr, "[graphics][compatibility] presenting a single raster per display list\n");
+        }
         // DKR renders a canonical 320x240 VI image. RT64's generic VI height
         // heuristic adds and rounds guard rows (often inferring 244), which
         // exposes the unused final rows as a thin bottom/right bar after Fit to
@@ -545,7 +632,6 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
             PresentationMode(owned_mode_ || time_trial::exporting_video());
         dkr::runtime::startup_performance::report("rt64-application-create", application_started_at);
     };
-    create_application();
     // DKR presents directly from its alternating rendered color buffers.
     // SkipBuffering can select a stale VI-history entry before either buffer
     // has been approved for interpolation, yielding an entirely black Modern
@@ -555,18 +641,63 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
 #if defined(_WIN32)
     thread_id = window_handle.thread_id;
 #endif
-    auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
-    setup_result = MapSetupResult(application_->setup(thread_id));
-    if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
-        setup_result = ultramodern::renderer::SetupResult::DynamicLibrariesNotFound;
+    const auto initialize = [&](const char* step) {
+        apply_presentation_profile();
+        const bool cpu_only = mode == Mode::CpuOnly;
+        const software_renderer::DeviceSelection device_selection(cpu_only);
+#if defined(_WIN32)
+        const software_renderer::WindowsVulkanDriver windows_software_driver(cpu_only);
+#endif
+        create_application();
+        const auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
+        setup_result = MapSetupResult(application_->setup(thread_id));
+        if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
+            setup_result = ultramodern::renderer::SetupResult::DynamicLibrariesNotFound;
+        dkr::runtime::startup_performance::report(step, setup_started_at);
+        chosen_api = MapGraphicsAPI(application_->chosenGraphicsAPI);
+        if (setup_result == ultramodern::renderer::SetupResult::Success && mode == Mode::GpuAssisted) {
+            const auto limit = probe ? 0 : graphics_launch::effective_assisted_limit();
+            const auto upper = limit > 0 ? limit : software_renderer::assisted_max_scale;
+            assisted_limit_ = QualifyAssistedScale(*application_, upper);
+            if (assisted_limit_ == 0) {
+                // Setup succeeded and owns live queues even when its device
+                // fails the assistance check. Retire them before destroying
+                // the application or trying the CPU backend.
+                application_->end();
+                setup_result = ultramodern::renderer::SetupResult::GraphicsDeviceNotFound;
+            } else if (!probe) {
+                ApplyConfig(*application_, config, mode, assisted_limit_);
+                application_->userConfig.graphicsAPI = ToRT64(chosen_api);
+                application_->updateUserConfig(true);
+            }
+        }
+    };
+    initialize("rt64-setup");
 #if defined(__ANDROID__)
     if (dkr::runtime::graphics_health::failed()) {
         setup_result = ultramodern::renderer::SetupResult::GraphicsDeviceNotFound;
     }
 #endif
-    dkr::runtime::startup_performance::report("rt64-setup", setup_started_at);
-    chosen_api = MapGraphicsAPI(application_->chosenGraphicsAPI);
-    if (!probe &&
+#if defined(__linux__) && !defined(__ANDROID__)
+    const bool automatic_cpu_fallback = launch_api == GraphicsApi::Auto && !time_trial::exporting_video();
+    if (!probe && automatic_cpu_fallback && setup_result == ultramodern::renderer::SetupResult::Success &&
+        application_->device->getDescription().type == RenderDeviceType::CPU) {
+        application_->end();
+        setup_result = ultramodern::renderer::SetupResult::GraphicsDeviceNotFound;
+    }
+#else
+    constexpr bool automatic_cpu_fallback = false;
+#endif
+    if (!probe && (mode == Mode::GpuAssisted || automatic_cpu_fallback) &&
+        setup_result != ultramodern::renderer::SetupResult::Success) {
+        std::fprintf(stderr, "[graphics][compatibility] %s failed (result=%u); trying CPU Only\n",
+                     mode == Mode::GpuAssisted ? "GPU assistance" : "Automatic hardware graphics",
+                     static_cast<unsigned>(setup_result));
+        application_.reset();
+        mode = Mode::CpuOnly;
+        initialize("rt64-setup-cpu-fallback");
+    }
+    if (!probe && mode == Mode::Hardware &&
         graphics_launch::effective_api(graphics_launch::GraphicsApi::Auto) == graphics_launch::GraphicsApi::Auto &&
         setup_result != ultramodern::renderer::SetupResult::Success &&
 #if defined(__ANDROID__)
@@ -581,14 +712,8 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         // clean Application is the only safe retry boundary.
         application_.reset();
         config.api_option = ultramodern::renderer::GraphicsApi::Auto;
-        create_application();
-        application_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Automatic;
-        setup_started_at = dkr::runtime::startup_performance::Clock::now();
-        setup_result = MapSetupResult(application_->setup(thread_id));
-        if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
-            setup_result = ultramodern::renderer::SetupResult::DynamicLibrariesNotFound;
-        dkr::runtime::startup_performance::report("rt64-setup-fallback", setup_started_at);
-        chosen_api = MapGraphicsAPI(application_->chosenGraphicsAPI);
+        api = GraphicsApi::Auto;
+        initialize("rt64-setup-fallback");
         if (setup_result == ultramodern::renderer::SetupResult::Success) {
             dkr::runtime::ui::persist_graphics_api_fallback();
             std::fprintf(stderr, "[boot][rt64] Automatic API recovery succeeded api=%u\n",
@@ -602,6 +727,15 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
     }
     if (probe)
         return;
+    render_mode_ = mode;
+    software_renderer::active_assisted_limit.store(assisted_limit_);
+    software_renderer::active.store(mode);
+    if (mode != Mode::Hardware) {
+        std::fprintf(
+            stderr, "[graphics][compatibility] active=%s max-scale=%d\n",
+            graphics_launch::api_name(mode == Mode::CpuOnly ? GraphicsApi::Software : GraphicsApi::GpuAssisted),
+            mode == Mode::CpuOnly ? software_renderer::cpu_max_scale : assisted_limit_);
+    }
     // setup/fallback creates a fresh texture cache. Reapply persisted enabled
     // packs on its first presentation, even if the retired renderer had already
     // consumed this library generation. Do not change users' enabled settings.
@@ -612,7 +746,6 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                      static_cast<unsigned>(description.vendor), description.name.c_str(),
                      static_cast<unsigned long long>(description.driverVersion));
     }
-    dkr::runtime::texture_packs::renderer_started();
     std::fprintf(
         stderr,
         "[perf][surgical-features] reusable-flow=%u texture-index=%u mip-scratch=%u monotonic-pacer=%u; quality, guest clocks and GPU fences preserved\n",
@@ -651,11 +784,12 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
 #endif
     std::fprintf(stderr,
                  "[boot][rt64] initialized api=%u profile=%s refresh-mode=%u "
-                 "requested=%d effective=%d display=%d\n",
+                 "requested=%d effective=%d display=%d internal-scale=%.2f downsample=%d\n",
                  static_cast<unsigned>(chosen_api),
                  dkr::runtime::enhancements::modern_presentation_enabled() ? "Modern" : "Accurate",
                  static_cast<unsigned>(application_->userConfig.refreshRate), g_requested_refresh_target,
-                 g_effective_refresh_target, g_detected_display_rate);
+                 g_effective_refresh_target, g_detected_display_rate, application_->userConfig.resolutionMultiplier,
+                 application_->userConfig.downsampleMultiplier);
     {
         std::scoped_lock lock(g_active_renderer_mutex);
         g_active_renderer = this;
@@ -666,6 +800,10 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
 
 dkr::runtime::RT64Renderer::~RT64Renderer() {
     shutdown();
+    if (render_mode_ != Mode::Hardware) {
+        software_renderer::active.store(Mode::Hardware);
+        software_renderer::active_assisted_limit.store(0);
+    }
 }
 
 bool dkr::runtime::RT64Renderer::valid() {
@@ -694,7 +832,7 @@ bool dkr::runtime::RT64Renderer::update_config(const ultramodern::renderer::Grap
     const auto previous_display =
         std::tuple{application_->userConfig.aspectTarget, application_->userConfig.resolutionMultiplier,
                    application_->userConfig.downsampleMultiplier};
-    ApplyConfig(*application_, new_config);
+    ApplyConfig(*application_, new_config, render_mode_, assisted_limit_);
     resolution_or_aspect_changed |= previous_display != std::tuple{application_->userConfig.aspectTarget,
                                                                    application_->userConfig.resolutionMultiplier,
                                                                    application_->userConfig.downsampleMultiplier};
@@ -754,11 +892,14 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
         return;
     if (time_trial::watching()) {
         if (const auto stamp = time_trial::theatre_graphics_stamp(task->t.data_ptr)) {
+            const bool sequential = time_trial::exporting_full_game_video();
             if (!theatre_frames_)
-                theatre_frames_ = std::make_unique<time_trial::TheatreFrames>(time_trial::exporting_full_game_video());
+                theatre_frames_ = std::make_unique<time_trial::TheatreFrames>(sequential);
+            auto retained = graphics_handoff::RendererSubmission::take(rdram_snapshot);
             if (theatre_frames_->append(*task, *stamp,
                                         std::span<const std::uint8_t, time_trial::TheatreFrames::ImageBytes>(
-                                            rdram_snapshot, time_trial::TheatreFrames::ImageBytes))) {
+                                            rdram_snapshot, time_trial::TheatreFrames::ImageBytes),
+                                        std::move(retained))) {
                 time_trial::theatre_buffered(stamp->progress.updates);
             } else {
                 time_trial::theatre_archive_error();
@@ -773,6 +914,8 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
 
 void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8_t* rdram_snapshot,
                                                   const presentation::ReplayPresentation* replay) {
+    renderer_benchmark::record("display_list_begin", application_->state->workloadId + 1,
+                               application_->state->presentId, replay != nullptr);
     ApplyDisplayRequest(*application_, true);
     dkr::runtime::telemetry::record_graphics_task();
     RT64::MipWaitFeedbackScope mipFeedback([this] { present_mipmap_loading(*application_); });
@@ -782,6 +925,7 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     // allocations while the host graphics queue is still pending. Parse this
     // task from the submission-time snapshot, then restore live RDRAM for VI.
     dkr::runtime::presentation::TaskIdentityScope identity_scope(rdram_snapshot, task->t.data_ptr, replay);
+    performance_trace::Scope decode_cost(performance_trace::Region::DisplayListDecode);
     const bool detail_requested = enhancements::maximum_detail_enabled() && !detail::ordinary_events().empty();
     std::uint8_t* decode_bytes = rdram_snapshot;
     const bool camera_requested = bool(camera::activation());
@@ -790,10 +934,27 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     { // render repair: pristine submission, reusable private decode arena
         if (camera_decoder_.size() != DKR_CAMERA_KERNEL_BYTES)
             camera_decoder_.resize(DKR_CAMERA_KERNEL_BYTES);
-        std::memcpy(camera_decoder_.data(), rdram_snapshot, 0x800000);
+        static const bool refresh_pages = [] {
+            const char* override = std::getenv("DKR_DECODE_SNAPSHOT_PAGE_COPY");
+            return !override || std::string_view(override) != "0";
+        }();
+        constexpr auto snapshot_bytes = time_trial::TheatreFrames::ImageBytes;
+        performance_trace::Scope copy(performance_trace::Region::DecodeSnapshotCopy, snapshot_bytes);
+        if (refresh_pages) {
+            copy.set_bytes(refresh_decode_snapshot(camera_decoder_.data(), {rdram_snapshot, snapshot_bytes}));
+        } else {
+            std::memcpy(camera_decoder_.data(), rdram_snapshot, snapshot_bytes);
+        }
         decode_bytes = camera_decoder_.data();
     }
     RendererSnapshotScope snapshot_scope(application_->core.RDRAM, application_->state->RDRAM, decode_bytes);
+    const bool software_single_raster =
+        render_mode_ != Mode::Hardware && !application_->emulatorConfig.framebuffer.renderToRAM;
+    if (software_single_raster) {
+        // The display list still consumes CPU-authored pixels from the
+        // submission, even when no native raster is written back into it.
+        application_->state->rdramCheckPending = true;
+    }
     render_provenance::Scope provenance(
         {rdram_snapshot, 0x800000}, {decode_bytes, decode_bytes == rdram_snapshot ? 0x800000U : camera_decoder_.size()},
         task->t.data_ptr);
@@ -830,6 +991,8 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         camera_frame.aspect = float(application_->userConfig.aspectTarget);
     const auto camera_online = netplay::online_input_broker().view();
     camera_frame.online = camera_online.enabled;
+    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && software_single_raster && !owned_mode_ &&
+                                           !camera_frame.online && !application_->userConfig.developerMode);
     if (camera_requested)
         camera_pass_->prepare({rdram_snapshot, 0x800000}, camera_decoder_, camera_frame, {}, camera_online.local_slot,
                               unsigned(platform::online_input_profile()));
@@ -889,6 +1052,13 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         std::fprintf(stderr, "[android][graphics] stopped failed display-list task\n");
     }
 #endif
+    if (software_single_raster) {
+        // Keep DP completion tied to the actual draw. Advancing the guest
+        // after decode alone made it skip buffer swaps under load.
+        application_->workloadQueue->waitForWorkloadId(application_->state->workloadId);
+    }
+    renderer_benchmark::record("display_list_done", application_->state->workloadId, application_->state->presentId,
+                               replay != nullptr);
 }
 
 void dkr::runtime::RT64Renderer::record_track_performance(std::uint8_t* snapshot,
@@ -952,7 +1122,13 @@ void dkr::runtime::RT64Renderer::record_track_performance(std::uint8_t* snapshot
 }
 
 bool dkr::runtime::RT64Renderer::present_theatre_frame(std::chrono::steady_clock::time_point now) {
-    if (!theatre_frames_ || !theatre_frames_->last() || !time_trial::watching())
+    if (!theatre_frames_ || !time_trial::watching())
+        return false;
+    if (theatre_frames_->failed()) {
+        time_trial::theatre_archive_error();
+        return false;
+    }
+    if (!theatre_frames_->last())
         return false;
     if (time_trial::theatre_take_audio_reset())
         platform::clear_theatre_audio();
@@ -1001,6 +1177,7 @@ bool dkr::runtime::RT64Renderer::present_theatre_frame(std::chrono::steady_clock
         application_->state->offlineCaptureVI = &vi;
         render_dl_locked(&packet->task, theatre_frames_->image(), packet->stamp.sidecar.get());
         application_->state->updateScreen(vi, true);
+        performance_trace::Scope wait(performance_trace::Region::ReplayCaptureWait);
         queue.waitForPresentId(application_->state->presentId);
         queue.waitForIdle();
         application_->state->offlineCaptureVI = nullptr;
@@ -1046,13 +1223,14 @@ void dkr::runtime::RT64Renderer::update_screen() {
     }
 #endif
     ApplyDisplayRequest(*application_, true);
-    const bool keep_awake = render_power::gpu_keep_awake.load();
+    const bool keep_awake = render_mode_ == Mode::Hardware && render_power::gpu_keep_awake.load();
     if (application_->userConfig.idleWorkActive != keep_awake) {
         application_->userConfig.idleWorkActive = keep_awake;
         application_->updateUserConfig(false);
         std::fprintf(stderr, "[graphics][power] GPU keep-awake=%s\n", keep_awake ? "on" : "off");
     }
     dkr::runtime::telemetry::record_vi_present();
+    renderer_benchmark::record("vi", application_->state->presentId, application_->state->workloadId);
     RT64::MipWaitFeedbackScope mipFeedback([this] { present_mipmap_loading(*application_); });
     if (application_->sharedQueueResources != nullptr) {
         const std::uint64_t completed =
@@ -1085,6 +1263,16 @@ void dkr::runtime::RT64Renderer::update_screen() {
     static const bool report_performance = std::getenv("DKR_POWER_PROFILE") != nullptr;
 #endif
     const auto report_now = std::chrono::steady_clock::now();
+    if (renderer_benchmark::output() && application_->textureCache &&
+        report_now - last_cache_sample_ >= std::chrono::seconds(5)) {
+        last_cache_sample_ = report_now;
+        std::uint64_t used = 0;
+        std::uint64_t cached = 0;
+        std::uint64_t limit = 0;
+        application_->textureCache->getReplacementPoolStats(used, cached, limit);
+        renderer_benchmark::record("replacement_cache", application_->state->presentId, application_->state->workloadId,
+                                   used, cached, limit);
+    }
     if (report_performance && report_now - last_android_report_ >= std::chrono::seconds(5)) {
         last_android_report_ = report_now;
         performance_trace::report();
@@ -1276,9 +1464,18 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     // Defend the bound for any other caller without changing queue lifetimes.
     if (owned_submissions_.size() >= 2)
         return;
+    // wait_for_display claimed this exact image. Never renew a corrected
+    // picture's lifetime after a display request or a delayed queue reap.
+    if (!mailbox.is_current(lease))
+        return;
     auto workspace = netplay::experimental::DecodeWorkspace::create(lease);
     if (!workspace)
         throw std::runtime_error("Owned frame already has a decode consumer.");
+    // A rewind can retire this picture while the private decoder RAM is
+    // being prepared. No RT64 state or uploader references it yet. Release
+    // it here, before arming the exceptional full-queue drain.
+    if (!mailbox.is_current(lease))
+        return;
     // No native CPU/VI worker exists in this mode. RAM is read synchronously
     // by State/RSP/TMEM; async uploaders read copied DrawData/transform/tile
     // vectors, framebuffer storage and owned texture buffers, NOT guest RAM.
@@ -1308,8 +1505,6 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
         }
     } consumers{drain, queued};
     netplay::experimental::present_gate::Scope submission(*owned_registration_, lease);
-    if (!mailbox.is_current(lease))
-        return;
     const auto& d = lease->descriptor();
     OSTask task{};
     task.t.type = M_GFXTASK;
@@ -1611,6 +1806,15 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                               online_view_session_.owner, unsigned(platform::online_input_profile()),
                               owned_decode_scratch_->online.focused());
         application_->state->setRefreshRate(30);
+        // Owned frames have a separate decode path. Keep the same single-raster
+        // batching rules for eligible CPU draws without affecting guest RAM.
+        f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && render_mode_ == Mode::CpuOnly &&
+                                              !application_->emulatorConfig.framebuffer.renderToRAM &&
+                                              !application_->userConfig.developerMode && !modern);
+        // Read CPU-authored pixels from each newly leased image even
+        // when the previous display list did not request a writeback.
+        if (!application_->emulatorConfig.framebuffer.renderToRAM)
+            application_->state->rdramCheckPending = true;
         {
             netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Process);
 #if defined(__ANDROID__)
@@ -1661,7 +1865,8 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     }
     if (lease)
         dkr::online_stability::response::reached(lease->epoch(), lease->descriptor().frame,
-                                                 dkr::online_stability::response::Stage::Renderer);
+                                                 dkr::online_stability::response::Stage::Renderer,
+                                                 std::chrono::steady_clock::now(), lease->queued_at(), lease->taken_at());
     {
         netplay::experimental::performance::Scope upload_timing(netplay::experimental::performance::Stage::UploadWait);
         application_->drawDataUploader->wait();
@@ -1861,6 +2066,20 @@ dkr::runtime::graphics_launch::probe_renderer(GraphicsApi api, const std::filesy
     }
 #if defined(_WIN32)
     handle = {.window = info.info.win.window, .thread_id = GetCurrentThreadId()};
+    if (api == GraphicsApi::Software) {
+        // Lavapipe's Win32 presentation uses GDI. Give it a shown window
+        // outside the virtual desktop without opening or activating it in
+        // front of the player.
+        const auto style = GetWindowLongPtrW(handle.window, GWL_EXSTYLE);
+        SetWindowLongPtrW(handle.window, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        const int offscreen_x = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) + 32;
+        const int offscreen_y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        if (!SetWindowPos(handle.window, nullptr, offscreen_x, offscreen_y, 0, 0,
+                          SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)) {
+            result.detail = "The software renderer could not open its compatibility-test surface.";
+            return result;
+        }
+    }
 #else
     std::unique_ptr<void, decltype(&SDL_Metal_DestroyView)> view(SDL_Metal_CreateView(window.get()),
                                                                  SDL_Metal_DestroyView);
@@ -1884,8 +2103,9 @@ dkr::runtime::graphics_launch::probe_renderer(GraphicsApi api, const std::filesy
     RT64Renderer renderer(memory.data(), handle, false, false, api);
     result.detail.clear();
     const auto chosen = renderer.get_chosen_api();
-    if (chosen != GraphicsApi::Auto)
-        result.api = chosen;
+    if (api != GraphicsApi::Software && api != GraphicsApi::GpuAssisted &&
+        chosen != ultramodern::renderer::GraphicsApi::Auto)
+        result.api = static_cast<GraphicsApi>(chosen);
     switch (renderer.get_setup_result()) {
     case SetupResult::Success:
         break;
@@ -1900,9 +2120,18 @@ dkr::runtime::graphics_launch::probe_renderer(GraphicsApi api, const std::filesy
         return result;
     }
     auto& app = *renderer.application_;
+    if (api == GraphicsApi::GpuAssisted)
+        result.max_render_scale = renderer.assisted_limit_;
     const auto& description = app.device->getDescription();
     result.adapter = description.name.substr(0, 128);
     result.driver = std::to_string(description.driverVersion);
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (api != GraphicsApi::Software && description.type == RenderDeviceType::CPU) {
+        result.status = Status::MissingDevice;
+        result.detail = "Vulkan selected a CPU renderer. Use CPU Only Software Rendering for this device.";
+        return result;
+    }
+#endif
     result.status = Status::PresentationFailed;
     // RT64 allocates swapchain images on the presentation thread's first resize.
     if (!app.swapChain || !app.presentGraphicsWorker) {
@@ -1920,7 +2149,8 @@ dkr::runtime::graphics_launch::probe_renderer(GraphicsApi api, const std::filesy
     result.detail = "Uploading and presenting the first game framebuffer";
     write_probe_progress(progress, result);
     app.updateScreen();
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    const auto first_frame_budget = api == GraphicsApi::Software ? std::chrono::seconds(10) : std::chrono::seconds(3);
+    const auto deadline = std::chrono::steady_clock::now() + first_frame_budget;
     do {
 #if defined(_WIN32)
         const auto* device = dynamic_cast<const plume::D3D12Device*>(app.device.get());

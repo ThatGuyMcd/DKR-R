@@ -1,4 +1,6 @@
 #include "probe_audio.h"
+#include "probe_dsp_history.h"
+
 #if DKR_PROBE_HAS_AUDIO
 #include "librecomp/rsp.hpp"
 #include <cstring>
@@ -46,8 +48,12 @@ extern "C" void dkr_probe_audio_rsp(uint8_t* rdram, uint32_t commands, unsigned 
     task[13] = bytes;
     std::memcpy(dmem + 0xFC0, task, sizeof(task));
     dma_rdram_to_dmem(rdram, 0, task[6], 0xF80 - 1);
+    if (dkr_probe_dsp_begin(rdram, dmem)) {
+        return;
+    }
     if (dkrAspMain(rdram, task[4]) != RspExitReason::Broke)
         dkr_probe_block("retail-audio-rsp-did-not-complete");
+    dkr_probe_dsp_finish(dmem);
 }
 #else
 extern "C" void dkr_probe_audio_rsp_initialize(void) {}

@@ -1,4 +1,5 @@
 #include "probe_bridge.h"
+#include "probe_dsp_history.h"
 #include <fenv.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -175,6 +176,113 @@ void* dkr_probe_memory_4_at(uint8_t* ram, uint64_t address, const char* file, un
 void* dkr_probe_memory(uint8_t* ram, uint64_t address, unsigned width, unsigned lane_xor) {
     return dkr_probe_memory_at(ram, address, width, lane_xor, NULL, 0);
 }
+/* The owned CPU runs one DSP task at a time. On rollback the same task
+   can recur. Validate its entire initial DMEM and every referenced byte
+   before committing any output. Comparing whole blocks, including bytes
+   only written, may reject a valid hit but can never mask an input change. */
+enum { DSP_BLOCK = 64, DSP_BLOCKS = 2048, DSP_SLOTS = 8 };
+typedef struct {
+    uint32_t address;
+    uint8_t original[DSP_BLOCK], final[DSP_BLOCK];
+} AudioBlock;
+typedef struct {
+    uint8_t initial[4096], result[4096];
+    size_t ram_size;
+    uint64_t operations, accesses;
+    const char* file;
+    unsigned line, count;
+    AudioBlock blocks[DSP_BLOCKS];
+} AudioTask;
+static AudioTask audio_tasks[DSP_SLOTS];
+static unsigned audio_slot;
+static AudioTask* recording;
+static uint8_t* recording_dmem;
+static uint8_t audio_seen[0x1000000 / DSP_BLOCK / 8];
+
+static void remember_dma(uint8_t* scratch, uint32_t addr, unsigned length) {
+    if (scratch != recording_dmem) {
+        recording = NULL;
+        return;
+    }
+    const uint32_t end = addr + length;
+    for (uint32_t p = addr & ~(DSP_BLOCK - 1U); p < end; p += DSP_BLOCK) {
+        if (p >= 0x1000000U || p + DSP_BLOCK > probe.bytes) {
+            recording = NULL;
+            return;
+        }
+        uint8_t* seen = audio_seen + p / (8 * DSP_BLOCK);
+        const uint8_t bit = (uint8_t)(1U << ((p / DSP_BLOCK) & 7U));
+        if (*seen & bit)
+            continue;
+        if (recording->count == DSP_BLOCKS) {
+            recording = NULL;
+            return;
+        }
+        *seen |= bit;
+        AudioBlock* block = &recording->blocks[recording->count++];
+        block->address = p;
+        memcpy(block->original, probe.ram + p, DSP_BLOCK);
+    }
+}
+
+int dkr_probe_dsp_begin(uint8_t* ram, uint8_t* scratch) {
+    recording = NULL;
+    if (!probe.active || probe.watch_address || ram != probe.ram || !scratch || probe.result.operations >= probe.budget)
+        return 0;
+    for (unsigned i = 0; i < DSP_SLOTS; ++i) {
+        const AudioTask* t = &audio_tasks[(audio_slot + DSP_SLOTS - 1 - i) % DSP_SLOTS];
+        if (!t->ram_size || t->ram_size != probe.bytes || t->operations > probe.budget - probe.result.operations ||
+            memcmp(t->initial, scratch, sizeof(t->initial)))
+            continue;
+        unsigned j = 0;
+        for (; j < t->count; ++j) {
+            const AudioBlock* b = &t->blocks[j];
+            if (memcmp(b->original, ram + b->address, DSP_BLOCK))
+                break;
+        }
+        if (j != t->count)
+            continue;
+        for (j = 0; j < t->count; ++j) {
+            const AudioBlock* b = &t->blocks[j];
+            if (memcmp(b->original, b->final, DSP_BLOCK))
+                memcpy(ram + b->address, b->final, DSP_BLOCK);
+        }
+        memcpy(scratch, t->result, sizeof(t->result));
+        probe.result.operations += t->operations;
+        probe.result.memory_accesses += t->accesses;
+        probe.last_file = t->file;
+        probe.last_line = t->line;
+        return 1;
+    }
+    recording = &audio_tasks[audio_slot];
+    recording->ram_size = 0; /* A trap or oversized task cannot publish a partial result. */
+    recording->count = 0;
+    recording->operations = probe.result.operations;
+    recording->accesses = probe.result.memory_accesses;
+    recording_dmem = scratch;
+    memcpy(recording->initial, scratch, sizeof(recording->initial));
+    memset(audio_seen, 0, sizeof(audio_seen));
+    return 0;
+}
+
+void dkr_probe_dsp_finish(uint8_t* scratch) {
+    AudioTask* t = recording;
+    recording = NULL;
+    if (!t || !probe.active || !t->count || scratch != recording_dmem)
+        return;
+    for (unsigned i = 0; i < t->count; ++i) {
+        AudioBlock* b = &t->blocks[i];
+        memcpy(b->final, probe.ram + b->address, DSP_BLOCK);
+    }
+    memcpy(t->result, scratch, sizeof(t->result));
+    t->operations = probe.result.operations - t->operations;
+    t->accesses = probe.result.memory_accesses - t->accesses;
+    t->file = probe.last_file;
+    t->line = probe.last_line;
+    t->ram_size = probe.bytes;
+    audio_slot = (audio_slot + 1) % DSP_SLOTS;
+}
+
 void dkr_probe_audio_dma(uint8_t* ram, uint8_t* dmem, uint32_t dmem_address, uint32_t dram_address,
                          uint32_t inclusive_length, int write, const char* file, unsigned line) {
     if (!probe.active)
@@ -196,13 +304,27 @@ void dkr_probe_audio_dma(uint8_t* ram, uint8_t* dmem, uint32_t dmem_address, uin
         inclusive_length >= probe.bytes - dram_address || ((dram_address + inclusive_length) | 3U) >= probe.bytes)
         dkr_probe_block("out-of-range-audio-rsp-dma");
     const unsigned bytes = inclusive_length + 1;
-    for (unsigned i = 0; i < bytes; ++i) {
-        const unsigned dmem_lane = (dmem_address + i) ^ 3U;
-        const unsigned dram_lane = (dram_address + i) ^ 3U;
+    if (recording)
+        remember_dma(dmem, dram_address, bytes);
+    /* Complete aligned words have identical lane order at both ends.
+       Keep the checked byte loop for fragments, misalignment and aliasing. */
+    uint8_t* const dram = ram + dram_address;
+    uint8_t* const local = dmem + dmem_address;
+    const uintptr_t a = (uintptr_t)dram, b = (uintptr_t)local;
+    if (!((dmem_address | bytes) & 3U) && (a > b ? a - b : b - a) >= bytes) {
         if (write)
-            ram[dram_lane] = dmem[dmem_lane];
+            memcpy(dram, local, bytes);
         else
-            dmem[dmem_lane] = ram[dram_lane];
+            memcpy(local, dram, bytes);
+    } else {
+        for (unsigned i = 0; i < bytes; ++i) {
+            const unsigned dmem_lane = (dmem_address + i) ^ 3U;
+            const unsigned dram_lane = (dram_address + i) ^ 3U;
+            if (write)
+                ram[dram_lane] = dmem[dmem_lane];
+            else
+                dmem[dmem_lane] = ram[dram_lane];
+        }
     }
     probe.result.bad_address = 0;
     probe.result.source_file = NULL;
@@ -246,6 +368,7 @@ static dkr_probe_result run_frame(dkr_probe_entry entry, uint8_t* ram, size_t by
             dkr_probe_block("unbalanced-guest-return");
         probe.result.completed = 1;
     }
+    recording = NULL;
     probe.active = 0;
     dkr_probe_memory_guard_current = NULL;
     if (fesetenv(&probe.environment) != 0) {

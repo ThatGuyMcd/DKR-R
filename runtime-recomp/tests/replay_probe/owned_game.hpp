@@ -5,6 +5,7 @@
 #include "rom_revision.hpp"
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace dkr::mods::online {
 class RuntimeResources;
@@ -56,6 +57,22 @@ struct OwnedSceneView {
 };
 class OwnedGame : public SceneSimulation {
   public:
+    // An adapter can return the exact image already captured for a scene
+    // vote. Never borrow a buffer after its owner resumes simulation.
+    virtual bool confirmed_image(BoundaryIntent& intent, std::vector<std::uint8_t>& image, std::string& error) {
+        if (!confirmed_boundary(intent, error))
+            return false;
+        image.resize(contract().state_bytes);
+        return capture(image, error);
+    }
+    virtual PreparationStep prepared_image(std::uint64_t scene, std::uint64_t& baseline,
+                                           std::vector<std::uint8_t>& image, std::string& error) {
+        auto step = prepare_scene(scene, baseline, error);
+        if (step != PreparationStep::Ready)
+            return step;
+        image.resize(contract().state_bytes);
+        return capture(image, error) ? PreparationStep::Ready : PreparationStep::Failed;
+    }
     // Owner-thread view of actual guest state, never a requested/faked scene.
     virtual OwnedSceneView scene_view() const = 0;
     virtual bool publish_current(std::uint64_t epoch, std::uint32_t frame, std::string& error) = 0;

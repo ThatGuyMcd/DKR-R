@@ -96,5 +96,8 @@ class Paks final {
     std::uint16_t operations_ = 0;
     std::uint8_t mask_ = 0;
     bool open_ = false;
+    // Only validated, byte-identical images can stand in for working_.
+    // A speculative write or a change to confirmed_ invalidates this proof.
+    bool working_matches_confirmed_ = false;
 };
 } // namespace dkr::runtime::netplay::experimental

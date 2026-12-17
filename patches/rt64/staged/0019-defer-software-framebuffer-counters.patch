@@ -1,0 +1,134 @@
+diff --git a/src/hle/rt64_framebuffer_manager.cpp b/src/hle/rt64_framebuffer_manager.cpp
+--- a/src/hle/rt64_framebuffer_manager.cpp
++++ b/src/hle/rt64_framebuffer_manager.cpp
+@@ -15,4 +15,5 @@
+ #include "render/rt64_render_target.h"
+ #include "render/rt64_render_worker.h"
++#include "software_framebuffer_upload.hpp"
+ 
+ namespace RT64 {
+@@ -854,5 +855,40 @@
+         fbOps.clear();
+ 
+-        size_t fbIndex = 0;
++        namespace upload = dkr::runtime::software_framebuffer_upload;
++        auto *batch = upload::active_batch;
++
++        struct Change {
++            Framebuffer *fb;
++            uint64_t id;
++            uint32_t pixelCount;
++            RenderBuffer *counter;
++        };
++
++        const auto applyChange = [&](const Change &change) {
++            Framebuffer *fb = change.fb;
++            const uint32_t differentPixels = change.counter != nullptr
++                ? upload::read_counter(*change.counter, change.pixelCount)
++                : change.pixelCount;
++            const uint32_t differentBytes = differentPixels << fb->siz >> 1;
++            fb->modifiedBytes += differentBytes;
++
++            const uint32_t differentBytesLimit = fb->RAMBytes / 4;
++            if (canDiscard && (fb->modifiedBytes >= differentBytesLimit)) {
++                fbDiscards.emplace_back(fb->addressStart);
++            }
++            else {
++                FramebufferOperation changesOp;
++                changesOp.type = FramebufferOperation::Type::WriteChanges;
++                changesOp.writeChanges.address = fb->addressStart;
++                changesOp.writeChanges.id = change.id;
++                fbOps.emplace_back(changesOp);
++            }
++        };
++
++        std::vector<Change> pending;
++        if (batch != nullptr) {
++            pending.reserve(differentFbsCount);
++        }
++
+         for (size_t i = 0; i < differentFbsCount; i++) {
+             Framebuffer *fb = differentFbs[i];
+@@ -860,6 +896,8 @@
+             const FramebufferChange::Type fbChangeType = (fb->lastWriteFmt == G_IM_FMT_DEPTH) ? FramebufferChange::Type::Depth : FramebufferChange::Type::Color;
+             FramebufferChange &fbChange = fbChangePool.use(renderWorker, fbChangeType, fb->width, fb->height, shaderLibrary->usesHDR);
+-            const uint32_t DifferenceFractionNum = 1;
+-            const uint32_t DifferenceFractionDiv = 4;
++            if (batch != nullptr) {
++                batch->counter = nullptr;
++            }
++
+             const uint32_t differentPixels = fb->copyRAMToNativeAndChanges(renderWorker, fbChange, fbRAM, 0, fb->height, fb->lastWriteFmt, false, shaderLibrary);
+             if (differentPixels == UINT32_MAX) {
+@@ -867,21 +905,19 @@
+                 continue;
+             }
+-            const uint32_t differentBytes = differentPixels << fb->siz >> 1;
+-            fb->modifiedBytes += differentBytes;
+-
+-            const uint32_t differentBytesLimit = (fb->RAMBytes * DifferenceFractionNum) / DifferenceFractionDiv;
+-            const bool discardFb = canDiscard && (fb->modifiedBytes >= differentBytesLimit);
+-            if (discardFb) {
+-                fbDiscards.emplace_back(fb->addressStart);
++
++            const Change change{ fb, fbChange.id, differentPixels, batch != nullptr ? batch->counter : nullptr };
++            if (batch != nullptr) {
++                pending.push_back(change);
+             }
+             else {
+-                FramebufferOperation changesOp;
+-                changesOp.type = FramebufferOperation::Type::WriteChanges;
+-                changesOp.writeChanges.address = fb->addressStart;
+-                changesOp.writeChanges.id = fbChange.id;
+-                fbOps.emplace_back(changesOp);
+-            }
+-
+-            fbIndex++;
++                applyChange(change);
++            }
++        }
++
++        if (batch != nullptr) {
++            batch->submit();
++            for (const Change &change : pending) {
++                applyChange(change);
++            }
+         }
+     }
+diff --git a/src/render/rt64_native_target.cpp b/src/render/rt64_native_target.cpp
+--- a/src/render/rt64_native_target.cpp
++++ b/src/render/rt64_native_target.cpp
+@@ -12,4 +12,5 @@
+ #include "rt64_render_target.h"
+ #include "rt64_render_worker.h"
++#include "software_framebuffer_upload.hpp"
+ 
+ namespace RT64 {
+@@ -222,20 +223,15 @@
+         uint32_t modifiedCount = 0;
+         if (hasCurrentResource) {
++            namespace upload = dkr::runtime::software_framebuffer_upload;
++            if (auto *batch = upload::active_batch; (batch != nullptr) && (&batch->worker == worker)) {
++                batch->counter = changeReadbackBuffer.get();
++                return width * height;
++            }
++
+             worker->commandList->end();
+             worker->execute();
+             worker->wait();
+             worker->commandList->begin();
+-            RenderRange readRange(0, sizeof(uint32_t));
+-            uint32_t *readbackData = reinterpret_cast<uint32_t *>(changeReadbackBuffer->map(0, &readRange));
+-            if (readbackData != nullptr) {
+-                modifiedCount = *readbackData;
+-                changeReadbackBuffer->unmap();
+-            }
+-            else {
+-                // The shader already wrote the per-pixel change mask. Only
+-                // its skip optimization is unavailable when readback fails.
+-                fprintf(stderr, "Could not map the framebuffer change counter.\n");
+-                modifiedCount = width * height;
+-            }
++            modifiedCount = upload::read_counter(*changeReadbackBuffer, width * height);
+         }
+         // Consider all pixels as modified.

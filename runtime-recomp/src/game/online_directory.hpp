@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -33,15 +34,32 @@ struct Room {
     std::string id, title, host, compatibility, phase;
     unsigned racers = 0, max_racers = 0, spectators = 0, max_spectators = 0;
     bool locked = false, can_join = false, can_spectate = false;
+    unsigned official = 0, queued = 0;
+    bool can_queue = false;
+    std::string region, revision, track;
+    unsigned median_rtt_ms = 0;
 };
 struct SocialMember {
     std::string sender, public_key, identity, friend_code, avatar;
+};
+struct OfficialGrid {
+    struct Player {
+        std::string name;
+        bool ready = false, local = false;
+    };
+    std::string id;
+    std::vector<Player> players;
+    Clock::time_point deadline{};
+    bool placing = false;
 };
 struct View {
     bool signed_in = false, connected = false, feature_enabled = false, enabled = true, joining = false;
     bool public_desired = false, public_listed = false, updating = false, hidden = false;
     bool running_spectators = false;
     bool count_available = false;
+    std::string official_room;
+    std::optional<OfficialGrid> official_grid;
+    Clock::time_point launch_deadline{};
     std::uint64_t online = 0, revision = 0;
     std::uint64_t connection_generation = 0;
     unsigned account_generation = 0;
@@ -56,8 +74,12 @@ void connect(bool enabled);
 void refresh_profile();
 void visibility(bool make_public);
 void hidden(bool value);
-void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {});
+void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {},
+                  std::string official_revision = {});
 void cancel_join();
+void official_ready(const std::string& grid, bool ready);
+bool official_ready_pending(const void* owner);
+bool take_official_ready(const void* owner, const secure::Key& client);
 struct Bootstrap {
     std::string code;
     secure::Key admission{};

@@ -176,7 +176,9 @@ void DirectSession::service_session_links_locked(dkr::runtime::spectators::Party
         } else
             handle_transfer(source, packet);
     }
-    if (is_host_ && now >= links.introduce) {
+    // An authority with no racer seat can relay all traffic. Never introduce
+    // peers for a host-only route, even during a transfer proposal.
+    if (is_host_ && !party->host_routes_only && now >= links.introduce) {
         links.introduce = now + std::chrono::seconds(1);
         for (const auto& a : roster.members)
             for (const auto& b : roster.members) {

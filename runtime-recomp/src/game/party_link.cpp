@@ -134,6 +134,8 @@ bool PartyLink::participant(MemberId id) const {
     return m && m->connected && (m->host || m->role == Role::Racer);
 }
 void PartyLink::reset_connection() {
+    host_routes_only = false;
+    coordinator = false;
     links.reset();
     queue_age.reset();
     for (auto& p : peers)
@@ -221,6 +223,12 @@ bool PartyLink::enqueue(LinkOutgoing p) {
     }
     outgoing_bytes += p.bytes.size();
     q.push_back(std::move(p));
+    // Wake the transport on the first packet in a lane. Avoid calling back
+    // into DirectSession while holding the party lock.
+    if (q.size() == 1) {
+        if (auto signal = outbound_signal.lock())
+            signal->notify();
+    }
     return true;
 }
 bool PartyLink::admit_incoming(MemberId sender, std::span<const std::uint8_t> bytes) {

@@ -368,6 +368,7 @@ int main() {
         check(!std::filesystem::exists(cache / "payloads" / corrupt_name));
         using dkr::lobby_stability::verify_or_repair_download;
         check(verify_or_repair_download(cache, "payloads", descriptor, {}));
+        check(!verify_or_repair_download(cache, "other-job", descriptor, {}));
         check(!verify_or_repair_download(cache, "partials", invalid, {}));
         check(!std::filesystem::exists(cache / "partials" / invalid.digest));
         check(cached_payload(cache / "payloads", descriptor));

@@ -170,6 +170,13 @@ int main() {
     auto quick_join_transport = make_quick_join_session_transport(true, "ABCDE", transport_error);
     assert(quick_join_transport);
     assert(quick_join_transport->maximum_plaintext_datagram_bytes() == protocol::kMaximumQuickJoinDatagramBytes);
+    QuickJoinRelay relay{"127.0.0.1", 3478, "fixture", "", true};
+    assert(!make_quick_join_session_transport(true, "ABCDE", transport_error, &relay));
+    relay.password = "test-only";
+    assert(!make_quick_join_session_transport(false, "ABCDE", transport_error, &relay));
+    assert(transport_error.find(relay.password) == std::string::npos);
+    assert(make_quick_join_session_transport(true, "ABCDE", transport_error, &relay));
+    assert(transport_error.empty());
 
     // The live rendezvous smoke test is opt-in so ordinary/offline CI never
     // depends on a third-party service. Release validation explicitly enables

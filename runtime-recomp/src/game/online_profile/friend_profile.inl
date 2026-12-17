@@ -51,6 +51,20 @@ void bind_profile() {
              return secure::decode_key(public_text, key) && key != secure::Key{} &&
                     identity_of(key) == claimed_identity && parse_friend_code(code_text, code) && !code.invite_token &&
                     code.fingerprint == fingerprint(key);
+         },
+         [weak, epoch] {
+             dkr::profile::bridge::AddressBook result;
+             const auto p = weak.lock();
+             if (!p)
+                 return result;
+             std::scoped_lock lock(p->mutex);
+             if (!p->configured || p->generation.load() != epoch)
+                 return result;
+             result.key = secure::encode_key(p->identity.public_key);
+             for (const auto& [id, value] : p->friends)
+                 result.entries.push_back(
+                     {secure::encode_key(value.public_key), id, value.name, value.nickname, value.blocked});
+             return result;
          }});
     std::scoped_lock lock(mutex);
     for (const auto& [who, avatar] : profile_avatars)

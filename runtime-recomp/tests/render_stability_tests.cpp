@@ -1,3 +1,4 @@
+#include "decode_snapshot_copy.hpp"
 #include "liquid_replacement_gate.hpp"
 #include "render_provenance.hpp"
 #include <atomic>
@@ -165,6 +166,18 @@ int main() {
             }
             check(p::current().root == 1, "Provenance outer scope not restored");
         }
+        constexpr std::size_t page = 4096;
+        std::vector<std::uint8_t> submitted(page * 3 + 31, 0);
+        auto private_image = submitted;
+        private_image.push_back(41);
+        auto refresh = [&] { return dkr::runtime::refresh_decode_snapshot(private_image.data(), submitted); };
+        check(refresh() == 0, "Identical decode snapshot was copied again");
+        private_image[page - 1] = 3;
+        submitted[page * 2] = 7;
+        submitted.back() = 11;
+        check(refresh() == page * 2 + 31, "Changed guest or private pages were not fully refreshed");
+        check(std::equal(submitted.begin(), submitted.end(), private_image.begin()) && private_image.back() == 41,
+              "Decode snapshot did not match guest bytes or modified the private upper arena");
         check(p::current().submitted.empty(), "Provenance scope leaked");
         w::forget(&map.replacementMap);
         w::release_frame(&renderer);

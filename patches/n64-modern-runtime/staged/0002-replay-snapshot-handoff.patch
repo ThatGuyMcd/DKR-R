@@ -1,0 +1,20 @@
+diff --git a/ultramodern/src/events.cpp b/ultramodern/src/events.cpp
+--- a/ultramodern/src/events.cpp
++++ b/ultramodern/src/events.cpp
+@@ -423,5 +423,5 @@
+         if (events_context.action_queue.wait_dequeue_timed(action, 1ms)) {
+             // Determine the action type and act on it
+-            if (const auto* task_action = std::get_if<SpTaskAction>(&action)) {
++            if (auto* task_action = std::get_if<SpTaskAction>(&action)) {
+                 // The queued task owns an immutable RDRAM snapshot, so the CPU
+                 // can safely recycle its live display-list buffers as soon as
+@@ -446,5 +446,8 @@
+                     [[maybe_unused]] auto renderer_start = std::chrono::high_resolution_clock::now();
+                     host_tasks::registry.mark(task_action->token, host_tasks::Stage::Parse);
+-                    renderer_context->send_dl(&task_action->task, task_action->rdram_snapshot.get());
++                    {
++                        dkr::runtime::graphics_handoff::RendererSubmission submission(task_action->rdram_snapshot);
++                        renderer_context->send_dl(&task_action->task, task_action->rdram_snapshot.get());
++                    }
+                     host_tasks::registry.mark(task_action->token, host_tasks::Stage::Parsed);
+                     [[maybe_unused]] auto renderer_end = std::chrono::high_resolution_clock::now();

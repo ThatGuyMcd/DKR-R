@@ -1,0 +1,170 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -557,4 +557,6 @@
+ build_pixel_shader_spec_constants(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSSpecConstantFlat.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D VERTEX_FLAT_COLOR")
+ build_pixel_shader_spec_constants(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSSpecConstantFlatMS.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D VERTEX_FLAT_COLOR" "-D MULTISAMPLING")
++build_shader_spirv(rt64 "src/shaders/RasterPS.hlsl" "${DXC_PS_OPTS}" "src/shaders/RasterPSSingleLevel.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER")
++build_shader_spirv(rt64 "src/shaders/RasterPS.hlsl" "${DXC_PS_OPTS}" "src/shaders/RasterPSSingleLevelFlat.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER" "-D VERTEX_FLAT_COLOR")
+ build_vertex_shader( rt64 "src/shaders/RasterVS.hlsl" "src/shaders/RasterVSDynamic.hlsl" "-D DYNAMIC_RENDER_PARAMS")
+ build_vertex_shader_spec_constants( rt64 "src/shaders/RasterVS.hlsl" "src/shaders/RasterVSSpecConstant.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS")
+diff --git a/src/shaders/RasterPS.hlsl b/src/shaders/RasterPS.hlsl
+--- a/src/shaders/RasterPS.hlsl
++++ b/src/shaders/RasterPS.hlsl
+@@ -14,4 +14,10 @@
+ 
+ [[vk::push_constant]] ConstantBuffer<RasterParams> gConstants : register(b0, space0);
++
++#ifdef DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER
++static const bool rasterMipLevels = false;
++#else
++static const bool rasterMipLevels = true;
++#endif
+ 
+ #if defined(MULTISAMPLING)
+@@ -152,5 +158,5 @@
+         const GPUTile gpuTile = GPUTiles[globalTileIndex];
+         const float2 textureUV = gpuTileFlagHighRes(gpuTile.flags) ? vertexUV : lowResUV;
+-        texVal0 = sampleTexture(otherMode, rp.flags, textureUV, ddxVertexUV, ddyVertexUV, rdpTile, gpuTile, false, gConstants.mipLODBias, gConstants.generatedMipmaps != 0);
++        texVal0 = sampleTexture(otherMode, rp.flags, textureUV, ddxVertexUV, ddyVertexUV, rdpTile, gpuTile, false, gConstants.mipLODBias, gConstants.generatedMipmaps != 0, rasterMipLevels);
+     }
+     
+@@ -168,5 +174,5 @@
+         const float2 textureUV = gpuTileFlagHighRes(gpuTile.flags) ? vertexUV : lowResUV;
+         const uint nativeSampler = renderFlagNativeSampler1(rp.flags);
+-        texVal1 = sampleTexture(otherMode, rp.flags, textureUV, ddxVertexUV, ddyVertexUV, rdpTile, gpuTile, oneCycleHardwareBug, gConstants.mipLODBias, gConstants.generatedMipmaps != 0);
++        texVal1 = sampleTexture(otherMode, rp.flags, textureUV, ddxVertexUV, ddyVertexUV, rdpTile, gpuTile, oneCycleHardwareBug, gConstants.mipLODBias, gConstants.generatedMipmaps != 0, rasterMipLevels);
+     }
+     
+diff --git a/src/shaders/TextureSampler.hlsli b/src/shaders/TextureSampler.hlsli
+--- a/src/shaders/TextureSampler.hlsli
++++ b/src/shaders/TextureSampler.hlsli
+@@ -262,5 +262,5 @@
+ }
+ 
+-float4 sampleTexture(OtherMode otherMode, RenderFlags renderFlags, float2 inputUV, float2 ddxUV, float2 ddyUV, const RDPTile rdpTile, const GPUTile gpuTile, bool nextPixelBug, float mipLODBias, bool allowGeneratedMips = false) {
++float4 sampleTexture(OtherMode otherMode, RenderFlags renderFlags, float2 inputUV, float2 ddxUV, float2 ddyUV, const RDPTile rdpTile, const GPUTile gpuTile, bool nextPixelBug, float mipLODBias, bool allowGeneratedMips = false, bool allowMipLevels = true) {
+     const bool texturePerspective = (otherMode.textPersp() == G_TP_PERSP);
+     const bool applyCorrection = (!texturePerspective && !renderFlagRect(renderFlags));
+@@ -323,5 +323,5 @@
+         && !gpuTileFlagRawTMEM(gpuTile.flags) && !gpuTileFlagFromCopy(gpuTile.flags)
+         && wholeS && wholeT;
+-    const bool flagHasMipmaps = gpuTileFlagHasMipmaps(gpuTile.flags) && (!generated || eligible);
++    const bool flagHasMipmaps = allowMipLevels && gpuTileFlagHasMipmaps(gpuTile.flags) && (!generated || eligible);
+     if (generated && flagHasMipmaps) {
+         ddxUV *= float2(rdpTile.shifts, rdpTile.shiftt) * perspCorrectionMod;
+diff --git a/src/render/rt64_raster_shader.h b/src/render/rt64_raster_shader.h
+--- a/src/render/rt64_raster_shader.h
++++ b/src/render/rt64_raster_shader.h
+@@ -25,4 +25,5 @@
+ 
+ namespace RT64 {
++    bool useSingleLevelRasterSampler(const RenderDevice *device, RenderShaderFormat format);
+     struct OptimizerCacheSPIRV {
+         respv::Shader rasterVS;
+@@ -36,4 +37,6 @@
+         respv::Shader rasterPSFlat;
+         respv::Shader rasterPSFlatMS;
++        respv::Shader rasterPSSingleLevel;
++        respv::Shader rasterPSSingleLevelFlat;
+ 
+         void initialize();
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -4,4 +4,6 @@
+ 
+ #include "rt64_raster_shader.h"
++
++#include <cstdlib>
+ 
+ #include "xxHash/xxh3.h"
+@@ -14,4 +16,6 @@
+ #include "shaders/RasterPSSpecConstantFlat.hlsl.spirv.h"
+ #include "shaders/RasterPSSpecConstantFlatMS.hlsl.spirv.h"
++#include "shaders/RasterPSSingleLevel.hlsl.spirv.h"
++#include "shaders/RasterPSSingleLevelFlat.hlsl.spirv.h"
+ #include "shaders/RasterVSDynamic.hlsl.spirv.h"
+ #include "shaders/RasterVSSpecConstant.hlsl.spirv.h"
+@@ -50,4 +54,12 @@
+ 
+ namespace RT64 {
++    bool useSingleLevelRasterSampler(const RenderDevice *device, RenderShaderFormat format) {
++        static const bool enabled = [] {
++            const char *override = std::getenv("DKR_SOFTWARE_FULL_SAMPLER");
++            return !override || override[0] != '1' || override[1] != '\0';
++        }();
++        return enabled && format == RenderShaderFormat::SPIRV && device->getDescription().type == RenderDeviceType::CPU;
++    }
++
+     static const RenderFormat RasterPositionFormat = RenderFormat::R32G32B32A32_FLOAT;
+     static const RenderFormat RasterTexcoordFormat = RenderFormat::R32G32_FLOAT;
+@@ -75,4 +87,8 @@
+         rasterPSFlat.parse(RasterPSSpecConstantFlatBlobSPIRV, std::size(RasterPSSpecConstantFlatBlobSPIRV));
+         rasterPSFlatMS.parse(RasterPSSpecConstantFlatMSBlobSPIRV, std::size(RasterPSSpecConstantFlatMSBlobSPIRV));
++        rasterPSSingleLevel.parse(RasterPSSingleLevelBlobSPIRV, std::size(RasterPSSingleLevelBlobSPIRV));
++        rasterPSSingleLevelFlat.parse(RasterPSSingleLevelFlatBlobSPIRV, std::size(RasterPSSingleLevelFlatBlobSPIRV));
++        assert(!rasterPSSingleLevel.empty());
++        assert(!rasterPSSingleLevelFlat.empty());
+         assert(!rasterVS.empty());
+         assert(!rasterVSFlat.empty());
+@@ -106,5 +122,8 @@
+ 
+             // Pick the correct SPIR-V based on the configuration.
+-            if (desc.flags.smoothShade) {
++            if (!useMSAA && useSingleLevelRasterSampler(device, shaderFormat)) {
++                PS = desc.flags.smoothShade ? &optimizerCacheSPIRV->rasterPSSingleLevel : &optimizerCacheSPIRV->rasterPSSingleLevelFlat;
++            }
++            else if (desc.flags.smoothShade) {
+                 PS = useMSAA ? &optimizerCacheSPIRV->rasterPSMS : &optimizerCacheSPIRV->rasterPS;
+             }
+@@ -133,5 +152,9 @@
+             bool vsRun = respv::Optimizer::run(*VS, specConstants.data(), uint32_t(specConstants.size()), optimizedVS);
+             bool psRun = respv::Optimizer::run(*PS, specConstants.data(), uint32_t(specConstants.size()), optimizedPS);
+-            assert(vsRun && psRun && "Shader optimization must always succeed as the inputs are always the same.");
++            if (!vsRun || !psRun) {
++                // Leave the optimized pipeline unavailable so the complete
++                // dynamic shader remains usable if specialization fails.
++                return;
++            }
+ 
+             vertexShader = device->createShader(optimizedVS.data(), optimizedVS.size(), "VSMain", shaderFormat);
+diff --git a/src/render/rt64_raster_shader_cache.h b/src/render/rt64_raster_shader_cache.h
+--- a/src/render/rt64_raster_shader_cache.h
++++ b/src/render/rt64_raster_shader_cache.h
+@@ -55,4 +55,5 @@
+         RasterShader *getGPUShader(const ShaderDescription &desc);
+         RasterShaderUber *getGPUShaderUber() const;
++        bool usesSingleLevelSampler() const { return multisampling.sampleCount == 1 && useSingleLevelRasterSampler(device, shaderFormat); }
+         uint32_t shaderCount();
+     };
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -173,5 +173,5 @@
+         const std::unique_lock<std::mutex> lock(GPUShadersMutex);
+         auto shaderIt = GPUShaders.find(shaderHash);
+-        if (shaderIt == GPUShaders.end()) {
++        if ((shaderIt == GPUShaders.end()) || !shaderIt->second->pipeline) {
+             return nullptr;
+         }
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -1622,5 +1622,15 @@
+                                 drawData.worldTransforms, call.callDesc.minWorldMatrix, call.callDesc.maxWorldMatrix);
+ 
+-                        RasterShader *gpuShader = p.ubershadersOnly ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
++                        bool requiresFullSampler = false;
++                        if (p.rasterShaderCache->usesSingleLevelSampler() && call.callDesc.tileCount > 0) {
++                            const size_t begin = call.callDesc.tileIndex;
++                            const size_t end = begin + call.callDesc.tileCount;
++                            // Check the actual bound tiles. Authored or generated mip chains keep
++                            // the complete shader, including texture packs and framebuffer copies.
++                            requiresFullSampler = end > drawData.gpuTiles.size() || std::any_of(
++                                drawData.gpuTiles.begin() + begin, drawData.gpuTiles.begin() + end,
++                                [](const interop::GPUTile &tile) { return tile.flags.hasMipmaps; });
++                        }
++                        RasterShader *gpuShader = (p.ubershadersOnly || requiresFullSampler) ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
+                         if (gpuShader != nullptr) {
+                             triangles.pipeline = gpuShader->pipeline.get();

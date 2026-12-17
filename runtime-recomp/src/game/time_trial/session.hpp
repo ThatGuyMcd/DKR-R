@@ -205,6 +205,7 @@ void theatre_exit();
 void theatre_step(int delta);
 void theatre_speed(unsigned percent);
 bool active();
+bool allows_fast_retrace_recovery();
 bool recording();
 int status();
 Progress progress();

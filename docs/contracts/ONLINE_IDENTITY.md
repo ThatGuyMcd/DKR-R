@@ -3,8 +3,12 @@
 Before two players' engines run a rollback match, they compare the owned
 rollback contract of the ROM revision they share. If the contracts differ,
 the lobby refuses the peer. The contracts were changed on purpose after
-v1.0.15, so a build from this tree refuses v1.0.15 and earlier peers until the
-next release ships.
+v1.0.15, so a build from this tree refuses v1.0.15 and earlier peers.
+
+The official-lobby protocol has a separate version check
+(`OfficialRollbackVersion` in `legacy_identity.hpp`). It covers agreement
+on neutral input for a departed racer. It leaves the shared US simulation
+identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|

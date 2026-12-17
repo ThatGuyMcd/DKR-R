@@ -1,5 +1,13 @@
 # Troubleshooting DKR-R
 
+## Rice texture pack import stops while converting
+
+On Windows, update to v1.0.19 and retry the import from the original pack.
+This version fixes a write failure when a folder in the output path contains
+non-ASCII characters. If it still fails, check free space and write access
+to the profile folder. Use **Copy details** to report the failing texture.
+Redact personal folder names before sharing the report.
+
 ## Graphics or CPU compatibility at launch
 
 When a graphics check fails, copy the details from Play. Include the adapter,
@@ -8,6 +16,27 @@ in Graphics and retry after a Direct3D 12 failure. Graphics cards with the same
 model name can use different hardware and drivers, so the launch check tests
 the available backend and resources. The x64 build also checks for SSSE3 and
 SSE4.1 before it starts the Nintendo 64 signal processor.
+
+On Linux, **GPU Assisted Software Rendering** requires a Vulkan-capable
+graphics card and driver. If the hardware check fails, **Automatic** and
+**GPU Assisted Software Rendering** try **CPU Only Software Rendering**.
+The AppImage uses the system's Vulkan loader and Mesa Lavapipe for that fallback.
+For a slow CPU Only session, select 1× resolution in Graphics.
+
+If both checks fail, choose **Install CPU Renderer** in the warning when it is
+available. Approve the system prompt so your package manager can download and
+install Lavapipe from your distribution's repositories. DKR-R checks the
+installed renderer and selects CPU Only for the next launch when it works.
+
+When the button is unavailable, install the matching 64-bit packages using
+your system package manager, then restart DKR-R. Choose **CPU Only Software
+Rendering** in Graphics to test it directly.
+
+| Distribution | Package |
+| --- | --- |
+| Debian, Ubuntu or Linux Mint | `mesa-vulkan-drivers` and `libvulkan1` |
+| Fedora | `mesa-vulkan-drivers` and `vulkan-loader` |
+| Arch Linux | `vulkan-swrast` and `vulkan-icd-loader` |
 
 For slow mod joins, use **Copy Join Diagnostics** and include whether the wait
 is Downloading, Preparing or waiting for the host. Send the joining client log

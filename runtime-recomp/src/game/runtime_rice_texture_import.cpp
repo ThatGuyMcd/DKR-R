@@ -86,10 +86,23 @@ bool LoadImage(RT64::FileSystem& archive, const std::string& entry, Image& image
 }
 
 bool WritePng(const std::filesystem::path& path, const Image& image, std::string& error) {
-    const auto utf8 = path.u8string();
-    const std::string path_string(utf8.begin(), utf8.end());
-    if (stbi_write_png(path_string.c_str(), image.width, image.height, 4, image.rgba.data(), image.width * 4) == 0) {
-        error = "Could not write converted Rice texture " + path.filename().string() + ".";
+    // Keep the native path through the file open. The narrow stb filename API
+    // interprets UTF-8 through the Windows ANSI code page on some systems.
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output) {
+        error = "Could not create converted Rice texture " + path.filename().string() +
+                ". Check that the texture-packs folder is writable.";
+        return false;
+    }
+    const auto write = [](void* stream, void* bytes, int size) {
+        static_cast<std::ofstream*>(stream)->write(static_cast<const char*>(bytes), size);
+    };
+    const int encoded =
+        stbi_write_png_to_func(write, &output, image.width, image.height, 4, image.rgba.data(), image.width * 4);
+    output.close();
+    if (!encoded || !output) {
+        error = "Could not " + std::string(encoded ? "write" : "encode") + " converted Rice texture " +
+                path.filename().string() + (encoded ? ". Check available disk space." : ".");
         return false;
     }
     return true;
@@ -280,6 +293,10 @@ static bool convert_or_compare_archive(RT64::FileSystem& archive, const std::fil
     }
     database_file << database.dump(2) << '\n';
     database_file.close();
+    if (!database_file) {
+        error = "Could not finish writing the Rice texture database. Check available disk space.";
+        return false;
+    }
 
     result.identities = identities.size();
     nlohmann::json metadata = {{"schemaVersion", 1},
@@ -297,6 +314,10 @@ static bool convert_or_compare_archive(RT64::FileSystem& archive, const std::fil
     }
     metadata_file << metadata.dump(2) << '\n';
     metadata_file.close();
+    if (!metadata_file) {
+        error = "Could not finish writing the Rice import report. Check available disk space.";
+        return false;
+    }
 
     result.detail = std::to_string(result.identities) + "/" + std::to_string(result.identities) +
                     " Rice identities converted from " + std::to_string(result.source_images) + " source PNGs (" +

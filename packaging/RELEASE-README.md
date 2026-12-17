@@ -1,4 +1,4 @@
-# DKR-R v1.0.18
+# DKR-R v1.0.19
 
 On Windows, extract the full ZIP and open **DKR-R.exe**. On Linux and Steam
 Deck, make the AppImage executable and launch it. Keep the Windows launcher,
@@ -8,6 +8,16 @@ Add your own legally obtained US v1.0 or US Rev A/v1.1 ROM in Play. The clean
 Japanese v1.0 ROM works offline. Some legacy mods still need US v1.0. Keep
 your existing profile and backups. For a portable
 install, keep portable.txt and dkr-runtime-data with the application.
+
+To join an official race, open **DKR-R Online > Open lobbies > Public**.
+When two or more racers are ready and nobody is waiting to ready up, the
+countdown starts automatically. Official games use a completed save. Host
+your own lobby to continue an Online Adventure or choose a custom mod set.
+Online racers need matching builds and the same supported US ROM revision.
+
+In **Graphics**, start with Automatic. CPU Only Software Rendering uses
+Accurate at 1x or 2x. GPU Assisted Software Rendering supports up to 8x
+on compatible hardware. Linux users may need Mesa Lavapipe for CPU rendering.
 
 Choose **Speedrunning & Leaderboards** for runs, replays and leaderboards. Use matching builds
 for multiplayer. **Save Manager** edits separate Vanilla and Modded saves.

@@ -23,6 +23,9 @@ int main() {
         assert(history.save(frame, output, frame + 123));
         assert(history.allocated_bytes() == allocation);
         std::uint64_t hash = 0;
+        const auto direct = history.retained(frame, hash);
+        assert(direct.data() == output.data() && direct.size() == image.size() && hash == frame + 123);
+        assert(std::equal(direct.begin(), direct.end(), image.begin()));
         assert(history.load(frame, restored, &hash));
         assert(restored == image && hash == frame + 123);
         assert(history.staging(frame).empty());
@@ -31,6 +34,8 @@ int main() {
             std::vector<std::uint8_t> before(bytes);
             assert(history.load(from, before));
             history.discard_after(from);
+            assert(history.retained(frame, hash).empty());
+            assert(history.retained(from, hash).size() == bytes && hash == from + 123);
             assert(!history.load(frame, restored));
             assert(history.load(from, restored) && before == restored);
             // Replay writes every intermediate state, preserving the restored image.
@@ -48,6 +53,8 @@ int main() {
     auto abandoned = history.staging(2000);
     assert(!abandoned.empty());
     abandoned[0] = 99;
+    std::uint64_t absent = 42;
+    assert(history.retained(1998, absent).empty() && history.retained(2000, absent).empty() && absent == 42);
     assert(!history.load(2000, restored));
     assert(history.load(1999, restored));
     history.discard_after(1999);
@@ -104,6 +111,7 @@ int main() {
         image[frame % bytes] = std::uint8_t(frame);
         assert(paged.staging(frame).empty());
         assert(paged.save(frame, image, frame));
+        assert(paged.retained(frame, absent).empty() && absent == 42);
         assert(paged.load(frame, restored) && restored == image);
         paged.retire_before(frame);
         paged.trim_spares(128 * 1024);

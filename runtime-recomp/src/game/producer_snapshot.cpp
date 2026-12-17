@@ -43,9 +43,9 @@ void reset() noexcept {
     if (m.captured || m.fallback)
         std::fprintf(
             stderr,
-            "[render][handoff-summary] captured=%llu transferred=%llu fallback=%llu mismatch=%llu overflow=%llu; original SP/DP completion retained\n",
+            "[render][handoff-summary] captured=%llu transferred=%llu fallback=%llu mismatch=%llu overflow=%llu peak-pending=%zu; original SP/DP completion retained\n",
             static_cast<unsigned long long>(m.captured), static_cast<unsigned long long>(m.transferred),
             static_cast<unsigned long long>(m.fallback), static_cast<unsigned long long>(m.mismatch),
-            static_cast<unsigned long long>(m.overflow));
+            static_cast<unsigned long long>(m.overflow), m.peak_pending);
 }
 } // namespace dkr::runtime::graphics_handoff

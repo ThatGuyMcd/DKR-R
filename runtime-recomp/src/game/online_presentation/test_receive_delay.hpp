@@ -8,6 +8,7 @@ namespace dkr::online_presentation::test_receive_delay {
 // Armed only by the existing CLI check after it validates a new, isolated
 // profile. Normal sessions cannot enable this through environment variables.
 inline std::atomic<unsigned> delay_ms{0}, jitter_ms{0};
+inline std::atomic<bool> loopback_signaling{false};
 inline void arm(unsigned delay, unsigned jitter) noexcept {
     jitter_ms.store(jitter <= 50 ? jitter : 0, std::memory_order_relaxed);
     delay_ms.store(delay <= 150 ? delay : 0, std::memory_order_relaxed);

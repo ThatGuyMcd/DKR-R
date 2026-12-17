@@ -1,5 +1,18 @@
 # Release validation
 
+## v1.0.19 desktop release
+
+The release checks cover the Windows x64 ZIP and Linux x86_64 and aarch64
+AppImages. Steam Deck uses the Linux x86_64 payload. Compare the Rollback
+identities across packages, read each archive back, check both Linux dependency
+sets and probe the packaged mod worker. Verify the signed update manifest
+against the exact downloads before publishing.
+
+The automated tests cover Rollback scheduling, snapshot recovery, graphics
+settings, replay handling and updates. The ARM64 checks use QEMU. These
+checks do not establish physical GPU or Steam Deck coverage, or guarantee
+network quality in a live race.
+
 ## v1.0.18 desktop release
 
 The local release handoff records the exact source commit, per-platform

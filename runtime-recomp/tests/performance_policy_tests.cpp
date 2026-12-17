@@ -97,9 +97,24 @@ int main() {
     CHECK(render_resources::image_count(3, 2, 0) == 3);
     CHECK(render_resources::image_count(3, 2, 2) == 2);
     CHECK(render_resources::image_count(1, 2, 0) == 2);
+    CHECK(software_renderer::available_cpu_threads() > 0);
+    CHECK(software_renderer::raster_workers(1, 1) == 1);
+    CHECK(software_renderer::raster_workers(2, 1) == 2);
+    CHECK(software_renderer::raster_workers(4, 1) == 2);
+    CHECK(software_renderer::raster_workers(24, 1) == 4);
+    CHECK(software_renderer::raster_workers(4, 2) == 2);
+    CHECK(software_renderer::raster_workers(2, 2) == 2);
+    CHECK(software_renderer::raster_workers(8, 2) == 4);
+    CHECK(software_renderer::raster_workers(12, 2) == 6);
+    CHECK(software_renderer::raster_workers(24, 2) == 6);
     for (auto threads : {0U, 1U, 2U, 8U, 64U}) {
         const auto mobile = render_resources::workers(threads, true);
         CHECK(mobile.raster >= 1 && mobile.raster <= 2 && mobile.uber <= 2 && mobile.texture == 1);
+    }
+    {
+        const software_renderer::DeviceSelection cpu_only(true);
+        const auto workers = render_resources::workers(64, false);
+        CHECK(workers.raster >= 1 && workers.raster <= 2);
     }
     GraphicsSnapshotPool<1024, 2> pool;
     auto a = pool.acquire();

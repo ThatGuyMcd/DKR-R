@@ -10,7 +10,56 @@
 #include <iostream>
 #include <vector>
 
+// Each change is checked against the scalar reference, even in release builds.
+static bool check_capture_hash() {
+    using namespace dkr::runtime::netplay::experimental;
+    dkr::online_stability::CaptureStamp stamp{};
+    CaptureHash cache;
+    std::vector<std::uint64_t> versions(16);
+    std::vector<std::uint8_t> work(65536), other(65536);
+    std::vector<std::uint8_t> bytes(65536 + 4096);
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+        bytes[i] = std::uint8_t(i * 31 + (i >> 8));
+    stamp.source = 17;
+    stamp.offset = 24;
+    stamp.page_bytes = 4096;
+    stamp.length = 65536;
+    stamp.versions = versions;
+    for (unsigned i = 0; i < 2048; ++i) {
+        ++stamp.generation;
+        const auto page = (i * 13) % versions.size();
+        const auto boundary = page * stamp.page_bytes + stamp.offset;
+        bytes[boundary + ((i / 16) % 2 ? 4095 : 0)] ^= 0x4a;
+        versions[page] = stamp.generation;
+        bytes[0] ^= 0x88;
+        bytes[stamp.offset + stamp.length] ^= 0x37;
+        if (i == 60) {
+            ++stamp.source;
+            bytes[12345] ^= 0xff;
+        }
+        if (i == 100) {
+            stamp.generation = 1;
+            bytes[6000] ^= 0xf0;
+            std::fill(versions.begin(), versions.end(), 0);
+        }
+        if (i == 120)
+            work.swap(other);
+        if (i == 140)
+            stamp.versions = {};
+        if (i == 141)
+            stamp.versions = versions;
+        // Changing tail length exercises the overlapping final stripe.
+        const auto n = stamp.offset + stamp.length + 1 + i % 2048;
+        const auto digest = cache.compute(std::span<const std::uint8_t>(bytes).first(n), stamp, work);
+        if (digest != XXH3_64bits(bytes.data(), n))
+            return false;
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
+    if (!check_capture_hash())
+        return 1;
     using dkr::runtime::netplay::experimental::checkpoint_hash;
     assert(checkpoint_hash({}) == UINT64_C(0x2D06800538D394C2));
     std::vector<std::uint8_t> storage(16U * 1024U * 1024U + 8);

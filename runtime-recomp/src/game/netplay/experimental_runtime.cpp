@@ -237,6 +237,11 @@ class ObservedOwnedGame final : public OwnedGame {
         OwnerActivity::Scope stage(activity_, OwnerStage::Capture);
         return game_->capture(state, error);
     }
+    bool capture_slot(std::span<std::uint8_t> state, online_stability::CaptureStamp& stamp,
+                      std::string& error) override {
+        OwnerActivity::Scope stage(activity_, OwnerStage::Capture);
+        return game_->capture_slot(state, stamp, error);
+    }
     bool before_restore(std::uint64_t epoch, std::uint32_t frame, std::string& error) override {
         OwnerActivity::Scope stage(activity_, OwnerStage::Restore);
         return game_->before_restore(epoch, frame, error);
@@ -244,6 +249,11 @@ class ObservedOwnedGame final : public OwnedGame {
     RestoreStep prepare_restore(std::uint64_t epoch, std::uint32_t frame, std::string& error) override {
         OwnerActivity::Scope stage(activity_, OwnerStage::Restore);
         return game_->prepare_restore(epoch, frame, error);
+    }
+    bool restore_slot(std::span<const std::uint8_t> bytes, const dkr::online_stability::MirrorStamp& stamp,
+                      std::string& error) override {
+        OwnerActivity::Scope stage(activity_, OwnerStage::Restore);
+        return game_->restore_slot(bytes, stamp, error);
     }
     bool restore(std::span<const std::uint8_t> state, std::string& error) override {
         OwnerActivity::Scope stage(activity_, OwnerStage::Restore);
@@ -296,12 +306,55 @@ class ObservedOwnedGame final : public OwnedGame {
         game_->set_confirmed_rumble_sink(std::move(sink));
     }
 };
+// A single event owner publishes, a single simulation owner consumes. Time
+// the handoff separately from assignment and renderer submission. Never wait
+// for a timestamp or put a host clock into the synchronized controller bits.
+struct PhysicalInput {
+    using Clock = Network::Clock;
+    std::atomic<std::uint64_t> bits{0}, generation{0};
+    std::atomic<Clock::duration::rep> changed_at{0};
+    std::uint64_t consumed = 0, superseded = 0;
+    dkr::online_stability::response::Counter age;
+    Clock::time_point report_at{};
+
+    void publish(std::uint64_t value) {
+        if (bits.load(std::memory_order_relaxed) == value)
+            return;
+        ++generation;
+        changed_at = Clock::now().time_since_epoch().count();
+        bits = value;
+        ++generation;
+    }
+
+    std::uint64_t load() {
+        const auto sequence = generation.load();
+        const auto value = bits.load();
+        if (sequence != consumed && !(sequence & 1)) {
+            const auto from = Clock::time_point(Clock::duration(changed_at.load()));
+            if (generation.load() == sequence) {
+                const auto now = Clock::now();
+                age.add(from, now);
+                superseded += (sequence - consumed) / 2 - 1;
+                consumed = sequence;
+                if (now >= report_at) {
+                    report_at = now + std::chrono::seconds(5);
+                    std::fprintf(
+                        stderr,
+                        "[online][poll-to-simulation] changes=%llu superseded=%llu p95-upper-ms=%u max-us=%llu\n",
+                        static_cast<unsigned long long>(age.count), static_cast<unsigned long long>(superseded),
+                        age.p95_ms(), static_cast<unsigned long long>(age.maximum_us));
+                }
+            }
+        }
+        return value;
+    }
+};
 struct Shared {
     PresentationMailbox mailbox;
     ConfirmedAudioMailbox audio;
     OwnerActivity simulation_activity, save_activity;
     std::atomic<bool> stop{false}, renderer_ready{false}, simulation_done{false}, renderer_done{false};
-    std::atomic<std::uint64_t> input{0};
+    PhysicalInput input;
     std::atomic<int> confirmed_motor{-1};
     std::mutex mutex;
     std::string failure;
@@ -393,23 +446,7 @@ bool runtime_available(rom::Revision revision) {
     return owned_adapter_available(revision);
 }
 std::string_view runtime_engine_identity(rom::Revision revision) {
-    auto identify = [](rom::Revision r) {
-        auto base = std::string(owned_adapter_identity(r));
-        if (base.empty())
-            return base;
-        base += DKR_LEGACY_ENGINE_SALT_1;
-        base += DKR_LEGACY_ENGINE_SALT_2;
-        base += DKR_LEGACY_ENGINE_SALT_3;
-        base += DKR_LEGACY_ENGINE_SALT_4;
-        const auto h = digest(std::span(reinterpret_cast<const std::uint8_t*>(base.data()), base.size()));
-        std::string hex;
-        constexpr char digits[] = "0123456789abcdef";
-        for (auto c : h) {
-            hex += digits[c >> 4];
-            hex += digits[c & 15];
-        }
-        return hex;
-    };
+    auto identify = [](rom::Revision r) { return owned_engine_identity(owned_adapter_identity(r), digest); };
     static const auto v77 = identify(rom::Revision::UsV77), v80 = identify(rom::Revision::UsV80);
     return revision == rom::Revision::UsV77 ? v77 : revision == rom::Revision::UsV80 ? v80 : std::string_view{};
 }
@@ -430,11 +467,13 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
     const auto initial = party::party_link_view(&lobby);
     std::vector<std::uint8_t> seed, transferred_paks;
     bool save_owner = false;
+    bool host_without_display = false;
     unsigned menu_owner_port = 0;
     {
         std::scoped_lock lock(hub->mutex);
         seed = hub->seed;
         save_owner = hub->links.save_owner == initial.local;
+        host_without_display = initial.host && hub->host_routes_only && hub->local_watching();
         if (initial.host)
             transferred_paks = hub->links.save_paks;
         if (const auto* owner = hub->party.find(hub->party.snapshot().host); owner && owner->port)
@@ -493,10 +532,18 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
     });
     RuntimeWorkers workers{shared, save_writer};
     const auto saved_layout = online_view::requested_layout.load();
+    if (host_without_display && !shared.mailbox.validate_without_display()) {
+        error = "The dedicated host could not initialise its presentation mailbox.";
+        return false;
+    }
     platform::set_online_input_routing(true, launch.occupied_mask, 255);
     workers.render = std::thread([&] {
         WorkerCompletion completed{shared.renderer_done};
         try {
+            if (host_without_display) {
+                shared.renderer_ready = true;
+                return;
+            }
             std::vector<std::uint8_t> parked(PresentationMailbox::kImageBytes);
             RT64Renderer renderer(parked.data(), window, false, true);
             if (!renderer.valid())
@@ -548,14 +595,13 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     previous_target = target;
                     previous_camera = v.camera;
                 }
-                bool presented = false;
-                if (renderer.owned_capacity_available())
-                    if (auto lease = shared.mailbox.take()) {
+                if (renderer.owned_capacity_available()) {
+                    if (auto lease = shared.mailbox.wait_for_display()) {
                         renderer.present_owned(lease, shared.mailbox);
-                        presented = true;
+                        continue;
                     }
-                if (!presented) {
                     renderer.repeat_owned();
+                } else {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 }
             }
@@ -601,6 +647,10 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     shared.confirmed_motor.store(enabled ? 1 : 0);
             });
             party::PartyRuntime runtime(&lobby, *world, shared.mailbox, launch, [](auto b) { return digest(b); });
+            if (scripted_check)
+                runtime.use_live_clock();
+            else
+                runtime.use_live_clock([&shared] { return unpack(shared.input.load()); });
             {
                 // Only lobbies that span architectures (or a self-test that forces it)
                 // exchange state hashes; everything else is wire-identical to before.
@@ -622,11 +672,13 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             auto menu_since = observed_cursor.frame;
             bool car_selection_sent = false;
             bool course_logged = false;
+            std::optional<decltype(observed_cursor)> scripted_frontier;
+            PackedInput scripted_sample{};
             dkr::online_stability::HostSettingsQualification host_settings_check(scripted_check);
             while (!shared.stop) {
                 OwnerActivity::Scope stage(shared.simulation_activity, OwnerStage::Pump);
                 const auto now = Network::Clock::now();
-                auto sampled = unpack(shared.input.load());
+                PackedInput sampled{};
                 if (scripted_check) {
                     const auto scene = world->scene_view();
                     const auto at = runtime.next();
@@ -652,7 +704,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                             sampled = {0x8000, 0, 0};
                         // DKR_OWNED_CHECK_TRACK: steer the real track cursor, then confirm.
                         if (scene.menu_id == 15 && check_course_world() >= 0)
-                            if (const auto pick = check_track_select_input(check_course_world(), initial.host, age))
+                            if (const auto pick = check_track_select_input(check_course_world(),
+                                                                           local_port.load() == menu_owner_port, age))
                                 sampled = *pick;
                         // Opt-in disposable-profile lighting check: move the
                         // host's real cursor down/left to the first custom
@@ -682,7 +735,15 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                                 local_port.load());
                         }
                     } else {
-                        sampled = check_autopilot_input(scene.autopilot, local_port.load(), at.frame);
+                        // A real controller does not move backwards when the game
+                        // replays a correction. Keep the test driver on that same
+                        // forward timeline, including its button press history.
+                        if (!scripted_frontier || at.epoch != scripted_frontier->epoch ||
+                            at.frame > scripted_frontier->frame) {
+                            scripted_sample = check_autopilot_input(scene.autopilot, local_port.load(), at.frame);
+                            scripted_frontier = at;
+                        }
+                        sampled = scripted_sample;
                         if (!course_logged && scene.autopilot[0].valid) {
                             course_logged = true;
                             std::fprintf(stderr,
@@ -694,16 +755,17 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         }
                     }
                 }
+                const auto previous_cursor = runtime.next();
                 dkr::online_stability::ReplaySlice replay_slice(Network::Clock::now());
                 do {
+                    if (!scripted_check)
+                        sampled = unpack(shared.input.load());
                     if (!runtime.pulse(Network::Clock::now(), sampled, message)) {
                         if (!message.empty())
                             throw std::runtime_error(message);
                         shared.stop = true;
                         break;
                     }
-                    if (!scripted_check)
-                        sampled = unpack(shared.input.load());
                 } while (!shared.stop && replay_slice.again(runtime.replay_ready(), Network::Clock::now()));
                 if (shared.stop)
                     break;
@@ -737,10 +799,11 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         throw std::runtime_error(message);
                     next_save = now + std::chrono::seconds(5);
                 }
-                // Correction already has finite admitted work. Yield after a
-                // bounded slice instead of adding a timer sleep to every
-                // replayed frame. Pacing/input/GPU waits still sleep normally.
-                if (runtime.replay_ready())
+                // With one opponent, recheck after progress for a correction
+                // that arrived during the tick. Immediate repolling with
+                // several independent streams cut presentation throughput.
+                // Keep the normal park for those rooms unless replay is ready.
+                if ((launch.player_count == 2 && cursor != previous_cursor) || runtime.replay_ready())
                     std::this_thread::yield();
                 else
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -812,7 +875,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                                     (camera.target + ((pressed & 0x0100) ? 1 : unsigned(launch.player_count - 1))) %
                                         launch.player_count);
         }
-        shared.input = pack(blocked || watching.load() ? PackedInput{} : online_input_broker().local_sample().input);
+        shared.input.publish(
+            pack(blocked || watching.load() ? PackedInput{} : online_input_broker().local_sample().input));
         for (unsigned i = 0; i < ConfirmedAudioMailbox::kCapacity && shared.audio.take(block); ++i) {
             for (std::size_t j = 0; j < block.bytes / 2; ++j)
                 pcm[j ^ 1] = std::int16_t(std::uint16_t(block.pcm[2 * j]) | (std::uint16_t(block.pcm[2 * j + 1]) << 8));
@@ -969,15 +1033,13 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     renderer.update_config(config, next);
                     config = next;
                 }
-                bool presented = false;
                 if (renderer.owned_capacity_available()) {
-                    if (auto lease = shared.mailbox.take()) {
+                    if (auto lease = shared.mailbox.wait_for_display()) {
                         renderer.present_owned(lease, shared.mailbox);
-                        presented = true;
+                        continue;
                     }
-                }
-                if (!presented) {
                     renderer.repeat_owned();
+                } else {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 }
             }
@@ -1069,8 +1131,11 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                 if (prepared_network)
                     return;
                 prepared_session = std::make_unique<Session>(*world);
-                const auto budget = std::max<std::size_t>(
-                    128U * 1024U * 1024U, contract.state_bytes * (std::size_t(launch->rollback_window) + 2));
+                // Match PartyRuntime. The image pool also needs slot metadata
+                // after subtracting the driver's scratch image.
+                const auto budget =
+                    std::clamp<std::size_t>(contract.state_bytes * (std::size_t(launch->rollback_window) + 2) + 65536U,
+                                            128U * 1024U * 1024U, 512U * 1024U * 1024U);
                 if (!prepared_session->start({{epoch, launch->player_count, launch->rollback_window, budget},
                                               local,
                                               launch->input_delay_frames},
@@ -1438,7 +1503,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
         float x = 0, y = 0;
         bool blocked = false;
         platform::get_local_online_input(&buttons, &x, &y, &blocked);
-        shared.input = pack(blocked ? PackedInput{} : online_input_broker().local_sample().input);
+        shared.input.publish(pack(blocked ? PackedInput{} : online_input_broker().local_sample().input));
         // Device calls share SDL/input synchronization. Keep them on the event
         // owner, AFTER input sampling, never on the rollback packet consumer.
         for (unsigned i = 0; i < ConfirmedAudioMailbox::kCapacity && !shared.stop && shared.audio.take(audio_block);

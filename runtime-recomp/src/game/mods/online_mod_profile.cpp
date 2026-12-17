@@ -543,16 +543,30 @@ void verify_online_worker(const std::filesystem::path& worker, const std::filesy
             "The installed ModWorker does not support this build's online mod preparation. Extract the entire new release into a new folder, including libexec/dkr-r; every racer must use that complete package.");
     std::fprintf(stderr, "[online-mods][worker] online-prepare=1 path=%s\n", path_text(worker).c_str());
 }
-void cache_installed_payloads(const Manifest& input, const std::filesystem::path& input_payloads,
-                              const std::filesystem::path& input_library, std::stop_token stop,
-                              const std::filesystem::path& track_library, const std::filesystem::path& code_root,
-                              std::string_view version) {
+std::set<std::string> cache_installed_payloads(const Manifest& input, const std::filesystem::path& input_payloads,
+                                               const std::filesystem::path& input_library, std::stop_token stop,
+                                               const std::filesystem::path& track_library,
+                                               const std::filesystem::path& code_root, std::string_view version) {
     const auto manifest = canonical(input);
-    const auto payloads = private_storage_path(input_payloads);
+    auto payloads = private_storage_path(input_payloads);
+    if (!payloads.has_filename())
+        payloads = payloads.parent_path();
     check_storage(payloads, true);
-    const auto available = [&](const auto& payload) {
-        return dkr::lobby_stability::verify_or_repair_download(payloads.parent_path(), "payloads", payload, stop);
+    std::set<std::string> verified;
+    // Only count a hit in the exact directory the download will read.
+    // A sibling payloads/ may belong to a different preparation job.
+    const auto folder = payloads.filename();
+    const auto verify = [&](const auto& payload) {
+        if (!dkr::lobby_stability::verify_or_repair_download(payloads.parent_path(), folder, payload, stop))
+            return false;
+        verified.insert(payload.digest);
+        return true;
     };
+    for (const auto& item : manifest.payloads)
+        verify(item);
+    if (verified.size() == manifest.payloads.size())
+        return verified;
+    const auto available = [&](const auto& payload) { return verified.contains(payload.digest); };
     if (!code_root.empty() && std::filesystem::exists(code_root / "packages")) {
         code::Library library(code_root, std::string(version));
         for (const auto& payload : manifest.payloads)
@@ -565,7 +579,7 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
                     try {
                         write_new_file(payloads / payload.digest, *bytes);
                     } catch (...) {
-                        if (!available(payload))
+                        if (!verify(payload))
                             throw;
                     }
                 } catch (const std::exception&) {
@@ -586,7 +600,7 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
                     try {
                         write_new_file(payloads / p.digest, bytes);
                     } catch (...) {
-                        if (!available(p))
+                        if (!verify(p))
                             throw;
                     }
                 } catch (const std::exception&) {
@@ -620,7 +634,7 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
                 try {
                     write_new_file(payloads / digest, bytes);
                 } catch (...) {
-                    if (!available(found->second))
+                    if (!verify(found->second))
                         throw;
                 }
                 courses.erase(found);
@@ -630,10 +644,10 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
         }
     }
     if (input_library.empty())
-        return;
+        return verified;
     const auto library = private_storage_path(input_library);
     if (!std::filesystem::exists(library / "reviews"))
-        return;
+        return verified;
     check_storage(library, true);
     check_storage(library / "reviews", true);
     check_storage(payloads, true);
@@ -673,7 +687,7 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
                 try {
                     write_new_file(payloads / found->first, bytes);
                 } catch (...) {
-                    if (!available(found->second))
+                    if (!verify(found->second))
                         throw;
                 }
                 missing.erase(found);
@@ -682,6 +696,7 @@ void cache_installed_payloads(const Manifest& input, const std::filesystem::path
             cancelled(stop); // Invalid optional local entries are never trusted.
         }
     }
+    return verified;
 }
 namespace {
 void append_sources(ProfileSources& to, ProfileSources from) {

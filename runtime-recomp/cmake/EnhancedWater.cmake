@@ -31,6 +31,7 @@ set(water_recovery "${DKRPORT_ROOT}/patches/enhanced-water/dkr-recovery.patch")
 set(water_performance "${DKRPORT_ROOT}/patches/enhanced-water/dkr-performance.patch")
 set(water_reflection_search "${DKRPORT_ROOT}/patches/enhanced-water/dkr-reflection-search.patch")
 set(water_stability "${DKRPORT_ROOT}/patches/enhanced-water/dkr-stability.patch")
+set(water_vulkan_blend "${DKRPORT_ROOT}/patches/enhanced-water/dkr-vulkan-disabled-blend.patch")
 set(water_waterfall "${DKRPORT_ROOT}/patches/enhanced-water/dkr-waterfall.patch")
 set(water_lava "${DKRPORT_ROOT}/patches/enhanced-water/dkr-lava.patch")
 set(water_lava_lighting "${DKRPORT_ROOT}/patches/enhanced-water/dkr-lava-lighting.patch")
@@ -58,6 +59,7 @@ set_property(
             "${water_ray_caps}"
             "${water_projection}"
             "${water_recovery}"
+            "${water_vulkan_blend}"
 )
 
 # Compose the capability adapter on the ACTIVE backend sources, including
@@ -216,6 +218,12 @@ configure_file(
 foreach(file IN ITEMS WaterProjection.hlsli WaterProjectionProbeCS.hlsl)
     configure_file("${DKRPORT_ROOT}/runtime-recomp/src/water/${file}" "${water_scratch}/src/shaders/${file}" COPYONLY)
 endforeach()
+# Android already uses this cache layer in its base Plume sources. Compose the
+# same implementation here for the default desktop Vulkan adapter.
+if(NOT ANDROID)
+    set(water_desktop_cache "${DKRPORT_ROOT}/patches/android/vulkan-pipeline-cache.patch")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${water_desktop_cache}")
+endif()
 execute_process(COMMAND "${GIT_EXECUTABLE}" init --quiet "${water_scratch}" COMMAND_ERROR_IS_FATAL ANY)
 foreach(
     patch
@@ -239,6 +247,8 @@ foreach(
         "${water_lava_lighting}"
         "${water_lava_glow}"
         "${water_caustics_lowpass}"
+        "${water_vulkan_blend}"
+        ${water_desktop_cache}
 )
     foreach(mode IN ITEMS check apply)
         set(flags --recount --ignore-space-change --whitespace=error)
@@ -301,6 +311,7 @@ function(dkr_water_shader name original type entry)
         "${water_stage}/src/shaders/WaterRays.hlsli"
         "${water_stage}/src/shaders/WaterProjection.hlsli"
         ${water_headers}
+        ${water_shader_includes}
     )
     list(
         APPEND deps

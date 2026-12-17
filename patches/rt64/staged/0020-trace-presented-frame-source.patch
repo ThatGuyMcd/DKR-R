@@ -1,0 +1,29 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -5,2 +5,3 @@
+ #include "performance_trace.hpp"
++#include "renderer_benchmark_trace.hpp"
+ #include "renderer_queue_completion.hpp"
+@@ -134,2 +135,4 @@
+         RenderTarget *colorTarget = nullptr;
++        uint64_t sourceVersion = 0;
++        uint32_t sourceAddress = 0;
+         int32_t framesToPresent = 1;
+@@ -207,2 +210,4 @@
+                 if (!colorTarget->isEmpty()) {
++                    sourceVersion = presentFb->lastWriteTimestamp;
++                    sourceAddress = presentFb->addressStart;
+                     // If a depth framebuffer is about to be shown, convert it to color.
+@@ -429,6 +434,12 @@
+                 RenderCommandSemaphore *waitSemaphore = drawSemaphores[swapChainIndex].get();
+                 presentTimestamp = Timer::current();
++                const uint64_t flags = (present.paused ? 1U : 0U) | (sourceVersion == 0 ? 2U : 0U);
++                namespace bench = dkr::runtime::renderer_benchmark;
++                bench::record("present_submit", present.presentId, present.workloadId,
++                    sourceVersion, sourceAddress, i, flags);
+                 swapChainValid = ext.swapChain->present(swapChainIndex, &waitSemaphore, 1);
++                bench::record("present_return", present.presentId, present.workloadId,
++                    sourceVersion, sourceAddress, i, flags | (swapChainValid ? 0U : 4U));
+                 presentProfiler.logAndRestart();
+                 if (swapChainValid) dkr::runtime::performance_trace::record_present();

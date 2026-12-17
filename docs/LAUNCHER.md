@@ -1,5 +1,13 @@
 # Launcher and overlay
 
+**Play** shows the selected ROM, save and graphics readiness. For a quick
+multiplayer race, choose **DKR-R Online → Open lobbies → Public**. Use
+**Host / Quick Join** for a player-hosted game. Your signed-in Friends list
+syncs across devices. [How to join and start](PUBLIC_LOBBIES.md).
+
+Choose **Graphics → Game display** to show the performance overlay. The
+[graphics guide](GRAPHICS.md) covers hardware and software rendering.
+
 Enable **Skip launcher** beneath **Portable mode** in Play to start the selected
 ROM automatically on the next application launch. The usual enabled-mod and
 save preparation still runs. Missing ROMs or preparation errors show the launcher

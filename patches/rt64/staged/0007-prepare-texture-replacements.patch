@@ -1,0 +1,274 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -20,2 +20,3 @@
+ 
++#include "texture_replacement_preparation.hpp"
+ #include "rt64_texture_cache.h"
+@@ -1509,67 +1510,62 @@
+     
+-    bool TextureCache::loadReplacementDirectories(const std::vector<ReplacementDirectory> &replacementDirectories) {
+-        clearReplacementDirectories();
+-
+-        std::unique_lock lock(textureMapMutex);
+-        textureMap.replacementMap.replacementDirectories = replacementDirectories;
+-
++    struct PreparedTextureReplacements {
++        std::vector<ReplacementDirectory> directories;
+         std::vector<std::unique_ptr<FileSystem>> fileSystems;
+-        std::vector<std::unordered_map<uint64_t, ReplacementResolvedPath>> fileSystemResolvedPaths;
+-        std::vector<uint32_t> fileSystemHashVersions;
+-        std::vector<std::unordered_set<std::string>> fileSystemStreamSets;
+-        for (const ReplacementDirectory &replacementDirectory : replacementDirectories) {
+-            if (std::filesystem::is_regular_file(replacementDirectory.dirOrZipPath)) {
+-                std::unique_ptr<FileSystem> fileSystem = FileSystemZip::create(replacementDirectory.dirOrZipPath, replacementDirectory.zipBasePath);
+-                if (fileSystem == nullptr) {
+-                    fprintf(stderr, "Failed to load file system as a pack for replacements.\n");
+-                    return false;
+-                }
+-
+-                fileSystems.emplace_back(std::move(fileSystem));
+-                fileSystemResolvedPaths.emplace_back();
+-                fileSystemHashVersions.emplace_back();
+-                fileSystemStreamSets.emplace_back();
+-            }
+-            else if (std::filesystem::is_directory(replacementDirectory.dirOrZipPath)) {
+-                std::unique_ptr<FileSystem> fileSystem = FileSystemDirectory::create(replacementDirectory.dirOrZipPath);
+-                if (fileSystem == nullptr) {
+-                    fprintf(stderr, "Failed to load file system as a directory for replacements.\n");
+-                    return false;
+-                }
+-
+-                // Only enable that file system is a directory if it's only one directory.
+-                textureMap.replacementMap.fileSystemIsDirectory = (replacementDirectories.size() == 1);
+-                fileSystems.emplace_back(std::move(fileSystem));
+-                fileSystemResolvedPaths.emplace_back();
+-                fileSystemHashVersions.emplace_back();
+-                fileSystemStreamSets.emplace_back();
+-            }
+-            else {
+-                fprintf(stderr, "Failed to identify what type of filesystem the path is.\n");
+-                return false;
+-            }
+-        }
+-
+-        // Load databases and low mipmap caches from the filesystems in reverse order.
+-        {
+-            loaderCommandList->begin();
+-
+-            uint64_t totalMemory = 0;
++        std::vector<std::unordered_map<uint64_t, ReplacementResolvedPath>> resolvedPaths;
++        std::vector<uint32_t> hashVersions;
++        std::vector<std::unordered_set<std::string>> streamSets;
++        std::vector<std::vector<uint8_t>> lowMipBytes;
++        std::vector<bool> readLowMipAtInstall;
++        std::vector<uint32_t> resolvedHashVersions;
++        ReplacementDatabase directoryDatabase;
++        bool isSingleDirectory = false;
++    };
++
++    std::shared_ptr<PreparedTextureReplacements>
++    prepareTextureReplacements(const std::vector<ReplacementDirectory> &directories, const std::atomic<bool> *cancel) {
++        try {
++            auto prepared = std::make_shared<PreparedTextureReplacements>();
++            prepared->directories = directories;
++            prepared->lowMipBytes.resize(directories.size());
++            prepared->readLowMipAtInstall.resize(directories.size(), false);
++            for (const ReplacementDirectory &directory : directories) {
++                if (cancel && cancel->load(std::memory_order_relaxed)) {
++                    return {};
++                }
++                std::unique_ptr<FileSystem> fileSystem;
++                if (std::filesystem::is_regular_file(directory.dirOrZipPath)) {
++                    fileSystem = FileSystemZip::create(directory.dirOrZipPath, directory.zipBasePath);
++                }
++                else if (std::filesystem::is_directory(directory.dirOrZipPath)) {
++                    fileSystem = FileSystemDirectory::create(directory.dirOrZipPath);
++                    prepared->isSingleDirectory = directories.size() == 1;
++                }
++                if (!fileSystem) {
++                    fprintf(stderr, "Failed to open replacement texture pack filesystem.\n");
++                    return {};
++                }
++                prepared->fileSystems.emplace_back(std::move(fileSystem));
++                prepared->resolvedPaths.emplace_back();
++                prepared->hashVersions.emplace_back();
++                prepared->streamSets.emplace_back();
++            }
++
++            // Bound extra CPU memory while the old set remains resident.
++            size_t remainingPrefetch = 32U * 1024U * 1024U;
+             std::vector<uint8_t> databaseBytes;
+-            std::vector<uint8_t> mipCacheBytes;
+-            std::vector<std::unique_ptr<RenderBuffer>> uploadBuffers;
+             std::set<uint32_t> knownHashVersions;
+-            for (int32_t i = int32_t(fileSystems.size()) - 1; i >= 0; i--) {
+-                if (fileSystems[i]->load(ReplacementDatabaseFilename, databaseBytes)) {
++            for (size_t i = prepared->fileSystems.size(); i-- > 0;) {
++                if (cancel && cancel->load(std::memory_order_relaxed)) {
++                    return {};
++                }
++                FileSystem *fileSystem = prepared->fileSystems[i].get();
++                if (fileSystem->load(ReplacementDatabaseFilename, databaseBytes)) {
+                     try {
+-                        ReplacementDatabase db;
+-                        db = json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true);
+-
++                        ReplacementDatabase db = json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true);
+                         if (db.config.hashVersion <= TMEMHasher::CurrentHashVersion) {
+-                            db.resolvePaths(fileSystems[i].get(), uint32_t(i), fileSystemResolvedPaths[i], false, nullptr, &fileSystemStreamSets[i]);
+-                            fileSystemHashVersions[i] = db.config.hashVersion;
++                            db.resolvePaths(fileSystem, uint32_t(i), prepared->resolvedPaths[i], false, nullptr, &prepared->streamSets[i]);
++                            prepared->hashVersions[i] = db.config.hashVersion;
+                             knownHashVersions.insert(db.config.hashVersion);
+-
+-                            if (textureMap.replacementMap.fileSystemIsDirectory) {
+-                                textureMap.replacementMap.directoryDatabase = std::move(db);
++                            if (prepared->isSingleDirectory) {
++                                prepared->directoryDatabase = std::move(db);
+                             }
+@@ -1582,11 +1578,14 @@
+ 
+-                if (fileSystems[i]->load(ReplacementLowMipCacheFilename, mipCacheBytes)) {
+-                    uploadBuffers.emplace_back();
+-                    std::unordered_map<std::string, LowMipCacheTexture> packMipCache;
+-                    if (!setLowMipCache(copyWorker->device, loaderCommandList.get(), mipCacheBytes.data(), mipCacheBytes.size(), uploadBuffers.back(), packMipCache, totalMemory)) {
+-                        fprintf(stderr, "Failed to load low mip cache.\n");
++                const size_t mipSize = fileSystem->getSize(ReplacementLowMipCacheFilename);
++                if (mipSize > remainingPrefetch) {
++                    prepared->readLowMipAtInstall[i] = true;
++                }
++                else if (mipSize != 0) {
++                    auto &bytes = prepared->lowMipBytes[i];
++                    bytes.resize(mipSize);
++                    if (fileSystem->load(ReplacementLowMipCacheFilename, bytes.data(), bytes.size())) {
++                        remainingPrefetch -= mipSize;
+                     }
+-                    for (const auto &entry : packMipCache) {
+-                        textureMap.replacementMap.lowMipCacheTextures.emplace(
+-                            std::to_string(i) + ":" + entry.first, entry.second);
++                    else {
++                        bytes.clear();
+                     }
+@@ -1594,26 +1593,67 @@
+             }
+-
+-            loaderCommandList->end();
+-
+-            if (!textureMap.replacementMap.lowMipCacheTextures.empty()) {
+-                copyWorker->commandQueue->executeCommandLists(loaderCommandList.get(), loaderCommandFence.get());
+-                copyWorker->commandQueue->waitForCommandFence(loaderCommandFence.get());
+-
+-                // Memory used by low mip cache is considered as permanently in used.
+-                textureMap.replacementMap.usedTexturePoolSize += totalMemory;
+-                textureMap.replacementMap.cachedTexturePoolSize += totalMemory;
+-            }
+-
+-            // Build a vector from the known hash versions.
+-            textureMap.replacementMap.resolvedHashVersions.clear();
+-            textureMap.replacementMap.resolvedHashVersions.insert(textureMap.replacementMap.resolvedHashVersions.end(), knownHashVersions.begin(), knownHashVersions.end());
+-        }
+-
+-        // Store the file systems in the replacement map.
+-        uint32_t fileSystemCount = uint32_t(fileSystems.size());
+-        textureMap.replacementMap.fileSystems = std::move(fileSystems);
+-        textureMap.replacementMap.fileSystemResolvedPaths = std::move(fileSystemResolvedPaths);
+-        textureMap.replacementMap.fileSystemHashVersions = std::move(fileSystemHashVersions);
+-        textureMap.replacementMap.fileSystemStreamSets = std::move(fileSystemStreamSets);
+-        textureMap.replacementMap.fileSystemStreamResolvedPaths.resize(fileSystemCount);
++            prepared->resolvedHashVersions.assign(knownHashVersions.begin(), knownHashVersions.end());
++            return prepared;
++        }
++        catch (const std::exception &e) {
++            fprintf(stderr, "Texture pack preparation failed: %s\n", e.what());
++            return {};
++        }
++    }
++
++    bool TextureCache::loadReplacementDirectories(const std::vector<ReplacementDirectory> &replacementDirectories) {
++        auto prepared = prepareTextureReplacements(replacementDirectories);
++        return prepared && installTextureReplacements(*this, *prepared);
++    }
++
++    bool installTextureReplacements(TextureCache &cache, PreparedTextureReplacements &prepared) {
++        cache.clearReplacementDirectories();
++
++        std::unique_lock lock(cache.textureMapMutex);
++        auto &map = cache.textureMap.replacementMap;
++        map.replacementDirectories = std::move(prepared.directories);
++        map.fileSystemIsDirectory = prepared.isSingleDirectory;
++        map.directoryDatabase = std::move(prepared.directoryDatabase);
++        map.resolvedHashVersions = std::move(prepared.resolvedHashVersions);
++        {
++            cache.loaderCommandList->begin();
++            uint64_t totalMemory = 0;
++            std::vector<uint8_t> largeMipCache;
++            std::vector<std::unique_ptr<RenderBuffer>> uploadBuffers;
++            for (size_t i = prepared.fileSystems.size(); i-- > 0;) {
++                const auto *mipBytes = &prepared.lowMipBytes[i];
++                if (prepared.readLowMipAtInstall[i]) {
++                    if (!prepared.fileSystems[i]->load(ReplacementLowMipCacheFilename, largeMipCache)) {
++                        continue;
++                    }
++                    mipBytes = &largeMipCache;
++                }
++                if (mipBytes->empty()) {
++                    continue;
++                }
++                uploadBuffers.emplace_back();
++                std::unordered_map<std::string, LowMipCacheTexture> packMipCache;
++                if (!TextureCache::setLowMipCache(cache.copyWorker->device, cache.loaderCommandList.get(),
++                                                  mipBytes->data(), mipBytes->size(), uploadBuffers.back(),
++                                                  packMipCache, totalMemory)) {
++                    fprintf(stderr, "Failed to load low mip cache.\n");
++                }
++                for (const auto &entry : packMipCache) {
++                    map.lowMipCacheTextures.emplace(std::to_string(i) + ":" + entry.first, entry.second);
++                }
++            }
++            cache.loaderCommandList->end();
++            if (!map.lowMipCacheTextures.empty()) {
++                cache.copyWorker->commandQueue->executeCommandLists(cache.loaderCommandList.get(), cache.loaderCommandFence.get());
++                cache.copyWorker->commandQueue->waitForCommandFence(cache.loaderCommandFence.get());
++                map.usedTexturePoolSize += totalMemory;
++                map.cachedTexturePoolSize += totalMemory;
++            }
++        }
++
++        const uint32_t fileSystemCount = uint32_t(prepared.fileSystems.size());
++        map.fileSystems = std::move(prepared.fileSystems);
++        map.fileSystemResolvedPaths = std::move(prepared.resolvedPaths);
++        map.fileSystemHashVersions = std::move(prepared.hashVersions);
++        map.fileSystemStreamSets = std::move(prepared.streamSets);
++        map.fileSystemStreamResolvedPaths.resize(fileSystemCount);
+ 
+@@ -1622,6 +1662,6 @@
+         {
+-            std::unique_lock queueLock(streamDescStackMutex);
++            std::unique_lock queueLock(cache.streamDescStackMutex);
+             for (uint32_t i = 0; i < fileSystemCount; i++) {
+-                for (const std::string &relativePath : textureMap.replacementMap.fileSystemStreamSets[i]) {
+-                    streamDescStack.push(StreamDescription(i, relativePath, true));
++                for (const std::string &relativePath : map.fileSystemStreamSets[i]) {
++                    cache.streamDescStack.push(TextureCache::StreamDescription(i, relativePath, true));
+                     texturesPreloaded = true;
+@@ -1632,9 +1672,9 @@
+         if (texturesPreloaded) {
+-            streamDescStackChanged.notify_all();
++            cache.streamDescStackChanged.notify_all();
+ 
+             // Wait for all the streaming threads to be finished.
+-            waitForAllStreamThreads(false);
+-        }
+-
+-        reloadReplacements(true);
++            cache.waitForAllStreamThreads(false);
++        }
++
++        cache.reloadReplacements(true);
+ 
+@@ -1643,3 +1683,3 @@
+         // textures have been re-resolved.
+-        replacementGeneration.fetch_add(1, std::memory_order_release);
++        cache.replacementGeneration.fetch_add(1, std::memory_order_release);
+ 

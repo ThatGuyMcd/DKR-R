@@ -6,7 +6,12 @@
 #include "experimental_performance.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <system_error>
+#include <thread>
 #include <chrono>
 #include <cstdio>
 #include <exception>
@@ -18,6 +23,106 @@ namespace {
 std::atomic<std::uint32_t> g_check_state_every{0U};
 std::atomic<bool> g_check_verify_forced{false};
 std::atomic<std::uint32_t> g_check_corrupt_state_at{0U};
+
+// The optional self-test transcript is a diagnostic sink. Never hold its
+// mutex while touching a file. Preserve every sample in order, even on exit.
+// The live state comparison still consumes saved_hash synchronously.
+class CheckpointTranscript {
+    struct Entry {
+        std::uint64_t epoch, hash;
+        std::uint32_t frame;
+        long long micros;
+    };
+    std::array<Entry, 128> rows_{};
+    std::size_t head_ = 0, count_ = 0;
+    bool stopping_ = false;
+    std::mutex mutex_;
+    std::condition_variable ready_, space_;
+    std::thread writer_;
+
+    static void print(Entry e) {
+        std::fprintf(stderr, "[check][state] epoch=%llu frame=%u hash=%016llX us=%lld\n",
+                     static_cast<unsigned long long>(e.epoch), e.frame, static_cast<unsigned long long>(e.hash),
+                     e.micros);
+    }
+    void drain() {
+        for (;;) {
+            std::unique_lock lock(mutex_);
+            ready_.wait(lock, [&] { return stopping_ || count_; });
+            if (!count_)
+                return;
+            const Entry e = rows_[head_];
+            head_ = (head_ + 1) % rows_.size();
+            --count_;
+            lock.unlock();
+            space_.notify_one();
+            print(e);
+        }
+    }
+
+  public:
+    CheckpointTranscript() {
+        try {
+            writer_ = std::thread([this] { drain(); });
+        } catch (const std::system_error&) {
+        } // Resource exhaustion uses synchronous output.
+    }
+    ~CheckpointTranscript() {
+        if (!writer_.joinable())
+            return;
+        {
+            std::lock_guard lock(mutex_);
+            stopping_ = true;
+        }
+        ready_.notify_one();
+        writer_.join();
+    }
+    void record(std::uint64_t epoch, std::uint32_t frame, std::uint64_t hash, long long micros) {
+        Entry e{epoch, hash, frame, micros};
+        if (!writer_.joinable())
+            return print(e);
+        std::unique_lock lock(mutex_);
+        space_.wait(lock, [&] { return count_ < rows_.size(); });
+        rows_[(head_ + count_) % rows_.size()] = e;
+        ++count_;
+        lock.unlock();
+        ready_.notify_one();
+    }
+};
+CheckpointTranscript& transcript() {
+    static CheckpointTranscript writer;
+    return writer;
+}
+
+// Profile exceptionally slow confirmed frames independently of aggregate tick
+// time. The disabled path neither reads the clock nor formats log entries.
+class ConfirmationTrace {
+    using Clock = std::chrono::steady_clock;
+    const bool enabled_ = performance::enabled();
+    Clock::time_point last_ = enabled_ ? Clock::now() : Clock::time_point{};
+    std::uint32_t frame_ = 0;
+    const char* slowest_ = nullptr;
+    long long worst_ = 0;
+
+  public:
+    void mark(const char* phase, std::uint32_t frame) {
+        if (!enabled_)
+            return;
+        const auto now = Clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - last_).count();
+        if (elapsed > worst_) {
+            worst_ = elapsed;
+            slowest_ = phase;
+            frame_ = frame;
+        }
+        last_ = now;
+    }
+    void report(std::uint64_t epoch) const {
+        if (worst_ >= 16000)
+            std::fprintf(stderr, "[rollback][slow-confirm] epoch=%llu frame=%u phase=%s us=%lld\n",
+                         static_cast<unsigned long long>(epoch), frame_, slowest_, worst_);
+    }
+};
 } // namespace
 
 void set_check_verify_forced(bool forced) {
@@ -34,6 +139,8 @@ std::uint32_t check_corrupt_state_at() {
 }
 
 void set_check_state_log_interval(std::uint32_t every) {
+    if (every)
+        (void)transcript();
     g_check_state_every.store(every, std::memory_order_relaxed);
 }
 
@@ -87,6 +194,7 @@ bool Driver::start(Configuration configuration, std::string& error) {
         contract_ = contract;
         checkpoints_ = std::move(checkpoints);
         scratch_ = std::move(scratch);
+        capture_hash_ = {};
         prepared_restore_.reset();
         for (auto& frame : frames_)
             frame = {};
@@ -185,21 +293,28 @@ FrameInputs Driver::predict(const Frame& frame) {
 bool Driver::save(std::uint32_t frame) {
     prepared_restore_.reset(); // capture overwrites the sole staged checkpoint.
     std::string detail;
-    auto target = checkpoints_->staging(frame);
-    if (target.empty())
+    online_stability::CaptureStamp stamp{};
+    auto target = checkpoints_->staging(frame, &stamp);
+    const bool direct = !target.empty();
+    if (!direct)
         target = scratch_;
     {
         performance::Scope timing(performance::Stage::Capture);
-        if (!simulation_.capture(target, detail))
+        if (!(direct ? simulation_.capture_slot(target, stamp, detail) : simulation_.capture(target, detail)))
             return fail("Checkpoint capture failed: " + detail);
     }
     std::uint64_t hash;
     {
         performance::Scope timing(performance::Stage::Hash);
-        hash = checkpoint_hash(target);
+        if (direct && stamp.source) {
+            hash = capture_hash_.compute(target, stamp, scratch_);
+        } else {
+            capture_hash_ = {};
+            hash = checkpoint_hash(target);
+        }
     }
     performance::Scope store_timing(performance::Stage::Store);
-    if (!checkpoints_->save(frame, target, hash))
+    if (!checkpoints_->save(frame, target, hash, stamp))
         return fail("The experimental checkpoint store rejected a frame.");
     checkpoints_->trim_spares(configuration_.checkpoint_budget_bytes - scratch_.capacity());
     statistics_.checkpoint_bytes = checkpoints_->allocated_bytes() + scratch_.capacity();
@@ -213,16 +328,19 @@ RestoreStep Driver::restore(std::uint32_t frame) {
         performance::Scope timing(performance::Stage::Load);
         prepared_restore_.reset();
         std::uint64_t hash = 0U;
-        if (!checkpoints_->load(frame, scratch_, &hash) || checkpoint_hash(scratch_) != hash) {
+        auto image = checkpoints_->retained(frame, hash);
+        if (!checkpoints_->direct() && checkpoints_->load(frame, scratch_, &hash))
+            image = scratch_;
+        if (image.empty() || checkpoint_hash(image) != hash) {
             fail("Experimental correction has no intact checkpoint; gameplay was not rewound.");
             return RestoreStep::Failed;
         }
         prepared_restore_ = frame;
         ++statistics_.restore_checkpoint_loads;
     }
-    // Pending performs no simulation/capture/store mutation. Keep this intact
-    // private staging buffer, not a RAM pointer, while GPU/WSI drains. Earlier
-    // late input changes `frame` and therefore reconstructs/revalidates once.
+    // Pending performs no simulation/capture/store mutation. Reacquire the
+    // validated slot by frame after the fence. Earlier late input changes
+    // the frame and forces a new integrity check before any restore.
     std::string detail;
     const auto readiness = simulation_.prepare_restore(configuration_.epoch, frame, detail);
     if (readiness == RestoreStep::Pending)
@@ -233,7 +351,12 @@ RestoreStep Driver::restore(std::uint32_t frame) {
     }
     {
         performance::Scope timing(performance::Stage::Restore);
-        if (!simulation_.restore(scratch_, detail)) {
+        std::uint64_t ignored = 0;
+        std::span<const std::uint8_t> image = scratch_;
+        online_stability::MirrorStamp stamp{};
+        if (checkpoints_->direct())
+            image = checkpoints_->retained(frame, ignored, &stamp);
+        if (image.empty() || !simulation_.restore_slot(image, stamp, detail)) {
             fail("Transactional restore failed: " + detail);
             return RestoreStep::Failed;
         }
@@ -244,6 +367,8 @@ RestoreStep Driver::restore(std::uint32_t frame) {
 }
 
 bool Driver::confirm() {
+    performance::Scope confirmation(performance::Stage::Confirm);
+    ConfirmationTrace trace;
     const auto all = static_cast<std::uint8_t>((1U << configuration_.players) - 1U);
     while (statistics_.confirmed_frames < statistics_.next_frame) {
         auto* frame = find(statistics_.confirmed_frames);
@@ -264,6 +389,7 @@ bool Driver::confirm() {
                                 frame->output.scene_boundary, detail)) {
             return fail("Confirmed effect delivery failed (will not retry): " + detail);
         }
+        trace.mark("effect-delivery", frame->number);
         // An observer sees actual, committed inputs only. Observation is
         // noexcept and opt-in; spectator failures never abort this commit.
         dkr::runtime::spectators::observe_confirmed(
@@ -277,6 +403,7 @@ bool Driver::confirm() {
               {frame->actual[3].buttons, frame->actual[3].stick_x, frame->actual[3].stick_y,
                frame->actual[3].accelerator, frame->actual[3].brake, frame->actual[3].driving_flags}}},
             frame->actual_command.words, frame->output.scene_boundary);
+        trace.mark("observer", frame->number);
         confirmed_inputs_ = frame->actual;
         ++statistics_.confirmed_frames;
         // The hash saved with the confirmed frame's retained checkpoint: the
@@ -287,17 +414,21 @@ bool Driver::confirm() {
         const std::uint32_t sample_frame = state_sample_base_ + statistics_.confirmed_frames;
         const bool sample_due = state_samples_on_ && sample_frame % kStateCheckEvery == 0U;
         if (log_due || sample_due) {
-            // The load reuses scratch_, which a pending restore keeps staged.
-            prepared_restore_.reset();
+            // Only paged reconstruction needs the pending restore buffer.
+            if (!checkpoints_->direct())
+                prepared_restore_.reset();
             const auto began = std::chrono::steady_clock::now();
             std::uint64_t saved_hash = 0;
-            if (checkpoints_->load(statistics_.confirmed_frames, scratch_, &saved_hash)) {
+            const bool found = checkpoints_->direct()
+                                   ? !checkpoints_->retained(statistics_.confirmed_frames, saved_hash).empty()
+                                   : checkpoints_->load(statistics_.confirmed_frames, scratch_, &saved_hash);
+            if (found) {
+                trace.mark("retained", frame->number);
                 if (log_due) {
                     const auto micros =
                         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began);
-                    std::fprintf(stderr, "[check][state] epoch=%llu frame=%u hash=%016llX us=%lld\n",
-                                 static_cast<unsigned long long>(configuration_.epoch), statistics_.confirmed_frames,
-                                 static_cast<unsigned long long>(saved_hash), static_cast<long long>(micros.count()));
+                    transcript().record(configuration_.epoch, statistics_.confirmed_frames, saved_hash, micros.count());
+                    trace.mark("state-log", frame->number);
                 }
                 if (sample_due) {
                     if (state_samples_.size() >= kStateSamples)
@@ -306,6 +437,7 @@ bool Driver::confirm() {
                 }
             }
         }
+        trace.mark("state-sample", frame->number);
         frame->output.effects.clear();
         if (frame->output.scene_boundary) {
             committed_boundary_ = true;
@@ -317,6 +449,8 @@ bool Driver::confirm() {
     // full-RAM checkpoints from repeated correction to accumulate. Stable
     // callers keep their original retention/reuse policy and do not use this.
     checkpoints_->retire_before(statistics_.confirmed_frames);
+    trace.mark("retirement", statistics_.confirmed_frames);
+    trace.report(configuration_.epoch);
     checkpoints_->trim_spares(configuration_.checkpoint_budget_bytes - scratch_.capacity());
     return true;
 }

@@ -79,9 +79,9 @@ class Component final : public SceneSimulation {
                        bool audio_phases = false, bool input_phases = false, std::uint64_t save_epoch = 42,
                        bool authored_cpu = false, std::uint32_t magic_codes = 0,
                        std::span<const std::uint8_t> initial_save = {}, OwnedBootOptions boot = {})
-        : ram_(kRollbackMemoryBytes + (boot.code ? dkr_code_memory_reserve() : 0)), water_phases_(water_phases),
-          mode_phases_(mode_phases), audio_phases_(audio_phases), input_phases_(input_phases),
-          authored_cpu_(authored_cpu), current_epoch_(save_epoch) {
+        : memory_(make_owned_ram(kRollbackMemoryBytes + (boot.code ? dkr_code_memory_reserve() : 0))),
+          ram_(memory_->memory()), water_phases_(water_phases), mode_phases_(mode_phases), audio_phases_(audio_phases),
+          input_phases_(input_phases), authored_cpu_(authored_cpu), current_epoch_(save_epoch) {
         assert(!authored_cpu_ || (input_phases_ && DKR_PROBE_HAS_AUTHORED_CPU));
         assert(state_.register_context(&context_));
         unsigned tag = 0;
@@ -395,6 +395,12 @@ class Component final : public SceneSimulation {
         return RestoreStep::Ready;
     }
     bool capture(std::span<std::uint8_t> output, std::string& error) override {
+        dkr::online_stability::CaptureStamp fresh{};
+        return capture_slot(output, fresh, error);
+    }
+    bool capture_slot(std::span<std::uint8_t> output, dkr::online_stability::CaptureStamp& stamp,
+                      std::string& error) override {
+        display_capture_ = {};
         if (input_phases_ &&
             (!valid_input(input_) || output.size() != contract().state_bytes ||
              !save_.capture(
@@ -403,8 +409,13 @@ class Component final : public SceneSimulation {
             return false;
         if (!valid_native(native_) || (audio_phases_ && !valid_audio(audio_)) ||
             output.size() != contract().state_bytes ||
-            !state_.capture(ram_.data(), 0, output.first(state_.snapshot_size())))
+            !state_.capture(ram_.data(), 0, output.first(state_.snapshot_size()), memory_.get(), &stamp))
             return false;
+        if (stamp.source && memory_) {
+            stamp.versions = memory_->versions();
+            stamp.page_bytes = memory_->page_size();
+            stamp.offset = state_.memory_offset();
+        }
         std::memcpy(output.data() + state_.snapshot_size(), &native_, sizeof(native_));
         if (audio_phases_)
             std::memcpy(output.data() + state_.snapshot_size() + sizeof(native_), &audio_, sizeof(audio_));
@@ -447,6 +458,11 @@ class Component final : public SceneSimulation {
                 return false;
             }
 #endif
+        if (audio_phases_ && stamp.source && stamp.length == ram_.size() && ram_.size() == kRollbackMemoryBytes) {
+            display_capture_ = stamp;
+            display_epoch_ = current_epoch_;
+            display_next_ = audio_.next_frame;
+        }
         return true;
     }
     struct ConfirmedAdmission {
@@ -538,9 +554,20 @@ class Component final : public SceneSimulation {
         return magic_.confirmed_actions();
     }
     bool restore(std::span<const std::uint8_t> input, std::string& error) override {
-        return restore_state(input, error, nullptr);
+        return restore_slot(input, {}, error);
     }
-    bool restore_state(std::span<const std::uint8_t> input, std::string& error, const ConfirmedAdmission* admission) {
+    bool restore_slot(std::span<const std::uint8_t> input, const dkr::online_stability::MirrorStamp& stamp,
+                      std::string& error) override {
+        return restore_state(input, error, nullptr, stamp);
+    }
+    bool restore_state(std::span<const std::uint8_t> input, std::string& error, const ConfirmedAdmission* admission,
+                       const dkr::online_stability::MirrorStamp& stamp = {}) {
+        // A tick, another restore or any intervening capture invalidates
+        // this single-use proof. Admission images always use a full copy.
+        const auto live = !admission && current_epoch_ == display_epoch_ && audio_.next_frame == display_next_
+                              ? display_capture_
+                              : dkr::online_stability::MirrorStamp{};
+        display_capture_ = {};
         if (input.size() != contract().state_bytes)
             return false;
         dkr_probe_native_state value{};
@@ -609,7 +636,7 @@ class Component final : public SceneSimulation {
             }
 #endif
         unsigned frame = 0;
-        if (!state_.restore(ram_.data(), input.first(state_.snapshot_size()), frame))
+        if (!state_.restore(ram_.data(), input.first(state_.snapshot_size()), frame, memory_.get(), stamp, live))
             return false;
 #if DKR_PROBE_HAS_MOD_SERVICES
         // All validation/allocation happened above. This exclusively owned
@@ -664,6 +691,7 @@ class Component final : public SceneSimulation {
 #endif
     }
     bool tick(std::uint32_t frame, const FrameInputs& inputs, TickOutput& output, std::string& error) override {
+        display_capture_ = {};
         std::array<dkr::runtime::driving::Pedals, 4> driving_inputs{};
         for (unsigned p = 0; p < 4; ++p)
             driving_inputs[p] = {inputs[p].accelerator, inputs[p].brake, inputs[p].driving_flags};
@@ -1283,10 +1311,14 @@ class Component final : public SceneSimulation {
                          local_scene->scene, local_scene->sprites.size(), local_scene->payload_bytes,
                          scenery_.rejected(), scenery_.last_failure());
         }
+        // Only the immediately preceding capture of this CPU frame may be
+        // used as a render source. Never reuse its stamp across a rewind.
+        if (epoch != display_epoch_ || frame + 1 != display_next_ || audio_.next_frame != display_next_)
+            display_capture_ = {};
         const bool published = box.publish(epoch,
                                            {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
                                             native_.video_depthbuffer, native_.video_black},
-                                           ram_, draw_events_, local_scene);
+                                           ram_, draw_events_, local_scene, memory_.get(), display_capture_);
         if (published)
             published_preview_loads_ = native_.preview_loads;
         else {
@@ -1681,7 +1713,15 @@ class Component final : public SceneSimulation {
         std::vector<std::uint8_t> state;
         return capture_boundary(intent, state, error);
     }
+    bool confirmed_image(BoundaryIntent& intent, std::vector<std::uint8_t>& state, std::string& error) {
+        return capture_boundary(intent, state, error);
+    }
     PreparationStep prepare_scene(std::uint64_t scene_hash, std::uint64_t& baseline, std::string& error) override {
+        std::vector<std::uint8_t> state;
+        return prepared_image(scene_hash, baseline, state, error);
+    }
+    PreparationStep prepared_image(std::uint64_t scene_hash, std::uint64_t& baseline,
+                                   std::vector<std::uint8_t>& state, std::string& error) {
         if (!presentation_ || (retain_proofs_ && preparations_.size() >= 2) || !has_confirmed_scene()) {
             error = "Unagreed or excess private scene transaction.";
             return PreparationStep::Failed;
@@ -1696,7 +1736,6 @@ class Component final : public SceneSimulation {
         const auto preparation_started = std::chrono::steady_clock::now();
         const auto loaded_site = confirmed_scene_;
         BoundaryIntent intent;
-        std::vector<std::uint8_t> state;
         if (!capture_boundary(intent, state, error) || scene_hash != intent.scene_hash) {
             error = "Unagreed or excess private scene transaction.";
             return PreparationStep::Failed;
@@ -1942,7 +1981,11 @@ class Component final : public SceneSimulation {
     recomp_context context_{};
     recomp_context audio_context_{};
     std::map<std::uint32_t, dkr::runtime::achievements::Sample> achievement_frames_;
-    std::vector<std::uint8_t> ram_;
+    std::unique_ptr<dkr::online_stability::RamSource> memory_;
+    dkr::online_stability::MirrorStamp display_capture_{};
+    std::uint64_t display_epoch_ = 0;
+    std::uint32_t display_next_ = 0;
+    std::span<std::uint8_t> ram_;
     dkr_probe_native_state native_{};
     std::uint32_t owner_mask_ = 0;
     std::uint32_t host_control_ = 0;
@@ -2075,6 +2118,14 @@ class OwnedAdapter final : public OwnedGame {
     bool capture(std::span<std::uint8_t> bytes, std::string& error) override {
         return check(error) && world_.capture(bytes, error);
     }
+    bool capture_slot(std::span<std::uint8_t> bytes, dkr::online_stability::CaptureStamp& stamp,
+                      std::string& error) override {
+        return check(error) && world_.capture_slot(bytes, stamp, error);
+    }
+    bool restore_slot(std::span<const std::uint8_t> bytes, const dkr::online_stability::MirrorStamp& stamp,
+                      std::string& error) override {
+        return check(error) && world_.restore_slot(bytes, stamp, error);
+    }
     bool restore(std::span<const std::uint8_t> bytes, std::string& error) override {
         return check(error) && world_.restore(bytes, error);
     }
@@ -2094,6 +2145,13 @@ class OwnedAdapter final : public OwnedGame {
     }
     bool confirmed_boundary(BoundaryIntent& intent, std::string& error) override {
         return check(error) && world_.confirmed_boundary(intent, error);
+    }
+    bool confirmed_image(BoundaryIntent& intent, std::vector<std::uint8_t>& image, std::string& error) override {
+        return check(error) && world_.confirmed_image(intent, image, error);
+    }
+    PreparationStep prepared_image(std::uint64_t scene, std::uint64_t& baseline, std::vector<std::uint8_t>& image,
+                                   std::string& error) override {
+        return check(error) ? world_.prepared_image(scene, baseline, image, error) : PreparationStep::Failed;
     }
     PreparationStep prepare_scene(std::uint64_t scene, std::uint64_t& baseline, std::string& error) override {
         return check(error) ? world_.prepare_scene(scene, baseline, error) : PreparationStep::Failed;

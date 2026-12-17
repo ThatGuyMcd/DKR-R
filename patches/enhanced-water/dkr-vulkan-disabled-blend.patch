@@ -1,0 +1,28 @@
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -1564,14 +1564,18 @@
+         colorBlendAttachments.clear();
+ 
++        const RenderBlendDesc noBlend = RenderBlendDesc::Copy();
+         for (uint32_t i = 0; i < desc.renderTargetCount; i++) {
+             VkPipelineColorBlendAttachmentState attachment = {};
+             const RenderBlendDesc &blendDesc = desc.renderTargetBlend[i];
++            // A default disabled attachment has UNKNOWN operations. Use a valid
++            // copy equation so drivers can read the state even with blending off.
++            const RenderBlendDesc &equation = blendDesc.blendEnabled ? blendDesc : noBlend;
+             attachment.blendEnable = blendDesc.blendEnabled;
+-            attachment.srcColorBlendFactor = toVk(blendDesc.srcBlend);
+-            attachment.dstColorBlendFactor = toVk(blendDesc.dstBlend);
+-            attachment.colorBlendOp = toVk(blendDesc.blendOp);
+-            attachment.srcAlphaBlendFactor = toVk(blendDesc.srcBlendAlpha);
+-            attachment.dstAlphaBlendFactor = toVk(blendDesc.dstBlendAlpha);
+-            attachment.alphaBlendOp = toVk(blendDesc.blendOpAlpha);
++            attachment.srcColorBlendFactor = toVk(equation.srcBlend);
++            attachment.dstColorBlendFactor = toVk(equation.dstBlend);
++            attachment.colorBlendOp = toVk(equation.blendOp);
++            attachment.srcAlphaBlendFactor = toVk(equation.srcBlendAlpha);
++            attachment.dstAlphaBlendFactor = toVk(equation.dstBlendAlpha);
++            attachment.alphaBlendOp = toVk(equation.blendOpAlpha);
+             attachment.colorWriteMask = blendDesc.renderTargetWriteMask;
+             colorBlendAttachments.emplace_back(attachment);

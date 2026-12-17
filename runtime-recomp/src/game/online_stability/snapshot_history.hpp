@@ -1,4 +1,5 @@
 #pragma once
+#include "ram_mirror.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -20,6 +21,7 @@ template <class PagedStore> class SnapshotHistory final {
         std::uint32_t frame = 0;
         std::uint64_t hash = 0;
         bool valid = false;
+        MirrorStamp mirror{};
     };
     std::size_t bytes_ = 0, count_ = 0;
     std::array<Slot, MaximumWindow + 1> slots_;
@@ -49,6 +51,7 @@ template <class PagedStore> class SnapshotHistory final {
         for (auto it = slots_.rbegin(); it != slots_.rend() && retained > required; ++it)
             if (it->image && !it->valid) {
                 it->image.reset();
+                it->mirror = {};
                 --retained;
             }
     }
@@ -98,7 +101,7 @@ template <class PagedStore> class SnapshotHistory final {
         trim_direct();
         return true;
     }
-    std::span<std::uint8_t> staging(std::uint32_t frame) {
+    std::span<std::uint8_t> staging(std::uint32_t frame, MirrorStamp* previous = nullptr) {
         staged_.reset();
         if (paged_ || find(frame))
             return {};
@@ -106,9 +109,12 @@ template <class PagedStore> class SnapshotHistory final {
         if (!slot)
             return {};
         staged_ = frame;
+        if (previous)
+            *previous = slot->mirror;
+        slot->mirror = {};
         return {slot->image.get(), bytes_};
     }
-    bool save(std::uint32_t frame, std::span<const std::uint8_t> state, std::uint64_t hash) {
+    bool save(std::uint32_t frame, std::span<const std::uint8_t> state, std::uint64_t hash, MirrorStamp mirror = {}) {
         if (paged_)
             return paged_->save(frame, state, hash);
         if (state.size() != bytes_)
@@ -122,13 +128,29 @@ template <class PagedStore> class SnapshotHistory final {
         if (state.data() == target) {
             if (staged_ != frame)
                 return false;
-        } else
+            slot->mirror = mirror;
+        } else {
+            slot->mirror = {};
             std::memcpy(target, state.data(), bytes_);
+        }
         slot->frame = frame;
         slot->hash = hash;
         slot->valid = true;
         staged_.reset();
         return true;
+    }
+    // The simulation owner may read a complete retained image in place. No
+    // pointer survives a history mutation or crosses a presentation fence.
+    // Paged history always reconstructs into the caller's private buffer.
+    std::span<const std::uint8_t> retained(std::uint32_t frame, std::uint64_t& hash,
+                                           MirrorStamp* mirror = nullptr) const {
+        const auto* slot = paged_ ? nullptr : find(frame);
+        if (!slot)
+            return {};
+        if (mirror)
+            *mirror = slot->mirror;
+        hash = slot->hash;
+        return {slot->image.get(), bytes_};
     }
     bool load(std::uint32_t frame, std::span<std::uint8_t> state, std::uint64_t* hash = nullptr) const {
         if (paged_)

@@ -1,0 +1,62 @@
+diff --git a/src/render/rt64_shader_common.cpp b/src/render/rt64_shader_common.cpp
+--- a/src/render/rt64_shader_common.cpp
++++ b/src/render/rt64_shader_common.cpp
+@@ -15,5 +15,21 @@
+ 
+     void ShaderDescription::maskUnusedParameters() {
+-        // TODO: Mask out all unused parameters based on the status of some of the flags and the combiner.
++        // The upper byte is the display-list opcode, outside the combiner fields.
++        colorCombiner.L &= 0x00ffffffU;
++        const auto cycle = otherMode.cycleType();
++        if (cycle == G_CYC_COPY) {
++            colorCombiner = {};
++        }
++        else if (cycle == G_CYC_1CYCLE) {
++            // The RDP combiner uses only the second selector bank in 1-cycle mode.
++            colorCombiner.L &= 0x000001ffU;
++            colorCombiner.H &= 0x0ffc01ffU;
++        }
++
++        if (!flags.usesTexture1 || cycle == G_CYC_1CYCLE) {
++            // A 1-cycle TEXEL1 access takes its modes from tile zero.
++            flags.cms1 = flags.cmt1 = 0;
++            flags.nativeSampler1 = NATIVE_SAMPLER_NONE;
++        }
+     }
+ 
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -113,9 +113,13 @@
+ 
+     void RasterShaderCache::submit(const ShaderDescription &desc) {
++        ShaderDescription key = desc;
++        if (device->getDescription().type == RenderDeviceType::CPU) {
++            key.maskUnusedParameters();
++        }
+         {
+             std::unique_lock<std::mutex> queueLock(submissionMutex);
+ 
+             // Verify if an entry with the same hash was already submitted before.
+-            const uint64_t shaderHash = desc.hash();
++            const uint64_t shaderHash = key.hash();
+             bool &found = shaderHashes[shaderHash];
+             if (found) {
+@@ -129,5 +133,5 @@
+         {
+             const std::unique_lock<std::mutex> queueLock(descQueueMutex);
+-            descQueue.push(desc);
++            descQueue.push(key);
+         }
+ 
+@@ -161,5 +165,9 @@
+ 
+     RasterShader *RasterShaderCache::getGPUShader(const ShaderDescription &desc) {
+-        const uint64_t shaderHash = desc.hash();
++        ShaderDescription key = desc;
++        if (device->getDescription().type == RenderDeviceType::CPU) {
++            key.maskUnusedParameters();
++        }
++        const uint64_t shaderHash = key.hash();
+ 
+         const std::unique_lock<std::mutex> lock(GPUShadersMutex);

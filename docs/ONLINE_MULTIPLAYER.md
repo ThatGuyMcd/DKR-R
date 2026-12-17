@@ -1,4 +1,4 @@
-# DKR-R Online — v1.0.16
+# DKR-R Online — v1.0.19
 
 Open **DKR-R Online** in the existing launcher. Public/Friends browsing,
 Private/Public hosting, Discord sign-in and a total online count sit alongside
@@ -7,9 +7,23 @@ explains discovery and player activity on the portal.
 
 Races and minigames support up to four racing ports; Adventure supports two
 racers. A spectator-capable lobby can also have eight spectators. Everyone
-needs a matching complete v1.0.16 package, supported original ROM revision,
+needs a matching complete v1.0.19 package, supported original ROM revision,
 admitted gameplay rules and verified session mods. Keep `assets` and private
 workers with the installation.
+
+## Official or player-hosted?
+
+For a quick race, choose **Open lobbies → Public**, join an official lobby
+and select **Ready to Race**. With at least two racers and everyone ready,
+the countdown starts automatically. Keep the launcher open while it picks a
+route and prepares the game. The official session starts from a completed
+save, separate from your own Adventure progress.
+
+For your own rules, custom content or a continuing Online Adventure, host
+a lobby. Compatible Windows, Linux and Web Launcher builds share the same
+player-hosted codes. Each player supplies the matching US ROM locally.
+**Sync with Host** can reuse verified mods already on your device. A changed
+or missing package may still need to be downloaded and verified.
 
 ## Connect and find a lobby
 

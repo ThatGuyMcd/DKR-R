@@ -9,6 +9,7 @@
 #include "mod_store.hpp"
 #include "launcher_sign_in_qr.hpp"
 #include "cloud_saves/progress.hpp"
+#include "performance_trace.hpp"
 #include "mod_store_install.hpp"
 #include "mods/magic_code_package.hpp"
 #include "stb/stb_image.h"
@@ -60,6 +61,8 @@
 namespace dkr::store {
 namespace {
 constexpr const char* Api = "https://dkr-mod-library-api.ross-macgregorbars.workers.dev";
+constexpr const char* RoomApi = "https://dkrr-portable.ross-macgregorbars.workers.dev/v1/room";
+constexpr const char* FriendsApi = "https://dkrr-portable.ross-macgregorbars.workers.dev/v1/native";
 constexpr const char* Site = "https://positron-portal.com";
 constexpr std::uint64_t MaxFile = 2ULL * 1024 * 1024 * 1024;
 constexpr std::size_t MaxJson = 4 * 1024 * 1024, MaxImage = 8 * 1024 * 1024, Chunk = 4 * 1024 * 1024;
@@ -202,6 +205,7 @@ struct Request {
     unsigned timeout = 12000;
     std::string online_instance;
     unsigned test_port = 0;
+    std::string room_player;
 };
 constexpr auto kReplayLimit = 3 * 1024 * 1024;
 std::string local_ranked_origin(unsigned port) {
@@ -252,7 +256,7 @@ std::string header(HINTERNET request, DWORD field) {
 }
 Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     const bool loopback = local_ranked_request(r);
-    if (!loopback && !trusted_url(r.url, prefix(r.url, Api)))
+    if (!loopback && !trusted_url(r.url, (r.url == FriendsApi || r.url == RoomApi || prefix(r.url, Api))))
         throw Error("The library returned an unapproved file address.");
     auto url = wide(r.url);
     URL_COMPONENTS parts{};
@@ -290,9 +294,11 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     DWORD disable = WINHTTP_DISABLE_COOKIES;
     WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable));
     std::string headers = "Accept: */*\r\n";
-    if (loopback || prefix(r.url, Api)) {
+    if (loopback || (r.url == FriendsApi || r.url == RoomApi || prefix(r.url, Api))) {
         if (!loopback)
             headers += "Origin: https://positron-portal.com\r\n";
+        if (r.url == RoomApi)
+            headers += "X-DKR-Player: " + r.room_player + "\r\n";
         if (!r.online_instance.empty())
             headers += "X-DKRR-Instance: " + r.online_instance + "\r\n";
         if (!r.token.empty()) {
@@ -363,7 +369,7 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
 }
 #elif defined(DKR_MOBILE_STORE_HTTP)
 Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
-    const bool api = prefix(r.url, Api);
+    const bool api = (r.url == FriendsApi || r.url == RoomApi || prefix(r.url, Api));
     if (!trusted_url(r.url, api))
         throw Error("Unapproved library address.");
 
@@ -426,7 +432,7 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
 #else
 Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     const bool loopback = local_ranked_request(r);
-    if (!loopback && !trusted_url(r.url, prefix(r.url, Api)))
+    if (!loopback && !trusted_url(r.url, (r.url == FriendsApi || r.url == RoomApi || prefix(r.url, Api))))
         throw Error("Unapproved library address.");
     static const bool initialized = [] { return curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK; }();
     if (!initialized)
@@ -455,9 +461,11 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     };
     Transfer transfer{&r, &out, &sink, stop};
     auto add = [&](std::string value) { cleanup.headers = curl_slist_append(cleanup.headers, value.c_str()); };
-    if (loopback || prefix(r.url, Api)) {
+    if (loopback || (r.url == FriendsApi || r.url == RoomApi || prefix(r.url, Api))) {
         if (!loopback)
             add("Origin: https://positron-portal.com");
+        if (r.url == RoomApi)
+            add("X-DKR-Player: " + r.room_player);
         if (!r.online_instance.empty())
             add("X-DKRR-Instance: " + r.online_instance);
         if (!r.token.empty() && r.token.size() == 43 && identifier(r.token))
@@ -716,7 +724,7 @@ bool trusted_url(const std::string& url, bool api) {
         lowered.find("%2e") != lowered.npos || lowered.find("/../") != lowered.npos ||
         lowered.find("/./") != lowered.npos)
         return false;
-    return api ? prefix(url, std::string(Api) + "/")
+    return api ? (url == FriendsApi || url == RoomApi || prefix(url, std::string(Api) + "/"))
                : prefix(url, std::string(Site) + "/dkr-r/images/") ||
                      prefix(url, std::string(Site) + "/dkr-r/downloads/") ||
                      prefix(url, std::string(Site) + "/dkr-r/assets/") || dkr::profile::avatar_url(url);
@@ -755,11 +763,16 @@ struct Service::Impl {
     std::map<std::string, std::stop_source> preparation_stops;
 #include "mod_store/community_service.inl"
     // Workers are last: joined before the objects captured by their callbacks.
-    std::jthread worker, image_worker, download_worker, auth_worker, cloud_save_worker;
+    std::jthread worker, image_worker, download_worker, auth_worker, cloud_save_worker, friends_worker;
     void publish() {
         const bool cloud_active = !token.empty() && !state.cloud_saves_account.empty() &&
                                   state.cloud_saves_account == text(state.user, "id", 160);
         cloud_saves::progress_writes.account(cloud_active ? std::optional(account) : std::nullopt);
+        if (!state.friends_owner.empty() && (token.empty() || text(state.user, "id", 80) != state.friends_owner)) {
+            state.friends_owner.clear();
+            state.synced_friends.clear();
+            state.friends_current = false;
+        }
         community_fence();
         ++state.generation;
         published.store(std::make_shared<const Snapshot>(state));
@@ -1099,6 +1112,7 @@ struct Service::Impl {
         }
     }
 #include "online_profile/profile_service.inl"
+#include "online_profile/friends_sync.inl"
 
     void load_image(const std::string& url, std::stop_token stop) {
         dkr::storage::Activity storage_activity;
@@ -1389,6 +1403,7 @@ Service::~Service() {
     p.image_worker.request_stop();
     p.download_worker.request_stop();
     p.auth_worker.request_stop();
+    p.friends_worker.request_stop();
     p.cloud_save_worker.request_stop();
     p.community_tracking_worker.request_stop();
     p.cv.notify_all();
@@ -1400,6 +1415,27 @@ Service& service() {
 std::string download_key(const std::string& item, const std::string& release, const std::string& instance) {
     return item + "_" + release + (instance.empty() ? "" : "_" + instance);
 }
+Json Service::web_room(Json event, unsigned& epoch, std::stop_token stop) {
+    auto& p = *impl_;
+    Request request{RoomApi, "POST", event.dump()};
+    {
+        std::lock_guard lock(p.mutex);
+        if (p.token.empty() || text(p.state.user, "status", 16) != "active" || (epoch != ~0U && p.account != epoch))
+            throw Error("Sign in with Discord and join again.");
+        epoch = p.account;
+        request.room_player = text(p.state.user, "id", 80);
+        if (!identifier(request.room_player) || !request.room_player.starts_with("usr_"))
+            throw Error("Invalid player account.");
+        request.token = p.token;
+    }
+    request.timeout = 6000;
+    auto response = document(request, stop);
+    std::lock_guard lock(p.mutex);
+    if (epoch != p.account || p.token != request.token)
+        throw Error("The signed-in account changed.");
+    return response;
+}
+
 void Service::gameplay(bool active) {
     cloud_saves::progress_writes.gameplay(active);
     dkr::storage::gameplay(active);
@@ -1432,11 +1468,12 @@ void Service::configure(const std::filesystem::path& config, std::string version
         p.image_worker.request_stop();
         p.download_worker.request_stop();
         p.auth_worker.request_stop();
+        p.friends_worker.request_stop();
         p.cloud_save_worker.request_stop();
         p.community_tracking_worker.request_stop();
         p.cv.notify_all();
         for (auto* worker : {&p.worker, &p.image_worker, &p.download_worker, &p.auth_worker, &p.cloud_save_worker,
-                             &p.community_tracking_worker})
+                             &p.friends_worker, &p.community_tracking_worker})
             if (worker->joinable())
                 worker->join();
     });
@@ -1445,6 +1482,7 @@ void Service::configure(const std::filesystem::path& config, std::string version
     p.worker = std::jthread([&p](std::stop_token stop) { p.run(stop); });
     p.image_worker = std::jthread([&p](std::stop_token stop) { p.image_run(stop); });
     p.download_worker = std::jthread([&p](std::stop_token stop) { p.download_run(stop); });
+    p.friends_worker = std::jthread([&p](std::stop_token stop) { p.sync_directory(stop); });
     p.cloud_save_worker = std::jthread([this](std::stop_token stop) { publish_progress(stop); });
     p.community_tracking_worker = std::jthread([&p](std::stop_token stop) { p.community_tracking(stop); });
     p.queue([&p](std::stop_token stop) {
@@ -1752,6 +1790,7 @@ void Service::sync_cloud_saves(const std::string& account, cloud_saves::SyncScop
 void Service::sync_cloud_saves(const std::string& account, cloud_saves::SyncScope scope,
                                const cloud_saves::ProgressBatch* progress, std::stop_token stop) {
     namespace saves = dkr::runtime::saves;
+    const dkr::runtime::performance_trace::Scope sync_cost(dkr::runtime::performance_trace::Region::CloudSaveSync);
     using cloud_saves::Action;
     using cloud_saves::SyncStatus;
     auto& p = *impl_;

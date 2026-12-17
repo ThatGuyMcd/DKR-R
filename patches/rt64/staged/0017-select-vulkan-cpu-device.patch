@@ -1,0 +1,37 @@
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -10,6 +10,7 @@
+ 
+ #include "performance_trace.hpp"
+ #include "plume_vulkan.h"
++#include "software_renderer.hpp"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -2183,11 +2183,12 @@
+             return;
+         }
+ 
+-        // Make sure maxImageCount is never below minImageCount, as it's allowed to be zero.
+-        surfaceCapabilities.maxImageCount = std::max(surfaceCapabilities.minImageCount, surfaceCapabilities.maxImageCount);
++        // A zero maximum means no upper limit. A one-image swapchain can
++        // deadlock clients that need an image while another present is pending.
++        const uint32_t maxImageCount = surfaceCapabilities.maxImageCount == 0 ? UINT32_MAX : surfaceCapabilities.maxImageCount;
+ 
+         // Clamp the requested buffer count between the bounds of the surface capabilities.
+-        this->desc.textureCount = std::clamp(desc.textureCount, surfaceCapabilities.minImageCount, surfaceCapabilities.maxImageCount);
++        this->desc.textureCount = std::clamp(desc.textureCount, surfaceCapabilities.minImageCount, maxImageCount);
+ 
+         uint32_t surfaceFormatCount = 0;
+         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &surfaceFormatCount, nullptr);
+@@ -3772,6 +3773,9 @@
+             vkGetPhysicalDeviceProperties(physicalDevices[i], &deviceProperties);
+ 
+             uint32_t deviceTypeIndex = deviceProperties.deviceType;
++            if (dkr::runtime::software_renderer::selecting_device && deviceTypeIndex != VK_PHYSICAL_DEVICE_TYPE_CPU) {
++                continue;
++            }
+             if (deviceTypeIndex > 4) {
+                 continue;
+             }

@@ -32,6 +32,14 @@ dkr_stage_patch(
     KEEP_INCLUDE_DIRECTORIES
 )
 dkr_stage_patch(
+    ultramodern
+    "${CMAKE_BINARY_DIR}/generated/ultramodern-graphics-handoff"
+    ultramodern-replay-snapshot-handoff
+    "${DKRPORT_ROOT}/patches/n64-modern-runtime/staged/0002-replay-snapshot-handoff.patch"
+    ultramodern/src/events.cpp
+    KEEP_INCLUDE_DIRECTORIES
+)
+dkr_stage_patch(
     librecomp
     "${DKR_MODERN_RUNTIME_SOURCE}"
     session-bootstrap

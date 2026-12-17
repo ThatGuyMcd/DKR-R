@@ -2273,15 +2273,60 @@ void DrawOlFriends(float width, const OnlineFrame& frame) {
         if (!latest.contains(invite.friend_identity))
             latest[invite.friend_identity] = invite;
     }
+    const auto cloud = dkr::store::service().view();
+    std::vector<FriendView> visible = snapshot->friends;
+    std::map<std::string, std::string> account_rows;
+    std::set<std::string> aliases;
+    const bool connected = cloud && !cloud->friends_owner.empty();
+    if (connected) {
+        for (const auto& contact : cloud->synced_friends) {
+            if (contact.state == "incoming" || contact.state == "outgoing")
+                continue;
+            // Retain local invitation capability only on the device that earned it.
+            FriendView* match = nullptr;
+            for (auto& local : visible) {
+                if (std::find(contact.identities.begin(), contact.identities.end(), local.identity) ==
+                    contact.identities.end())
+                    continue;
+                if (!match || (!match->online && local.online)) {
+                    if (match)
+                        aliases.insert(match->identity);
+                    match = &local;
+                } else
+                    aliases.insert(local.identity);
+            }
+            if (match) {
+                match->nickname = contact.nickname;
+                if (contact.state == "blocked" && !match->blocked) {
+                    match->blocked = true;
+                    match->online = false;
+                    account_rows[match->identity] = "Blocked on your account";
+                }
+                continue;
+            }
+            FriendView saved;
+            saved.identity = "account-" + contact.tag;
+            saved.display_name = contact.name;
+            saved.nickname = contact.nickname;
+            saved.blocked = contact.state == "blocked";
+            saved.online = cloud->friends_current && contact.online && !saved.blocked;
+            account_rows[saved.identity] = saved.blocked              ? "Blocked on your account"
+                                           : contact.state == "saved" ? "Saved contact"
+                                           : saved.online             ? "Online on another device"
+                                                                      : "Account friend";
+            visible.push_back(std::move(saved));
+        }
+        std::erase_if(visible, [&](const FriendView& f) { return aliases.contains(f.identity); });
+    }
     std::size_t online_count = 0U;
-    for (const FriendView& racer : snapshot->friends) {
+    for (const FriendView& racer : visible) {
         if (racer.online && !racer.blocked)
             ++online_count;
     }
     // Search, filter and sort.
     const std::string query = LowerAscii(OlTrimmed(g_friend_search));
     std::vector<FriendView> racers;
-    for (const FriendView& racer : snapshot->friends) {
+    for (const FriendView& racer : visible) {
         const bool filter =
             g_friend_filter == 0 || (g_friend_filter == 3 && racer.blocked) ||
             (!racer.blocked && ((g_friend_filter == 1 && racer.online) || (g_friend_filter == 2 && !racer.online)));
@@ -2368,6 +2413,13 @@ void DrawOlFriends(float width, const OnlineFrame& frame) {
         row.name = racer.display_name;
         row.label = FriendDisplayLabel(racer);
         const std::string identity = racer.identity;
+        if (const auto saved = account_rows.find(identity); saved != account_rows.end()) {
+            row.status = saved->second;
+            row.dimmed = racer.blocked;
+            row.dot = racer.online ? kOlGoText : row.dot;
+            friends.push_back(std::move(row));
+            continue;
+        }
         if (racer.blocked) {
             row.status = "Blocked";
             row.dimmed = true;
@@ -2478,6 +2530,13 @@ void DrawOlFriends(float width, const OnlineFrame& frame) {
                 OlAddFriend();
         }
         PaddockGap(16.F);
+        if (connected) {
+            OlParagraph(cloud->friends_current
+                            ? "Friends synced with your account. Use a Friend Code to connect saved contacts here."
+                            : "Friends sync interrupted. Retrying automatically.",
+                        13.F, kOlSoft, inner);
+            PaddockGap(10.F);
+        }
         // Toolbar.
         OlInputOptions search;
         search.hint = "Search names or nicknames";
@@ -2785,11 +2844,18 @@ void DrawOlGrid(float width, const OnlineFrame& frame) {
                          }});
         auto ping = dkr::relay::lobby_card_ping(proxy_routes, player.peer_id, player.host, you, unsigned(slot),
                                                 view.room.generation);
+        if (!ping.ms && !player.host) {
+            const unsigned measured = you && OlPartyActive() && !view.host ? g_ol_party.host_rtt : player.ping_ms;
+            if (measured > 0U && measured < 5000U) {
+                ping.ms = measured;
+                ping.detail = "Last measured round trip to the host in milliseconds. Lower is better.";
+            }
+        }
         ping.text = ping.ms ? dkr::localisation::format("online.ping", {{"ms", std::to_string(ping.ms)}})
                             : std::string(dkr::localisation::source(ping.text));
         ping.detail = dkr::localisation::source(ping.detail);
         const float ping_width = (ping.ms ? 19.F : 0.F) + PaddockMeasure(meta, ping.text);
-        if (!player.host || you)
+        if (player.occupied)
             items.push_back({ping_width, [&, ping, ping_width](ImVec2 at) {
                                  if (!ping.ms)
                                      PaddockDrawRun(draw, meta, at, PaddockCol(kOlSoft), ping.text.data(),
@@ -3082,8 +3148,17 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
     } else if (ready < total) {
         hint = std::to_string(ready) + " of " + std::to_string(total) + " racers ready";
     } else {
-        hint = view.host ? "Everyone is ready. Start when you like!"
-                         : "Everyone is ready. The host is starting\xE2\x80\xA6";
+        const auto directory = dkr::online::view();
+        if (!view.host && !directory->official_room.empty()) {
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                directory->launch_deadline - dkr::online::Clock::now())
+                                .count();
+            hint = ms > 0 ? "All ready. Launching in " + std::to_string((ms + 999) / 1000) + " s"
+                          : "All ready. Waiting for the automatic launch...";
+        } else {
+            hint = view.host ? "Everyone is ready. Start when you like!"
+                             : "Everyone is ready. The host is starting\xE2\x80\xA6";
+        }
     }
     OlPanelLook look;
     look.radii = PaddockRound(10.0F);
@@ -3112,7 +3187,7 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
         const float button = view.host && pair ? (inner - 10.0F) * 0.5F : inner;
         const bool can_ready = !frame.busy && view.local_online_save_ready && (local_ready || input_available) &&
                                local != nullptr && (!view.room.rules.development || g_online_development_consent);
-        if (OlCta(local_ready ? "NOT READY" : "READY TO RACE", local_ready ? OlCtaColour::Blue : OlCtaColour::Green,
+        if (OlCta(local_ready ? "CANCEL READY" : "READY TO RACE", local_ready ? OlCtaColour::Blue : OlCtaColour::Green,
                   button, !can_ready)) {
             std::string error;
             if (!online.set_ready(!local_ready, error))
@@ -3726,7 +3801,8 @@ void DrawOnlineGuideModal() {
     constexpr std::array<const char*, 5> paragraphs{{
         "Sign in with Discord to browse public lobbies or join with a code.",
         "Choose Public or Private when hosting. The host approves joining players.",
-        "Every racer selects Ready, then the host starts. Spectators do not need a racing slot. Online play uses Rollback.",
+        "Select Ready to race. Official lobbies launch automatically after all 2 to 4 racers stay ready for 15 seconds. "
+        "In player-hosted lobbies the host starts the race. Spectators do not need a racing slot.",
         "Use the same ROM version. The host supplies online mods and a separate online save.",
         "Offline saves stay separate. Troubleshooting tools are available in About DKR-R.",
     }};

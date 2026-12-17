@@ -8,6 +8,7 @@
 #include "online_stability/response_trace.hpp"
 #include "netplay/authoritative_state_codec.hpp"
 #include "netplay/experimental_checkpoint_hash.hpp"
+#include "netplay/legacy_identity.hpp"
 #include "netplay/failure_recorder.hpp"
 #include "netplay/state_cross_check.hpp"
 #include "mods/sdk2_bridge.hpp"
@@ -52,7 +53,12 @@ enum class Msg : std::uint8_t {
     // Only sent in lobbies that span CPU architectures (or when a self-test
     // forces the check); older builds ignore unknown types in message().
     StateHash,
-    Desync
+    Desync,
+    LocalAdmission,
+    NeutralProposal,
+    NeutralProof,
+    NeutralCommit,
+    CourseReport // Optional observation to official coordinators only.
 };
 struct Write {
     Bytes b;
@@ -148,6 +154,13 @@ class OffsetWorld final : public ex::Simulation {
     bool capture(std::span<std::uint8_t> b, std::string& s) override {
         return w_.capture(b, s);
     }
+    bool capture_slot(std::span<std::uint8_t> b, online_stability::CaptureStamp& stamp, std::string& s) override {
+        return w_.capture_slot(b, stamp, s);
+    }
+    bool restore_slot(std::span<const std::uint8_t> bytes, const dkr::online_stability::MirrorStamp& stamp,
+                      std::string& error) override {
+        return w_.restore_slot(bytes, stamp, error);
+    }
     bool restore(std::span<const std::uint8_t> b, std::string& s) override {
         return w_.restore(b, s);
     }
@@ -222,13 +235,32 @@ struct PartyRuntime::Impl {
     dkr::online_stability::LiveDelay live_delay;
     bool delay_network_wait = false;
     dkr::online_stability::PacingTrace pacing;
+    // Scratch stays private until a new baseline is sealed. Both sides
+    // still revalidate the boundary after the renderer drains.
+    Bytes transition;
+    Clock::time_point voted_at{}, prepared_at{};
     dkr::online_stability::PeerClock peer_clock;
+    std::optional<dkr::online_stability::RaceClock> race_clock;
+    std::function<net::PackedInput()> deadline_input;
+    Clock::time_point schedule_now{};
     Clock::time_point clock_report_at{};
     ex::Step last_step = ex::Step::WaitingForLocalInput;
     unsigned delay_fill = 0;
+    std::optional<Cursor> deferred_picture;
     std::shared_ptr<PartyLink> hub;
     MemberId local = 0, host = 0;
     bool authority = false, started = false, go = false;
+    bool local_admission = false;
+    struct NeutralVote {
+        Cursor at;
+        unsigned owner;
+        std::uint64_t lease;
+        std::optional<std::uint64_t> proof;
+        Clock::time_point expires;
+    };
+    std::optional<NeutralVote> vote;
+    std::array<bool, 4> neutral{};
+    std::array<std::uint32_t, 4> neutral_next{};
     std::uint64_t match = 0, controls = 1, serial = 0, transfer_serial = 0, active_transfer = 0;
     Party roster;
     Cursor cursor{91, 0};
@@ -480,6 +512,11 @@ struct PartyRuntime::Impl {
         std::string e;
         if (!world.capture(*bytes, e))
             throw std::runtime_error("Could not capture confirmed party state: " + e);
+        return seal(at, std::move(bytes));
+    }
+    Baseline seal(Cursor at, std::shared_ptr<Bytes> bytes) {
+        if (world.confirmed_count() != at.frame || bytes->size() != world.contract().state_bytes)
+            throw std::runtime_error("Invalid confirmed party image.");
         return {at, match, world.contract().schema, controls, hash(*bytes), bytes, owned_magic_actions(&world)};
     }
     void encode(Baseline b, bool retain_feed = false) {
@@ -522,6 +559,8 @@ struct PartyRuntime::Impl {
         }
     }
     void reset_driver(Cursor at) {
+        pacing = {};
+        neutral_next.fill(at.frame);
         delay_fill = 0;
         delay_network_wait = false;
         peer_clock.reset();
@@ -531,6 +570,7 @@ struct PartyRuntime::Impl {
         cursor = at;
         base = at.frame;
         authored = at.frame;
+        deferred_picture.reset();
         inputs.clear();
         local_history.clear();
         received_next.fill(base);
@@ -552,9 +592,9 @@ struct PartyRuntime::Impl {
             driver->enable_state_samples(state_check, base);
             cross.set_peers(racer_peers());
         }
-        next_tick = Clock::now();
-        observed_now = progress = next_tick;
-        proof_at = next_tick + std::chrono::milliseconds(100);
+        observed_now = progress = Clock::now();
+        schedule_now = next_tick = race_clock ? race_clock->sample(observed_now) : observed_now;
+        proof_at = observed_now + std::chrono::milliseconds(100);
         input_trace.reset(cursor.epoch, port(), observed_now, base);
     }
     void ready(Baseline b) {
@@ -627,7 +667,25 @@ struct PartyRuntime::Impl {
             if (!server() && !matching)
                 send(host, Msg::Need);
         }
+        if (prepared_at != Clock::time_point{}) {
+            std::fprintf(stderr, "[party][arrival] epoch=%llu release-wait-us=%lld\n",
+                         static_cast<unsigned long long>(at.epoch),
+                         static_cast<long long>(
+                             std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - prepared_at).count()));
+            prepared_at = {};
+        }
         activated_release = std::pair{at, controls};
+        if (local_admission && simulating() && !server() && !at.frame) {
+            const auto view = world.scene_view();
+            if (!view.menu && view.level > 0 && view.level <= 255) {
+                // Optional, immutable epoch metadata. Older coordinators ignore
+                // unknown observations. Congestion must never block play.
+                Write w;
+                w.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(Msg::CourseReport), 1).n(match).n(++serial);
+                w.n(at.epoch).n(unsigned(view.level), 1);
+                (void)party_send(key, host, w.b, Lane::Control);
+            }
+        }
         phase = Phase::Running;
         freeze = UINT32_MAX;
         swap.reset();
@@ -886,7 +944,7 @@ struct PartyRuntime::Impl {
                 // Auto changes input lead independently of previously authored
                 // samples. Its explicit host frontier is the clock reference.
                 if (!identity.dynamic)
-                    peer_clock.observe(sample.cursor.frame, live_delay.host_lead(), rtt, observed_now);
+                    peer_clock.observe(sample.cursor.frame, live_delay.host_lead(), rtt, schedule_now);
             }
             const auto id = std::pair{sample.cursor.frame, unsigned(sample.port)};
             inputs.emplace(id, std::make_pair(sample.input, c));
@@ -908,6 +966,33 @@ struct PartyRuntime::Impl {
         if (server() && result == ex::InputResult::OutOfRange)
             inputs.erase({sample.cursor.frame, unsigned(sample.port)});
     }
+    void service_neutral(Clock::time_point now) {
+        if (!local_admission || !driver)
+            return;
+        if (vote) {
+            if (now >= vote->expires || vote->at.epoch != cursor.epoch || confirmed() > vote->at.frame)
+                throw std::runtime_error("The disconnected seat could not be confirmed.");
+            if (!vote->proof && confirmed() == vote->at.frame && !driver->correcting()) {
+                vote->proof = driver->confirmed_proof();
+                if (!vote->proof)
+                    throw std::runtime_error("The last confirmed checkpoint is unavailable.");
+                Write w;
+                w.at(vote->at).n(vote->owner, 1).n(vote->lease).n(*vote->proof);
+                send(host, Msg::NeutralProof, w.b);
+            }
+        }
+        for (unsigned p = 0; p < launch.player_count; ++p) {
+            if (!neutral[p])
+                continue;
+            while (neutral_next[p] <= next().frame && neutral_next[p] < freeze) {
+                const auto result = driver->receive(cursor.epoch, std::uint8_t(p), neutral_next[p] - base, {});
+                if (result != ex::InputResult::Accepted && result != ex::InputResult::Duplicate)
+                    throw std::runtime_error("The reserved seat rejected neutral input.");
+                ++neutral_next[p];
+                received_next[p] = neutral_next[p];
+            }
+        }
+    }
     void message(MemberId source, std::span<const std::uint8_t> bytes, Clock::time_point now) {
         Read r{bytes};
         if (r.n(1) != 'D' || r.n(1) != 'P' || r.n(1) != 'R' || r.n(1) != 2)
@@ -917,11 +1002,60 @@ struct PartyRuntime::Impl {
             return;
         (void)r.n();
         const bool from_host = source == host;
-        if (!server() && !from_host && type != Msg::LiveInputs)
+        if (!server() && !from_host && (local_admission || type != Msg::LiveInputs))
             return;
         if (server() && !roster.find(source))
             return;
         switch (type) {
+        case Msg::NeutralProposal:
+        case Msg::NeutralCommit: {
+            if (!from_host || !local_admission || !driver || phase != Phase::Running)
+                return;
+            const auto at = r.at();
+            const auto p = unsigned(r.n(1));
+            const auto lease = r.n();
+            if (at.epoch != cursor.epoch || p >= launch.player_count || p == port() || neutral[p] ||
+                lease != roster.snapshot().controls[p].generation || at.frame < confirmed() ||
+                std::uint64_t(at.frame) > std::uint64_t(next().frame) + 49)
+                throw std::runtime_error("Invalid controller boundary.");
+            if (type == Msg::NeutralProposal) {
+                r.end();
+                if (vote)
+                    throw std::runtime_error("A controller change is already pending.");
+                vote = NeutralVote{at, p, lease, {}, now + std::chrono::seconds(8)};
+                break;
+            }
+            const auto proof = r.n();
+            r.end();
+            if (!vote || vote->at != at || vote->owner != p || vote->lease != lease || vote->proof != proof ||
+                confirmed() != at.frame)
+                throw std::runtime_error("Racers disagreed on the disconnected seat.");
+            neutral[p] = true;
+            neutral_next[p] = at.frame;
+            vote.reset();
+            std::fprintf(stderr, "[party][neutral] port=%u frame=%u confirmed\n", p, at.frame);
+            break;
+        }
+        case Msg::LocalAdmission: {
+            // A dedicated spectator has no simulation or checkpoint to send.
+            // Every racer constructs the same initial world locally, then
+            // votes with the normal Ready digest. Never transmit its bytes.
+            if (!from_host || server() || phase != Phase::Admission || held || receiving || decoding.valid())
+                return;
+            const auto* coordinator = roster.find(host);
+            if (!coordinator || coordinator->port || watching() || launch.development ||
+                r.n(4) != net::OfficialRollbackVersion)
+                throw std::runtime_error("Unsupported official Rollback session.");
+            r.end();
+            {
+                std::scoped_lock lock(hub->mutex);
+                hub->host_routes_only = true;
+            }
+            local_admission = true;
+            state_check = true;
+            ready(capture(cursor));
+            break;
+        }
         case Msg::Hello:
         case Msg::Need:
             r.end();
@@ -943,7 +1077,7 @@ struct PartyRuntime::Impl {
             }
             break;
         case Msg::Offer: {
-            if (!from_host || server())
+            if (!from_host || server() || local_admission)
                 return;
             CheckpointOffer offer;
             std::string e;
@@ -1069,6 +1203,8 @@ struct PartyRuntime::Impl {
             break;
         }
         case Msg::Input:
+            if (local_admission)
+                return;
             receive_input(source, r);
             break;
         case Msg::LiveInputs: {
@@ -1077,6 +1213,8 @@ struct PartyRuntime::Impl {
             dkr::online_stability::LiveInputs packet;
             if (!dkr::online_stability::decode_live_inputs(r.rest(), packet))
                 throw std::runtime_error("Invalid live racing input batch.");
+            if (local_admission && packet.owner < neutral.size() && neutral[packet.owner])
+                return;
             if (packet.controls != controls || packet.epoch != cursor.epoch || !driver ||
                 packet.owner >= launch.player_count || packet.first < base ||
                 std::uint64_t(packet.first) + packet.count > freeze ||
@@ -1099,6 +1237,13 @@ struct PartyRuntime::Impl {
                 receive_input(source, one, false);
             }
             const auto newest = packet.first + packet.count - 1;
+            if (!server() && !local_admission && from_host && accepted_inputs != accepted_before &&
+                (!have_live[packet.owner] || newest > newest_live[packet.owner]) &&
+                roster.accepts(host, packet.owner, packet.lease, {packet.epoch, newest}) && phase == Phase::Running &&
+                !live_delay.lead() && !live_delay.host_lead() && !world.requires_confirmed_tick() &&
+                !world.scene_view().menu)
+                peer_clock.observe_arrival(newest, (std::max)(next().frame, live_delay.clock_frontier()), next_tick,
+                                           schedule_now);
             if (accepted_inputs != accepted_before)
                 live_delay.arrival(packet.owner, newest,
                                    have_live[packet.owner] && newest <= newest_live[packet.owner]);
@@ -1389,6 +1534,8 @@ struct PartyRuntime::Impl {
                 racers(Msg::LiveInputs, bytes, Lane::Realtime);
             else {
                 send(host, Msg::LiveInputs, bytes, Lane::Realtime);
+                if (local_admission)
+                    return;
                 for (auto id : required())
                     if (id != local && id != host) {
                         Write direct;
@@ -1538,7 +1685,8 @@ struct PartyRuntime::Impl {
             if (!box.quiescent())
                 return;
             std::uint64_t proof = 0;
-            const auto result = world.prepare_scene(boundary.scene_hash, proof, e);
+            const auto began = Clock::now();
+            const auto result = world.prepared_image(boundary.scene_hash, proof, transition, e);
             if (result == ex::PreparationStep::Failed)
                 throw std::runtime_error(e);
             if (result == ex::PreparationStep::Pending)
@@ -1548,8 +1696,17 @@ struct PartyRuntime::Impl {
             driver.reset();
             offset.reset();
             base = authored = 0;
-            auto b = capture(cursor);
+            const auto loaded = Clock::now();
+            auto b = seal(cursor, std::make_shared<Bytes>(std::move(transition)));
             phase_digest = signature(b);
+            prepared_at = Clock::now();
+            const auto micros = [](Clock::duration t) {
+                return static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(t).count());
+            };
+            std::fprintf(stderr,
+                         "[party][arrival] epoch=%llu vote-drain-us=%lld prepare-us=%lld seal-us=%lld\n",
+                         static_cast<unsigned long long>(cursor.epoch), micros(began - voted_at), micros(loaded - began),
+                         micros(prepared_at - loaded));
             held = b;
             phase = Phase::SceneReady;
             phase_at = now;
@@ -1565,6 +1722,12 @@ struct PartyRuntime::Impl {
                         needing.insert(id);
                 }
             } else {
+                // This racer just built and captured the confirmed world. While
+                // waiting for Go, transfer() must not restore it as an incoming
+                // spectator checkpoint. New offers clear admitted_at, and a
+                // transfer already in flight must still go through admission.
+                if (simulating() && !receiving && !decoding.valid() && !receiver.active())
+                    admitted_at = b.next;
                 Write w;
                 w.at(cursor).data(phase_digest);
                 send(host, Msg::Prepared, w.b);
@@ -1694,8 +1857,12 @@ struct PartyRuntime::Impl {
         update_hub();
     }
     bool pulse(Clock::time_point now, net::PackedInput input, std::string& error) {
-        dkr::online_stability::DelayScope delay_scope(live_delay);
+        // Party already accounts for each step and live packet in absolute
+        // session frames. Binding the legacy Timeline hooks here would count
+        // both again using driver-relative frames after a checkpoint rebase.
+        dkr::online_stability::PredictionScope prediction(live_delay.prediction_window());
         observed_now = now;
+        schedule_now = race_clock ? race_clock->sample(now) : now;
         if (!started) {
             error = "Party runtime is not started.";
             return false;
@@ -1889,6 +2056,7 @@ struct PartyRuntime::Impl {
         }
         const auto before = next();
         const auto was_confirmed = confirmed();
+        bool replayed = false;
         if (phase == Phase::Running || phase == Phase::Freeze) {
             const bool dynamic = dkr::online_stability::control(key)->identity().dynamic;
             live_delay.local_owner(port());
@@ -1897,20 +2065,31 @@ struct PartyRuntime::Impl {
                              driver->missing_input_mask(),
                              world.requires_confirmed_tick() || last_step == ex::Step::WaitingForConfirmedInput);
             if (const auto clock = live_delay.take_host_clock())
-                peer_clock.observe_frontier(clock->frame, clock->rtt_ms, clock->received);
+                peer_clock.observe_frontier(clock->frame, clock->rtt_ms, schedule_now - (now - clock->received));
             if (!live_delay.capture(
                     {input.buttons, input.stick_x, input.stick_y, input.accelerator, input.brake, input.driving_flags},
                     now))
                 throw std::runtime_error("Dynamic input transition queue exceeded its safe bound.");
             delay_fill += live_delay.take_fill();
             const auto lead = live_delay.lead();
-            // Dynamic controls are sampled at their real tick deadline. Do
-            // not publish the next tick early just because a frontier moved.
-            // Protective growth still fills immutable future input immediately.
-            const bool sample_due =
-                !dynamic || now >= next_tick || delay_fill || lead == dkr::online_stability::MaximumDelay;
-            if (sample_due && port() < launch.player_count)
-                while (authored < freeze && authored <= next().frame + lead && authored - next().frame < 32) {
+            // With no frame of lead, give a short route a few milliseconds
+            // to deliver the input before the other end predicts this tick.
+            // This only advances the send deadline. Never advance the
+            // simulation early, add lead to manual timing or rewrite a sample.
+            const bool responsive = dynamic && !lead && phase == Phase::Running && !world.requires_confirmed_tick() &&
+                                    !world.scene_view().menu;
+            const bool early =
+                responsive && schedule_now + dkr::online_stability::capture_margin(local_admission) >= next_tick;
+            const bool sample_due = !dynamic || early || schedule_now >= next_tick || delay_fill ||
+                                    lead == dkr::online_stability::MaximumDelay;
+            if (sample_due && port() < launch.player_count) {
+                // Replaying an old tick does not move the next input deadline.
+                // Only author the due racing sample, never advance the replay
+                // cursor or apply the early transit margin to a rewound input.
+                const bool due_during_replay = responsive && !launch.development && schedule_now >= next_tick &&
+                                               driver->correcting() && !driver->scene_boundary_pending();
+                const auto limit = due_during_replay ? live_delay.clock_frontier() : std::uint64_t(before.frame) + lead;
+                while (authored < freeze && authored <= limit && authored - before.frame < 32) {
                     auto value = input;
                     {
                         const auto held = delay_fill ? live_delay.held() : live_delay.take();
@@ -1921,25 +2100,57 @@ struct PartyRuntime::Impl {
                     live_delay.authored(authored);
                     sample(value, authored++);
                 }
+            }
             // Observer exports copy retained confirmed bytes after the step;
             // neither joins nor downloads can suppress a new racing tick.
-            const bool advance = now >= next_tick && next().frame < freeze;
-            const auto tick_began = Clock::now();
-            const auto step_began = Clock::now();
-            const auto step = driver->step(advance);
-            const auto cost =
-                std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - step_began).count());
-            live_delay.work(cost, step == ex::Step::Replayed, next().frame ? next().frame - 1 : 0,
-                            step == ex::Step::Replayed || step == ex::Step::Advanced);
-            step_us += cost;
-            max_step_us = std::max(max_step_us, cost);
-            ++steps;
-            if (advance && step != ex::Step::Advanced)
-                ++stalls;
+            service_neutral(now);
+            bool advance = schedule_now >= next_tick && next().frame < freeze;
+            const auto run_step = [&] {
+                const auto began = Clock::now();
+                const auto result = driver->step(advance);
+                const auto cost =
+                    std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - began).count());
+                live_delay.work(cost, result == ex::Step::Replayed, next().frame ? next().frame - 1 : 0,
+                                result == ex::Step::Replayed || result == ex::Step::Advanced);
+                step_us += cost;
+                max_step_us = std::max(max_step_us, cost);
+                ++steps;
+                if (advance && result != ex::Step::Advanced)
+                    ++stalls;
+                pacing.step(result, cost);
+                return result;
+            };
+            auto step = run_step();
+            replayed = step == ex::Step::Replayed;
+            // A correction can straddle the local deadline. Finish the due
+            // tick before draining another batch of remote corrections.
+            // Never replace a transmitted sample, advance a rewound cursor
+            // or use a wall-clock reading on a supplied simulation timeline.
+            if (replayed && responsive && !launch.development && !driver->correcting() &&
+                !driver->scene_boundary_pending() && next().frame < freeze && next().frame <= authored &&
+                port() < launch.player_count && !world.requires_confirmed_tick() && !world.scene_view().menu) {
+                if (!advance && race_clock) {
+                    const auto finished = Clock::now();
+                    if (race_clock->crossed(schedule_now, next_tick, now, finished)) {
+                        if (next().frame == authored && !delay_fill && live_delay.clock_frontier() == authored) {
+                            const auto pad = deadline_input ? deadline_input() : input;
+                            if (!live_delay.refresh_input({pad.buttons, pad.stick_x, pad.stick_y, pad.accelerator,
+                                                          pad.brake, pad.driving_flags}, finished))
+                                throw std::runtime_error("Dynamic input transition queue exceeded its safe bound.");
+                            const auto held = live_delay.take();
+                            live_delay.authored(authored);
+                            sample({held.buttons, held.x, held.y, held.accelerator, held.brake, held.driving_flags},
+                                   authored++);
+                        }
+                        advance = next().frame < authored;
+                    }
+                }
+                if (advance && next().frame < authored) {
+                    step = run_step();
+                    replayed = step != ex::Step::Advanced;
+                }
+            }
             last_step = step;
-            pacing.step(step,
-                        std::uint64_t(
-                            std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - tick_began).count()));
             pacing.reason(dkr::online_stability::pause_reason(step, advance, driver->missing_input_mask(), port()));
             delay_network_wait = advance &&
                                  (step == ex::Step::PredictionLimit || step == ex::Step::WaitingForConfirmedInput ||
@@ -1951,27 +2162,45 @@ struct PartyRuntime::Impl {
             if (step == ex::Step::Advanced) {
                 const bool racing =
                     phase == Phase::Running && !world.requires_confirmed_tick() && !world.scene_view().menu;
-                const auto period = !server() && racing ? peer_clock.period(next().frame, now) : Tick;
-                next_tick = std::max(next_tick + period, now - Tick * 2);
+                auto period = Tick;
+                if (!server() && racing) {
+                    const bool direct = responsive && !local_admission && !live_delay.host_lead();
+                    period = direct ? peer_clock.direct_period(next().frame, schedule_now)
+                                    : peer_clock.period(next().frame, schedule_now);
+                }
+                next_tick = std::max(next_tick + period, schedule_now - Tick * 2);
                 if (!server() && racing && now >= clock_report_at) {
                     clock_report_at = now + std::chrono::seconds(5);
                     std::fprintf(
                         stderr,
                         "[party][clock] epoch=%llu frame=%u phase-error-frames=%.2f tick-period-us=%lld reference-rtt-ms=%u host-lead=%u reference-frame=%u reference-age-ms=%u\n",
                         static_cast<unsigned long long>(cursor.epoch), next().frame,
-                        peer_clock.error(next().frame, now).value_or(0.),
+                        peer_clock.error(next().frame, schedule_now).value_or(0.),
                         static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(period).count()),
                         peer_clock.reference_rtt_ms(), live_delay.host_lead(), peer_clock.reference_frame(),
-                        peer_clock.age_ms(now));
+                        peer_clock.age_ms(schedule_now));
                 }
             }
             if (step == ex::Step::ConfirmedBoundary) {
                 if (swap)
                     cancel_swap();
-                if (!world.confirmed_boundary(boundary, error))
+                const auto began = Clock::now();
+                if (!world.confirmed_image(boundary, transition, error))
                     throw std::runtime_error(error);
-                auto b = capture(next());
-                phase_digest = signature(b);
+                if (world.confirmed_count() != next().frame || transition.size() != world.contract().state_bytes)
+                    throw std::runtime_error("Invalid party scene vote.");
+                const auto captured = Clock::now();
+                Baseline vote{};
+                vote.digest = hash(transition);
+                vote.magic_actions = owned_magic_actions(&world);
+                phase_digest = signature(vote);
+                voted_at = Clock::now();
+                std::fprintf(stderr, "[party][vote] epoch=%llu capture-us=%lld seal-us=%lld\n",
+                             static_cast<unsigned long long>(cursor.epoch),
+                             static_cast<long long>(
+                                 std::chrono::duration_cast<std::chrono::microseconds>(captured - began).count()),
+                             static_cast<long long>(
+                                 std::chrono::duration_cast<std::chrono::microseconds>(voted_at - captured).count()));
                 phase = Phase::SceneVote;
                 phase_at = now;
                 frozen.clear();
@@ -2022,8 +2251,29 @@ struct PartyRuntime::Impl {
                 progress = now;
             if (now - progress > std::chrono::seconds(90))
                 throw std::runtime_error("Racing peers made no confirmed progress for 90 seconds.");
-            if (after.frame && after != before && !driver->correcting() && !driver->scene_boundary_pending() &&
-                (phase == Phase::Running || phase == Phase::Freeze)) {
+            // A completed replay can revisit the same displayed tick many
+            // times. Give the next natural picture priority when that tick
+            // already reached the renderer. A retired, unsubmitted picture
+            // still needs a replacement. Never defer a new forward tick.
+            const bool stable = after.frame && !driver->correcting() && !driver->scene_boundary_pending() &&
+                                (phase == Phase::Running || phase == Phase::Freeze);
+            bool publish = stable && (after != before || replayed);
+            if (publish && replayed && phase == Phase::Running) {
+                const auto finished = schedule_now + ((std::max)(Clock::now(), now) - now);
+                const bool racing = !world.requires_confirmed_tick() && !world.scene_view().menu;
+                const bool imminent = finished + (after == before ? Tick / 2 : Tick / 8) >= next_tick;
+                if ((after == before && imminent) ||
+                    (racing && (imminent || box.already_submitted(after.epoch, after.frame - 1)))) {
+                    deferred_picture = after;
+                    publish = false;
+                }
+            } else if (stable && deferred_picture == after && schedule_now >= next_tick) {
+                // If the predicted successor is blocked, do not strand the
+                // corrected image while waiting for input or confirmation.
+                publish = true;
+            }
+            if (publish) {
+                deferred_picture.reset();
                 if (!world.publish_current(after.epoch, after.frame - 1, error))
                     throw std::runtime_error(error);
                 dkr::online_stability::response::reached(after.epoch, after.frame - 1,
@@ -2097,6 +2347,12 @@ bool PartyRuntime::pulse(Clock::time_point now, net::PackedInput input, std::str
 void PartyRuntime::enable_state_check(bool enabled) {
     impl_->state_check = enabled;
 }
+void PartyRuntime::use_live_clock(std::function<net::PackedInput()> sample) {
+    if (!impl_->started) {
+        impl_->race_clock.emplace();
+        impl_->deadline_input = std::move(sample);
+    }
+}
 bool PartyRuntime::watching() const {
     return impl_->watching();
 }
@@ -2116,8 +2372,13 @@ std::string PartyRuntime::status() const {
     return impl_->text;
 }
 bool PartyRuntime::replay_ready() const {
-    return impl_->phase == Impl::Phase::Running && impl_->driver && impl_->driver->correcting() &&
-           impl_->last_step == ex::Step::Replayed;
+    if (impl_->phase != Impl::Phase::Running || !impl_->driver || impl_->last_step != ex::Step::Replayed)
+        return false;
+    // If the last replay tick used up the remaining time and input is not
+    // authored yet, poll controls again instead of parking for a millisecond.
+    return impl_->driver->correcting() ||
+           (impl_->race_clock &&
+            impl_->race_clock->crossed(impl_->schedule_now, impl_->next_tick, impl_->observed_now, Clock::now()));
 }
 dkr::online_stability::Pause PartyRuntime::pause_reason() const {
     return impl_->pacing.reason();

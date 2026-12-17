@@ -330,6 +330,13 @@ PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std:
             last = check_square_wave_input(frame);
             state = AutopilotState{};
             racing_seen = false;
+        } else if (obs.race_finished) {
+            // The stock post-race panel waits for a new A press. A held
+            // accelerator never acknowledges it. Only scripted players
+            // tap to continue, after the game marks their race finished.
+            last = {};
+            if (frame % 30 == 0)
+                last.buttons = A;
         } else if (mode == AutopilotMode::Steer) {
             last = check_autopilot_steer(obs, frame, state);
         } else {

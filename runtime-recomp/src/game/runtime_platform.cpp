@@ -16,10 +16,12 @@
 #include "online_input_policy.hpp"
 #include "runtime_input.hpp"
 #include "runtime_texture_packs.hpp"
+#include "performance_trace.hpp"
 #include "runtime_enhancements.hpp"
 #include "runtime_netplay.hpp"
 #include "startup_performance.hpp"
 #include "runtime_telemetry.hpp"
+#include "renderer_benchmark_trace.hpp"
 #include "controller_feedback/input_client.hpp"
 #include "ultramodern/ultramodern.hpp"
 #include "virtual_pak_policy.hpp"
@@ -1984,6 +1986,7 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
         if (index > 1U) {
             if (queued_frames_before == 0U) {
                 if (g_audio_playback_started) {
+                    dkr::runtime::performance_trace::event(dkr::runtime::performance_trace::Region::AudioUnderrun);
                     // The queued-audio API fills a drained device with silence.
                     // Pause immediately and rebuild a bounded cushion so a
                     // quantised cutscene refill cadence cannot produce a train
@@ -2023,6 +2026,8 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
         // exactly as the game's own music would be.
         const bool custom_music_active = mix_track_recording && dkr::runtime::custom_music::active();
         if (custom_music_active) {
+            using namespace dkr::runtime::performance_trace;
+            const Scope mixing(Region::CustomMusicMix);
             g_custom_music_buffer.assign(sample_count, 0.0F);
             dkr::runtime::custom_music::render(g_custom_music_buffer.data(), sample_count / 2U, g_audio_frequency);
         }
@@ -2090,7 +2095,11 @@ void dkr::runtime::platform::queue_audio(std::int16_t* samples, std::size_t samp
         // Archive the host-rendered track recording on the same update as
         // the guest's DMA audio. The DMA stereo pairs stay in R,L order.
         g_custom_music_buffer.assign(sample_count, 0.0F);
-        custom_music::render(g_custom_music_buffer.data(), sample_count / 2U, g_audio_frequency);
+        {
+            using namespace dkr::runtime::performance_trace;
+            const Scope mixing(Region::CustomMusicMix);
+            custom_music::render(g_custom_music_buffer.data(), sample_count / 2U, g_audio_frequency);
+        }
         g_audio_swap_buffer.resize(sample_count);
         for (std::size_t i = 0; i < sample_count; ++i) {
             const float mixed = samples[i] + g_custom_music_buffer[i ^ 1U];
@@ -2494,6 +2503,7 @@ bool dkr::runtime::platform::get_input(int controller, std::uint16_t* buttons, f
         return false;
     }
     const auto index = static_cast<std::size_t>(controller);
+    renderer_benchmark::record("controller_sample", index, 0);
     if (g_online_input_routing.load(std::memory_order_acquire)) {
         const auto input = dkr::runtime::netplay::online_input_broker().input_for_port(index);
         *buttons = input.buttons;

@@ -4,6 +4,20 @@ Use **DKR-R Online** to connect, browse **Public / Friends** and host
 a **Private / Public** lobby. These are additions to the existing launcher
 layout. No website frontend or new standalone account is required.
 
+## Starting an official race
+
+1. Choose a supported US ROM and assign a local controller or keyboard.
+2. Sign in and open **DKR-R Online → Open lobbies → Public**. Select one
+   of the three official lobbies and join as a racer.
+3. Check your connection and select **Ready to Race**. Once at least two
+   racers are present and all racers are ready, the countdown starts.
+   Stay connected through route selection and game preparation.
+
+Official games use a completed save. For custom mods, invitations with a
+join code or a continuing Adventure, choose **Host / Quick Join** instead.
+Signed-in Friends lists sync across devices. You can use the same account
+in the desktop and Web Launchers.
+
 ## Sign in once
 
 Choose **Sign in with Discord** and complete the normal browser pairing flow.
@@ -58,11 +72,11 @@ worldwide directory. The directory keeps presence, public summaries, room
 visibility and short admission reservations. Public summaries exclude reusable
 codes, tokens, account identifiers and transport addresses.
 
-The native host still checks role/capacity, approval, exact content, saves,
-Ready and start. The website never runs Rollback or assigns inputs. The current
-PeerJS/STUN and authenticated peer transport carry the game after admission.
-An outage can stop discovery/new joins while existing admitted peers continue.
-Direct connection limits still apply; there is no bundled gameplay relay.
+In player-hosted games the host checks capacity, role, approval, exact
+content, saves, Ready and start. Admitted peers can remain connected during
+a directory outage that prevents new joins. Official lobbies coordinate
+the session centrally. In both cases, each racer's client runs the game and
+handles Rollback locally.
 
 Approved preparation can outlast a directory reservation without restarting a
 long mod transfer. Real authorization changes, including locking, privacy or

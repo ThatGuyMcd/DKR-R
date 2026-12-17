@@ -33,6 +33,49 @@ void live_host_rules() {
     check(lobby.set_live_timing("host", false, 3, 20, error) && lobby.room().generation == before.generation + 1,
           "repeated Apply is idempotent");
 }
+void official_handover() {
+    Fixture f(false, false, false, 0, 6, 3);
+    f.initial();
+    auto& r = *f.runtime;
+    const auto now = Clock::now();
+    const auto lease = r.roster.snapshot().controls[2].generation;
+    auto packet = [&](MemberId source, Msg type, std::uint64_t generation, std::uint64_t proof = 0) {
+        Write w;
+        w.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(type), 1).n(r.match).n(1);
+        w.at({91, 0}).n(2, 1).n(generation);
+        if (type == Msg::NeutralCommit)
+            w.n(proof);
+        r.message(source, w.b, now);
+    };
+    packet(1, Msg::NeutralProposal, lease);
+    check(!r.vote, "normal Rollback never changes a controller to neutral");
+    r.local_admission = true;
+    packet(3, Msg::NeutralProposal, lease);
+    check(!r.vote, "racer cannot propose a departure");
+    bool rejected = false;
+    try {
+        packet(1, Msg::NeutralProposal, lease + 1);
+    } catch (const std::runtime_error&) {
+        rejected = true;
+    }
+    check(rejected && !r.vote, "stale lease rejected");
+    packet(1, Msg::NeutralProposal, lease);
+    r.service_neutral(now);
+    check(r.vote && r.vote->proof && !r.neutral[2], "proof alone does not change input ownership");
+    const auto proof = *r.vote->proof;
+    rejected = false;
+    try {
+        packet(1, Msg::NeutralCommit, lease, proof ^ 1);
+    } catch (const std::runtime_error&) {
+        rejected = true;
+    }
+    check(rejected && !r.neutral[2], "disagreeing frontier must not install neutral input");
+    packet(1, Msg::NeutralCommit, lease, proof);
+    r.service_neutral(now);
+    check(!r.vote && r.neutral[2] && !r.neutral[1] && !r.neutral[0] && r.neutral_next[2] == 1,
+          "commit fills the exact boundary for just the retired port");
+}
+
 void live_prediction_resizing() {
     for (bool during_replay : {false, true}) {
         Fixture f(false, true, false, 0, 4);
@@ -159,6 +202,8 @@ void buffered_spectator_delivery() {
     const auto captures = f.world.captures;
     check(f.runtime->driver->copy_confirmed_checkpoint(copy),
           "retained confirmed frontier is exportable while live state is speculative");
+    check(f.runtime->driver->confirmed_proof() == ex::checkpoint_hash(copy),
+          "neutral handover proves the retained confirmed frontier without using speculative state");
     check(f.world.captures == captures && copy == f.world.state, "export never captures or rewinds the live world");
 }
 

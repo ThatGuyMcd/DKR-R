@@ -1,0 +1,69 @@
+diff --git a/src/hle/rt64_draw_call.h b/src/hle/rt64_draw_call.h
+--- a/src/hle/rt64_draw_call.h
++++ b/src/hle/rt64_draw_call.h
+@@ -70,5 +70,6 @@
+     struct DrawCall {
+         // Global frame call index.
+-        uint32_t uid;
++        // Number of original draw boundaries omitted in this software workload.
++        uint32_t softwareTriangleOffset;
+         uint32_t callIndex;
+         uint16_t minWorldMatrix;
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -98,5 +98,5 @@
+     void State::resetDrawCall() {
+         drawStatus.reset();
+-        drawCall.uid = 0;
++        drawCall.softwareTriangleOffset = 0;
+         drawCall.triangleCount = 0;
+         drawCall.minWorldMatrix = USHRT_MAX;
+@@ -1878,4 +1878,5 @@
+         Workload &nextWorkload = ext.workloadQueue->workloads[workloadCursor];
+         nextWorkload.begin(workloadCounter++);
++        drawCall.softwareTriangleOffset = 0;
+ 
+         // Indicate on the framebuffer manager that all tile copies are free to be used again.
+diff --git a/src/shared/rt64_render_indices.h b/src/shared/rt64_render_indices.h
+--- a/src/shared/rt64_render_indices.h
++++ b/src/shared/rt64_render_indices.h
+@@ -14,5 +14,6 @@
+         uint faceIndicesStart;
+         uint rdpTileIndex;
+         uint rdpTileCount;
+         uint highlightColor;
++        uint softwareTriangleOffset;
+     };
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -1522,5 +1522,6 @@
+                 renderIndices.rdpTileCount = call.callDesc.tileCount;
+                 renderIndices.highlightColor = call.debuggerDesc.highlightColor;
++                renderIndices.softwareTriangleOffset = call.callDesc.softwareTriangleOffset;
+                 renderIndicesVector.push_back(renderIndices);
+ 
+                 uint32_t cycleType = call.callDesc.otherMode.cycleType();
+diff --git a/src/shaders/RasterPS.hlsl b/src/shaders/RasterPS.hlsl
+--- a/src/shaders/RasterPS.hlsl
++++ b/src/shaders/RasterPS.hlsl
+@@ -63,5 +63,6 @@
+     const bool zSourcePrim = (otherMode.zSource() == G_ZS_PRIM);
+     int2 pixelPosSeed = floor(vertexPosition.xy);
+-    uint randomSeed = initRand(FrParams.frameCount, instanceIndex * pixelPosSeed.y * pixelPosSeed.x, 16); // TODO: Review seed.
++    const uint noiseIndex = instanceIndex + instanceRenderIndices[gConstants.renderIndex].softwareTriangleOffset;
++    uint randomSeed = initRand(FrParams.frameCount, noiseIndex * pixelPosSeed.y * pixelPosSeed.x, 16);
+ 
+     // The F3D family of microcodes has a bug where polygons are clipped earlier than expected despite the depth being computed
+diff --git a/src/shaders/PostBlendDitherNoisePS.hlsl b/src/shaders/PostBlendDitherNoisePS.hlsl
+--- a/src/shaders/PostBlendDitherNoisePS.hlsl
++++ b/src/shaders/PostBlendDitherNoisePS.hlsl
+@@ -19,5 +19,6 @@
+ {
+     int2 pixelPosSeed = floor(vertexPosition.xy);
+-    uint randomSeed = initRand(FrParams.frameCount, gConstants.renderIndex * (pixelPosSeed.y * 65536 + pixelPosSeed.x), 16);
++    const uint noiseIndex = gConstants.renderIndex + instanceRenderIndices[gConstants.renderIndex].softwareTriangleOffset;
++    uint randomSeed = initRand(FrParams.frameCount, noiseIndex * (pixelPosSeed.y * 65536 + pixelPosSeed.x), 16);
+     const float Range = (7.0f * FrParams.ditherNoiseStrength) / 255.0f;
+     resultColor.r = nextRand(randomSeed) * Range;

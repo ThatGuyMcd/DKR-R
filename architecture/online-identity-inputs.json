@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "abbcbdaec0a91e3c30bc39bd04e47418a55e6496a20e29fd355a62f23aff7b5d",
-      "reason": "Offline Magic Codes menu presentation reads and edits the local mod library. It does not change the frozen online mods or race simulation."
+      "sha256": "bf5bcf4322b0cdc0803b407b268f4c92900c08eba13881cc9e603b3ee9ac9874",
+      "reason": "Official Rollback v1 only. No local retrace thread before the first loop on non-racing-host clients. Community play retains host bootstrap, unchanged game ticks and original return-to-lobby behaviour. Dedicated coordinator alone turns stop and return into seat retirement."
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -136,8 +136,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/mods/online_mod_transfer.hpp": {
-      "sha256": "6a490c87b1fc242c5d0c07191898877d61afb1d4353cecafdb71d8dcc4ad954a",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "30e964da7884e53e3561d3361f604d50658d1b174258f1be6fe28c9e51c6c85b",
+      "reason": "Only skips redundant cache reads after SHA and size verification and uses the current frozen payload index. Same wire, simulation and active payloads."
     },
     "runtime-recomp/src/game/mods/online_mod_wire_version.hpp": {
       "sha256": "fd40765c0c1451c872673dc64d9d865b1466312e16e0aa2e3bfa6829f0c664df",
@@ -168,12 +168,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_checkpoint_hash.cpp": {
-      "sha256": "7ea4b52af28b400534cc8f3389daaa394ab0fc52bda3ebed9171be44e87d51e0",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "54aa0f947a4e5c90f8b34cbc2c3aa0346f3d1ea9c0b335664ea024423a8af197",
+      "reason": "Reuse exact XXH3 contributions for tracked unchanged memory. Wire format, inputs, canonical hashes and restore verification are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_checkpoint_hash.hpp": {
-      "sha256": "0fc25164c756f4e3a992412e8f6ede4d0ad6480754ac86caa59f5570b5e02220",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "eebededb4ba3526024b22f63901daf4717634c1bd09acce70cf090241992c4b3",
+      "reason": "Reuse exact XXH3 contributions for tracked unchanged memory. Wire format, inputs, canonical hashes and restore verification are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_confirmed_output.hpp": {
       "sha256": "9ba83e1300662bb4b27076c8d1d031a7410c6a96bfdac78e8807ea3b3fd5b271",
@@ -256,20 +256,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_pak.cpp": {
-      "sha256": "bcffebf84be4f18560a3aae80a52b888ad426e1e267906fe4871f01e96e23c20",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "ccbc21da8252f0baa1a11d374372f207ad557205e75afa3478775cf1ed205453",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_pak.hpp": {
-      "sha256": "9870fb648e60c00634f67dc216458d3bbf226f85f70d0b943f62468c2ac6d228",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "135623c4649b77aaeac69e9ab309ff1c82ff61395cccc5abf1b58335f395c9e9",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_pcm.hpp": {
       "sha256": "fa4b59ab11a64c0ea7194c1b2c69009d07c95300b27c823b2b4b2cc66f3c6b37",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_performance.hpp": {
-      "sha256": "0f802347c393412e7a99003f60625f52de3ec62fd3f88c6e4601185c9c597bfa",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "3a02372e1735e85ee448d06e613adff245d80b800d4d378b19c69d845c236e41",
+      "reason": "Batch the opt-in timing report on the local output stream. Counter names, controller samples, checkpoint bytes and wire format are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_present_gate.cpp": {
       "sha256": "11fff06bd17bc8069274e090de7f6a005972bd5c909f09d75b121e8c109f98bf",
@@ -280,12 +280,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_presentation.cpp": {
-      "sha256": "43db182ddc6589b23af5582778acf57463d85e647144705f7c89f2a6675401d1",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "7edcf6b3bb577b4841f56d09e9314eef82beb0718c93c9eaa657754463add6c7",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_presentation.hpp": {
-      "sha256": "6752a3cbfd1b6a4635b06377deabb2ffca70500dbc5f567fd244a74c517af6d6",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "4e9562b16a750f0a4a5f53792f67639707a9b7066aad980c3e883f3f80d84bd6",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_process.cpp": {
       "sha256": "ebbfba4aa3f500c843dcedacb2f15bf605b8c8abe4e9f83224ab5aff6b549a31",
@@ -308,16 +308,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "b429eb1fc93a3e2b0454790cdec3c81f8ed29572f57cb4b56abf0e78c96ca738",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "31d7051df570a3e9f231f7f7bc4f94c2ff38fdf172b14a9a748692e1e03c3948",
+      "reason": "Move optional self-test transcript writes off the simulation thread. The live state checks are synchronous. CPU rollback presentation avoids redundant writeback to disposable decoder memory. No simulation or protocol changes."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
-      "sha256": "23656d21cb5cde5cd336e69e9a7c9569799b06756f70bbde15c8078bef4809fe",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "01eab0501396bceaa41f4ad51e283888cec9aa5a1115151ac1ae23bc87cd9fbc",
+      "reason": "After verifying the full retained image, use the original allocation and tracked writes to restore every changed page. No wire, input or canonical state changes."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "a9028bf0eb17d727e5513310d612bc6e0d056fcdb5b6dd0c2f1c374ac06c562e",
-      "reason": "PR #195 adds the checkpoint count to the opt-in rollback self-test log. The integrated race simulation and peer protocol are unchanged by that logging."
+      "sha256": "f987f4df6560f7037dfcac4ddb6bd47d0f21041f23b9a063392a2f9d10bf23c5",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "e2bd584098e45af7e67b6198f650d18a204d3b57be6bbe3214639e3abe73598c",
@@ -372,8 +372,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/runtime_state.hpp": {
-      "sha256": "9d54de461b5220b246763d5f0b044cfc7ed845da4c8ad1ba521eb6f3cb905b07",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "675a1dd32b06441c56f560318d7eaa07b13d699d78355f42ebd09bd6a8a54b54",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/netplay/setup_policy.hpp": {
       "sha256": "c2630dbc6a3950e947d0ce380d1be42c71568a864bb7dbef42703df5f1cf31fc",
@@ -384,12 +384,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "bc72a11cf8e128929e60184a90f3e028600b28ec005f8501ccdadaf582b0ebeb",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "9a8a57c1451f528ae818682b83a6e42c4946ffb86c74109ef00d65776ebf6a16",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
-      "sha256": "f71d5b873f71fd24000c43833171967fa40860468f2ee6f50367ac1c1c60b404",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "3b7e493d697fc2a5835da9a991be748260c763b2c07be8fbefd22a7d6504c2fb",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
       "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",
@@ -499,6 +499,10 @@
       "sha256": "9fc915903a06572a205eee626e7a3676acadc00b5efb9f69a4adbb2153b473d4",
       "reason": "The boss-finish and shadow hooks apply only to offline funcs payloads and return for frozen online resources or owned bootstrap. The owned hook set is identical to main for both revisions, and probe behavior and recomp policies are unchanged. Track Lab retains the runtime limit of 60 checkpoints."
     },
+    "runtime-recomp/symbols/software_pacing_symbols.toml": {
+      "sha256": "e199deb5d2582966483411413f0bb83d639949ee6d4171a6b47a59fdb3190c8c",
+      "reason": "CPU Only retrace recovery and synchronized title transitions are disabled during online play."
+    },
     "runtime-recomp/symbols/startup_symbols.toml": {
       "sha256": "e4bf2f3fc699742f73ad2ac84445e0651b480bef53f26675454a7090d91ef7d2",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -520,8 +524,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "81439b1cd7fb292ba3e7e70dfe09cc6bc2efef800757195d9c26e333a2061d0a",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "46d261cee3f4d49bfd815cae65f4b3547b824065039c4e38b6b16f01562f24d1",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -544,12 +548,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_audio_rsp.cpp": {
-      "sha256": "8b7dadee0c2cd4505e56aaa0a666fa5c41e7b1f1b968ff66975fe5528c0f5548",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "197a81cb2e36ea3ae14704f74a070012cc1c79a75caddaefeaef446a7548ab1b",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_bridge.c": {
-      "sha256": "ace48ebfc464d6d04a21c315aaeda83f6909ebffcf6261f7bec5c767dafdfc2f",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "e9ebea70dcfd4b286b19560067648a5710d27fd13e72d05acc33e47d47aea057",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_bridge.h": {
       "sha256": "893652acb1858fd5a93e17f1a8dd720e6634b532212096b123b87ddd34f91c03",
@@ -564,12 +568,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "a4940cce66a8fee0169797085c2fc0d391211c8035d4cfa11f68b3c5832b5288",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "17adcde314fdf7735f5c630b360cf151295ec70dacf7b2e9fe6f638e68d03a15",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/tests/replay_probe/probe_dsp_history.h": {
+      "sha256": "a3081ec72018d302082151345db06f3b5ca9165c9641d057a345013a5645190b",
+      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_eeprom.cpp": {
       "sha256": "b3596a6727f899508d111e5a73acf755822d42e6901b7d89a95c546ae708d89b",

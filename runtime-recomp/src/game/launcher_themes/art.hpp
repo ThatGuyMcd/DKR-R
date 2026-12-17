@@ -3,6 +3,10 @@
 #include <utility>
 
 namespace dkr::launcher_themes {
+inline constexpr bool footer_has_room_for_art(float width, float height) {
+    return width >= 1240.F && height >= 760.F;
+}
+
 enum class Icon : int {
     Mitten,
     Snowflake,

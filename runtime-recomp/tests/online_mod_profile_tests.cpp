@@ -9,13 +9,14 @@
 #include <chrono>
 #include <iostream>
 #include <set>
+#include <source_location>
 using namespace dkr::mods;
 using namespace dkr::mods::online;
 namespace {
 unsigned checks = 0;
-void check(bool value) {
+void check(bool value, std::source_location location = std::source_location::current()) {
     if (!value)
-        throw Error("Profile check " + std::to_string(checks));
+        throw Error("Profile check " + std::to_string(checks) + " failed at line " + std::to_string(location.line()));
     ++checks;
 }
 void write(const std::filesystem::path& path, const nlohmann::json& doc) {
@@ -674,16 +675,26 @@ int main(int argc, char** argv) {
                 check(sources.courses[0] == private_storage_path(kept[0].source));
                 const auto ready = RuntimeResources::prepare(direct, rom);
                 check(ready->fingerprint() == resources->fingerprint());
+                const auto index_time = std::filesystem::last_write_time(direct->directory / "sources.json");
                 const auto rejoin = prepare_profile(bundle.manifest, root / "payloads", roms, direct_online, worker, {},
                                                     {}, {}, offline_labs);
-                check(rejoin->digest == direct->digest && rejoin->directory != direct->directory);
+                check(rejoin->digest == direct->digest && rejoin->directory == direct->directory);
+                check(std::filesystem::last_write_time(rejoin->directory / "sources.json") == index_time);
                 check(profile_sources(*rejoin).courses[0] == private_storage_path(kept[0].source));
             }
             const auto reused_labs = root / "reuse-lab-payloads";
             std::filesystem::create_directory(reused_labs);
             cache_installed_payloads(bundle.manifest, reused_labs, {}, {}, offline_labs);
-            for (const auto& p : bundle.manifest.payloads)
+            const auto warm = cache_installed_payloads(bundle.manifest, reused_labs, {}, {}, offline_labs);
+            check(!warm.empty() && warm.size() == bundle.manifest.payloads.size());
+            for (const auto& p : bundle.manifest.payloads) {
+                check(warm.contains(p.digest));
                 check(cached_payload(reused_labs, p));
+            }
+            const auto& damaged = bundle.manifest.payloads.front();
+            std::filesystem::resize_file(reused_labs / damaged.digest, 0);
+            const auto repaired = cache_installed_payloads(bundle.manifest, reused_labs, {}, {}, offline_labs);
+            check(!repaired.contains(damaged.digest) && cached_payload(reused_labs, damaged));
             check(lab_before == sha256(pack_track_lab(kept[0].source)));
             std::string activation_error;
             check(dkr::runtime::custom_tracks::set_enabled(kept[0].id, true, activation_error));

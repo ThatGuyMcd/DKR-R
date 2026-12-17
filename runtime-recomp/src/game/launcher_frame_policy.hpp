@@ -6,8 +6,8 @@
 
 namespace dkr::runtime::launcher {
 
-inline int refresh_target(bool visible, bool focused, bool recent_input, bool recent_controller_input, int display_hz) {
-    (void)recent_input;
+inline int refresh_target(bool visible, bool focused, bool recent_input, bool recent_controller_input, int display_hz,
+                          bool cpu_rasterizer = false) {
     if (!visible)
         return 0;
     const int interactive = std::clamp(display_hz, 30, 60);
@@ -17,6 +17,8 @@ inline int refresh_target(bool visible, bool focused, bool recent_input, bool re
         return interactive;
     if (!focused)
         return 10;
+    if (cpu_rasterizer && !recent_input)
+        return 30;
     return interactive;
 }
 

@@ -39,6 +39,7 @@ GOLDEN = {
     "magic_codes_menu_symbols.hpp": "1d8c0283",
     "autopilot_symbols.hpp": "087c8295",
     "time_trial_symbols.hpp": "299d54ed",
+    "software_pacing_symbols.hpp": "766f6b4b",
     "polish_symbols.hpp": "4eac568d",
     "render_heap_addresses.hpp": "0cbe828b",
     # v1.0.15 added the light intensity, inverse view and viewport layout symbols.

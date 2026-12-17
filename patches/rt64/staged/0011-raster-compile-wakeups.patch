@@ -1,0 +1,34 @@
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -4,4 +4,5 @@
+ 
+ #include "rt64_raster_shader_cache.h"
++#include "pipeline_compile_profile.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -44,6 +45,7 @@
+             {
+                 std::unique_lock<std::mutex> queueLock(shaderCache->descQueueMutex);
+-                shaderCache->descQueueActiveCount--;
+-                shaderCache->descQueueChanged.notify_all();
++                if (--shaderCache->descQueueActiveCount == 0) {
++                    shaderCache->descQueueChanged.notify_all();
++                }
+                 shaderCache->descQueueChanged.wait(queueLock, [this]() {
+                     return !threadRunning || !shaderCache->descQueue.empty();
+@@ -63,5 +65,7 @@
+                 const RenderPipelineLayout *uberPipelineLayout = shaderCache->shaderUber->pipelineLayout.get();
+                 const RenderMultisampling multisampling = shaderCache->multisampling;
++                const auto start = dkr::runtime::pipeline_compile_profile::begin();
+                 std::unique_ptr<RasterShader> newShader = std::make_unique<RasterShader>(shaderCache->device, shaderDesc, uberPipelineLayout, shaderCache->shaderFormat, multisampling, shaderCache->shaderCompiler.get(), &shaderCache->optimizerCacheSPIRV);
++                dkr::runtime::pipeline_compile_profile::finish(start, "raster", shaderDesc.hash());
+ 
+                 {
+@@ -134,5 +138,5 @@
+         }
+ 
+-        descQueueChanged.notify_all();
++        descQueueChanged.notify_one();
+     }
+     

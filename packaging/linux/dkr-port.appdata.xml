@@ -16,6 +16,13 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19" date="2026-12-17" type="stable">
+      <description>
+        <p>Join official lobbies, sync friends and reuse verified mods when joining a host.</p>
+          <p>Choose CPU Only or GPU Assisted Software Rendering in Accurate mode.</p>
+          <p>Fix a Vulkan title-screen crash with enhanced water on Intel Iris Xe.</p>
+      </description>
+    </release>
     <release version="1.0.18" date="2026-12-06" type="stable">
       <description><p>Custom Soundtracks for courses, Adventure hubs and boss races, replay practice, ghost rematches, Japanese offline play and clearer graphics launch errors.</p></description>
     </release>

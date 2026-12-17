@@ -1,6 +1,9 @@
 #pragma once
+#include "graphics_health.hpp"
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -92,6 +95,18 @@ inline std::vector<std::uint8_t> load(const Identity& id) noexcept {
         return {};
     } // A disposable cache must never prevent startup.
 }
+// Each process owns a unique temporary directory. Two installations sharing a
+// profile can publish complete caches without opening each other's work files.
+struct PendingWrite {
+    std::filesystem::path directory;
+    std::filesystem::path file;
+
+    ~PendingWrite() {
+        std::error_code ignored;
+        std::filesystem::remove(file, ignored);
+        std::filesystem::remove(directory, ignored);
+    }
+};
 inline bool save(const Identity& id, const std::vector<std::uint8_t>& payload) noexcept {
     try {
         if (directory.empty())
@@ -101,19 +116,23 @@ inline bool save(const Identity& id, const std::vector<std::uint8_t>& payload) n
             return false;
         std::filesystem::create_directories(directory);
         const auto destination = path_for(id);
-        auto temporary = destination;
-        temporary += ".tmp";
+        static std::atomic<unsigned> sequence{0};
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto scratch = directory / (".pipeline-write-" + std::to_string(stamp) + "-" +
+                                          std::to_string(sequence.fetch_add(1, std::memory_order_relaxed)));
+        if (!std::filesystem::create_directory(scratch))
+            return false;
+        PendingWrite pending{scratch, scratch / "cache.bin"};
         {
-            std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+            std::ofstream output(pending.file, std::ios::binary | std::ios::trunc);
             if (!output.write(reinterpret_cast<const char*>(file.data()), file.size()))
                 return false;
-            output.flush();
+            output.close();
             if (!output)
                 return false;
         }
-        // Android rename replaces atomically; a failed write leaves the old
-        // cache intact. No recursive cleanup or directory-wide eviction.
-        std::filesystem::rename(temporary, destination);
+        // Same filesystem. A rejected publish leaves the previous file intact.
+        std::filesystem::rename(pending.file, destination);
         return true;
     } catch (...) {
         return false;

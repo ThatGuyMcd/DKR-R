@@ -231,6 +231,19 @@ def windows(a: argparse.Namespace) -> Package:
     for name in ("DKR-R.exe", *("libexec/dkr-r/" + n for n in helpers)):
         image(a.compiled / name, "windows", name in ("DKR-R.exe", "libexec/dkr-r/DKR-R-Runtime.exe"))
         copy(a.compiled / name, root / name)
+    if a.software_vulkan is not None:
+        software_root = root / "libexec/dkr-r/software-vulkan"
+        manifest = a.software_vulkan / "software_icd.json"
+        config = json.loads(manifest.read_text(encoding="utf-8"))
+        if config["ICD"]["library_path"] not in (".\\vulkan_lvp.dll", "./vulkan_lvp.dll", "vulkan_lvp.dll"):
+            raise ValueError("The software ICD must load the sibling Lavapipe library")
+        for name in ("vulkan_lvp.dll", "vulkan-1.dll"):
+            library = a.software_vulkan / name
+            image(library, "windows", False)
+            copy(library, software_root / name)
+        copy(manifest, software_root / manifest.name)
+        for name in ("Mesa-NOTICES.txt", "VulkanLoader-NOTICES.txt", "SOURCES.txt"):
+            copy(a.software_vulkan / name, root / "ThirdPartyLicenses" / ("SoftwareVulkan-" + name))
     ids = features((root / "libexec/dkr-r/DKR-R-Runtime.exe").read_bytes())
     trophy(a.trophy, root)
     notes(root)
@@ -366,12 +379,15 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
     p.add_argument("--runtime-image", type=Path, help="the AppImage runtime to reuse (Linux)")
+    p.add_argument("--software-vulkan", type=Path, help="checked Lavapipe and Vulkan loader files (Windows)")
     p.add_argument("--trophy", type=Path, required=True)
     a = p.parse_args(argv)
     if a.platform == "windows" and a.arch != "x86_64":
         p.error("the Windows release is x64")
     if a.platform == "linux" and a.runtime_image is None:
         p.error("--runtime-image is required for Linux")
+    if a.platform == "linux" and a.software_vulkan is not None:
+        p.error("--software-vulkan is only used by the Windows package")
     if a.output.exists():
         p.error("choose a NEW output directory")
     try:

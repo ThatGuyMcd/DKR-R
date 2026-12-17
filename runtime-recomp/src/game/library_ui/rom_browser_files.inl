@@ -66,15 +66,17 @@ void OpenRomBrowser(const std::filesystem::path& selected) {
 }
 
 bool AcceptBrowserRom(const std::filesystem::path& path, std::filesystem::path& selected,
-                      std::vector<RomCatalogEntry>& catalog, std::string& status) {
+                      std::vector<RomCatalogEntry>& catalog, std::string& status,
+                      dkr::runtime::rom::Revision& revision) {
     dkr::runtime::rom::Identity identity{};
     if (!dkr::runtime::ValidateRomForLauncher(path, identity, g_rom_browser.message))
         return false;
-    CommitRomSelection(path, identity, selected, catalog, status);
+    CommitRomSelection(path, identity, selected, catalog, status, revision);
     return true;
 }
 
-bool SelectRomWithDialog(std::filesystem::path& selected, std::vector<RomCatalogEntry>& catalog, std::string& status) {
+bool SelectRomWithDialog(std::filesystem::path& selected, std::vector<RomCatalogEntry>& catalog, std::string& status,
+                         dkr::runtime::rom::Revision& revision) {
     if (NFD_Init() != NFD_OKAY) {
         g_rom_browser.message = "The system file picker could not be initialized.";
         return false;
@@ -91,5 +93,5 @@ bool SelectRomWithDialog(std::filesystem::path& selected, std::vector<RomCatalog
         g_rom_browser.message = NFD_GetError();
     }
     NFD_Quit();
-    return dialog == NFD_OKAY && AcceptBrowserRom(candidate, selected, catalog, status);
+    return dialog == NFD_OKAY && AcceptBrowserRom(candidate, selected, catalog, status, revision);
 }

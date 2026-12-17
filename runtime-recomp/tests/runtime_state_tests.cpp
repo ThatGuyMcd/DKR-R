@@ -1,12 +1,90 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "runtime_state.hpp"
+#include "online_stability/compared_ram.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <vector>
 
 using dkr::runtime::netplay::RuntimeState;
 
+// Different history slots and display buffers can miss different writes.
+// Compare the complete serialized image with an ordinary full copy on every
+// rotation, including RAM restored from an earlier checkpoint.
+static void mirror_rotation() {
+    using namespace dkr::runtime::netplay;
+    using dkr::online_stability::MirrorStamp;
+    constexpr std::size_t bytes = 17 * 4096 + 71;
+    RuntimeState state(bytes);
+    auto source = make_owned_ram(bytes + 4096);
+    auto ram = source->memory();
+    std::vector<std::uint8_t> expected(state.snapshot_size());
+    std::vector<std::vector<std::uint8_t>> slots(5, expected);
+    std::array<MirrorStamp, 5> stamps{};
+    std::vector<std::uint8_t> display(ram.size());
+    MirrorStamp screen;
+    for (std::uint32_t i = 0; i < 160; ++i) {
+        auto& slot = slots[i % slots.size()];
+        auto& stamp = stamps[i % slots.size()];
+        if (i == 80) {
+            source = make_owned_ram(bytes + 4096);
+            ram = source->memory();
+        }
+        if (i % 11 == 10) {
+            std::uint32_t frame = 0;
+            const auto rewind = (i - 2) % slots.size();
+            ram[4096] ^= 0x75;
+            ram[bytes - 1] ^= 0x87;
+            assert(state.restore(ram.data(), slots[rewind], frame, source.get(), stamps[rewind]));
+            assert(state.capture(ram.data(), frame, expected));
+            assert(expected == slots[rewind]);
+            assert(frame == i - 2);
+        }
+        if (i % 4 != 0) {
+            ram[i * 7151 % bytes] ^= 0xa5;
+            ram[0] = std::uint8_t(i);
+            ram[bytes - 1] = std::uint8_t(i + 1);
+            ram[4095] = ram[4096] = std::uint8_t(i * 3);
+            ram.back() ^= 0x3c;
+        }
+        if (i % 3 != 0) {
+            source->mirror(display, screen);
+            assert(std::equal(display.begin(), display.end(), ram.begin()));
+        }
+        assert(state.capture(ram.data(), i, slot, source.get(), &stamp));
+        assert(state.capture(ram.data(), i, expected));
+        assert(slot == expected);
+    }
+    std::vector<std::uint8_t> other(bytes, 0x4b);
+    assert(state.capture(other.data(), 160, slots[0], source.get(), &stamps[0]));
+    assert(!stamps[0].source);
+    assert(state.capture(ram.data(), 161, slots[0], source.get(), &stamps[0]));
+    assert(state.capture(ram.data(), 161, expected));
+    assert(slots[0] == expected);
+}
+
 int main() {
+    mirror_rotation();
+    dkr::online_stability::ComparedRam ram_source(8195);
+    dkr::online_stability::MirrorStamp a, b;
+    std::vector<std::uint8_t> short_image(4097), full_image(8195);
+    auto live = ram_source.memory();
+    ram_source.mirror(full_image, a);
+    live[4097] = 55;
+    ram_source.mirror(short_image, b);
+    assert(ram_source.versions()[1] == b.generation && ram_source.versions()[0] == 0);
+    live[8194] = 77;
+    ram_source.mirror(full_image, a);
+    assert(full_image[4097] == 55 && full_image.back() == 77);
+    live[4096] = 22;
+    ram_source.mirror(short_image, b);
+    assert(short_image.back() == 22);
+    ram_source.rewind(full_image, a);
+    ram_source.mirror(short_image, b);
+    assert(short_image.back() == 0 && live.back() == 77);
     constexpr std::size_t memory_size = 4096U;
     RuntimeState state(memory_size);
     std::vector<std::uint8_t> memory(memory_size, 0x31U);

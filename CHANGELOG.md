@@ -1,5 +1,34 @@
 # DKR-R changelog
 
+## 1.0.19
+
+### DKR-R Online
+
+- Join three official lobbies under **Open lobbies → Public**. Ready racers enter a countdown for server selection and startup. Official sessions start with a completed save and leave personal Adventure slots alone.
+- Use the same player-hosted lobby codes and Rollback sessions across compatible desktop and Web Launcher clients. Sync friends through the signed-in account and reuse verified local content during **Sync with Host**.
+- Improve input sampling when a correction spans the next input deadline. Reuse validated audio work and avoid redundant presentation after a rewind.
+- Reduce snapshot copying on Windows and Linux. Linux can track modified memory pages on supported systems and falls back to a full comparison when needed.
+
+### Graphics
+
+- Offer **CPU Only Software Rendering** at 1× or 2× and **GPU Assisted Software Rendering** at up to 8× on compatible devices. Both use Accurate mode. Hardware Accurate supports up to 4×.
+- Bundle the Windows CPU Vulkan driver. On Linux, detect missing Mesa Lavapipe support and offer installation help where available.
+- Find the performance overlay under **Graphics → Game display** in both modes.
+- Fix an Intel Iris Xe Vulkan crash during the enhanced-water title sequence. Reuse graphics pipelines and prepare texture replacements in the background.
+
+### Launcher, texture packs and Replay Theatre
+
+- Fix Rice texture imports to Windows paths containing non-ASCII characters.
+- Reuse ROM checks in the launcher, improve Play layout spacing and centre the Speedrunning welcome window.
+- Compress and write replay snapshots in the background, reuse buffers during playback and trim repeated save and audio work.
+
+### Authoring and builds
+
+- [Track Lab 0.2.1](tools/blender/CHANGELOG.md) adds a collision view, face controls and a check for geometry that could create invisible walls.
+- The macOS build workflow verifies a pinned ccache download. This release provides Windows and Linux downloads, including Steam Deck.
+
+See the [release notes](docs/releases/1.0.19/RELEASE-NOTES.txt) for installation and compatibility.
+
 ## 1.0.18
 
 - Open installed Custom Magic Codes from the in-game Magic Codes List. See which codes are active and edit their settings without leaving the game.

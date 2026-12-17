@@ -3,6 +3,25 @@
 Use **Graphics** in the launcher or overlay. The same settings are available
 in both, with the game kept visible behind the overlay.
 
+## Choosing a renderer
+
+Leave the Graphics API on **Automatic** to start. You can also select a
+backend while Accurate is active. The limits below apply to the desktop
+launcher and the resolution multiplier in Accurate.
+
+| Renderer | Accurate resolution | Modern |
+| --- | --- | --- |
+| Direct3D 12 on Windows or Vulkan on supported hardware | 1× to 4× | Available |
+| CPU Only Software Rendering | 1× or 2× | Unavailable |
+| GPU Assisted Software Rendering | Up to 8× on supported devices | Unavailable |
+
+Start CPU Only at 1×. Larger multipliers increase the pixel count and CPU
+work. The Windows x64 package includes a CPU Vulkan driver. On Linux,
+install Mesa Lavapipe through your distribution if needed. If the device
+check fails, see [graphics troubleshooting](TROUBLESHOOTING.md).
+
+The performance overlay is under **Graphics → Game display** in both modes.
+
 ## Accurate and Modern
 
 Accurate keeps the original 4:3/30 FPS presentation as the reference.

@@ -17,6 +17,7 @@ template <std::size_t Bytes, std::size_t Capacity = 4> class Mailbox {
     using Snapshot = typename Pool::Snapshot;
     struct Metrics {
         std::uint64_t captured = 0, transferred = 0, fallback = 0, mismatch = 0, overflow = 0;
+        std::size_t peak_pending = 0;
     };
     struct CopyBytes {
         void operator()(std::uint8_t* dst, const std::uint8_t* src, std::size_t bytes) const {
@@ -85,6 +86,8 @@ template <std::size_t Bytes, std::size_t Capacity = 4> class Mailbox {
         auto& slot = pending_[(first_ + size_) % Capacity];
         slot = {ram, root, (finish - root) / 8U, std::move(image)};
         ++size_;
+        if (size_ > metrics_.peak_pending)
+            metrics_.peak_pending = size_;
         ++metrics_.captured;
         return true;
     }
@@ -137,6 +140,27 @@ template <std::size_t Bytes, std::size_t Capacity = 4> class Mailbox {
 
 using ProductionMailbox = Mailbox<0x800000>;
 using Snapshot = ProductionMailbox::Snapshot;
+
+// The graphics worker owns the snapshot for the duration of send_dl. A
+// sequential export may retain that same immutable image after this call.
+class RendererSubmission final {
+  public:
+    explicit RendererSubmission(Snapshot& image) noexcept : previous_(std::exchange(current_, &image)) {}
+    RendererSubmission(const RendererSubmission&) = delete;
+    RendererSubmission& operator=(const RendererSubmission&) = delete;
+    ~RendererSubmission() {
+        current_ = previous_;
+    }
+    static Snapshot take(const std::uint8_t* expected) noexcept {
+        if (expected && current_ && current_->get() == expected)
+            return std::move(*current_);
+        return {};
+    }
+
+  private:
+    inline static thread_local Snapshot* current_ = nullptr;
+    Snapshot* previous_;
+};
 bool capture(const std::uint8_t*, std::uint32_t, std::uint32_t) noexcept;
 Snapshot take(const std::uint8_t*, std::uint32_t, std::uint32_t);
 Snapshot acquire();

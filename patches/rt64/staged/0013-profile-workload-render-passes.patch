@@ -1,0 +1,75 @@
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -9,4 +9,5 @@
+ #include "performance_trace.hpp"
+ #include "renderer_queue_completion.hpp"
++#include "gpu_workload_profile.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -115,5 +116,5 @@
+         framebufferRenderer = std::make_unique<FramebufferRenderer>(ext.workloadGraphicsWorker, true, ext.createdGraphicsAPI, ext.shaderLibrary);
+         renderFramebufferManager = std::make_unique<RenderFramebufferManager>(ext.device);
+-        queryPool = ext.device->createQueryPool(2);
++        const bool profilePasses = dkr::runtime::gpu_workload_profile::available(ext.device->getCapabilities().queryPools);
++        queryPool = ext.device->createQueryPool(dkr::runtime::gpu_workload_profile::query_count(profilePasses));
+ 
+         projectionProcessor.setup(ext.workloadGraphicsWorker);
+@@ -717,9 +718,15 @@
+             workerMutex.lock();
+             ext.workloadGraphicsWorker->commandList->begin();
+-            ext.workloadGraphicsWorker->commandList->resetQueryPool(queryPool.get(), 0, 2);
++            namespace gpuProfile = dkr::runtime::gpu_workload_profile;
++            auto *profileList = ext.workloadGraphicsWorker->commandList.get();
++            const bool profilePasses = gpuProfile::available(ext.device->getCapabilities().queryPools);
++            profileList->resetQueryPool(queryPool.get(), 0, gpuProfile::query_count(profilePasses));
+             ext.workloadGraphicsWorker->commandList->writeTimestamp(queryPool.get(), 0);
+             framebufferRenderer->endFramebuffers(ext.workloadGraphicsWorker, &workload.drawBuffers, &workload.outputBuffers, workloadConfig.raytracingEnabled);
+             framebufferRenderer->recordSetup(ext.workloadGraphicsWorker, bufferUploaders, processRSP ? rspProcessor.get() : nullptr, processWorldVertices ? vertexProcessor.get() : nullptr, &workload.outputBuffers, workloadConfig.raytracingEnabled);
+             
++            if (profilePasses) {
++                profileList->writeTimestamp(queryPool.get(), gpuProfile::SetupDone);
++            }
+             // Record all framebuffer pairs.
+             uint32_t framebufferIndex = 0;
+@@ -730,4 +737,11 @@
+                     fbPair.startFbOperations, targetManager, fixedResScale, f, workload.submissionFrame);
+ 
++                const bool profilePair = profilePasses && f < gpuProfile::PairCount;
++                if (profilePair) {
++                    profileList->writeTimestamp(queryPool.get(), gpuProfile::pair_start(f));
++                    if (!validTargets) {
++                        profileList->writeTimestamp(queryPool.get(), gpuProfile::pair_end(f));
++                    }
++                }
+                 if (validTargets) {
+                     const auto &colorImg = fbPair.colorImage;
+@@ -808,4 +822,7 @@
+                     
+                     framebufferRenderer->recordFramebuffer(ext.workloadGraphicsWorker, framebufferIndex++);
++                    if (profilePair) {
++                        profileList->writeTimestamp(queryPool.get(), gpuProfile::pair_end(f));
++                    }
+ 
+                     // Transition the render targets in case the present queue will show them so it doesn't have to perform transitions.
+@@ -855,5 +872,11 @@
+             }
+ 
+-            ext.workloadGraphicsWorker->commandList->writeTimestamp(queryPool.get(), 1);
++            if (profilePasses) {
++                for (uint32_t f = fbPairCount; f < gpuProfile::PairCount; ++f) {
++                    profileList->writeTimestamp(queryPool.get(), gpuProfile::pair_start(f));
++                    profileList->writeTimestamp(queryPool.get(), gpuProfile::pair_end(f));
++                }
++            }
++            profileList->writeTimestamp(queryPool.get(), 1);
+             ext.workloadGraphicsWorker->commandList->end();
+             framebufferRenderer->waitForUploaders();
+@@ -867,4 +890,7 @@
+             const auto gpuMilliseconds=double(frameTimestamps[1] - frameTimestamps[0]) / 1000000.0;
+             rendererGPUProfiler.log(gpuMilliseconds);
++            if (profilePasses) {
++                gpuProfile::sample(frameTimestamps, fbPairCount);
++            }
+             // Read only after the existing completed-workload fence. This
+             // adds no wait; opt-in instrumentation is disabled by default.

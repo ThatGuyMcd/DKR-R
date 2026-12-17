@@ -54,7 +54,7 @@
         transport_report_at = now + std::chrono::seconds(5);
         unsigned rtt = 0;
         for (const auto& route : identity.routes)
-            if (route.racer)
+            if (route.racer || (!identity.authority && route.id == identity.host))
                 rtt = std::max(rtt, route.rtt_ms);
         log_locked(
             "[online][transport] role=%s maximum-route-rtt-ms=%u realtime-buffered=%zu authority-buffered=%zu control-buffered=%zu checkpoint-buffered=%zu\n",

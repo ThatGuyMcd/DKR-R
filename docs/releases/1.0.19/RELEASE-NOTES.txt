@@ -1,0 +1,24 @@
+DKR-R v1.0.19
+
+DKR-R Online
+- Join one of three official lobbies from Open lobbies > Public. Choose your ROM, connect a controller or assign a keyboard, then select Ready to Race. Once at least two racers are present and everyone is ready, the countdown starts automatically.
+- Official sessions use a shared starting setup with a completed save. Your personal Adventure saves stay separate. For a custom mod set or a continuing Online Adventure, start a player-hosted lobby.
+- Race with compatible Windows, Linux and Web Launcher players. Player-hosted games keep the usual lobby codes, host approvals and Sync with Host.
+- Friends sync through your signed-in account. Verified local mods can be reused during Sync with Host. Each player still supplies their own compatible ROM.
+- Improve controller sampling during Rollback corrections, reduce repeated snapshot work and avoid presenting the same corrected picture twice. On Linux, supported systems can track changed memory pages and fall back to a full comparison when necessary.
+
+Graphics and compatibility
+- Choose CPU Only Software Rendering at 1x or 2x, or GPU Assisted Software Rendering at up to 8x on supported hardware. Both use Accurate mode. Hardware rendering also supports Accurate at up to 4x.
+- Move the performance overlay to Graphics > Game display so it is available in both Accurate and Modern.
+- Include the CPU Vulkan driver in the Windows x64 package. Linux can use Mesa Lavapipe when a compatible hardware device is unavailable. Supported distributions offer installation help in the launcher.
+- Fix an Intel Iris Xe Vulkan crash at the title screen with enhanced water enabled. Reuse graphics pipelines and prepare texture replacements in the background.
+
+Launcher, mods and replays
+- Fix Rice texture pack conversion on Windows when the output path contains non-ASCII characters.
+- Reuse ROM checks while browsing the launcher, improve spacing on Play and centre the Speedrunning welcome window.
+- Move replay snapshot compression and writes off the playback path. Reduce repeated work when seeking, mixing audio and checking saves.
+
+Installing the update
+Use the complete Windows x64 ZIP or the Linux x86-64, Steam Deck or ARM64 AppImage. Steam Deck uses the same application as Linux x86-64. If you installed through Quiver, update through Quiver.
+
+Keep your saves and portable data. Use matching builds and the same supported US ROM revision for Online. The Japanese v1.0 ROM remains available for offline play. European ROM support remains paused. No game ROM is included.

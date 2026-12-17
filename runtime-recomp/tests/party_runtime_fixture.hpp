@@ -321,6 +321,7 @@ void analogue_party_envelopes() {
 }
 void input_lane_and_reordering() {
     live_host_rules();
+    official_handover();
     live_prediction_resizing();
     buffered_spectator_delivery();
     buffered_spectator_playback();
@@ -328,6 +329,13 @@ void input_lane_and_reordering() {
     deadline_local_response();
     multi_racer_delivery(2, 600, 97, 0, 14, 0, 1); // RTT estimate can lag behind a real latency jump.
     multi_racer_delivery(2, 100, 97, 0, 10, 180);
+    // Keep clean propagation, asymmetric routing and loss independently observable.
+    for (const unsigned rtt : {30U, 60U, 100U, 150U}) {
+        multi_racer_delivery(2, rtt, 0, 0, 12, 0, 0, 0);
+        multi_racer_delivery(2, rtt, 0, 0, 12, 0, 0, 20, rtt / 4);
+        for (const unsigned every : {200U, 100U, 33U})
+            multi_racer_delivery(2, rtt, every, 0, 12);
+    }
     for (unsigned players = 2; players <= 4; ++players) {
         multi_racer_delivery(players, 150, 97);
         multi_racer_delivery(players, 300, 31);

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "recomp.h"
+#include "../online_stability/ram_mirror.hpp"
+#include <memory>
 
 #include <array>
 #include <cstddef>
@@ -27,6 +29,8 @@ struct SerializableContext {
     std::array<std::uint8_t, 3> reserved{};
 };
 
+std::unique_ptr<online_stability::RamSource> make_owned_ram(std::size_t bytes);
+
 class RuntimeState final {
   public:
     explicit RuntimeState(std::size_t memory_bytes = kRollbackMemoryBytes);
@@ -35,14 +39,18 @@ class RuntimeState final {
     void unregister_context(recomp_context* context);
     void reset();
 
+    static std::size_t memory_offset();
     std::size_t snapshot_size() const;
     std::size_t memory_bytes() const {
         return memory_bytes_;
     }
     std::size_t active_context_count() const;
 
-    bool capture(std::uint8_t* rdram, std::uint32_t frame, std::span<std::uint8_t> destination) const;
-    bool restore(std::uint8_t* rdram, std::span<const std::uint8_t> source, std::uint32_t& frame);
+    bool capture(std::uint8_t* rdram, std::uint32_t frame, std::span<std::uint8_t> destination,
+                 online_stability::RamSource* source = nullptr, online_stability::MirrorStamp* stamp = nullptr) const;
+    bool restore(std::uint8_t* rdram, std::span<const std::uint8_t> source, std::uint32_t& frame,
+                 online_stability::RamSource* owner = nullptr, online_stability::MirrorStamp stamp = {},
+                 online_stability::MirrorStamp live = {});
 
   private:
     std::size_t memory_bytes_;

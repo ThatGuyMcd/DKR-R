@@ -1,4 +1,5 @@
 #pragma once
+#include "launcher_render_policy.hpp"
 
 #include <SDL.h>
 #include <cstdio>
@@ -48,7 +49,7 @@ inline bool replace_surface_window(SDL_Window*& window, Uint32 api, const char* 
     return true;
 }
 
-inline SDL_Renderer* create_linux_launcher_renderer(SDL_Window* window) {
+inline SDL_Renderer* create_linux_launcher_renderer(SDL_Window* window, bool& software_gl) {
     SDL_Renderer* renderer = nullptr;
     const bool requested = linux_acceleration_requested();
     if (requested && !(SDL_GetWindowFlags(window) & SDL_WINDOW_VULKAN)) {
@@ -68,9 +69,9 @@ inline SDL_Renderer* create_linux_launcher_renderer(SDL_Window* window) {
     if (renderer && SDL_GL_GetCurrentContext()) {
         using GetString = const unsigned char* (*)(unsigned);
         const auto get_string = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
-        const auto* device = get_string ? get_string(0x1F01) : nullptr; // GL_RENDERER
-        std::fprintf(stderr, "[boot][launcher] GL rasterizer=%s\n",
-                     device ? reinterpret_cast<const char*>(device) : "unknown");
+        const auto* device = get_string ? reinterpret_cast<const char*>(get_string(0x1F01)) : nullptr; // GL_RENDERER
+        software_gl = device && software_gl_rasterizer(device);
+        std::fprintf(stderr, "[boot][launcher] GL rasterizer=%s\n", device ? device : "unknown");
     }
     return renderer;
 }

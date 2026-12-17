@@ -22,6 +22,7 @@
 #include "direct_session.hpp"
 #include "experimental_runtime_admission.hpp"
 #include "experimental_latency.hpp"
+#include "online_stability/coordinator_paths.hpp"
 #include "online_lobby_policy.hpp"
 
 #include "authoritative_state_codec.hpp"
@@ -220,7 +221,11 @@ void retire_directory_room(const void* session) {
 
 DirectSession::DirectSession()
     : transport_(dkr::relay::wrap(this, make_udp_session_transport())),
-      network_worker_(&DirectSession::network_loop, this) {}
+      network_worker_(&DirectSession::network_loop, this) {
+    auto party = dkr::runtime::spectators::party_link(this);
+    std::scoped_lock lock(party->mutex);
+    party->outbound_signal = receive_signal_;
+}
 
 DirectSession::~DirectSession() {
     disconnect_locally("The racer application closed.", false);
@@ -516,7 +521,12 @@ void DirectSession::configure_artifact_directory(std::filesystem::path directory
 }
 
 bool DirectSession::host(std::uint16_t port, std::string advertised_host, std::string room_name,
-                         ConnectionMethod method, std::string player_name, const Rules& rules, std::string& error) {
+                         ConnectionMethod method, std::string player_name, const Rules& rules, std::string& error,
+                         const QuickJoinRelay* relay) {
+    if (relay && method != ConnectionMethod::QuickJoin) {
+        error = "A relay requires Quick Join.";
+        return false;
+    }
     if (const char* reason =
             dkr::runtime::netplay::rollback_policy::admission_error(rules.synchronization, owned_backend_available())) {
         error = reason;
@@ -616,7 +626,7 @@ bool DirectSession::host(std::uint16_t port, std::string advertised_host, std::s
         return false;
     }
     if (method == ConnectionMethod::QuickJoin) {
-        transport_ = dkr::relay::wrap(this, make_quick_join_session_transport(true, {}, error));
+        transport_ = dkr::relay::wrap(this, make_quick_join_session_transport(true, {}, error, relay));
         if (!transport_)
             return false;
     } else {
@@ -1323,6 +1333,27 @@ bool DirectSession::set_ready(bool ready, std::string& error) {
 
 bool DirectSession::approve_join(std::uint64_t request_id, std::string& error) {
     std::scoped_lock lock(mutex_);
+    return approve_join_locked(request_id, error);
+}
+
+bool DirectSession::approve_reserved_racer(std::uint64_t request_id, const secure::Key& client, std::string& error) {
+    std::scoped_lock lock(mutex_);
+    const auto* pending = pending_by_request(request_id);
+    if (!is_host_ || !pending || client == secure::Key{} || pending->client_public != client) {
+        error = "The racer does not match the reservation.";
+        return false;
+    }
+    {
+        const auto party = dkr::runtime::spectators::party_link(this);
+        std::scoped_lock guard(party->mutex);
+        const auto role = party->pending_watch.find(pending->sender_id);
+        if (!party->coordinator || !party->host_routes_only || role == party->pending_watch.end() || role->second) {
+            error = "This is not a reserved racer seat.";
+            return false;
+        }
+    }
+    // Keep the session lock through the same manifest, save and slot checks
+    // as an ordinary join. A later request cannot inherit this approval.
     return approve_join_locked(request_id, error);
 }
 
@@ -6074,8 +6105,13 @@ void DirectSession::pump_locked() {
         const auto name = member->name;
         const auto address = peer->address;
         const bool racer = member->role == watch::Role::Racer, live = racer && bool(party->launch);
+        // The authority worker must keep the simulation roster stable until all
+        // survivors have verified the same boundary. Remove the route and key
+        // immediately so the retired principal cannot submit further samples.
+        const bool reserve = live && party->coordinator && party->host_routes_only && party->running &&
+                             party->local_watching() && !party->party.snapshot().handover;
         std::string reason;
-        if (!party->party.remove(id, reason)) {
+        if (!reserve && !party->party.remove(id, reason)) {
             party->stopping = party->stop_requested = true;
             party->running = false;
             party->status = "The disconnected member could not be retired safely: " + reason;
@@ -6107,7 +6143,9 @@ void DirectSession::pump_locked() {
         std::erase_if(party->peers, [&](const auto& item) { return item.id == id; });
         transport_->release_peer_route(address);
         party->advertised = {};
-        if (live) {
+        if (reserve) {
+            party->status = "A racer disconnected. Checking the last confirmed frame.";
+        } else if (live) {
             party->stopping = party->stop_requested = true;
             party->running = false;
             party->status = name + " disconnected. Returning safely to the lobby.";
@@ -6452,12 +6490,20 @@ void DirectSession::pump_locked() {
                         party->ready[packet_sender] = message.body[0] != 0;
                     break;
                 case watch::LinkKind::Stop:
+                    if (party->coordinator && party->running && party->participant(packet_sender)) {
+                        retire_party_member(packet_sender, "official stop");
+                        break;
+                    }
                     if (party->participant(packet_sender)) {
                         party->stop_requested = true;
                         party->status = "A racer returned to the lobby.";
                     }
                     break;
                 case watch::LinkKind::Returned:
+                    if (party->coordinator && party->running && party->participant(packet_sender)) {
+                        retire_party_member(packet_sender, "official return");
+                        break;
+                    }
                     if (party->launch && party->participant(packet_sender)) {
                         party->stopping = party->stop_requested = true;
                         party->running = false;
@@ -6771,15 +6817,15 @@ void DirectSession::pump_locked() {
                     }
                 if (!party->launch && !launch_countdown_active_ && launch_stage_ == LaunchStage::Idle &&
                     room_view_.rules.automatic_input_delay) {
-                    std::uint16_t slowest = 0;
+                    const bool dedicated = party->coordinator && party->host_routes_only;
+                    dkr::online_stability::CoordinatorPaths paths;
                     for (const auto& peer : party->peers)
                         if (const auto* m = party->party.find(peer.id);
                             m && m->role == watch::Role::Racer && peer.rtt_count) {
-                            auto sorted = peer.rtts;
-                            std::sort(sorted.begin(), sorted.begin() + peer.rtt_count);
-                            slowest = std::max(slowest, sorted[peer.rtt_count - 1]);
+                            paths.include(peer.rtts, peer.rtt_count);
                         }
-                    input_delay_ = experimental::automatic_delay(slowest ? double(slowest) : 100.,
+                    const auto path_ms = dedicated ? paths.estimate_ms() : paths.longest_ms();
+                    input_delay_ = experimental::automatic_delay(path_ms ? double(path_ms) : 100.,
                                                                  room_view_.rules.rollback_window);
                 }
                 std::vector<std::uint64_t> silent_members;
@@ -7081,6 +7127,29 @@ void DirectSession::pump_locked() {
                     fail_locked("The host stopped responding. The lobby has closed.");
                     return;
                 }
+#if !defined(__EMSCRIPTEN__)
+                // A grid vote applies once, to this authenticated bootstrap.
+                // Keep the normal Ready request and let a manual change win.
+                if (party->admitted && dkr::online::official_ready_pending(this)) {
+                    const auto* racer = party->party.find(party->local);
+                    const bool superseded = party->ready_requested || party->launch || party->running ||
+                                            party->stopping || party->stop_requested ||
+                                            (party->ready.contains(party->local) && party->ready.at(party->local));
+                    const bool ready = !superseded && state_ == ConnectionState::Lobby && racer && racer->connected &&
+                                       racer->role == watch::Role::Racer && racer->port && party->seed.size() == 512 &&
+                                       party->save_generation && party->save_generation == session_save_generation_ &&
+                                       party->save_hash && party->save_hash == manifest_.session_save_hash &&
+                                       local_online_save_ready_ && local_online_save_acknowledged_ &&
+                                       !links::busy(party->links) && !room_view_.rules.development &&
+                                       room_view_.generation == party->party.snapshot().generation &&
+                                       room_view_.rules.synchronization == SynchronizationMode::ExperimentalRollback;
+                    if ((superseded || ready) && dkr::online::take_official_ready(this, client_key_pair_.public_key) &&
+                        ready) {
+                        party->ready_value = true;
+                        party->ready_requested = true;
+                    }
+                }
+#endif
                 if (party->ready_requested) {
                     if (party->party.find(party->local) &&
                         room_view_.generation == party->party.snapshot().generation &&

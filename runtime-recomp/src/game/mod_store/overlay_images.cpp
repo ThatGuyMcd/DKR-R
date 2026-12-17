@@ -1,5 +1,6 @@
 #include "overlay_images.hpp"
 #include "overlay_completion.hpp"
+#include "performance_trace.hpp"
 #include "hle/rt64_application.h"
 #include "imgui/imgui.h"
 #include "plume_render_interface.h"
@@ -83,6 +84,8 @@ Texture upload(const Pixels& pixels) {
     if (!out.texture)
         return {};
     const unsigned pitch = (pixels.width * 4 + 255U) & ~255U;
+    const dkr::runtime::performance_trace::Scope upload_cost(
+        dkr::runtime::performance_trace::Region::OverlayCoverUpload, std::uint64_t(pitch) * pixels.height);
     auto buffer = app.device->createBuffer(RenderBufferDesc::UploadBuffer(std::uint64_t(pitch) * pixels.height));
     if (!buffer)
         return {};

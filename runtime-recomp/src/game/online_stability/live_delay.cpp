@@ -22,6 +22,10 @@ std::uint64_t get(std::span<const std::uint8_t> b, std::size_t& at, unsigned wid
 bool InputQueue::capture(Input value, Clock::time_point now) {
     if (value == observed_)
         return true;
+    // If a stick sample was queued before this edge, author both together.
+    // A pending digital press or release must still get its own tick.
+    if (changes_.size() == 1 && changes_.front().value.buttons == held_.buttons && value.buttons != held_.buttons)
+        changes_.pop_front();
     if (!changes_.empty() && changes_.back().value.buttons == value.buttons) {
         changes_.back().value = value;
         observed_ = value;
@@ -137,30 +141,69 @@ bool decode(std::span<const std::uint8_t> b, DelayMessage& m) {
 void DelayPolicy::reset(unsigned, Clock::time_point now) {
     changed_ = stable_ = now;
     recovery_until_ = {};
+    pressure_reports_ = 0;
 }
-std::optional<unsigned> DelayPolicy::evaluate(unsigned current, unsigned window, unsigned, unsigned late,
+std::optional<unsigned> DelayPolicy::evaluate(unsigned current, unsigned window, unsigned rtt_ms, unsigned late,
                                               unsigned waits, bool fresh, bool measured, Clock::time_point now,
-                                              bool pressure, bool busy, unsigned blocked_ms) {
+                                              bool pressure, bool busy, unsigned blocked_ms, bool shared_overload) {
     if (!fresh || !measured) {
+        pressure_reports_ = 0;
         stable_ = now;
         return {};
     }
-    // Reserve one frame for scheduling variation and one for recovery. Lateness
-    // which fits in available history is useful prediction, not an input fault.
-    const auto covered = window > 2 ? window - 2 : 0;
+    // Reserve scheduling and recovery space after a real stall, on tight
+    // windows or when the receiver is short on replay time. Healthy Auto
+    // sessions can spend their history instead of adding permanent input
+    // lead for packets arriving just before the prediction limit.
+    // A busy receiver can hold its current lead with one tick still free.
+    // Keep the two-tick reserve at the edge of the window, after real
+    // stalls and on high latency links. Busy still vetoes a downshift.
+    const bool headroom = late < window && rtt_ms <= 200;
+    const bool spare_history = window >= 6 && rtt_ms && (headroom || (rtt_ms <= 180 && !busy)) && !waits && !pressure &&
+                               now >= recovery_until_;
+    const auto covered = spare_history ? window : window > 2 ? window - 2 : 0;
     // A failed low-delay probe needs a recovery interval. Otherwise a narrow
     // window repeatedly drops its protective lead immediately after an outage.
     // Healthy, inexpensive prediction still takes the two-second reduction path.
     // Poll counts are not pause durations. A transient missing packet serviced
     // before half a 30-Hz tick must not buy a full extra tick of input delay.
     const bool waiting = waits && (blocked_ms == UINT32_MAX || blocked_ms >= 17);
+    // Do not turn an isolated scheduling hiccup into persistent controller lag.
+    // Actual exhausted history remains a fast path, including on narrow windows.
+    const bool short_path = window >= 4 && rtt_ms && rtt_ms <= 80;
+    // On a measured short path with two independently slow simulations, more
+    // buffered inputs cannot buy back the missed ticks. Drain excess lead one
+    // tick at a time. A real outage or a longer path retains normal recovery.
+    if (short_path && shared_overload && blocked_ms < 250) {
+        pressure_reports_ = 0;
+        stable_ = now;
+        if (current > 2 && now - changed_ >= std::chrono::milliseconds(1000)) {
+            changed_ = now;
+            return current - 1;
+        }
+        if (current >= 2)
+            return {};
+    }
+    const bool stressed = late > covered || (pressure && late > 1);
+    pressure_reports_ = stressed ? std::min(3U, pressure_reports_ + 1) : 0;
+    // CPU pressure is already qualified using distinct receiver reports.
+    if (short_path && stressed && !pressure && !waiting && pressure_reports_ < 2) {
+        stable_ = now;
+        return {};
+    }
     if (waiting || late > covered)
-        recovery_until_ = now + std::chrono::seconds(10);
+        recovery_until_ = now + std::chrono::seconds(short_path ? 3 : 4);
     auto target = current;
     if (waiting || late > covered)
         target = std::min(MaximumDelay, current + std::min(3U, std::max(1U, late > covered ? late - covered : 1U)));
     else if (pressure && late > 1)
         target = std::min(MaximumDelay, current + 1);
+    // Repeated correction cost alone is not evidence of a long network path.
+    // Permit further growth on a measured network block.
+    if (short_path && !waiting)
+        target = std::min(target, std::max(current, rtt_ms < 40 ? 1U : 2U));
+    if (short_path && shared_overload && blocked_ms < 250)
+        target = std::min(target, 2U);
     if (target > current) {
         stable_ = now;
         if (now - changed_ >= std::chrono::seconds(1)) {
@@ -171,13 +214,18 @@ std::optional<unsigned> DelayPolicy::evaluate(unsigned current, unsigned window,
     }
     // Periodically explore a lower local lead despite cheap corrections. A
     // reduction drains immutable future samples; it never rewrites an input.
-    const bool margin = late == 0 || (covered > 1 && late < covered);
+    const bool margin = late == 0 || (covered > 1 && late < covered && (!spare_history || late + 2 <= window));
     if (((pressure || busy) && late) || !margin) {
         stable_ = now;
         return {};
     }
-    if (current && now >= recovery_until_ && now - stable_ >= std::chrono::seconds(2) &&
-        now - changed_ >= std::chrono::seconds(2)) {
+    // A large inherited buffer can be drained one frame per fresh report
+    // while there is clear prediction headroom. Keep the recovery hold
+    // after a real network block and probe the last two frames slowly.
+    const bool spare = current > 2 && window >= 6 && !busy && !pressure && rtt_ms && late <= 1;
+    const bool drain = !waits && ((short_path && current > 1 && !late) || spare);
+    const auto reduction = drain ? std::chrono::milliseconds(500) : std::chrono::milliseconds(2000);
+    if (current && now >= recovery_until_ && now - stable_ >= reduction && now - changed_ >= reduction) {
         changed_ = stable_ = now;
         return current - 1;
     }
@@ -208,7 +256,8 @@ void LiveDelay::record_report(Member source, const DelayMessage& message, Clock:
     auto& report = reports_[source];
     if (now < report.at || now - report.at > std::chrono::seconds(2))
         report.cost = {};
-    report.cost.observe(message.frame, message.work_us, message.replay_us, message.interval_us);
+    report.cost.observe(message.frame, message.work_us, message.replay_us, message.interval_us,
+                        message.sequence == report.message.sequence + 1);
     report.message = message;
     report.at = now;
 }
@@ -268,6 +317,9 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                       Clock::time_point now, std::uint8_t missing_owners, bool confirmed_gate) {
     const auto id = control_->identity();
     const bool was_dynamic = dynamic_;
+    // A dedicated host owns no controller, but it carries every remote input.
+    // Ignore unrelated spectators without losing the measured route to that host.
+    const auto input_path = [&id](const Route& r) { return r.racer || (!id.authority && r.id == id.host); };
     paused_ = paused;
     dynamic_ = id.dynamic;
     if (id.prediction_window && *id.prediction_window >= 2 && *id.prediction_window <= 20 &&
@@ -281,7 +333,13 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
         const bool retain = room_ == id.room && controls_ == controls && was_dynamic && id.dynamic &&
                             pulse_at_.time_since_epoch().count() && now >= pulse_at_ &&
                             now - pulse_at_ <= std::chrono::seconds(10);
-        const auto learned = retain ? current_ : fixed_;
+        // A new scene discards immutable future samples. Carry the negotiated
+        // protection across poor connections, but not a loading spike on LAN.
+        const bool clean =
+            retain && negotiated_ && epoch != epoch_ && window_ >= 4 && std::ranges::any_of(id.routes, input_path) &&
+            std::ranges::all_of(id.routes,
+                                [&](const Route& r) { return !input_path(r) || (r.rtt_ms && r.rtt_ms <= 80); });
+        const auto learned = clean ? std::min(1U, current_) : retain ? current_ : fixed_;
         room_ = id.room;
         epoch_ = epoch;
         controls_ = controls;
@@ -306,6 +364,8 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
         pulse_at_ = arrival_at_ = wait_started_ = applied_at_ = {};
         owner_arrivals_ = {};
         blocked_time_ = wait_time_ = {};
+        owner_blocked_ = {};
+        waiting_owners_ = 0;
         was_waiting_ = false;
         owner_late_ = {};
         owner_samples_ = {};
@@ -334,6 +394,9 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             std::min(now - pulse_at_, std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(50)));
         blocked_time_ += elapsed;
         wait_time_ += elapsed;
+        for (unsigned o = 0; o < 4; ++o)
+            if (waiting_owners_ & (1U << o))
+                owner_blocked_[o] += elapsed;
     }
     if (waiting && !was_waiting_)
         wait_started_ = now;
@@ -343,6 +406,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
     }
     pulse_at_ = now;
     was_waiting_ = waiting;
+    waiting_owners_ = waiting ? missing_owners : 0;
     if (frame_ != frame)
         moved_at_ = now;
     frame_ = frame;
@@ -363,13 +427,14 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
     // Menus/resource transactions deliberately require agreed inputs. Their
     // waits cannot measure the lead needed for speculative racing. Keep input
     // capture active here so menu buttons continue to work normally.
-    if (confirmed_gate) {
+    if (confirmed_gate || paused) {
         late_ = waits_ = samples_ = 0;
         owner_late_ = {};
         owner_samples_ = {};
         owner_waits_ = {};
         arrival_histogram_ = {};
         blocked_time_ = {};
+        owner_blocked_ = {};
         work_us_ = replay_us_ = 0;
         measured_at_ = now;
     }
@@ -404,7 +469,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             report.owner = local_owner_ < 4 ? local_owner_ : 255;
             report.sequence = ++report_serial_;
             for (const auto& route : id.routes)
-                if (route.racer)
+                if (input_path(route))
                     report.rtt_ms = std::max(report.rtt_ms, std::min(5000U, route.rtt_ms));
             report.late_frames = late_;
             report.network_waits = waits_;
@@ -433,9 +498,15 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                         }
                     }
                 }
-            for (unsigned o = 0; o < 4; ++o)
-                if (waiting && o != local_owner_ && (missing_owners & (1U << o)))
-                    report.owner_waits[o] = std::max(report.owner_waits[o], (report.blocked_ms + 32) / 33);
+            for (unsigned o = 0; o < 4; ++o) {
+                // The wire carries aggregate blocked_ms. Only identify owners
+                // that individually caused at least half a tick of waiting.
+                const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(owner_blocked_[o]).count();
+                if (ms < 17 || o == local_owner_)
+                    report.owner_waits[o] = 0;
+                else
+                    report.owner_waits[o] = std::max(report.owner_waits[o], unsigned((ms + 32) / 33));
+            }
             report.work_us = unsigned(std::min<std::uint64_t>(10000000, work_us_));
             report.replay_us = unsigned(std::min<std::uint64_t>(report.work_us, replay_us_));
             report.interval_us = unsigned(std::clamp<std::int64_t>(
@@ -454,6 +525,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             owner_waits_ = {};
             arrival_histogram_ = {};
             blocked_time_ = {};
+            owner_blocked_ = {};
             work_us_ = replay_us_ = 0;
             measured_at_ = now;
             report_at_ = now + std::chrono::milliseconds(500);
@@ -475,6 +547,8 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                 continue;
             unsigned late = 0, waits = 0, blocked = 0;
             bool fresh = true, measured = true, pressure = false, busy = false;
+            bool slow_receiver = false, covered_pressure = true;
+            bool relay_margin = !id.local_racer && window_ == 20;
             for (const auto& [receiver, receiver_owner] : racers)
                 if (receiver != member) {
                     (void)receiver_owner;
@@ -484,6 +558,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                         break;
                     }
                     const auto& m = found->second.message;
+                    slow_receiver |= found->second.cost.forward_bound();
                     if (m.blocked_ms && m.arrival_age_ms >= 1200) {
                         fresh = false;
                         break;
@@ -493,26 +568,43 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                     measured &= m.owner_samples[owner] != 0 || m.owner_waits[owner] != 0;
                     if (m.owner_waits[owner])
                         blocked = std::max(blocked, m.blocked_ms);
-                    if (m.interval_us >= 100000 && std::uint64_t(m.work_us) * 10 > std::uint64_t(m.interval_us) * 7 &&
-                        std::uint64_t(m.replay_us) * 5 > m.interval_us)
+                    const auto& cost = found->second.cost;
+                    if (cost.overloaded(m.owner_late[owner], m.work_us, m.replay_us, m.interval_us)) {
                         pressure = true;
-                    if (m.interval_us >= 100000 && std::uint64_t(m.work_us) * 2 > m.interval_us &&
-                        std::uint64_t(m.replay_us) * 10 > m.interval_us)
-                        busy = true;
-                    pressure |= found->second.cost.pressure(m.owner_late[owner], m.replay_us);
-                    busy |= found->second.cost.busy(m.owner_late[owner], m.replay_us);
+                        // Attribute CPU pressure and progress to the same
+                        // receiver. A different racer's phase or RTT cannot
+                        // explain this receiver's replay load. Actual waits
+                        // and history demand still aggregate across everyone.
+                        relay_margin &= cost.relay_progress() && m.rtt_ms && m.rtt_ms <= 200 && m.blocked_ms < 17;
+                        const bool direct =
+                            id.local_racer && cost.direct_headroom(window_, m.owner_late[owner], m.blocked_ms);
+                        covered_pressure &=
+                            (cost.isolated_burst() || cost.keeping_pace() || direct) && m.rtt_ms && m.rtt_ms <= 200;
+                    }
+                    busy |= cost.constrained(m.owner_late[owner], m.work_us, m.replay_us, m.interval_us);
                 }
+            // CPU occupancy alone is not a missed deadline. Require spare
+            // history and no actual blocking across every relevant peer.
+            const auto rtt = origin->second.message.rtt_ms;
+            // Only a non-playing coordinator with at least half its history
+            // free can absorb a brief correction at each busy receiver.
+            if ((covered_pressure || (relay_margin && late <= window_ / 2)) && !waits && rtt && rtt <= 200 &&
+                window_ >= 6 && late + 2 < window_)
+                pressure = false;
             auto [policy, inserted] = policies_.try_emplace(member);
             if (inserted)
                 policy->second.reset(origin->second.message.delay, now);
-            const auto target = policy->second.evaluate(origin->second.message.delay, window_, 0, late, waits, fresh,
-                                                        measured, now, pressure, busy, blocked);
+            const auto target = policy->second.evaluate(
+                origin->second.message.delay, window_, origin->second.message.rtt_ms, late, waits, fresh, measured, now,
+                pressure, busy, blocked, slow_receiver && origin->second.cost.forward_bound());
             if (!target)
                 continue;
             dkr::runtime::session_log::write(
-                "[online][delay-target] epoch=%llu member=%llu owner=%u from=%u to=%u late=%u waits=%u replay-pressure=%u window=%u\n",
+                "[online][delay-target] epoch=%llu member=%llu owner=%u from=%u to=%u late=%u waits=%u replay-pressure=%u window=%u rtt-ms=%u busy=%u blocked-ms=%u relay=%u margin=%u\n",
                 static_cast<unsigned long long>(epoch_), static_cast<unsigned long long>(member), owner,
-                origin->second.message.delay, *target, late, waits, unsigned(pressure), window_);
+                origin->second.message.delay, *target, late, waits, unsigned(pressure), window_,
+                origin->second.message.rtt_ms, unsigned(busy), blocked, unsigned(!id.local_racer),
+                unsigned(relay_margin));
             if (member == id.local) {
                 apply(*target, now);
                 reports_[member].message.delay = *target;

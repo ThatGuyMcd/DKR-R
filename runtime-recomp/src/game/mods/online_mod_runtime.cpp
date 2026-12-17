@@ -216,6 +216,7 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
     phase("native-course-namespace");
     auto music = std::make_shared<MusicLibrary>();
     std::size_t music_encoded_bytes = 0;
+    std::size_t music_retained_bytes = 0;
     std::map<std::string, resident_music::Prepared> decoded;
     std::string music_identity;
     for (const auto& course : out->authored_->courses) {
@@ -240,11 +241,13 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                 const auto encoded_size = input.size();
                 resident_music::Prepared prepared;
                 try {
-                    prepared = resident_music::prepare(std::move(input), song.info, stop);
+                    prepared = resident_music::prepare(std::move(input), song.info, stop,
+                                                       resident_music::MaxRetainedPcm - music_retained_bytes);
                 } catch (const std::exception& e) {
                     throw Error("Music for \"" + track->name + "\" cannot be prepared: " + e.what());
                 }
                 music_encoded_bytes += encoded_size;
+                music_retained_bytes += prepared.retained_bytes;
                 music_identity += "\n" + song.info.sha256 + ":" + prepared.pcm_sha256;
                 found = decoded.emplace(song.info.sha256, std::move(prepared)).first;
             }
@@ -258,9 +261,9 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                             "\" has invalid frame, sample-rate or loop settings. Re-export that track.");
             std::fprintf(
                 stderr,
-                "[online-mods][music] course=%s frames=%llu rate=%u unique-recordings=%zu encoded-bytes=%zu idle-decoded-bytes=0\n",
+                "[online-mods][music] course=%s frames=%llu rate=%u unique-recordings=%zu encoded-bytes=%zu idle-decoded-bytes=%zu\n",
                 track->id.c_str(), static_cast<unsigned long long>(shape.frames), shape.sample_rate, decoded.size(),
-                music_encoded_bytes);
+                music_encoded_bytes, music_retained_bytes);
         }
         music->emplace(course.level_id, std::move(song));
     }

@@ -37,6 +37,11 @@ inline bool loaded = false;
 inline dkr::runtime::AtomicSnapshot<const Settings> published{std::make_shared<const Settings>()};
 inline std::atomic<unsigned> output_width{1280}, output_height{720};
 inline constexpr unsigned DimensionLimit = 8192;
+inline constexpr int MinimumAccurateScale = 1;
+inline constexpr int MaximumAccurateScale = 4;
+inline constexpr int clamp_accurate_scale(int scale) {
+    return std::clamp(scale, MinimumAccurateScale, MaximumAccurateScale);
+}
 inline std::atomic<unsigned> device_limit{DimensionLimit};
 inline Settings normalise(Settings s) {
     if (unsigned(s.aspect) >= Ratios.size())

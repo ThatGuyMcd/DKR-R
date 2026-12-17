@@ -1,0 +1,93 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -4,4 +4,5 @@
+ 
+ #include "performance_trace.hpp"
++#include "renderer_queue_completion.hpp"
+ #include "netplay/experimental_present_gate.hpp"
+ #include "netplay/experimental_performance.hpp"
+@@ -40,5 +41,5 @@
+         writeCursor = 0;
+         barrierCursor = 0;
+-        presentId = 0;
++        dkr::runtime::renderer_queue_completion::publish_locked(presentId, 0);
+     }
+ 
+@@ -82,7 +83,14 @@
+ 
+     void PresentQueue::waitForPresentId(uint64_t waitId) {
++        namespace perf = dkr::runtime::performance_trace;
++        if (dkr::runtime::renderer_queue_completion::ready(presentId, waitId)) {
++            perf::event(perf::Region::PresentDependencyReady);
++            return;
++        }
++
++        const perf::Scope wait(perf::Region::PresentDependencyWait);
+         std::unique_lock<std::mutex> presentLock(presentIdMutex);
+         presentIdCondition.wait(presentLock, [&]() {
+-            return (waitId <= presentId) || !presentThreadRunning;
++            return (waitId <= dkr::runtime::renderer_queue_completion::load_locked(presentId)) || !presentThreadRunning;
+         });
+     }
+@@ -307,4 +315,6 @@
+             const bool presentFrame = (i < framesToPresent) && swapChainValid;
+             if (presentFrame) {
++                const dkr::runtime::performance_trace::Scope wait(
++                    dkr::runtime::performance_trace::Region::SwapChainAcquire);
+                 swapChainValid = ext.swapChain->acquireTexture(acquiredSemaphore.get(), &swapChainIndex);
+             }
+@@ -414,4 +424,6 @@
+ 
+                 if (presentWaitEnabled) {
++                    const dkr::runtime::performance_trace::Scope wait(
++                        dkr::runtime::performance_trace::Region::SwapChainWait);
+                     ext.swapChain->wait();
+                 }
+@@ -455,5 +467,5 @@
+         {
+             std::scoped_lock<std::mutex> cursorLock(presentIdMutex);
+-            presentId = present.presentId;
++            dkr::runtime::renderer_queue_completion::publish_locked(presentId, present.presentId);
+         }
+ 
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -8,4 +8,5 @@
+ #include "rt64_workload_queue.h"
+ #include "water_performance.hpp"
++#include "performance_trace.hpp"
++#include "renderer_queue_completion.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -51,5 +53,5 @@
+         writeCursor = 0;
+         barrierCursor = int(workloads.size()) - 1;
+-        workloadId = 0;
++        dkr::runtime::renderer_queue_completion::publish_locked(workloadId, 0);
+         lastPresentId = 0;
+     }
+@@ -94,7 +96,14 @@
+ 
+     void WorkloadQueue::waitForWorkloadId(uint64_t waitId) {
++        namespace perf = dkr::runtime::performance_trace;
++        if (dkr::runtime::renderer_queue_completion::ready(workloadId, waitId)) {
++            perf::event(perf::Region::WorkloadDependencyReady);
++            return;
++        }
++
++        const perf::Scope wait(perf::Region::WorkloadDependencyWait);
+         std::unique_lock<std::mutex> workloadLock(workloadIdMutex);
+         workloadIdCondition.wait(workloadLock, [&]() {
+-            return (waitId <= workloadId) || !threadsRunning;
++            return (waitId <= dkr::runtime::renderer_queue_completion::load_locked(workloadId)) || !threadsRunning;
+         });
+     }
+@@ -893,5 +902,5 @@
+         {
+             std::scoped_lock<std::mutex> cursorLock(workloadIdMutex);
+-            workloadId = newWorkloadId;
++            dkr::runtime::renderer_queue_completion::publish_locked(workloadId, newWorkloadId);
+         }
+ 

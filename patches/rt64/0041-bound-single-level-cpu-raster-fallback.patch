@@ -1,0 +1,98 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -554,6 +554,7 @@
+ build_pixel_shader(  rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSDynamicMS.hlsl" "-D DYNAMIC_RENDER_PARAMS" "-D MULTISAMPLING")
+ build_shader_spirv(rt64 "src/shaders/RasterPS.hlsl" "${DXC_PS_OPTS}" "src/shaders/RasterPSCpuTexture.hlsl" "-D DYNAMIC_RENDER_PARAMS" "-D DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER" "-D DKR_CPU_SIMPLE_TEXTURES")
+ build_shader_spirv(rt64 "src/shaders/RasterPS.hlsl" "${DXC_PS_OPTS}" "src/shaders/RasterPSCpuUntextured.hlsl" "-D DYNAMIC_RENDER_PARAMS" "-D DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER" "-D DKR_CPU_SIMPLE_TEXTURES" "-D DKR_CPU_NO_TEXTURES")
++build_shader_spirv(rt64 "src/shaders/RasterPS.hlsl" "${DXC_PS_OPTS}" "src/shaders/RasterPSCpuSingleLevel.hlsl" "-D DYNAMIC_RENDER_PARAMS" "-D DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER")
+ build_pixel_shader_spec_constants(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSSpecConstant.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS")
+ build_pixel_shader_spec_constants(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSSpecConstantMS.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D MULTISAMPLING")
+ build_pixel_shader_spec_constants(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSSpecConstantFlat.hlsl" "-D SPEC_CONSTANT_RENDER_PARAMS" "-D VERTEX_FLAT_COLOR")
+diff --git a/src/render/rt64_raster_shader.h b/src/render/rt64_raster_shader.h
+--- a/src/render/rt64_raster_shader.h
++++ b/src/render/rt64_raster_shader.h
+@@ -78,14 +78,14 @@
+         static RenderMultisampling generateMultisamplingPattern(uint32_t sampleCount, bool sampleLocationsSupported);
+     };
+ 
+-    enum class RasterFallback { NoTextures, Texture0, General };
++    enum class RasterFallback { NoTextures, Texture0, SingleLevel, General };
+ 
+     struct RasterShaderUber {
+         static const uint64_t RasterVSLibraryHash;
+         static const uint64_t RasterPSLibraryHash;
+ 
+         std::unique_ptr<RenderPipeline> pipelines[8];
+-        std::array<std::array<std::unique_ptr<RenderPipeline>, 8>, 2> cpuPipelines;
++        std::array<std::array<std::unique_ptr<RenderPipeline>, 8>, 3> cpuPipelines;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseAddPipeline;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseSubPipeline;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseSubNegativePipeline;
+@@ -97,7 +97,7 @@
+         std::vector<std::unique_ptr<std::thread>> pipelineThreads;
+         std::unique_ptr<RenderShader> vertexShader;
+         std::unique_ptr<RenderShader> pixelShader;
+-        std::array<std::unique_ptr<RenderShader>, 2> cpuPixelShaders;
++        std::array<std::unique_ptr<RenderShader>, 3> cpuPixelShaders;
+ 
+         RasterShaderUber(RenderDevice *device, RenderShaderFormat shaderFormat, const RenderMultisampling &multisampling, const ShaderLibrary *shaderLibrary, uint32_t threadCount);
+         ~RasterShaderUber();
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -13,6 +13,7 @@
+ #include "shaders/RasterPSDynamicMS.hlsl.spirv.h"
+ #include "shaders/RasterPSCpuTexture.hlsl.spirv.h"
+ #include "shaders/RasterPSCpuUntextured.hlsl.spirv.h"
++#include "shaders/RasterPSCpuSingleLevel.hlsl.spirv.h"
+ #include "shaders/RasterPSSpecConstant.hlsl.spirv.h"
+ #include "shaders/RasterPSSpecConstantMS.hlsl.spirv.h"
+ #include "shaders/RasterPSSpecConstantFlat.hlsl.spirv.h"
+@@ -473,6 +474,8 @@
+                 RasterPSCpuUntexturedBlobSPIRV, std::size(RasterPSCpuUntexturedBlobSPIRV), "PSMain", shaderFormat);
+             cpuPixelShaders[size_t(RasterFallback::Texture0)] = device->createShader(
+                 RasterPSCpuTextureBlobSPIRV, std::size(RasterPSCpuTextureBlobSPIRV), "PSMain", shaderFormat);
++            cpuPixelShaders[size_t(RasterFallback::SingleLevel)] = device->createShader(
++                RasterPSCpuSingleLevelBlobSPIRV, std::size(RasterPSCpuSingleLevelBlobSPIRV), "PSMain", shaderFormat);
+         }
+ 
+         FramebufferRendererDescriptorCommonSet descriptorCommonSet(shaderLibrary->samplerLibrary, device->getCapabilities().raytracing);
+@@ -610,13 +613,12 @@
+         for (const PipelineCreation &creation : pipelineThreadCreations[threadIndex]) {
+             uint32_t pipelineIndex = pipelineStateIndex(creation.zCmp, creation.zUpd, creation.cvgAdd);
+ 
+-            // The two CPU fallback families share the same fixed-function
+-            // state and descriptor layout as the general pipeline.
+-            if (creation.pixelShader == cpuPixelShaders[0].get()) {
+-                cpuPipelines[0][pipelineIndex] = RasterShader::createPipeline(creation);
+-            }
+-            else if (creation.pixelShader == cpuPixelShaders[1].get()) {
+-                cpuPipelines[1][pipelineIndex] = RasterShader::createPipeline(creation);
++            // CPU fallback shaders share the fixed-function state and
++            // descriptor layout with the general pipeline.
++            const auto cpuShader = std::find_if(cpuPixelShaders.begin(), cpuPixelShaders.end(),
++                [&](const auto &shader) { return creation.pixelShader == shader.get(); });
++            if (cpuShader != cpuPixelShaders.end()) {
++                cpuPipelines[cpuShader - cpuPixelShaders.begin()][pipelineIndex] = RasterShader::createPipeline(creation);
+             }
+             else if (pipelineIndex == 0) {
+                 firstPipelineMutex.lock();
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -1638,9 +1638,11 @@
+                         else {
+                             const bool copyMode = (call.shaderDesc.otherMode.cycleType() == G_CYC_COPY);
+                             RasterFallback fallback = RasterFallback::General;
+-                            if (p.rasterShaderCache->usesSingleLevelSampler() && !requiresFullSampler &&
+-                                !call.shaderDesc.flags.usesTexture1 && call.shaderDesc.otherMode.textLOD() != G_TL_LOD) {
+-                                fallback = call.shaderDesc.flags.usesTexture0 ? RasterFallback::Texture0 : RasterFallback::NoTextures;
++                            if (p.rasterShaderCache->usesSingleLevelSampler() && !requiresFullSampler) {
++                                fallback = RasterFallback::SingleLevel;
++                                if (!call.shaderDesc.flags.usesTexture1 && call.shaderDesc.otherMode.textLOD() != G_TL_LOD) {
++                                    fallback = call.shaderDesc.flags.usesTexture0 ? RasterFallback::Texture0 : RasterFallback::NoTextures;
++                                }
+                             }
+                             triangles.pipeline = rasterShaderUber->getPipeline(
+                                 !copyMode && call.shaderDesc.otherMode.zCmp() && (call.shaderDesc.otherMode.zMode() != ZMODE_DEC),

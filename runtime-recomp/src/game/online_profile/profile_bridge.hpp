@@ -4,15 +4,25 @@
 #include <map>
 #include <mutex>
 #include <utility>
+#include <vector>
 
 namespace dkr::profile::bridge {
 struct Card {
     std::string public_key, identity, friend_code;
 };
+struct Contact {
+    std::string key, identity, name, nickname;
+    bool blocked = false;
+};
+struct AddressBook {
+    std::string key;
+    std::vector<Contact> entries;
+};
 struct Callbacks {
     std::function<Card()> card;
     std::function<std::string(std::string_view)> proof;
     std::function<bool(std::string_view, std::string_view, std::string_view)> verify;
+    std::function<AddressBook()> contacts;
 };
 struct State {
     std::mutex mutex;
@@ -31,7 +41,16 @@ inline void bind(Callbacks callbacks) {
     s.peers.clear();
     s.own_avatar.clear();
 }
-inline Card card() {
+inline AddressBook address_book() {
+    std::function<AddressBook()> call;
+    {
+        auto& s = state();
+        std::lock_guard lock(s.mutex);
+        call = s.callbacks.contacts;
+    }
+    return call ? call() : AddressBook{};
+}
+ inline Card card() {
     std::function<Card()> call;
     {
         auto& s = state();

@@ -58,7 +58,7 @@ void be_word(Bytes& b, unsigned at, unsigned value) {
     for (unsigned i = 0; i < 4; ++i)
         b.at(at + i) = std::uint8_t(value >> (24 - 8 * i));
 }
-music::MusicSong song(int shift) {
+music::MusicSong song(int shift, bool retain) {
     music::MusicSong s;
     s.info.kind = dkr::runtime::custom_tracks::MusicKind::Recording;
     s.info.codec = dkr::runtime::custom_tracks::MusicCodec::Wav;
@@ -68,7 +68,10 @@ music::MusicSong song(int shift) {
     s.info.volume = 100;
     s.info.loop_start = 1;
     s.info.loop_end = 16;
-    s.pcm = resident::prepare(wav(shift), s.info, {}).metadata;
+    const auto prepared = resident::prepare(wav(shift), s.info, {}, retain ? resident::MaxRetainedPcm : 63);
+    check(retain ? prepared.retained_bytes >= 64 : prepared.retained_bytes == 0, "PCM capacity budget ignored");
+    check(prepared.pcm_sha256 == resident::prepare(wav(shift), s.info, {}).pcm_sha256, "PCM proof changed");
+    s.pcm = prepared.metadata;
     return s;
 }
 music::MusicSong decoded(music::MusicSong source, int shift) {
@@ -81,11 +84,11 @@ music::MusicSong decoded(music::MusicSong source, int shift) {
     source.pcm = pcm;
     return source;
 }
-void revision(bool rev80) {
+void revision(bool rev80, bool retain) {
     const auto& addresses = rev80 ? dkr::runtime::revision_addresses::kUsV80 : dkr::runtime::revision_addresses::kUsV77;
     auto sources = std::make_shared<music::MusicLibrary>();
-    sources->emplace(65, song(0));
-    sources->emplace(66, song(300));
+    sources->emplace(65, song(0, retain));
+    sources->emplace(66, song(300, retain));
     music::MusicSong sequence;
     sequence.info.kind = dkr::runtime::custom_tracks::MusicKind::Sequence;
     sources->emplace(67, sequence);
@@ -206,8 +209,10 @@ void revision(bool rev80) {
 } // namespace
 int main() {
     try {
-        revision(false);
-        revision(true);
+        for (const bool retain : {false, true}) {
+            revision(false, retain);
+            revision(true, retain);
+        }
         repair::AdmissionRetry retry;
         for (unsigned n = 1; n <= 5; ++n) {
             check(retry.failed(92) == (n < 5), "Observer retry bound changed");

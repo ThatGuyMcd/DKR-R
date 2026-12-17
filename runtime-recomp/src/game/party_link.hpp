@@ -87,7 +87,12 @@ struct PartyLink {
     dkr::online_stability::PingWindow ping_window;
     dkr::online_stability::QueueAgeMeter queue_age;
     mutable std::recursive_mutex mutex;
+    std::weak_ptr<net::TransportReceiveSignal> outbound_signal;
     bool requested = false, join_watch = false, enabled = false, host = false, admitted = false;
+    bool host_routes_only = false;
+    // Only a dedicated, nonplaying authority may reserve an orphaned port
+    // during a live match. Community hosts retain their normal teardown.
+    bool coordinator = false;
     bool running = false, stopping = false, returned = false, start_requested = false, ready_requested = false,
          ready_value = false;
     bool launch_sent = false, stop_requested = false;

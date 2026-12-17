@@ -1,6 +1,10 @@
 #include "graphics_launch.hpp"
 
-#include "runtime_enhancements.hpp"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "linux_software_renderer_install.hpp"
+#include <unistd.h>
+#endif
+#include "software_renderer.hpp"
 #include "updates/update_process.hpp"
 
 #include <SDL.h>
@@ -25,13 +29,61 @@
 namespace dkr::runtime::graphics_launch {
 namespace {
 std::atomic once{GraphicsApi::Auto};
+std::atomic assisted_limit{0};
 constexpr auto timeout = std::chrono::seconds{15};
+constexpr auto software_timeout = std::chrono::seconds{22};
+#if defined(__linux__) && !defined(__ANDROID__)
+constexpr bool automatic_software_fallback = true;
+#else
+constexpr bool automatic_software_fallback = false;
+#endif
+
+#if defined(__linux__) && !defined(__ANDROID__)
+constexpr char pkexec_path[] = "/usr/bin/pkexec";
+constexpr char pkcon_path[] = "/usr/bin/pkcon";
+
+bool missing_software_driver(const Result& result) {
+    return result.api == GraphicsApi::Software &&
+           (result.status == Status::MissingApi || result.status == Status::MissingDevice ||
+            result.status == Status::MissingLibraries ||
+            (result.status == Status::SurfaceFailed && result.detail.find("VK_KHR_surface") != std::string::npos));
+}
+
+struct SoftwareInstallCommand {
+    const char* executable;
+    std::vector<std::string> arguments;
+};
+
+std::optional<SoftwareInstallCommand> software_install_command() {
+    std::error_code error;
+    if (std::filesystem::exists("/run/ostree-booted", error))
+        return {};
+    std::ifstream release("/etc/os-release");
+    if (!release)
+        release.open("/usr/lib/os-release");
+    auto arguments = linux_software_install_arguments(release);
+    if (arguments.empty())
+        return {};
+    if (access(pkexec_path, X_OK) == 0 && access(arguments.front().c_str(), X_OK) == 0) {
+        arguments.insert(arguments.begin(), "--disable-internal-agent");
+        return SoftwareInstallCommand{pkexec_path, std::move(arguments)};
+    }
+    if (access(pkcon_path, X_OK) == 0) {
+        return SoftwareInstallCommand{
+            pkcon_path, {"--plain", "--noninteractive", "install", arguments[arguments.size() - 2], arguments.back()}};
+    }
+    return {};
+}
+#endif
 
 bool supported_api(GraphicsApi api) {
     switch (api) {
     case GraphicsApi::Auto:
     case GraphicsApi::Vulkan:
         return true;
+    case GraphicsApi::Software:
+    case GraphicsApi::GpuAssisted:
+        return software_renderer::supported;
     case GraphicsApi::D3D12:
 #if defined(_WIN32)
         return true;
@@ -62,6 +114,8 @@ GraphicsApi primary_api(GraphicsApi requested) {
 }
 
 GraphicsApi alternate_api(GraphicsApi primary) {
+    if (primary == GraphicsApi::Software)
+        return GraphicsApi::Auto;
 #if defined(_WIN32)
     return primary == GraphicsApi::Vulkan ? GraphicsApi::D3D12 : GraphicsApi::Vulkan;
 #elif defined(__APPLE__)
@@ -75,7 +129,7 @@ GraphicsApi alternate_api(GraphicsApi primary) {
 bool write_result(const std::filesystem::path& path, const Result& result) {
     std::ofstream file(path, std::ios::binary);
     file << static_cast<int>(result.status) << ' ' << static_cast<int>(result.api) << ' ' << std::quoted(result.adapter)
-         << ' ' << std::quoted(result.driver) << ' ' << std::quoted(result.detail);
+         << ' ' << std::quoted(result.driver) << ' ' << std::quoted(result.detail) << ' ' << result.max_render_scale;
     file.close();
     return static_cast<bool>(file);
 }
@@ -89,9 +143,10 @@ std::optional<Result> read_result(const std::filesystem::path& path) {
     int api = -1;
     Result result;
     if (!(file >> status >> api >> std::quoted(result.adapter) >> std::quoted(result.driver) >>
-          std::quoted(result.detail)) ||
+          std::quoted(result.detail) >> result.max_render_scale) ||
         status < static_cast<int>(Status::Ready) || status > static_cast<int>(Status::DriverExited) ||
-        !supported_api(static_cast<GraphicsApi>(api)))
+        !supported_api(static_cast<GraphicsApi>(api)) || result.max_render_scale < 0 ||
+        result.max_render_scale > software_renderer::assisted_max_scale)
         return {};
     result.status = static_cast<Status>(status);
     result.api = static_cast<GraphicsApi>(api);
@@ -193,6 +248,10 @@ const char* api_name(GraphicsApi api) {
         return "Direct3D 12";
     case GraphicsApi::Metal:
         return "Metal";
+    case GraphicsApi::Software:
+        return "CPU Only Software Rendering";
+    case GraphicsApi::GpuAssisted:
+        return "GPU Assisted Software Rendering";
     default:
         return "Automatic";
     }
@@ -226,6 +285,20 @@ const char* explanation(Status status) {
 
 std::string describe(const Result& result) {
     std::string text = explanation(result.status);
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (result.api == GraphicsApi::GpuAssisted && result.status == Status::MissingDevice) {
+        text = "GPU Assisted requires a Vulkan-capable graphics card and driver. CPU Only uses Mesa Lavapipe instead.";
+    }
+    if (missing_software_driver(result)) {
+        text = "CPU Only needs the Vulkan loader and Mesa Lavapipe. Install mesa-vulkan-drivers on Debian, Ubuntu "
+               "or Fedora, or vulkan-swrast on Arch Linux. Restart DKR-R and retry.";
+    }
+#elif defined(_WIN32)
+    if (result.api == GraphicsApi::Software &&
+        (result.status == Status::MissingApi || result.status == Status::MissingDevice)) {
+        text = "No compatible CPU Vulkan renderer was found. Use the complete Windows ZIP with the software driver.";
+    }
+#endif
     text += "\nGraphics API: ";
     text += api_name(result.api);
     if (!result.adapter.empty())
@@ -238,6 +311,9 @@ std::string describe(const Result& result) {
 }
 
 const char* failure_title(const Result& result, const std::optional<Result>& alternate) {
+    if (result.api == GraphicsApi::Software &&
+        (result.status == Status::MissingApi || result.status == Status::MissingDevice))
+        return "Software renderer unavailable";
     if (result.status == Status::MissingDevice && (!alternate || alternate->status == Status::MissingDevice))
         return "No compatible graphics device";
     if (result.status == Status::MissingLibraries && (!alternate || alternate->status == Status::MissingLibraries))
@@ -261,17 +337,30 @@ bool show_native_warning(std::string_view reason) {
 }
 
 GraphicsApi requested_api() {
-    return enhancements::modern_presentation_enabled() ? ultramodern::renderer::get_graphics_config().api_option
-                                                       : GraphicsApi::Auto;
+    switch (software_renderer::requested.load()) {
+    case software_renderer::Mode::CpuOnly:
+        return GraphicsApi::Software;
+    case software_renderer::Mode::GpuAssisted:
+        return GraphicsApi::GpuAssisted;
+    default:
+        break;
+    }
+    const auto configured = static_cast<GraphicsApi>(ultramodern::renderer::get_graphics_config().api_option);
+    return supported_api(configured) ? configured : GraphicsApi::Auto;
 }
 
-void use_once(GraphicsApi api) {
+void use_once(GraphicsApi api, int max_render_scale) {
+    assisted_limit.store(max_render_scale);
     once.store(api);
 }
 
 GraphicsApi effective_api(GraphicsApi configured) {
     const auto choice = once.load();
     return choice == GraphicsApi::Auto ? configured : choice;
+}
+
+int effective_assisted_limit() {
+    return assisted_limit.load();
 }
 
 void write_probe_progress(const std::filesystem::path& path, const Result& result) {
@@ -310,8 +399,12 @@ Check::~Check() {
 void Check::request(GraphicsApi api, bool retry) {
     if (requested_ == api && !retry && result_.status != Status::Unchecked)
         return;
+    if (software_install_active())
+        return;
     cancel();
     requested_ = api;
+    fallback_notice_.clear();
+    software_install_message_.clear();
     launch_override_ = GraphicsApi::Auto;
     primary_failure_.reset();
     alternate_.reset();
@@ -335,13 +428,17 @@ void Check::start_probe(GraphicsApi api) {
                                      dkr::updates::path_utf8(directory_ / "result")},
             dkr::updates::application_directory());
         result_ = {Status::Checking, probing_, {}, {}, {}};
-        deadline_ = std::chrono::steady_clock::now() + timeout;
+        deadline_ = std::chrono::steady_clock::now() + (api == GraphicsApi::Software ? software_timeout : timeout);
     } catch (const std::exception& error) {
         finish({Status::DriverExited, probing_, {}, {}, error.what()});
     }
 }
 
 void Check::poll() {
+    if (software_installer_) {
+        poll_software_install();
+        return;
+    }
     if (!child_)
         return;
     try {
@@ -399,15 +496,42 @@ void Check::cancel() {
 void Check::finish(Result result) {
     cancel();
     std::fprintf(stderr, "[graphics][check] %s\n", describe(result).c_str());
+    if (checking_software_install_) {
+        checking_software_install_ = false;
+        alternate_.reset();
+        result_ = std::move(result);
+        if (result_.status == Status::Ready) {
+            launch_override_ = GraphicsApi::Software;
+            software_install_message_ = "CPU renderer ready. Return to Play to start the game.";
+        } else {
+            software_install_message_ = "The installation finished, but DKR-R still cannot open Lavapipe. "
+                                        "Open Technical details for the graphics check result.";
+        }
+        return;
+    }
     if (primary_failure_) {
         alternate_ = std::move(result);
         result_ = std::move(*primary_failure_);
         primary_failure_.reset();
+        if (requested_ == GraphicsApi::GpuAssisted && alternate_->status == Status::Ready) {
+            fallback_notice_ =
+                std::string("GPU assistance unavailable. Using CPU Only. ") + explanation(result_.status);
+            use_alternate();
+            return;
+        }
+        if (requested_ == GraphicsApi::Auto && alternate_->api == GraphicsApi::Software &&
+            alternate_->status == Status::Ready)
+            fallback_notice_ = "Hardware graphics are unavailable. Using CPU Only Software Rendering.";
         if (requested_ == GraphicsApi::Auto && use_alternate())
             return;
     } else {
-        const auto fallback = alternate_api(result.api == GraphicsApi::Auto ? primary_api(probing_) : result.api);
-        if (result.status != Status::Ready && result.status != Status::SurfaceFailed && fallback != GraphicsApi::Auto) {
+        const bool software_fallback =
+            requested_ == GraphicsApi::GpuAssisted || (automatic_software_fallback && requested_ == GraphicsApi::Auto);
+        const auto fallback = software_fallback
+                                  ? GraphicsApi::Software
+                                  : alternate_api(result.api == GraphicsApi::Auto ? primary_api(probing_) : result.api);
+        if (result.status != Status::Ready && (software_fallback || result.status != Status::SurfaceFailed) &&
+            fallback != GraphicsApi::Auto) {
             primary_failure_ = std::move(result);
             start_probe(fallback);
             return;
@@ -428,5 +552,66 @@ bool Check::use_alternate() {
     alternate_.reset();
     launch_override_ = result_.api;
     return true;
+}
+
+bool Check::software_install_active() const {
+    return software_installer_ || checking_software_install_;
+}
+
+bool Check::can_install_software_renderer() const {
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (software_install_active() ||
+        (!missing_software_driver(result_) && (!alternate_ || !missing_software_driver(*alternate_))))
+        return false;
+    static const bool supported = software_install_command().has_value();
+    return supported;
+#else
+    return false;
+#endif
+}
+
+void Check::install_software_renderer() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (!can_install_software_renderer())
+        return;
+    const auto command = software_install_command();
+    if (!command) {
+        software_install_message_ =
+            "The system package installer is unavailable. Open Technical details for setup instructions.";
+        return;
+    }
+    try {
+        software_installer_ =
+            std::make_unique<updates::Child>(command->executable, command->arguments, "/", false, true);
+        software_install_message_ = "Approve the system prompt to download and install the CPU renderer.";
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "[graphics][lavapipe-install] %s\n", error.what());
+        software_install_message_ = "Could not open the system package installer.";
+    }
+#endif
+}
+
+void Check::poll_software_install() {
+    try {
+        const int exit = software_installer_->wait(0);
+        if (exit < 0)
+            return;
+        software_installer_.reset();
+        if (exit == 0) {
+            checking_software_install_ = true;
+            software_install_message_ = "Checking the installed CPU renderer...";
+            start_probe(GraphicsApi::Software);
+            return;
+        }
+        std::fprintf(stderr, "[graphics][lavapipe-install] package installer exit code: %d\n", exit);
+        software_install_message_ =
+            exit == 126
+                ? "CPU renderer installation was cancelled."
+                : "The package installation failed. Check your connection or install Lavapipe through your system package manager.";
+    } catch (const std::exception& error) {
+        software_installer_.reset();
+        std::fprintf(stderr, "[graphics][lavapipe-install] %s\n", error.what());
+        software_install_message_ = "Could not check the system package installer.";
+    }
 }
 } // namespace dkr::runtime::graphics_launch

@@ -169,6 +169,34 @@ void peer_clock_checks() {
     PeerClock clock;
     const auto start = Clock::time_point(std::chrono::seconds(100));
     assert(clock.period(1, start) == PeerClock::Tick);
+    // Whole-tick polling can look perfectly synchronised despite the
+    // guest consistently trailing the host by a substantial part of a tick.
+    for (int window : {1000, 7000, 20000}) {
+        PeerClock direct;
+        direct.observe_frontier(42, 1, start);
+        for (unsigned i = 0; i < 4; ++i) {
+            const auto at = start + PeerClock::Tick * i;
+            direct.observe_arrival(42 + i, 42 + i, at + std::chrono::microseconds(window), at);
+            direct.observe_arrival(42 + i, 42 + i, at, at);
+            assert(direct.tracking(at) == (i == 3));
+        }
+        const auto at = start + PeerClock::Tick * 3;
+        const auto value = direct.direct_period(46, at);
+        assert(value >= PeerClock::Tick - std::chrono::microseconds(1250));
+        assert(value <= PeerClock::Tick + std::chrono::microseconds(1250));
+        assert((value < PeerClock::Tick) == (window > 7000));
+        assert((value > PeerClock::Tick) == (window < 7000));
+        assert(direct.direct_period(10, at) == direct.period(10, at));
+        assert(!direct.tracking(at + std::chrono::milliseconds(121)));
+        direct.observe_arrival(46, 46, at + std::chrono::milliseconds(140), at + std::chrono::milliseconds(134));
+        assert(!direct.tracking(at + std::chrono::milliseconds(134)));
+        direct.reset();
+        assert(!direct.tracking(at));
+        direct.observe_frontier(42, 20, start);
+        for (unsigned i = 0; i < 6; ++i)
+            direct.observe_arrival(42 + i, 42 + i, at, at);
+        assert(!direct.tracking(at));
+    }
     clock.observe(101, 1, 40, start); // Host frontier 100, one tick plus transit later.
     assert(clock.period(101, start) == PeerClock::Tick);
     assert(clock.period(90, start) < PeerClock::Tick && clock.period(90, start) >= PeerClock::Tick * 95 / 100);
@@ -211,8 +239,35 @@ void peer_clock_checks() {
     }
     const auto final = start + std::chrono::milliseconds(30499);
     assert(std::abs(clock.error(std::uint32_t(local), final).value()) < 2.1);
+    // Exercise the clock skew seen under VM load in both directions.
+    for (const double rate : {29.0, 31.0}) {
+        clock.reset();
+        auto at = start;
+        unsigned next_report = 0;
+        for (unsigned f = 0; f < 1800; ++f) {
+            const auto elapsed = std::chrono::duration<double>(at - start).count();
+            if (elapsed * 1000 >= next_report) {
+                clock.observe_frontier(unsigned(elapsed * rate), 1, at);
+                next_report += 500;
+            }
+            if (f > 300)
+                assert(std::abs(elapsed * rate - f) < 2.1);
+            at += clock.period(f, at);
+        }
+    }
 }
 void host_clock_regressions() {
+    {
+        RaceClock schedule;
+        using namespace std::chrono;
+        const auto start = Clock::now();
+        assert(schedule.advance(start, seconds(1)) == start);
+        // Measured drift in a virtualized test. A guest timer counted 40 s
+        // while an independent clock and the other racers counted 41.59 s.
+        const auto later = start + milliseconds(41590);
+        assert(schedule.advance(start + seconds(40), milliseconds(42590)) == later);
+        assert(schedule.advance(start + seconds(41), seconds(1)) == later + seconds(1));
+    }
     const auto start = Clock::time_point(std::chrono::seconds(100));
     auto host = std::make_shared<Control>(), client = std::make_shared<Control>();
     host->configure({55, 1, 1, true, true, true, {{2, 40, true, 1}}});
@@ -392,6 +447,9 @@ void input_checks() {
     assert(q.take() == down && q.take() == up && q.take() == down && q.take() == down);
     q.reset();
     assert(q.held() == Input{});
+    assert(q.capture({0, 30, 0}) && q.capture(down) && q.capture(up));
+    assert(q.queued() == 2 && q.take() == down && q.take() == up);
+    q.reset();
     // Simulate a nine-frame lead reduction while continuing physical capture.
     std::vector<Input> observed;
     for (unsigned i = 0; i < 18; ++i) {
@@ -661,7 +719,64 @@ struct Envelope {
 };
 void responsiveness_checks() {
     const auto start = Clock::time_point(std::chrono::seconds(100));
+    {
+        auto link = std::make_shared<Control>();
+        link->configure({44, 2, 1, true, false, true, {{1, 17, false, 255}, {3, 420, false, 255}}});
+        LiveDelay client(link, 2, 6);
+        client.local_owner(0);
+        client.pulse(91, 1, 0, false, false, start);
+        bool reported = false;
+        for (const auto& packet : link->outgoing()) {
+            DelayMessage message;
+            if (decode(packet.bytes, message) && message.kind == DelayKind::Report) {
+                assert(message.rtt_ms == 17 && message.owner == 0 && packet.target == 1);
+                reported = true;
+            }
+        }
+        assert(reported);
+    }
     DelayPolicy policy;
+    static_assert(capture_margin(true) > capture_margin(false));
+    static_assert(capture_margin(false) > std::chrono::milliseconds::zero());
+    static_assert(capture_margin(true) < std::chrono::milliseconds(33));
+    ReplayCost slow;
+    slow.observe(0, 0, 0, 500000);
+    slow.observe(7, 275000, 30000, 500000);
+    assert(!slow.forward_bound());
+    slow.observe(14, 275000, 30000, 500000);
+    assert(slow.forward_bound());
+    slow.observe(21, 275000, 230000, 500000);
+    assert(!slow.forward_bound()); // Expensive replays alone do not qualify.
+    slow.observe(28, 275000, 30000, 500000);
+    slow.observe(28, 275000, 30000, 500000);
+    assert(!slow.forward_bound());
+    policy.reset(2, start);
+    const auto later = start + std::chrono::seconds(2);
+    assert(!policy.evaluate(2, 6, 10, 6, 2, true, true, later, false, false, 44, true));
+    assert(policy.evaluate(4, 6, 10, 6, 2, true, true, later, false, false, 44, true) == 3);
+    policy.reset(2, start);
+    assert(policy.evaluate(2, 6, 10, 6, 2, true, true, later, false, false, 300, true) == 4);
+    policy.reset(2, start);
+    assert(policy.evaluate(2, 6, 150, 6, 2, true, true, later, false, false, 44, true) == 4);
+    // LiveDelay qualifies receiver pressure before passing it to the policy.
+    // A single saturated report with spare history is absorbed. A second
+    // report falling behind must trigger recovery without another poll.
+    ReplayCost burst;
+    burst.observe(0, 0, 0, 500000);
+    burst.observe(15, 465000, 190000, 500000);
+    assert(burst.overloaded(3, 465000, 190000, 500000) && burst.isolated_burst());
+    policy.reset(0, start);
+    assert(!policy.evaluate(0, 6, 10, 3, 0, true, true, later, !burst.isolated_burst(), true, 0));
+    burst.observe(26, 465000, 190000, 500000);
+    assert(!burst.isolated_burst() && !burst.keeping_pace());
+    const bool overloaded = burst.overloaded(3, 465000, 190000, 500000);
+    assert(policy.evaluate(0, 6, 10, 3, 0, true, true, start + std::chrono::seconds(3), overloaded, true, 0) == 1);
+    assert(!policy.evaluate(1, 6, 10, 3, 0, true, true, start + std::chrono::seconds(4), true));
+    assert(!policy.evaluate(2, 6, 10, 5, 0, true, true, start + std::chrono::seconds(4), true));
+    assert(policy.evaluate(2, 6, 10, 5, 1, true, true, start + std::chrono::seconds(5), true, false, 34) == 3);
+    policy.reset(9, start);
+    for (unsigned i = 1; i <= 8; ++i)
+        assert(policy.evaluate(10 - i, 6, 10, 0, 0, true, true, start + std::chrono::milliseconds(500 * i)) == 9 - i);
     policy.reset(4, start);
     assert(!policy.evaluate(4, 12, 900, 6, 0, true, true, start + std::chrono::seconds(1)));
     assert(policy.evaluate(4, 12, 900, 6, 0, true, true, start + std::chrono::seconds(2)) ==
@@ -698,7 +813,12 @@ void responsiveness_checks() {
     auto measured = trace::snapshot();
     assert(measured[0].maximum_us == 5000 && measured[1].maximum_us == 30000 && measured[2].maximum_us == 40000 &&
            measured[3].maximum_us == 80000 && measured[3].count == 1);
+    const auto& worst = trace::trace().slowest;
+    assert(worst.valid && worst.frame == 10 && worst.submitted == 11);
+    assert(worst.age_us[0] == 5000 && worst.age_us[1] == 30000 && worst.age_us[2] == 40000 &&
+           worst.age_us[3] == 80000);
     trace::reset(124);
+    assert(!trace::trace().slowest.valid);
     trace::reached(123, 20, trace::Stage::Execute, start);
     assert(trace::snapshot()[1].count == 0);
 }

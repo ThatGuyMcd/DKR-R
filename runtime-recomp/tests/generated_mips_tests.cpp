@@ -43,19 +43,25 @@ static void cpu() {
     {
         OptimizerCacheSPIRV cache;
         cache.initialize();
-        respv::Shader* shaders[] = {&cache.rasterVS,   &cache.rasterVSFlat, &cache.rasterPS,
-                                    &cache.rasterPSMS, &cache.rasterPSFlat, &cache.rasterPSFlatMS};
+        respv::Shader* shaders[] = {&cache.rasterVS,             &cache.rasterVSFlat, &cache.rasterPS,
+                                    &cache.rasterPSMS,           &cache.rasterPSFlat, &cache.rasterPSFlatMS,
+                                    &cache.rasterPSSingleLevel, &cache.rasterPSSingleLevelFlat};
+        interop::RenderFlags texturedFlags{};
+        texturedFlags.usesTexture0 = true;
+        texturedFlags.usesTexture1 = true;
         unsigned cases = 0;
         for (auto* shader : shaders) {
             require(shader->sort(), "shipping SPIR-V shader graph must be acyclic");
             for (uint32_t mode : {0U, 0x00552078U, 0x00553078U, 0x005049d8U}) {
-                std::vector<respv::SpecConstant> constants = {
-                    {0, {mode}}, {1, {0x00082000U}}, {2, {0xfffcf279U}}, {3, {0x00127e03U}}, {4, {0U}}};
-                std::vector<uint8_t> output;
-                require(respv::Optimizer::run(*shader, constants.data(), uint32_t(constants.size()), output),
-                        "shipping SPIR-V specialization succeeds");
-                require(!output.empty(), "specialized shader is not empty");
-                ++cases;
+                for (uint32_t flags : {0U, texturedFlags.value}) {
+                    std::vector<respv::SpecConstant> constants = {
+                        {0, {mode}}, {1, {0x00082000U}}, {2, {0xfffcf279U}}, {3, {0x00127e03U}}, {4, {flags}}};
+                    std::vector<uint8_t> output;
+                    require(respv::Optimizer::run(*shader, constants.data(), uint32_t(constants.size()), output),
+                            "shipping SPIR-V specialization succeeds in both sampler modes");
+                    require(!output.empty(), "specialized shader is not empty");
+                    ++cases;
+                }
             }
         }
         std::printf("PASS %u shipping SPIR-V specializations (smooth/flat, MSAA/non-MSAA)\n", cases);

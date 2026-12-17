@@ -873,6 +873,6 @@ RomSelectResult DrawRomSelect(const char* id, float width, bool compact, bool di
     if (picked == current)
         return RomSelectResult::None;
     const RomCatalogEntry entry = rom.rom_catalog[static_cast<std::size_t>(picked)];
-    rom.rom_ready = SelectCatalogRom(entry, rom.selected_rom, rom.rom_catalog, rom.rom_status);
+    rom.rom_ready = SelectCatalogRom(entry, rom.selected_rom, rom.rom_catalog, rom.rom_status, rom.selected_revision);
     return RomSelectResult::Switched;
 }

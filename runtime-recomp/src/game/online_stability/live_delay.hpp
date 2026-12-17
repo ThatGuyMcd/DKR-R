@@ -73,10 +73,11 @@ class DelayPolicy final {
     std::optional<unsigned> evaluate(unsigned current, unsigned window, unsigned rtt_ms, unsigned late_frames,
                                      unsigned network_waits, bool fresh, bool measured, Clock::time_point now,
                                      bool replay_pressure = false, bool replay_busy = false,
-                                     unsigned blocked_ms = UINT32_MAX);
+                                     unsigned blocked_ms = UINT32_MAX, bool shared_overload = false);
 
   private:
     Clock::time_point changed_{}, stable_{}, recovery_until_{};
+    unsigned pressure_reports_ = 0;
 };
 // A future schedule changes only local sample lead, never a launch descriptor,
 // logical frame number, published sample, guest clock or checkpoint.
@@ -91,6 +92,12 @@ class LiveDelay final {
     void pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t frame, bool paused, bool network_wait,
                Clock::time_point now = Clock::now(), std::uint8_t missing_owners = 0, bool confirmed_gate = false);
     bool capture(Input input, Clock::time_point now = Clock::now());
+    bool refresh_input(Input input, Clock::time_point now) {
+        if (now < pulse_at_)
+            return false;
+        pulse_at_ = now;
+        return capture(input, now);
+    }
     Input take() {
         return inputs_.take(pulse_at_);
     }
@@ -99,6 +106,9 @@ class LiveDelay final {
     }
     unsigned lead() const {
         return current_;
+    }
+    std::uint32_t clock_frontier() const {
+        return clock_frontier_;
     }
     unsigned host_lead() const {
         return host_lead_.value_or(fixed_);
@@ -154,6 +164,8 @@ class LiveDelay final {
     Clock::time_point diagnostic_at_{};
     std::array<Clock::time_point, 4> owner_arrivals_{};
     std::chrono::nanoseconds blocked_time_{};
+    std::array<std::chrono::nanoseconds, 4> owner_blocked_{};
+    std::uint8_t waiting_owners_ = 0;
     std::chrono::nanoseconds wait_time_{};
     bool was_waiting_ = false;
     std::map<Member, Clock::time_point> capable_;

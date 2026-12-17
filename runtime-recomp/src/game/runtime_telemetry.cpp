@@ -1,4 +1,6 @@
 #include "runtime_telemetry.hpp"
+#include "performance_trace.hpp"
+#include "renderer_benchmark_trace.hpp"
 #include "runtime_netplay.hpp"
 
 #include "recomp.h"
@@ -52,11 +54,15 @@ double Rate(std::uint64_t count, double seconds) {
 } // namespace
 
 void dkr::runtime::telemetry::record_simulation_tick() {
-    g_counters.simulation_ticks.fetch_add(1, std::memory_order_relaxed);
+    const auto tick = g_counters.simulation_ticks.fetch_add(1, std::memory_order_relaxed) + 1;
+    performance_trace::event(performance_trace::Region::SimulationTick);
+    renderer_benchmark::record("simulation_tick", tick, 0);
 }
 
 void dkr::runtime::telemetry::record_audio_buffer(std::size_t interleaved_sample_count) {
-    g_counters.audio_frames.fetch_add(interleaved_sample_count / 2U, std::memory_order_relaxed);
+    const auto frames = interleaved_sample_count / 2U;
+    const auto before = g_counters.audio_frames.fetch_add(frames, std::memory_order_relaxed);
+    renderer_benchmark::record("audio_buffer", before + frames, 0, frames);
 }
 
 void dkr::runtime::telemetry::record_graphics_task() {

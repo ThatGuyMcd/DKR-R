@@ -22,12 +22,15 @@ void DrawStorageSettings(float width) {
                        std::to_string(state.removed_files) + " files.",
                    width, kSetMuted, 0.F);
     ImGui::BeginDisabled(state.busy);
+    PaddockGap(8.F);
     if (DetailRaceButton("CHECK STORAGE", width))
         storage::request(storage::Action::Preview);
     if (state.preview) {
+        PaddockGap(8.F);
         if (DetailRaceButton("CLEAR DISPOSABLE FILES", width))
             storage::request(storage::Action::Clean);
     }
+    PaddockGap(8.F);
     if (DetailRaceButton("CLEAR CACHED ARTWORK AND UNUSED ONLINE FILES", width))
         storage::request(storage::Action::ClearCaches);
     static bool history_confirm = false, dumps_confirm = false;

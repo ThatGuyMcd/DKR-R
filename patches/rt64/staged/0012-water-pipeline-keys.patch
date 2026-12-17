@@ -1,0 +1,16 @@
+diff --git a/src/render/rt64_water_renderer.cpp b/src/render/rt64_water_renderer.cpp
+--- a/src/render/rt64_water_renderer.cpp
++++ b/src/render/rt64_water_renderer.cpp
+@@ -1,3 +1,4 @@
+ #include "rt64_water_renderer.h"
++#include "pipeline_compile_profile.hpp"
+ #include "LavaLightingBounds.h"
+ #include "enhanced_water_settings.hpp"
+@@ -932,5 +933,7 @@
+     desc.cullMode = RenderCullMode::NONE;
+     desc.multisampling = samples;
++    const auto start = dkr::runtime::pipeline_compile_profile::begin();
+     auto result = device->createGraphicsPipeline(desc);
++    dkr::runtime::pipeline_compile_profile::finish(start, "water", key);
+     if(!waterGraphicsPipelineValid(result.get()))result.reset();
+     auto *ptr = result.get();

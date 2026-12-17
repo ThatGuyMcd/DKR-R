@@ -37,11 +37,16 @@ class F3DDKRRT64Bridge {
                  online_view::Pass* online = nullptr, LocalModelRT64Pass* models = nullptr,
                  camera::RenderPass* camera = nullptr);
 
+    void set_software_triangle_batching(bool enabled) {
+        software_triangle_batching_ = enabled;
+    }
+
   private:
     using Handler = void (*)(RT64::State*, RT64::DisplayList**);
     struct StateData;
     RT64::GBI* gbi_;
     StateData* data_;
+    bool software_triangle_batching_ = false;
     std::array<Handler, 256> original_handlers_{};
     std::array<presentation::PresentationDiagnosticBudget, 8> diagnostic_budgets_{};
 

@@ -1,0 +1,16 @@
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -7,4 +7,5 @@
+ #include "rt64_state.h"
+ #include "performance_trace.hpp"
++#include "software_framebuffer_upload.hpp"
+ 
+ #include <cassert>
+@@ -651,5 +652,5 @@
+             framebufferManager.checkRAM(RDRAM, differentFbs, true);
+             if (!differentFbs.empty()) {
+-                RenderWorkerExecution execution(ext.framebufferGraphicsWorker);
++                dkr::runtime::software_framebuffer_upload::UploadBatch execution(*ext.framebufferGraphicsWorker);
+                 framebufferManager.uploadRAM(ext.framebufferGraphicsWorker, differentFbs.data(), differentFbs.size(), workload.fbChangePool, RDRAM, true, drawFbOperations, drawFbDiscards, ext.shaderLibrary);
+             }

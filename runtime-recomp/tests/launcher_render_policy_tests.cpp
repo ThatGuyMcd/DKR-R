@@ -72,6 +72,12 @@ int main() {
     using namespace std::chrono_literals;
     check(refresh_target(true, true, true, false, 90) == 60, "interactive ceiling");
     check(refresh_target(true, true, false, false, 60) == 60, "idle active launcher fell below 60 Hz");
+    check(refresh_target(true, true, false, false, 60, true) == 30, "idle CPU launcher did not yield enough time");
+    check(refresh_target(true, true, true, false, 60, true) == 60, "CPU launcher throttled pointer input");
+    check(refresh_target(true, false, false, true, 60, true) == 60, "CPU launcher throttled controller input");
+    check(software_gl_rasterizer("llvmpipe (LLVM 20.1.2, 256 bits)"), "Mesa CPU renderer missed");
+    check(software_gl_rasterizer("softpipe"), "Mesa scalar renderer missed");
+    check(!software_gl_rasterizer("Mesa Intel UHD Graphics"), "hardware renderer classified as CPU");
     check(refresh_target(true, false, true, false, 60) == 10, "background ceiling");
     check(refresh_target(true, false, true, true, 60) == 60, "controller without keyboard focus");
     check(refresh_target(false, false, true, true, 60) == 0, "hidden controller window rendered");

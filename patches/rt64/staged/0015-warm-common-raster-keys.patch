@@ -1,0 +1,17 @@
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -5,4 +5,5 @@
+ #include "rt64_raster_shader_cache.h"
+ #include "pipeline_compile_profile.hpp"
++#include "raster_shader_warmup.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -115,4 +116,7 @@
+         if (shaderFormat == RenderShaderFormat::SPIRV) {
+             optimizerCacheSPIRV.initialize();
++            if (multisampling.sampleCount == 1) {
++                dkr::runtime::raster_shader_warmup::queue<ShaderDescription>(*this);
++            }
+         }
+     }

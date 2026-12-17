@@ -6,10 +6,12 @@
 #include "mod_store.hpp"
 #include "application_layout.hpp"
 #include "startup_performance.hpp"
+#include "performance_trace.hpp"
 
 #include "rice_texture_pack_policy.hpp"
 #include "runtime_rice_texture_import.hpp"
 #include "texture_pack_priority_policy.hpp"
+#include "texture_replacement_preparation.hpp"
 
 #include "common/rt64_filesystem.h"
 #include "common/rt64_filesystem_zip.h"
@@ -26,11 +28,15 @@
 #include <charconv>
 #include <chrono>
 #include <cctype>
+#include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <thread>
 #include <type_traits>
@@ -81,6 +87,10 @@ struct CachedPackInfo {
 std::map<std::string, CachedPackInfo> g_pack_index;
 std::atomic<bool> g_background_refresh_started{false};
 std::mutex g_refresh_mutex;
+std::mutex g_refresh_request_mutex;
+std::condition_variable_any g_refresh_requested;
+enum class RefreshRequest { None, Initial, Explicit };
+RefreshRequest g_refresh_request = RefreshRequest::None;
 
 struct PendingDeletion {
     std::string id;
@@ -92,6 +102,67 @@ std::vector<PendingDeletion> g_pending_deletions;
 // Declared after every object used by the worker so its destructor requests a
 // stop and joins before those dependencies begin static destruction.
 std::jthread g_background_refresh;
+
+struct ReplacementSelection {
+    std::vector<RT64::ReplacementDirectory> directories;
+    std::set<std::string> ids;
+    std::optional<std::size_t> menu_index;
+    std::uint64_t generation = 0;
+    bool modern = false;
+    bool exporting = false;
+};
+
+using PreparedReplacements = std::shared_ptr<RT64::PreparedTextureReplacements>;
+struct ReplacementJob {
+    std::uint64_t generation;
+    bool modern;
+    bool exporting;
+    std::shared_ptr<std::atomic<bool>> cancelled;
+    std::future<PreparedReplacements> result;
+
+    bool matches(const ReplacementSelection& selection) const {
+        return !cancelled->load(std::memory_order_relaxed) && generation == selection.generation &&
+               modern == selection.modern && exporting == selection.exporting;
+    }
+
+    bool ready() const {
+        return result.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    }
+};
+
+const auto g_preparation_cache = RT64::createTextureReplacementPreparationCache();
+std::optional<ReplacementJob> g_replacement_job;
+
+PreparedReplacements PrepareReplacements(const std::vector<RT64::ReplacementDirectory>& directories,
+                                         std::optional<std::size_t> menu_index,
+                                         const std::atomic<bool>* cancelled = nullptr) {
+    const dkr::runtime::startup_performance::ScopedPhase phase("texture-pack-prepare");
+    const dkr::runtime::performance_trace::Scope prepare(dkr::runtime::performance_trace::Region::TexturePackPrepare);
+    return RT64::prepareTextureReplacements(directories, cancelled, g_preparation_cache.get(), menu_index);
+}
+
+// The worker captures CPU data only. It cannot access the renderer, and one
+// outstanding job bounds work when imports or priority edits arrive together.
+bool StartReplacementJobLocked(const ReplacementSelection& selection) {
+    if (g_replacement_job) {
+        if (!g_replacement_job->ready())
+            return false;
+        g_replacement_job.reset();
+    }
+    try {
+        auto cancelled = std::make_shared<std::atomic<bool>>(false);
+        auto result =
+            std::async(std::launch::async, [paths = selection.directories, menu = selection.menu_index, cancelled] {
+                return PrepareReplacements(paths, menu, cancelled.get());
+            });
+        g_replacement_job.emplace(ReplacementJob{selection.generation, selection.modern, selection.exporting,
+                                                 std::move(cancelled), std::move(result)});
+        return true;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "[texture-packs] Could not start preparation worker: %s\n", error.what());
+        return false;
+    }
+}
 
 bool ReportImportProgress(const dkr::runtime::texture_packs::ImportProgressCallback& callback, float fraction,
                           std::string stage, bool commit_started = false) {
@@ -112,13 +183,13 @@ std::string Utf8(const std::filesystem::path& path) {
 }
 
 std::string StableId(const std::filesystem::path& path) {
-    return Lower(path.filename().string());
+    return Lower(Utf8(path.filename()));
 }
 
 std::string DisplayName(const std::filesystem::path& path) {
-    std::string result = path.stem().string();
+    std::string result = Utf8(path.stem());
     std::replace(result.begin(), result.end(), '_', ' ');
-    return result.empty() ? path.filename().string() : result;
+    return result.empty() ? Utf8(path.filename()) : result;
 }
 
 std::string FileTimeText(std::filesystem::file_time_type time) {
@@ -314,7 +385,8 @@ void LoadSettingsLocked() {
 bool SaveSettingsLocked() {
     std::error_code error;
     std::filesystem::create_directories(g_settings_path.parent_path(), error);
-    const auto temporary = g_settings_path.string() + ".tmp";
+    auto temporary = g_settings_path;
+    temporary += ".tmp";
     std::ofstream output(temporary, std::ios::trunc);
     if (!output) {
         g_status = "Texture-pack preferences could not be saved.";
@@ -416,7 +488,8 @@ void SavePackIndexLocked() {
     std::filesystem::create_directories(g_index_path.parent_path(), error);
     if (error)
         return;
-    const std::filesystem::path temporary = std::filesystem::path(g_index_path.string() + ".tmp");
+    auto temporary = g_index_path;
+    temporary += ".tmp";
     std::ofstream output(temporary, std::ios::trunc);
     if (!output)
         return;
@@ -524,23 +597,21 @@ dkr::runtime::texture_packs::PackInfo InspectArchive(const std::filesystem::path
 
 std::filesystem::path UniqueDestination(const std::filesystem::path& source) {
     std::filesystem::path destination = g_pack_directory / source.filename();
-    const std::string stem = destination.stem().string();
-    const std::string extension = destination.extension().string();
+    const auto stem = destination.stem();
+    const auto extension = destination.extension();
     std::error_code error;
     for (int suffix = 2; std::filesystem::exists(destination, error) && suffix < 1000; ++suffix) {
-        destination = g_pack_directory / (stem + "-" + std::to_string(suffix) + extension);
+        destination = g_pack_directory / stem;
+        destination += "-" + std::to_string(suffix);
+        destination += extension;
     }
     return destination;
 }
 
 std::filesystem::path UniqueManagedDestination(const std::filesystem::path& source) {
-    std::filesystem::path destination = g_pack_directory / (source.stem().string() + ".rice");
-    const std::string stem = destination.stem().string();
-    std::error_code error;
-    for (int suffix = 2; std::filesystem::exists(destination, error) && suffix < 1000; ++suffix) {
-        destination = g_pack_directory / (stem + "-" + std::to_string(suffix) + ".rice");
-    }
-    return destination;
+    auto name = source.stem();
+    name += ".rice";
+    return UniqueDestination(name);
 }
 
 bool EnsureManagedRiceCoordinatePolicy(const std::filesystem::path& database_path, nlohmann::json& database,
@@ -638,7 +709,7 @@ dkr::runtime::texture_packs::PackInfo InspectDirectory(const std::filesystem::pa
             const std::size_t source_images = report.value("sourceImages", 0U);
             const std::size_t identities = report.value("convertedIdentities", 0U);
             const std::size_t pairs = report.value("mergedRgbAlphaPairs", 0U);
-            info.name = std::filesystem::path(report.value("sourceArchive", path.filename().string())).stem().string();
+            info.name = Utf8(std::filesystem::u8path(report.value("sourceArchive", Utf8(path.filename()))).stem());
             info.format = Format::RiceRt64;
             info.compatible = identities > 0 && identities == info.image_count;
             info.detail = std::to_string(identities) + "/" + std::to_string(identities) +
@@ -702,7 +773,7 @@ bool RemoveManagedPath(const std::filesystem::path& path, std::string& error_tex
 std::string ArchiveFingerprint(const std::filesystem::path& path) {
     try {
         mz_zip_archive zip{};
-        if (mz_zip_reader_init_file(&zip, path.string().c_str(), 0) == MZ_FALSE) {
+        if (mz_zip_reader_init_file(&zip, Utf8(path).c_str(), 0) == MZ_FALSE) {
             return {};
         }
         std::vector<std::string> entries;
@@ -772,8 +843,11 @@ PackInfo PlaceholderInfo(const std::filesystem::path& path, bool directory) {
     return info;
 }
 
-void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = {}) {
+void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = {}, bool report_completion = false) {
     std::scoped_lock refresh_lock(g_refresh_mutex);
+    if (stop_token.stop_requested())
+        return;
+    const dkr::runtime::performance_trace::Scope scan(dkr::runtime::performance_trace::Region::TexturePackScan);
     const auto refresh_started_at = dkr::runtime::startup_performance::Clock::now();
     std::filesystem::path directory;
     std::set<std::string> enabled;
@@ -895,6 +969,8 @@ void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = 
     const std::size_t scanned_count = scanned.size();
     {
         std::scoped_lock lock(g_mutex);
+        if (stop_token.stop_requested())
+            return;
         for (auto& info : scanned) {
             const auto owner = g_track_pack_owners.find(info.id);
             if (owner == g_track_pack_owners.end()) {
@@ -922,12 +998,16 @@ void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = 
         if (imported_metadata_changed || priorities_changed)
             SaveSettingsLocked();
         ++g_generation;
+        if (report_completion && !error)
+            g_force_replacement_reload = true;
         if (error)
             g_status = "The texture-pack folder could not be scanned: " + error.message();
         else if (g_packs.empty())
             g_status = "No texture packs imported yet.";
         else if (placeholders > 0U)
             g_status = "Texture-pack details will be indexed when the library is opened.";
+        else if (report_completion)
+            g_status = "Texture-pack details refreshed.";
     }
     std::fprintf(stderr,
                  "[perf][startup] texture-pack-count=%zu cache-hits=%zu "
@@ -937,12 +1017,46 @@ void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = 
                                               refresh_started_at);
 }
 
+void RunLibraryRefresh(std::stop_token stop_token) {
+    while (!stop_token.stop_requested()) {
+        RefreshRequest request;
+        {
+            std::unique_lock lock(g_refresh_request_mutex);
+            if (!g_refresh_requested.wait(lock, stop_token, [] { return g_refresh_request != RefreshRequest::None; }))
+                return;
+            request = std::exchange(g_refresh_request, RefreshRequest::None);
+        }
+        try {
+            const bool explicit_refresh = request == RefreshRequest::Explicit;
+            ScanLibrary(false, explicit_refresh, stop_token, explicit_refresh);
+        } catch (const std::exception& error) {
+            std::scoped_lock lock(g_mutex);
+            g_status = std::string("The texture-pack folder could not be scanned: ") + error.what();
+        }
+    }
+}
+
+void QueueLibraryRefresh(RefreshRequest request) {
+    std::scoped_lock lock(g_refresh_request_mutex);
+    if (!g_background_refresh.joinable())
+        g_background_refresh = std::jthread(RunLibraryRefresh);
+    // A manual request supersedes pending first-open indexing. Repeated clicks
+    // coalesce into one follow-up scan while a scan is already in progress.
+    if (request == RefreshRequest::Explicit || g_refresh_request == RefreshRequest::None)
+        g_refresh_request = request;
+    g_refresh_requested.notify_one();
+}
+
 } // namespace
 
 void configure(const std::filesystem::path& config_directory) {
-    g_background_refresh.request_stop();
-    if (g_background_refresh.joinable())
-        g_background_refresh.join();
+    // Configuration belongs to startup before the UI and import jobs exist.
+    // Retire any previous catalogue worker before replacing its directory.
+    g_background_refresh = {};
+    {
+        std::scoped_lock lock(g_refresh_request_mutex);
+        g_refresh_request = RefreshRequest::None;
+    }
     g_background_refresh_started.store(false, std::memory_order_release);
     {
         std::scoped_lock lock(g_mutex);
@@ -966,18 +1080,22 @@ void configure(const std::filesystem::path& config_directory) {
 
 void request_background_refresh() {
     bool expected = false;
-    if (!g_background_refresh_started.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
-        return;
-    }
-    if (g_background_refresh.joinable())
-        g_background_refresh.join();
-    g_background_refresh = std::jthread([](std::stop_token stop_token) { ScanLibrary(false, false, stop_token); });
+    if (g_background_refresh_started.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+        QueueLibraryRefresh(RefreshRequest::Initial);
 }
 
-void refresh() {
-    g_background_refresh.request_stop();
-    if (g_background_refresh.joinable())
-        g_background_refresh.join();
+void request_refresh() {
+    {
+        std::scoped_lock lock(g_mutex);
+        g_status = "Refreshing texture packs...";
+    }
+    g_background_refresh_started.store(true, std::memory_order_release);
+    QueueLibraryRefresh(RefreshRequest::Explicit);
+}
+
+// Imports need their newly installed pack in the catalogue before reporting
+// completion. ScanLibrary serializes this with explicit and initial scans.
+static void refresh() {
     g_background_refresh_started.store(true, std::memory_order_release);
     ScanLibrary(false, true);
 }
@@ -1118,8 +1236,8 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
             std::filesystem::create_directories(g_pack_directory, error);
             destination = UniqueManagedDestination(source);
         }
-        const std::filesystem::path temporary =
-            destination.parent_path() / (destination.filename().string() + ".importing");
+        auto temporary = destination;
+        temporary += ".importing";
         if (temporary.parent_path() != g_pack_directory || destination.parent_path() != g_pack_directory) {
             status_text = "The managed Rice destination failed its safety check.";
             return false;
@@ -1134,7 +1252,7 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
                 total == 0 ? 0.08F : 0.08F + 0.82F * static_cast<float>(completed) / static_cast<float>(total);
             return ReportImportProgress(progress, conversion_fraction, stage);
         };
-        if (!rice_texture::convert_archive(*archive, temporary, source.filename().string(), conversion,
+        if (!rice_texture::convert_archive(*archive, temporary, Utf8(source.filename()), conversion,
                                            conversion_error, rice_progress)) {
             std::filesystem::remove_all(temporary, error);
             status_text = conversion_error == "Import cancelled." ? "Texture-pack import cancelled."
@@ -1165,7 +1283,7 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
         }
         const auto imported = InspectDirectory(destination);
         status_text =
-            "Imported " + source.filename().string() + " as " + format_name(imported.format) + ". " + imported.detail;
+            "Imported " + Utf8(source.filename()) + " as " + format_name(imported.format) + ". " + imported.detail;
         {
             std::scoped_lock lock(g_mutex);
             g_status = status_text;
@@ -1180,8 +1298,8 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
         std::filesystem::create_directories(g_pack_directory, error);
         destination = UniqueDestination(source);
     }
-    const std::filesystem::path temporary =
-        destination.parent_path() / (destination.filename().string() + ".importing");
+    auto temporary = destination;
+    temporary += ".importing";
     if (temporary.parent_path() != g_pack_directory || destination.parent_path() != g_pack_directory) {
         status_text = "The managed texture-pack destination failed its safety check.";
         return false;
@@ -1252,7 +1370,7 @@ bool import_archive(const std::filesystem::path& source, std::string& status_tex
     }
     const auto imported = InspectArchive(destination);
     status_text =
-        "Imported " + destination.filename().string() + " as " + format_name(imported.format) + ". " + imported.detail;
+        "Imported " + Utf8(destination.filename()) + " as " + format_name(imported.format) + ". " + imported.detail;
     {
         std::scoped_lock lock(g_mutex);
         g_status = status_text;
@@ -1448,122 +1566,147 @@ void request_reload() {
     ++g_generation;
 }
 
-void renderer_started() {
+namespace {
+
+bool PackRenderingAllowed(bool modern_profile) {
+    // Ranked runs restrict gameplay content; replacements affect presentation.
+    return modern_profile && (dkr::session_content::textures_allowed() || time_trial::recording());
+}
+
+ReplacementSelection SelectReplacementsLocked(bool modern) {
+    ReplacementSelection selection;
+    selection.generation = g_generation;
+    selection.modern = modern;
+    selection.exporting = time_trial::exporting_video();
+    if (modern) {
+        for (const auto* pack : texture_priority::load_order(g_packs)) {
+            selection.directories.emplace_back(pack->path, pack->zip_base_path);
+            selection.ids.insert(pack->id);
+        }
+    }
+
+    // Native menu art stays enabled in either presentation profile, at the
+    // same priority relative to the user's packs and the ranked video pack.
+    if (char* base = SDL_GetBasePath()) {
+        auto directory = std::filesystem::u8path(base);
+#if defined(_WIN32)
+        directory = dkr::runtime::layout::windows_application_directory(directory / "DKR-R-Runtime.exe");
+#endif
+        SDL_free(base);
+        std::error_code error;
+        if (selection.exporting) {
+            const auto video_pack = directory / "assets/ui/RankedVideoTextures";
+            if (std::filesystem::is_regular_file(video_pack / "rt64.json", error))
+                selection.directories.emplace_back(video_pack);
+        }
+        const auto builtin = directory / "assets/ui/CustomTrackBackgrounds";
+        if (std::filesystem::is_regular_file(builtin / "rt64.json", error)) {
+            const char* batch = std::getenv("DKR_TEXTURE_BATCH_PRELOAD");
+            if (!batch || std::string_view(batch) != "0")
+                selection.menu_index = selection.directories.size();
+            selection.directories.emplace_back(builtin);
+        }
+    }
+    return selection;
+}
+
+} // namespace
+
+void renderer_started(bool modern_profile) {
     std::scoped_lock lock(g_mutex);
-    // A launcher-to-owned-online handoff (or renderer recreation) has a new
-    // texture cache. The previous cache's consumed generation must not suppress
-    // applying the enabled packs. Keep library/settings and deletion tombstones;
-    // only clear facts about resources held by the now-retired Application.
+    // The new application needs the complete pack set before its first
+    // presentation. Overlap CPU-only preparation with graphics device setup.
     g_applied_ids.clear();
     g_applied_replacements.clear();
     g_applied_generation = 0;
     g_applied_modern = false;
     g_force_replacement_reload = true;
+    const auto selection = SelectReplacementsLocked(PackRenderingAllowed(modern_profile));
+    if (!g_replacement_job || !g_replacement_job->matches(selection))
+        StartReplacementJobLocked(selection);
 }
 
 void apply_pending(RT64::Application& application, bool modern_profile) {
-    // Recording restricts gameplay content. RT64 replacements only affect the picture.
-    modern_profile = modern_profile && (dkr::session_content::textures_allowed() || time_trial::recording());
-    std::vector<RT64::ReplacementDirectory> replacements;
-    std::vector<RT64::ReplacementDirectory> previous_replacements;
-    std::set<std::string> replacement_ids;
-    std::vector<PendingDeletion> completed_deletions;
-    std::uint64_t generation = 0;
-    // An import in flight applies once, when it is done. The generation is left
-    // unconsumed, so the frame after the hold lifts picks it up.
+    modern_profile = PackRenderingAllowed(modern_profile);
     if (g_import_apply_hold.load(std::memory_order_acquire) > 0)
         return;
+
+    ReplacementSelection selection;
+    std::future<PreparedReplacements> preparation;
+    std::vector<PendingDeletion> completed_deletions;
     {
         std::scoped_lock lock(g_mutex);
-        generation = g_generation;
-        if (generation == g_applied_generation && modern_profile == g_applied_modern)
+        if (g_generation == g_applied_generation && modern_profile == g_applied_modern)
             return;
-        previous_replacements = g_applied_replacements;
-        if (modern_profile) {
-            for (const auto* pack : texture_priority::load_order(g_packs)) {
-                replacements.emplace_back(pack->path, pack->zip_base_path);
-                replacement_ids.insert(pack->id);
-            }
-        }
-        // Native menu art is part of the build, not a user texture pack.
-        // Keep it installed in both presentation styles and after user packs,
-        // without changing their enabled states or priority ordering.
-        if (char* base = SDL_GetBasePath()) {
-            auto directory = std::filesystem::u8path(base);
-#if defined(_WIN32)
-            directory = dkr::runtime::layout::windows_application_directory(directory / "DKR-R-Runtime.exe");
-#endif
-            const auto builtin = directory / "assets/ui/CustomTrackBackgrounds";
-            if (time_trial::exporting_video()) {
-                const auto video_pack = directory / "assets/ui/RankedVideoTextures";
-                std::error_code video_error;
-                if (std::filesystem::is_regular_file(video_pack / "rt64.json", video_error))
-                    replacements.emplace_back(video_pack);
-            }
-            SDL_free(base);
-            std::error_code error;
-            if (std::filesystem::is_regular_file(builtin / "rt64.json", error))
-                replacements.emplace_back(builtin);
-        }
-        // Only a changed replacement set is worth handing to RT64. The reload
-        // is transactional - streaming stops, every mapping is cleared and
-        // rebuilt, resident textures are re-resolved - and it runs here, on the
-        // graphics thread, where a long enough stall makes the game's scheduler
-        // drop a late completion and wait on it forever. The generation also
-        // moves for changes that never reach RT64 (a rescan, hiding a disabled
-        // pack), so compare the set itself.
+        const bool may_defer = g_applied_generation != 0 && modern_profile == g_applied_modern;
+        if (may_defer && g_replacement_job && !g_replacement_job->ready())
+            return;
+
+        selection = SelectReplacementsLocked(modern_profile);
         const bool same_set =
-            g_applied_generation != 0 && !g_force_replacement_reload && modern_profile == g_applied_modern &&
-            g_pending_deletions.empty() &&
-            std::equal(replacements.begin(), replacements.end(), g_applied_replacements.begin(),
-                       g_applied_replacements.end(),
-                       [](const RT64::ReplacementDirectory& left, const RT64::ReplacementDirectory& right) {
+            may_defer && !g_force_replacement_reload && g_pending_deletions.empty() &&
+            std::equal(selection.directories.begin(), selection.directories.end(), g_applied_replacements.begin(),
+                       g_applied_replacements.end(), [](const auto& left, const auto& right) {
                            return left.dirOrZipPath == right.dirOrZipPath && left.zipBasePath == right.zipBasePath;
                        });
         if (same_set) {
-            g_applied_generation = generation;
+            g_applied_generation = selection.generation;
             return;
         }
-        g_force_replacement_reload = false;
+
+        if (g_replacement_job && g_replacement_job->matches(selection)) {
+            preparation = std::move(g_replacement_job->result);
+            g_replacement_job.reset();
+        } else {
+            if (g_replacement_job)
+                g_replacement_job->cancelled->store(true, std::memory_order_relaxed);
+            if (may_defer && StartReplacementJobLocked(selection))
+                return;
+        }
     }
 
-    const bool cache_available = application.textureCache != nullptr;
-    bool success = cache_available && application.textureCache->loadReplacementDirectories(replacements);
-    bool restored = false;
-    if (!success && cache_available) {
-        restored = application.textureCache->loadReplacementDirectories(previous_replacements);
-    }
-    // One line per real reload - rare, since unchanged sets are skipped above -
-    // because a rejected or slow reload is otherwise invisible in the log.
-    std::fprintf(stderr,
-                 "[texture-packs] replacement set reloaded: %zu pack(s) "
-                 "accepted=%d restored=%d\n",
-                 replacements.size(), success ? 1 : 0, restored ? 1 : 0);
-    for (const auto& directory : replacements) {
-        std::fprintf(stderr, "[texture-packs]   %s\n", directory.dirOrZipPath.string().c_str());
-    }
+    // Initial application and profile changes remain synchronous at the
+    // presentation boundary. A live priority edit keeps the old set visible
+    // until its complete replacement is ready to publish.
+    auto prepared =
+        preparation.valid() ? preparation.get() : PrepareReplacements(selection.directories, selection.menu_index);
     {
         std::scoped_lock lock(g_mutex);
+        if (selection.generation != g_generation || g_import_apply_hold.load(std::memory_order_acquire) > 0)
+            return;
+        g_force_replacement_reload = false;
+    }
+    const bool cache_available = application.textureCache != nullptr;
+    bool success;
+    {
+        const startup_performance::ScopedPhase phase("texture-pack-publish");
+        const performance_trace::Scope publish(performance_trace::Region::TexturePackPublish);
+        success = cache_available && prepared && RT64::installTextureReplacements(*application.textureCache, *prepared);
+    }
+    const bool retained = !success && cache_available && !prepared;
+    std::fprintf(stderr, "[texture-packs] replacement set reloaded: %zu pack(s) accepted=%d previous-set-retained=%d\n",
+                 selection.directories.size(), success ? 1 : 0, retained ? 1 : 0);
+    for (const auto& directory : selection.directories)
+        std::fprintf(stderr, "[texture-packs]   %s\n", Utf8(directory.dirOrZipPath).c_str());
+    {
+        std::scoped_lock lock(g_mutex);
+        g_applied_generation = selection.generation;
+        g_applied_modern = modern_profile;
         if (success) {
-            g_applied_generation = generation;
-            g_applied_modern = modern_profile;
-            g_applied_replacements = replacements;
-            g_applied_ids = replacement_ids;
-            completed_deletions.swap(g_pending_deletions);
+            g_applied_replacements = std::move(selection.directories);
+            g_applied_ids = std::move(selection.ids);
+            // A deletion queued during GPU publication belongs to a later
+            // transaction and may still be referenced by the just-loaded set.
+            if (selection.generation == g_generation)
+                completed_deletions.swap(g_pending_deletions);
             g_status =
-                replacements.empty()
+                g_applied_replacements.empty()
                     ? "Native texture replacements are disabled."
-                    : std::to_string(replacements.size()) +
+                    : std::to_string(g_applied_replacements.size()) +
                           " texture pack(s) active. Lower priority numbers win clashes. Existing textures were reloaded safely.";
         } else {
-            // Mark this generation as consumed so a rejected archive cannot
-            // trigger an expensive reload on every presented frame.
-            g_applied_generation = generation;
-            g_applied_modern = modern_profile;
-            g_status =
-                restored
-                    ? "RT64 rejected the replacement set; the previous texture set was restored."
-                    : "RT64 rejected the replacement set and could not restore it. Disable the affected pack before continuing.";
+            g_status = retained ? "RT64 rejected the replacement set. The previous texture set is still active."
+                                : "RT64 could not apply the replacement set.";
         }
     }
     if (success && !completed_deletions.empty()) {

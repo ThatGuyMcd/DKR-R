@@ -156,10 +156,10 @@ std::shared_ptr<const PreparedModLaunch> prepare_mod_launch(const std::filesyste
     report("Preparing the isolated game asset session");
     // Character IDs are allocated first. Publish dkrmap IDs against that
     // namespace, then retain the same immutable artwork in every scene bank.
-    auto artwork =
-        std::make_shared<const AssetBank::Overrides>(publish_dkrmap_artwork(names ? names->apply(stock) : stock));
+    auto character_bank = names ? names->apply(stock) : stock;
+    auto artwork = std::make_shared<const AssetBank::Overrides>(publish_dkrmap_artwork(character_bank));
     auto vehicle_resources = vehicles::prepare_resources(
-        stock, AssetBank::append_artwork(names ? names->apply(stock) : stock, *artwork), names, std::move(cars));
+        stock, AssetBank::append_artwork(std::move(character_bank), *artwork), names, std::move(cars));
     auto session = std::make_shared<RuntimeSession>(
         stock, names, std::vector<Bytes>{}, [artwork, vehicle_resources](std::shared_ptr<const AssetBank> bank) {
             return vehicle_resources->apply(AssetBank::append_artwork(std::move(bank), *artwork));

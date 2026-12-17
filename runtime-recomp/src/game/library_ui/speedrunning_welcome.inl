@@ -10,6 +10,7 @@ bool DrawSpeedrunningWelcome(bool entered, bool signed_in, bool staff, const dkr
 
     const auto viewport = ImGui::GetMainViewport()->WorkSize;
     const float modal_width = std::min(790.F, viewport.x - 38.F);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Always, {.5F, .5F});
     ImGui::SetNextWindowSize({modal_width, 0.F}, ImGuiCond_Always);
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
     if (!BeginPaddedModal(popup, flags))

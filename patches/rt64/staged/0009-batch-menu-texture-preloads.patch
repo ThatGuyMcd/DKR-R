@@ -1,0 +1,195 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -432,4 +433,7 @@
+                 std::unique_lock queueLock(textureCache->streamDescStackMutex);
+                 textureCache->streamDescStackActiveCount--;
++                if (textureCache->streamDescStackActiveCount == 0 && textureCache->streamDescStack.empty()) {
++                    textureCache->streamDescStackChanged.notify_all();
++                }
+                 textureCache->streamDescStackChanged.wait(queueLock, [this]() {
+                     return !threadRunning || !textureCache->streamDescStack.empty();
+@@ -1552,4 +1556,16 @@
+     }
+ 
++    struct PreparedMenuTexture {
++        std::string path;
++        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> rgba{nullptr, stbi_image_free};
++        uint32_t width = 0;
++        uint32_t height = 0;
++        bool uploaded = false;
++
++        size_t size() const {
++            return size_t(width) * height * 4;
++        }
++    };
++
+     struct PreparedTextureReplacements {
+         std::vector<ReplacementDirectory> directories;
+@@ -1562,4 +1578,6 @@
+         std::vector<uint32_t> resolvedHashVersions;
+         ReplacementDatabase directoryDatabase;
++        std::vector<PreparedMenuTexture> menuTextures;
++        std::optional<size_t> menuIndex;
+         bool isSingleDirectory = false;
+     };
+@@ -1567,5 +1585,5 @@
+     std::shared_ptr<PreparedTextureReplacements>
+     prepareTextureReplacements(const std::vector<ReplacementDirectory> &directories, const std::atomic<bool> *cancel,
+-                               TextureReplacementPreparationCache *cache) {
++                               TextureReplacementPreparationCache *cache, std::optional<size_t> menuIndex) {
+         try {
+             auto prepared = std::make_shared<PreparedTextureReplacements>();
+@@ -1639,4 +1657,38 @@
+                 }
+             }
++            if (menuIndex && *menuIndex < prepared->fileSystems.size()) {
++                const dkr::runtime::performance_trace::Scope timing(dkr::runtime::performance_trace::Region::TexturePackMenuDecode);
++                prepared->menuIndex = menuIndex;
++                FileSystem &files = *prepared->fileSystems[*menuIndex];
++                // Only the authored menu layer opts in. Keep the normal preload
++                // path for files beyond this scratch budget or other formats.
++                size_t budget = 40U * 1024U * 1024U;
++                std::vector<uint8_t> bytes;
++                for (const auto &path : prepared->streamSets[*menuIndex]) {
++                    if (cancel && cancel->load(std::memory_order_relaxed)) {
++                        return {};
++                    }
++                    const size_t encodedBytes = files.getSize(path);
++                    if (encodedBytes < 4 || encodedBytes > 8U * 1024U * 1024U || !files.load(path, bytes) ||
++                        bytes[0] != 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') {
++                        continue;
++                    }
++                    int width = 0, height = 0;
++                    if (!stbi_info_from_memory(bytes.data(), int(bytes.size()), &width, &height, nullptr) ||
++                        width <= 0 || height <= 0 || uint64_t(width) * height * 4 > budget) {
++                        continue;
++                    }
++                    PreparedMenuTexture texture;
++                    texture.path = path;
++                    texture.rgba.reset(stbi_load_from_memory(bytes.data(), int(bytes.size()), &width, &height, nullptr, 4));
++                    if (texture.rgba) {
++                        texture.width = uint32_t(width);
++                        texture.height = uint32_t(height);
++                        budget -= texture.size();
++                        prepared->menuTextures.emplace_back(std::move(texture));
++                    }
++                }
++            }
++
+             prepared->resolvedHashVersions.assign(knownHashVersions.begin(), knownHashVersions.end());
+             return prepared;
+@@ -1653,6 +1705,61 @@
+     }
+ 
++    // Use the original PNG upload and transition path, grouping uploads so
++    // a set of preloaded images needs fewer GPU fence transactions.
++    static void uploadPreparedMenuTextures(TextureCache &cache, PreparedTextureReplacements &prepared) {
++        const dkr::runtime::performance_trace::Scope timing(dkr::runtime::performance_trace::Region::TexturePackMenuBatch);
++        auto &images = prepared.menuTextures;
++        const auto menuIndex = uint32_t(*prepared.menuIndex);
++        std::array<std::unique_ptr<RenderBuffer>, 2> staging;
++        std::array<std::unique_ptr<Texture>, 2> textures;
++        // A mip chain costs more staging per image. Keep one in-flight image in
++        // that mode and two in single-level mode.
++        const size_t batch = cache.generateMipmaps ? 1 : staging.size();
++        for (size_t start = 0; start < images.size(); start += batch) {
++            const size_t count = std::min(batch, images.size() - start);
++            cache.loaderCommandList->begin();
++            bool uploaded = false;
++            for (size_t i = 0; i < count; ++i) {
++                auto &image = images[start + i];
++                auto texture = std::make_unique<Texture>();
++                MipActivity mipActivity(cache.generateMipmaps ? 1U : 0U);
++                if ((cache.generateMipmaps &&
++                     GeneratedMips::uploadRGBA32(*texture, cache.copyWorker->device, cache.loaderCommandList.get(),
++                                                  image.rgba.get(), image.size(), image.width, image.height,
++                                                  image.width * 4, staging[i])) ||
++                    GeneratedMips::uploadRGBA32(*texture, cache.copyWorker->device, cache.loaderCommandList.get(),
++                                                 image.rgba.get(), image.size(), image.width, image.height,
++                                                 image.width * 4, staging[i], true)) {
++                    textures[i] = std::move(texture);
++                    uploaded = true;
++                }
++                image.rgba.reset();
++            }
++            cache.loaderCommandList->end();
++            if (!uploaded) {
++                continue;
++            }
++
++            cache.copyWorker->commandQueue->executeCommandLists(cache.loaderCommandList.get(), cache.loaderCommandFence.get());
++            cache.copyWorker->commandQueue->waitForCommandFence(cache.loaderCommandFence.get());
++            std::scoped_lock lock(cache.uploadQueueMutex);
++            for (size_t i = 0; i < count; ++i) {
++                if (textures[i]) {
++                    const std::string &path = images[start + i].path;
++                    recordMipUpload(textures[i]->generatedMipmaps, textures[i]->mipmaps, true);
++                    cache.streamResultQueue.emplace_back(textures[i].get(), menuIndex, path, true);
++                    textures[i].release();
++                    images[start + i].uploaded = true;
++                }
++                staging[i].reset();
++            }
++        }
++    }
++
+     bool installTextureReplacements(TextureCache &cache, PreparedTextureReplacements &prepared) {
+-        cache.clearReplacementDirectories();
++        {
++            const dkr::runtime::performance_trace::Scope timing(dkr::runtime::performance_trace::Region::TexturePackRetire);
++            cache.clearReplacementDirectories();
++        }
+ 
+         std::unique_lock lock(cache.textureMapMutex);
+@@ -1699,4 +1806,8 @@
+         }
+ 
++        if (!prepared.menuTextures.empty()) {
++            uploadPreparedMenuTextures(cache, prepared);
++        }
++
+         const uint32_t fileSystemCount = uint32_t(prepared.fileSystems.size());
+         map.fileSystems = std::move(prepared.fileSystems);
+@@ -1712,4 +1823,10 @@
+             for (uint32_t i = 0; i < fileSystemCount; i++) {
+                 for (const std::string &relativePath : map.fileSystemStreamSets[i]) {
++                    if (prepared.menuIndex == i &&
++                        std::any_of(prepared.menuTextures.begin(), prepared.menuTextures.end(), [&](const auto &image) {
++                            return image.uploaded && image.path == relativePath;
++                        })) {
++                        continue;
++                    }
+                     cache.streamDescStack.push(TextureCache::StreamDescription(i, relativePath, true));
+                     texturesPreloaded = true;
+@@ -1721,5 +1838,5 @@
+             cache.streamDescStackChanged.notify_all();
+ 
+-            // Wait for all the streaming threads to be finished.
++            const dkr::runtime::performance_trace::Scope timing(dkr::runtime::performance_trace::Region::TexturePackPreloadWait);
+             cache.waitForAllStreamThreads(false);
+         }
+@@ -1885,19 +2002,12 @@
+ 
+     void TextureCache::waitForAllStreamThreads(bool clearQueueImmediately) {
++        std::unique_lock lock(streamDescStackMutex);
+         if (clearQueueImmediately) {
+-            std::unique_lock<std::mutex> queueLock(streamDescStackMutex);
+             streamDescStack = std::stack<StreamDescription>();
+         }
+ 
+-        bool keepWaiting = false;
+-        do {
+-            streamDescStackMutex.lock();
+-            keepWaiting = (streamDescStackActiveCount > 0);
+-            streamDescStackMutex.unlock();
+-
+-            if (keepWaiting) {
+-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+-            }
+-        } while (keepWaiting);
++        streamDescStackChanged.wait(lock, [this]() {
++            return streamDescStack.empty() && streamDescStackActiveCount == 0;
++        });
+     }
+ 

@@ -70,6 +70,7 @@ bool GraphicsColourField(const char* id, std::string_view label, ImVec4& colour,
 
 void DrawGraphicsPage(float available_width, bool live) {
     namespace enh = dkr::runtime::enhancements;
+    namespace software = dkr::runtime::software_renderer;
     GraphicsPageState& state = g_graphics_page;
     const int frame = ImGui::GetFrameCount();
     const bool entered = state.context != ImGui::GetCurrentContext() || state.last_frame != frame - 1;
@@ -148,7 +149,8 @@ void DrawGraphicsPage(float available_width, bool live) {
         SettingsHelp("Low load uses 240p for slower devices.", inner);
 #endif
         PaddockGap(12.0F);
-        if (SettingsRaceButton("APPLY PRESET", preset == custom)) {
+        if (SettingsRaceButton("APPLY PRESET", preset == custom || software::accurate_required(),
+                               software::accurate_required() ? "Graphics presets require Modern graphics." : nullptr)) {
             if (!enh::modern_presentation_enabled()) {
                 enh::set_presentation_profile(enh::PresentationProfile::Modern);
                 ApplyProfileGraphics(config, enh::PresentationProfile::Modern);
@@ -175,10 +177,64 @@ void DrawGraphicsPage(float available_width, bool live) {
     SettingsCard(width, [&](float inner) {
         SettingsCardHead("Game display", modern ? "" : "", inner);
         SettingsColumns fields(inner, single);
+        {
+            fields.Begin();
+            std::vector<SettingsChoice> choices{{"Automatic (recommended)"}};
+            std::vector<GraphicsApi> hardware{GraphicsApi::Auto};
+#if defined(_WIN32)
+            choices.push_back({"Direct3D 12"});
+            hardware.push_back(GraphicsApi::D3D12);
+#endif
+#if defined(__APPLE__)
+            choices.push_back({"Metal"});
+            hardware.push_back(GraphicsApi::Metal);
+#elif defined(_WIN32) || defined(__linux__) || defined(__ANDROID__)
+            choices.push_back({"Vulkan"});
+            hardware.push_back(GraphicsApi::Vulkan);
+#endif
+            const int cpu_choice = static_cast<int>(choices.size());
+            const int assisted_choice = cpu_choice + 1;
+            if constexpr (software::supported) {
+                choices.push_back({graphics_check::api_name(graphics_check::GraphicsApi::Software)});
+                choices.push_back({graphics_check::api_name(graphics_check::GraphicsApi::GpuAssisted)});
+            }
+            const auto current = std::find(hardware.begin(), hardware.end(), config.api_option);
+            int api_choice = current == hardware.end() ? 0 : static_cast<int>(current - hardware.begin());
+            const auto mode = software::requested.load();
+            if (mode == software::Mode::CpuOnly)
+                api_choice = cpu_choice;
+            else if (mode == software::Mode::GpuAssisted)
+                api_choice = assisted_choice;
+            std::string_view api_help = "Leave on Automatic unless troubleshooting. Applies next game.";
+            if constexpr (software::supported)
+                api_help =
+                    "Both software modes use Accurate. GPU Assisted uses the GPU when compatible. Applies next game.";
+            if (SettingsDropdown("graphics-api", "Graphics API", &api_choice, choices, fields.column,
+                                 choices.size() == 1, api_help)) {
+                const auto next = api_choice == cpu_choice        ? software::Mode::CpuOnly
+                                  : api_choice == assisted_choice ? software::Mode::GpuAssisted
+                                                                  : software::Mode::Hardware;
+                software::requested.store(next);
+                if (next != software::Mode::Hardware) {
+                    if (modern)
+                        RememberModernGraphics(config);
+                    enh::set_presentation_profile(enh::PresentationProfile::Accurate);
+                    ApplyProfileGraphics(config, enh::PresentationProfile::Accurate);
+                    profile = static_cast<int>(enh::PresentationProfile::Accurate);
+                } else {
+                    config.api_option = hardware[api_choice];
+                }
+                changed = true;
+            }
+            fields.End();
+        }
         fields.Begin();
-        if (SettingsDropdown("presentation", "Presentation style", &profile, {"Accurate", "Modern"}, fields.column,
-                             false,
-                             "Accurate uses the original 30 FPS presentation. Modern enables graphics enhancements.")) {
+        const bool accurate_only = software::accurate_required();
+        if (SettingsDropdown(
+                "presentation", "Presentation style", &profile, {"Accurate", "Modern"}, fields.column, accurate_only,
+                accurate_only
+                    ? "Software modes only support Accurate."
+                    : "Accurate uses the original 30 FPS presentation. Modern enables graphics enhancements.")) {
             // The player is choosing the profile by hand now; retire any note
             // that Track Lab switched it for them.
             g_track_lab_modern_notice.clear();
@@ -250,128 +306,46 @@ void DrawGraphicsPage(float available_width, bool live) {
         } else {
             config.rr_option = RefreshRate::Original;
             config.rr_manual_value = 30;
+            fields.Begin();
+            const auto mode = software::requested.load();
+            const auto active = software::active.load();
+            if (mode == software::Mode::CpuOnly) {
+                int scale = software::cpu_scale.load();
+                if (SettingsRange("##cpu-resolution", "Resolution", &scale, 1, software::cpu_max_scale, fields.column,
+                                  GraphicsTimes, "1x is 320 x 240. 2x is 640 x 480.")) {
+                    software::cpu_scale.store(scale);
+                    changed = true;
+                }
+            } else if (mode == software::Mode::GpuAssisted) {
+                const auto& checked = g_graphics_check.result();
+                const int tested_limit = active == software::Mode::GpuAssisted ? software::active_assisted_limit.load()
+                                         : checked.status == graphics_check::Status::Ready &&
+                                                 checked.api == graphics_check::GraphicsApi::GpuAssisted
+                                             ? checked.max_render_scale
+                                             : 0;
+                const int limit = tested_limit > 0 ? tested_limit : software::assisted_max_scale;
+                int scale = software::clamp_assisted_scale(software::assisted_scale.load(), limit);
+                if (SettingsRange("##assisted-resolution", "Resolution", &scale, 1, limit, fields.column, GraphicsTimes,
+                                  "6x is 1920 x 1440. 8x is 2560 x 1920 on compatible hardware.")) {
+                    software::assisted_scale.store(scale);
+                    changed = true;
+                }
+                if (!g_graphics_check.fallback_notice().empty())
+                    PaddockText(PaddockReading(14.F), PaddockRgb(0xFFCF80U),
+                                "GPU assistance unavailable. CPU Only uses its saved 1x or 2x resolution.",
+                                fields.column);
+                else if (live && active == software::Mode::CpuOnly)
+                    PaddockText(PaddockReading(14.F), PaddockRgb(0xBFD4DBU),
+                                "This game is using CPU Only. GPU Assisted applies next game.", fields.column);
+            } else {
+                changed |=
+                    SettingsRange("##accurate-resolution", "Resolution", &g_accurate_resolution_scale,
+                                  dkr::display::MinimumAccurateScale, dkr::display::MaximumAccurateScale, fields.column,
+                                  GraphicsTimes, "1x is 320 x 240. Higher resolutions use more processing power.");
+            }
+            fields.End();
         }
         fields.Finish();
-
-        if (!modern) {
-            ApplyProfileGraphics(config, enh::PresentationProfile::Accurate);
-            PaddockGap(16.0F);
-            PaddockInlineNote("Original 4:3 at 30 FPS.", "Switch to Modern to customise graphics, HUD and scenery.",
-                              inner);
-            return;
-        }
-        config.res_option = static_cast<Resolution>(resolution);
-        config.ar_option = static_cast<AspectRatio>(aspect);
-
-        PaddockGap(18.0F);
-        if (!SettingsDisclosure("##renderer", "Advanced graphics", state.renderer_open, inner)) {
-            config.msaa_option = static_cast<Antialiasing>(aa);
-            config.hpfb_option = static_cast<HighPrecisionFramebuffer>(hpfb);
-            config.hr_option = HUDRatioMode::Original;
-            config.ds_option = downsample;
-            return;
-        }
-        PaddockGap(16.0F);
-        SettingsColumns renderer(inner, single);
-        renderer.Begin();
-        changed |= SettingsDropdown("anti-aliasing", "Anti-aliasing", &aa, {"None", "MSAA 2x", "MSAA 4x", "MSAA 8x"},
-                                    renderer.column, false, "Smooths jagged edges. Higher levels use more GPU power.");
-        renderer.End();
-        renderer.Begin();
-        {
-            constexpr std::array<int, 5> kAnisotropyLevels{1, 2, 4, 8, 16};
-            int anisotropy_index = 0;
-            for (std::size_t index = 0; index < kAnisotropyLevels.size(); ++index) {
-                if (kAnisotropyLevels[index] == enh::anisotropy_level()) {
-                    anisotropy_index = static_cast<int>(index);
-                }
-            }
-            if (SettingsDropdown("anisotropic", "Anisotropic filtering", &anisotropy_index,
-                                 {"1x (off)", "2x", "4x", "8x", "16x"}, renderer.column, false,
-                                 "Keeps textures sharper at an angle. Applies next game.")) {
-                enh::set_anisotropy_level(kAnisotropyLevels[static_cast<std::size_t>(anisotropy_index)]);
-                changed = true;
-            }
-        }
-        renderer.End();
-        renderer.Begin();
-        changed |= SettingsDropdown("high-precision", "Colour precision", &hpfb, {"Automatic", "On", "Off"},
-                                    renderer.column, false, "Reduces colour banding in effects and fades.");
-        renderer.End();
-
-        renderer.Begin();
-        {
-            int bias = static_cast<int>(std::lround(enh::texture_lod_bias() * 20.0F));
-            if (SettingsRange(
-                    "##lod-bias", "Texture sharpness (LOD bias)", &bias, -40, 40, renderer.column,
-                    [](int value) {
-                        char text[16]{};
-                        std::snprintf(text, sizeof(text), "%+.2f", static_cast<double>(value) / 20.0);
-                        return SettingsRangeValue{text, ""};
-                    },
-                    "Negative values sharpen mipmapped textures; positive values soften them.")) {
-                enh::set_texture_lod_bias_hundredths(bias * 5);
-                changed = true;
-            }
-        }
-        renderer.End();
-        renderer.Begin();
-        {
-#if defined(_WIN32)
-            int api_choice = config.api_option == GraphicsApi::D3D12    ? 1
-                             : config.api_option == GraphicsApi::Vulkan ? 2
-                                                                        : 0;
-            if (SettingsDropdown("graphics-api", "Graphics API", &api_choice,
-                                 {"Automatic (recommended)", "Direct3D 12", "Vulkan"}, renderer.column, false,
-                                 "Leave on Automatic unless troubleshooting. Applies next game.")) {
-                config.api_option = api_choice == 1   ? GraphicsApi::D3D12
-                                    : api_choice == 2 ? GraphicsApi::Vulkan
-                                                      : GraphicsApi::Auto;
-                changed = true;
-            }
-#elif defined(__linux__)
-            int api_choice = config.api_option == GraphicsApi::Vulkan ? 1 : 0;
-            if (SettingsDropdown("graphics-api", "Graphics API", &api_choice,
-                                 {"Automatic (recommended)", "Vulkan"}, renderer.column, false,
-                                 "Leave on Automatic unless troubleshooting. Applies next game.")) {
-                config.api_option = api_choice == 1 ? GraphicsApi::Vulkan : GraphicsApi::Auto;
-                changed = true;
-            }
-#elif defined(__APPLE__)
-            int api_choice = 0;
-            SettingsDropdown("graphics-api", "Graphics API", &api_choice, {"Metal (automatic)"},
-                             renderer.column, true);
-#else
-            int api_choice = 0;
-            SettingsDropdown("graphics-api", "Graphics API", &api_choice, {"Automatic"}, renderer.column, true);
-#endif
-        }
-        renderer.End();
-        renderer.Finish();
-
-        PaddockGap(16.0F);
-        bool generate_mips = enh::generated_mipmaps_requested();
-        if (SettingsCheck("##mipmaps", "Reduce texture shimmering", &generate_mips, inner,
-                          "Smooths distant textures. Applies next game.")) {
-            enh::set_generated_mipmaps_requested(generate_mips);
-            changed = true;
-        }
-        {
-            ImGui::Indent(36.0F);
-            PaddockGap(4.0F);
-            if (generate_mips != RT64::generatedMipSessionEnabled())
-                SettingsHelp("Change pending. Applies next game.", inner - 36.0F, kSetText);
-            const auto stats = RT64::generatedMipStatistics();
-            char uploads[256]{};
-            std::snprintf(
-                uploads, sizeof(uploads),
-                "Texture uploads this game: %llu generated originals, %llu generated replacements, "
-                "%llu authored mip chains, %llu single-level.",
-                static_cast<unsigned long long>(stats.originals), static_cast<unsigned long long>(stats.replacements),
-                static_cast<unsigned long long>(stats.authored), static_cast<unsigned long long>(stats.singleLevel));
-            DrawTechnicalDetails(uploads, "Texture diagnostics");
-            ImGui::Unindent(36.0F);
-        }
 
         PaddockGap(16.0F);
         bool fps_overlay = g_fps_overlay_enabled;
@@ -446,6 +420,98 @@ void DrawGraphicsPage(float available_width, bool live) {
                     SaveSettings();
             }
         }
+
+        if (!modern) {
+            ApplyProfileGraphics(config, enh::PresentationProfile::Accurate);
+            PaddockGap(16.0F);
+            PaddockInlineNote("Original 4:3 with a 30 FPS target.",
+                              software::accurate_required()
+                                  ? "Modern graphics are unavailable in software modes."
+                                  : "Switch to Modern to customise graphics, HUD and scenery.",
+                              inner);
+            return;
+        }
+        config.res_option = static_cast<Resolution>(resolution);
+        config.ar_option = static_cast<AspectRatio>(aspect);
+
+        PaddockGap(18.0F);
+        if (!SettingsDisclosure("##renderer", "Advanced graphics", state.renderer_open, inner)) {
+            config.msaa_option = static_cast<Antialiasing>(aa);
+            config.hpfb_option = static_cast<HighPrecisionFramebuffer>(hpfb);
+            config.hr_option = HUDRatioMode::Original;
+            config.ds_option = downsample;
+            return;
+        }
+        PaddockGap(16.0F);
+        SettingsColumns renderer(inner, single);
+        renderer.Begin();
+        changed |= SettingsDropdown("anti-aliasing", "Anti-aliasing", &aa, {"None", "MSAA 2x", "MSAA 4x", "MSAA 8x"},
+                                    renderer.column, false, "Smooths jagged edges. Higher levels use more GPU power.");
+        renderer.End();
+        renderer.Begin();
+        {
+            constexpr std::array<int, 5> kAnisotropyLevels{1, 2, 4, 8, 16};
+            int anisotropy_index = 0;
+            for (std::size_t index = 0; index < kAnisotropyLevels.size(); ++index) {
+                if (kAnisotropyLevels[index] == enh::anisotropy_level()) {
+                    anisotropy_index = static_cast<int>(index);
+                }
+            }
+            if (SettingsDropdown("anisotropic", "Anisotropic filtering", &anisotropy_index,
+                                 {"1x (off)", "2x", "4x", "8x", "16x"}, renderer.column, false,
+                                 "Keeps textures sharper at an angle. Applies next game.")) {
+                enh::set_anisotropy_level(kAnisotropyLevels[static_cast<std::size_t>(anisotropy_index)]);
+                changed = true;
+            }
+        }
+        renderer.End();
+        renderer.Begin();
+        changed |= SettingsDropdown("high-precision", "Colour precision", &hpfb, {"Automatic", "On", "Off"},
+                                    renderer.column, false, "Reduces colour banding in effects and fades.");
+        renderer.End();
+
+        renderer.Begin();
+        {
+            int bias = static_cast<int>(std::lround(enh::texture_lod_bias() * 20.0F));
+            if (SettingsRange(
+                    "##lod-bias", "Texture sharpness (LOD bias)", &bias, -40, 40, renderer.column,
+                    [](int value) {
+                        char text[16]{};
+                        std::snprintf(text, sizeof(text), "%+.2f", static_cast<double>(value) / 20.0);
+                        return SettingsRangeValue{text, ""};
+                    },
+                    "Negative values sharpen mipmapped textures; positive values soften them.")) {
+                enh::set_texture_lod_bias_hundredths(bias * 5);
+                changed = true;
+            }
+        }
+        renderer.End();
+        renderer.Finish();
+
+        PaddockGap(16.0F);
+        bool generate_mips = enh::generated_mipmaps_requested();
+        if (SettingsCheck("##mipmaps", "Reduce texture shimmering", &generate_mips, inner,
+                          "Smooths distant textures. Applies next game.")) {
+            enh::set_generated_mipmaps_requested(generate_mips);
+            changed = true;
+        }
+        {
+            ImGui::Indent(36.0F);
+            PaddockGap(4.0F);
+            if (generate_mips != RT64::generatedMipSessionEnabled())
+                SettingsHelp("Change pending. Applies next game.", inner - 36.0F, kSetText);
+            const auto stats = RT64::generatedMipStatistics();
+            char uploads[256]{};
+            std::snprintf(
+                uploads, sizeof(uploads),
+                "Texture uploads this game: %llu generated originals, %llu generated replacements, "
+                "%llu authored mip chains, %llu single-level.",
+                static_cast<unsigned long long>(stats.originals), static_cast<unsigned long long>(stats.replacements),
+                static_cast<unsigned long long>(stats.authored), static_cast<unsigned long long>(stats.singleLevel));
+            DrawTechnicalDetails(uploads, "Texture diagnostics");
+            ImGui::Unindent(36.0F);
+        }
+
         config.msaa_option = static_cast<Antialiasing>(aa);
         config.hpfb_option = static_cast<HighPrecisionFramebuffer>(hpfb);
         config.hr_option = HUDRatioMode::Original;
@@ -809,7 +875,7 @@ void DrawGraphicsPage(float available_width, bool live) {
         }
         if (state.can_undo) {
             ImGui::SameLine(0.0F, 12.0F);
-            if (SettingsRaceButton("UNDO", false)) {
+            if (SettingsRaceButton("UNDO", software::accurate_required(), "Software modes only support Accurate.")) {
                 enh::set_presentation_profile(enh::PresentationProfile::Modern);
                 ApplyProfileGraphics(config, enh::PresentationProfile::Modern);
                 ultramodern::renderer::set_graphics_config(config);

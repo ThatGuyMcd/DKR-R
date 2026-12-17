@@ -57,6 +57,9 @@ class Download {
     }
     void consent();
     void cancel() noexcept;
+    const Payload& current_payload() const {
+        return manifest().payloads.at(payload_);
+    }
     // The worker may skip a payload only after checking its full cached hash.
     void cached(std::string_view digest, std::uint64_t size);
     // Rejoin may reuse a saved prefix only after renewed consent.

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 #include <string_view>
 #include "performance_capture.hpp"
 
@@ -36,6 +37,36 @@ enum class Region {
     OnlineStateEncode,
     OnlineStateDecode,
     OnlinePacingView,
+    ReplayArchiveWrite,
+    ReplayArchiveRead,
+    CustomMusicMix,
+    LocalSaveCommit,
+    CloudSaveSync,
+    DecodeSnapshotCopy,
+    DisplayListDecode,
+    ReplayStreamCopy,
+    ReplayCaptureWait,
+    OverlayCoverUpload,
+    TexturePackScan,
+    TexturePackPrepare,
+    TexturePackPublish,
+    TexturePackDatabaseParse,
+    TexturePackDatabaseReuse,
+    TexturePackResolve,
+    TexturePackMipRead,
+    SimulationTick,
+    AudioUnderrun,
+    PresentDependencyReady,
+    PresentDependencyWait,
+    WorkloadDependencyReady,
+    WorkloadDependencyWait,
+    SwapChainAcquire,
+    SwapChainWait,
+    TexturePackMenuDecode,
+    TexturePackMenuBatch,
+    TexturePackRetire,
+    TexturePackPreloadWait,
+    ReplayArchiveQueueWait,
     Count
 };
 inline Region fence_region(std::string_view name) {
@@ -76,6 +107,9 @@ class Scope {
         if (counter_)
             start_ = Clock::now();
     }
+    void set_bytes(std::uint64_t bytes) {
+        bytes_ = bytes;
+    }
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
     ~Scope() {
@@ -87,32 +121,62 @@ class Scope {
         counter_->calls.fetch_add(1, std::memory_order_relaxed);
     }
 };
+inline constexpr const char* labels[] = {"snapshot-copy",
+                                         "full-sync",
+                                         "gpu-fence",
+                                         "readback",
+                                         "friend-snapshot",
+                                         "vulkan-compute-pipeline",
+                                         "vulkan-graphics-pipeline",
+                                         "UI-build",
+                                         "buffer-upload",
+                                         "buffer-upload-wait",
+                                         "fence-framebuffer",
+                                         "fence-workload",
+                                         "fence-present",
+                                         "fence-texture",
+                                         "fence-other",
+                                         "idle-gpu-submit",
+                                         "idle-gpu-skipped",
+                                         "online-state-capture",
+                                         "online-state-apply",
+                                         "online-state-encode",
+                                         "online-state-decode",
+                                         "online-pacing-view",
+                                         "replay-archive-write",
+                                         "replay-archive-read",
+                                         "custom-music-mix",
+                                         "local-save-commit",
+                                         "cloud-save-sync",
+                                         "decode-snapshot-copy",
+                                         "display-list-decode",
+                                         "replay-stream-copy",
+                                         "replay-capture-wait",
+                                         "overlay-cover-upload",
+                                         "texture-pack-scan",
+                                         "texture-pack-prepare",
+                                         "texture-pack-publish",
+                                         "texture-pack-database-parse",
+                                         "texture-pack-database-reuse",
+                                         "texture-pack-resolve",
+                                         "texture-pack-mip-read",
+                                         "simulation-tick",
+                                         "audio-underrun",
+                                         "present-dependency-ready",
+                                         "present-dependency-wait",
+                                         "workload-dependency-ready",
+                                         "workload-dependency-wait",
+                                         "swap-chain-acquire",
+                                         "swap-chain-wait",
+                                         "texture-pack-menu-decode",
+                                         "texture-pack-menu-batch",
+                                         "texture-pack-retire",
+                                         "texture-pack-required-preloads",
+                                         "replay-archive-queue-wait"};
+static_assert(std::size(labels) == static_cast<std::size_t>(Region::Count));
 inline void report() {
     if (!enabled())
         return;
-    constexpr const char* labels[] = {"snapshot-copy",
-                                      "full-sync",
-                                      "gpu-fence",
-                                      "readback",
-                                      "friend-snapshot",
-                                      "vulkan-compute-pipeline",
-                                      "vulkan-graphics-pipeline",
-                                      "UI-build",
-                                      "buffer-upload",
-                                      "buffer-upload-wait",
-                                      "fence-framebuffer",
-                                      "fence-workload",
-                                      "fence-present",
-                                      "fence-texture",
-                                      "fence-other",
-                                      "idle-gpu-submit",
-                                      "idle-gpu-skipped",
-                                      "online-state-capture",
-                                      "online-state-apply",
-                                      "online-state-encode",
-                                      "online-state-decode",
-                                      "online-pacing-view"};
-    static_assert(std::size(labels) == static_cast<std::size_t>(Region::Count));
     for (std::size_t i = 0; i < counters.size(); ++i) {
         const auto calls = counters[i].calls.load(std::memory_order_relaxed);
         if (calls == 0)
@@ -125,6 +189,36 @@ inline void report() {
     // Cumulative totals are approximate while writers are active. Regions may
     // nest or run concurrently: adding their wall times is NOT CPU usage.
 }
+// Correlate the slowest swapchain intervals with completed work across threads.
+// These counters are overlapping wall intervals, with no exclusive attribution.
+inline constexpr std::array present_regions{Region::SnapshotCopy,           Region::DecodeSnapshotCopy,
+                                            Region::DisplayListDecode,      Region::FullSync,
+                                            Region::FramebufferFence,       Region::WorkloadFence,
+                                            Region::PresentFence,           Region::TextureFence,
+                                            Region::VulkanGraphics,         Region::VulkanCompute,
+                                            Region::ReplayArchiveWrite,     Region::ReplayCaptureWait,
+                                            Region::TexturePackPublish,     Region::CustomMusicMix,
+                                            Region::LocalSaveCommit,        Region::PresentDependencyWait,
+                                            Region::WorkloadDependencyWait, Region::SwapChainAcquire,
+                                            Region::SwapChainWait};
+inline constexpr std::array present_events{Region::SimulationTick, Region::AudioUnderrun};
+using PresentDurations = std::array<std::uint64_t, present_regions.size()>;
+using PresentEvents = std::array<std::uint64_t, present_events.size()>;
+
+template <std::size_t N>
+std::array<std::uint64_t, N> present_samples(const std::array<Region, N>& regions,
+                                             std::atomic<std::uint64_t> Counter::*field) {
+    std::array<std::uint64_t, N> result{};
+    for (std::size_t i = 0; i < regions.size(); ++i)
+        result[i] = (counters[static_cast<std::size_t>(regions[i])].*field).load(std::memory_order_relaxed);
+    return result;
+}
+struct PresentStall {
+    std::int64_t timestamp_ns = 0;
+    double interval_ms = 0;
+    PresentDurations completed{};
+    PresentEvents events{};
+};
 inline void record_present() {
     performance_capture::present();
     using Clock = std::chrono::steady_clock;
@@ -133,23 +227,70 @@ inline void record_present() {
     thread_local Clock::time_point previous{};
     thread_local std::array<double, 300> intervals{};
     thread_local std::size_t count = 0;
+    thread_local std::size_t stall_count = 0;
+    thread_local std::array<PresentStall, 4> stalls{};
+    thread_local PresentDurations previous_durations{};
+    thread_local PresentEvents previous_events{};
     if (!enabled()) {
         previous = {};
-        count = 0;
+        if (stall_count)
+            stalls.fill({});
+        count = stall_count = 0;
         return;
     }
     const auto now = Clock::now();
+    const auto durations = present_samples(present_regions, &Counter::nanoseconds);
+    const auto events = present_samples(present_events, &Counter::calls);
     if (previous != Clock::time_point{}) {
-        intervals[count++] = std::chrono::duration<double, std::milli>(now - previous).count();
+        const double interval = std::chrono::duration<double, std::milli>(now - previous).count();
+        intervals[count++] = interval;
+        if (interval > 50.0) {
+            const auto slot = std::min_element(stalls.begin(), stalls.end(), [](const auto& left, const auto& right) {
+                return left.interval_ms < right.interval_ms;
+            });
+            ++stall_count;
+            if (interval > slot->interval_ms) {
+                slot->timestamp_ns =
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+                slot->interval_ms = interval;
+                for (std::size_t i = 0; i < durations.size(); ++i)
+                    slot->completed[i] = durations[i] - previous_durations[i];
+                for (std::size_t i = 0; i < events.size(); ++i)
+                    slot->events[i] = events[i] - previous_events[i];
+            }
+        }
         if (count == intervals.size()) {
             auto sorted = intervals;
             std::sort(sorted.begin(), sorted.end());
             std::fprintf(stderr, "[perf][present-interval] n=300 ms(p50/p95/p99/max)=%.3f/%.3f/%.3f/%.3f\n",
                          sorted[149], sorted[284], sorted[296], sorted[299]);
-            count = 0;
+            std::fprintf(stderr, "[perf][present-budget] over-16.667ms=%td over-33.333ms=%td\n",
+                         std::count_if(sorted.begin(), sorted.end(), [](double ms) { return ms > 16.667; }),
+                         std::count_if(sorted.begin(), sorted.end(), [](double ms) { return ms > 33.333; }));
+            for (const auto& stall : stalls) {
+                if (stall.interval_ms == 0)
+                    continue;
+                std::ostringstream line;
+                line << "[perf][present-stall] steady-ns=" << stall.timestamp_ns << " interval-ms=" << stall.interval_ms
+                     << " over-50ms=" << stall_count << " completed-overlapping-ms";
+                for (std::size_t i = 0; i < present_regions.size(); ++i) {
+                    if (stall.completed[i] != 0)
+                        line << ' ' << labels[static_cast<std::size_t>(present_regions[i])] << '='
+                             << stall.completed[i] / 1e6;
+                }
+                line << " events";
+                for (std::size_t i = 0; i < present_events.size(); ++i) {
+                    line << ' ' << labels[static_cast<std::size_t>(present_events[i])] << '=' << stall.events[i];
+                }
+                std::fprintf(stderr, "%s\n", line.str().c_str());
+            }
+            stalls.fill({});
+            count = stall_count = 0;
         }
     }
     previous = now;
+    previous_durations = durations;
+    previous_events = events;
     // Successful swapchain-return intervals, NOT physical display scanout.
 }
 using Snapshot = std::array<std::array<std::uint64_t, 3>, static_cast<std::size_t>(Region::Count)>;
@@ -160,29 +301,6 @@ inline Snapshot snapshot() {
     return result;
 }
 inline std::string describe_delta(const Snapshot& baseline) {
-    constexpr const char* labels[] = {"snapshot-copy",
-                                      "full-sync",
-                                      "gpu-fence",
-                                      "readback",
-                                      "friend-snapshot",
-                                      "vulkan-compute-pipeline",
-                                      "vulkan-graphics-pipeline",
-                                      "UI-build",
-                                      "buffer-upload",
-                                      "buffer-upload-wait",
-                                      "fence-framebuffer",
-                                      "fence-workload",
-                                      "fence-present",
-                                      "fence-texture",
-                                      "fence-other",
-                                      "idle-gpu-submit",
-                                      "idle-gpu-skipped",
-                                      "online-state-capture",
-                                      "online-state-apply",
-                                      "online-state-encode",
-                                      "online-state-decode",
-                                      "online-pacing-view"};
-    static_assert(std::size(labels) == static_cast<std::size_t>(Region::Count));
     const auto end = snapshot();
     std::ostringstream out;
     out << "CPU-side regions (WALL time, overlapping/concurrent; not additive CPU utilisation):\n";

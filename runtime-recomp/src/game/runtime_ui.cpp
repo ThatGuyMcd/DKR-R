@@ -63,6 +63,7 @@
 #include "online_stability/qualification_delivery.hpp"
 #include "runtime_ui.hpp"
 #include "graphics_launch.hpp"
+#include "software_renderer.hpp"
 #include "achievements.hpp"
 #include <cfloat>
 #include <ctime>
@@ -551,8 +552,12 @@ HighPrecisionFramebuffer g_modern_high_precision_fb = HighPrecisionFramebuffer::
 #else
 HighPrecisionFramebuffer g_modern_high_precision_fb = HighPrecisionFramebuffer::On;
 #endif
-GraphicsApi g_modern_graphics_api = GraphicsApi::Auto;
 int g_modern_downsample = 1;
+#if defined(__ANDROID__)
+int g_accurate_resolution_scale = 2;
+#else
+int g_accurate_resolution_scale = 1;
+#endif
 bool g_fps_overlay_enabled = false;
 int g_fps_overlay_position = 1;
 int g_fps_overlay_detail = 1;
@@ -1491,7 +1496,6 @@ void RememberModernGraphics(const GraphicsConfig& config) {
     g_modern_aspect = config.ar_option == AspectRatio::Original ? AspectRatio::Original : AspectRatio::Expand;
     g_modern_antialiasing = config.msaa_option;
     g_modern_high_precision_fb = config.hpfb_option;
-    g_modern_graphics_api = config.api_option;
     g_modern_downsample = std::clamp(config.ds_option, 1, 8);
     if (config.rr_option == RefreshRate::Display || config.rr_option == RefreshRate::Manual) {
         g_modern_refresh_mode = config.rr_option;
@@ -1500,12 +1504,12 @@ void RememberModernGraphics(const GraphicsConfig& config) {
 }
 
 void ApplyProfileGraphics(GraphicsConfig& config, dkr::runtime::enhancements::PresentationProfile profile) {
-    if (profile == dkr::runtime::enhancements::PresentationProfile::Modern) {
+    if (profile == dkr::runtime::enhancements::PresentationProfile::Modern &&
+        !dkr::runtime::software_renderer::accurate_required()) {
         config.res_option = g_modern_resolution;
         config.ar_option = g_modern_aspect;
         config.msaa_option = g_modern_antialiasing;
         config.hpfb_option = g_modern_high_precision_fb;
-        config.api_option = g_modern_graphics_api;
         config.hr_option = HUDRatioMode::Original;
         config.ds_option = g_modern_downsample;
         config.rr_option = g_modern_refresh_mode;
@@ -1516,19 +1520,31 @@ void ApplyProfileGraphics(GraphicsConfig& config, dkr::runtime::enhancements::Pr
     // Accurate is enforced again inside the renderer. These launcher values
     // make the effective state explicit and ensure stale Modern preferences do
     // not leak into a pre-launch configuration snapshot.
-    config.res_option = Resolution::Auto;
     config.ar_option = AspectRatio::Original;
     config.msaa_option = Antialiasing::None;
     config.hpfb_option = HighPrecisionFramebuffer::Auto;
-    config.api_option = GraphicsApi::Auto;
     config.hr_option = HUDRatioMode::Original;
-    config.ds_option = 1;
     config.rr_option = RefreshRate::Original;
     config.rr_manual_value = 30;
 #if defined(__ANDROID__)
     // Accurate retains original timing/HUD, not desktop-resolution GPU cost.
     dkr::runtime::mobile_graphics::apply_accurate_budget(config);
 #endif
+    config.res_option = Resolution::Original;
+    // Carry the fixed scale through the same render-config updates as Modern.
+    // Accurate treats this as internal resolution with no downsampling.
+    namespace software = dkr::runtime::software_renderer;
+    switch (software::requested.load()) {
+    case software::Mode::CpuOnly:
+        config.ds_option = software::clamp_cpu_scale(software::cpu_scale.load());
+        break;
+    case software::Mode::GpuAssisted:
+        config.ds_option = software::clamp_assisted_scale(software::assisted_scale.load());
+        break;
+    default:
+        config.ds_option = g_accurate_resolution_scale;
+        break;
+    }
 }
 
 // The Sound page's volumes: Master, then the four-part island mix. A muted
@@ -1708,6 +1724,14 @@ void SaveSettings() {
         output << "antialiasing=" << static_cast<int>(config.msaa_option) << '\n';
         output << "high_precision_fb=" << static_cast<int>(config.hpfb_option) << '\n';
         output << "graphics_api=" << static_cast<int>(config.api_option) << '\n';
+        namespace software = dkr::runtime::software_renderer;
+        const auto render_mode = software::requested.load();
+        if (render_mode != software::Mode::Hardware)
+            output << "software_rendering=" << static_cast<int>(render_mode) << '\n';
+        if (render_mode == software::Mode::CpuOnly || software::cpu_scale.load() != 1)
+            output << "cpu_software_resolution_scale=" << software::cpu_scale.load() << '\n';
+        if (render_mode == software::Mode::GpuAssisted || software::assisted_scale.load() != 1)
+            output << "gpu_software_resolution_scale=" << software::assisted_scale.load() << '\n';
         output << "refresh_rate=" << static_cast<int>(config.rr_option) << '\n';
         output << "refresh_rate_target=" << dkr::runtime::enhancements::clamp_presentation_rate(config.rr_manual_value)
                << '\n';
@@ -1715,12 +1739,14 @@ void SaveSettings() {
         output << "modern_refresh_target="
                << dkr::runtime::enhancements::clamp_presentation_rate(g_modern_refresh_target) << '\n';
         dkr::display::save(output);
+        output << "accurate_resolution_scale=" << g_accurate_resolution_scale << '\n';
         output << "session_mods=" << unsigned(dkr::session_content::next_enabled.load()) << '\n';
         output << "modern_resolution=" << static_cast<int>(g_modern_resolution) << '\n';
         output << "modern_aspect=" << static_cast<int>(g_modern_aspect) << '\n';
         output << "modern_antialiasing=" << static_cast<int>(g_modern_antialiasing) << '\n';
         output << "modern_high_precision_fb=" << static_cast<int>(g_modern_high_precision_fb) << '\n';
-        output << "modern_graphics_api=" << static_cast<int>(g_modern_graphics_api) << '\n';
+        // Keep older launchers able to read the shared backend preference.
+        output << "modern_graphics_api=" << static_cast<int>(config.api_option) << '\n';
         output << "modern_downsample=" << g_modern_downsample << '\n';
         output << "modern_anisotropy=" << dkr::runtime::enhancements::anisotropy_level() << '\n';
         output << "modern_texture_lod_bias_hundredths=" << dkr::runtime::enhancements::texture_lod_bias_hundredths()
@@ -1915,6 +1941,8 @@ void SaveSettings() {
 // only these actions do. Returns true when it actually switched.
 bool EnsureModernForTracks() {
     using dkr::runtime::enhancements::PresentationProfile;
+    if (dkr::runtime::software_renderer::accurate_required())
+        return false;
     if (dkr::runtime::enhancements::presentation_profile() == PresentationProfile::Modern) {
         return false;
     }
@@ -2009,6 +2037,11 @@ void LoadSettings() {
     int settings_version = 0;
     bool settings_complete = false;
     auto profile = dkr::runtime::enhancements::PresentationProfile::Accurate;
+    namespace software = dkr::runtime::software_renderer;
+    auto render_mode = software::Mode::Hardware;
+    std::optional<int> cpu_resolution_scale;
+    int gpu_resolution_scale = 1;
+    GraphicsApi legacy_modern_api = GraphicsApi::Auto;
     bool profile_value_valid = true;
     bool migrated = false;
     int controller_binding_version = 0;
@@ -2305,6 +2338,12 @@ void LoadSettings() {
                 config.msaa_option = static_cast<Antialiasing>(number);
             } else if (key == "high_precision_fb" && number >= 0 && number < 3) {
                 config.hpfb_option = static_cast<HighPrecisionFramebuffer>(number);
+            } else if (key == "software_rendering") {
+                render_mode = software::load_mode(number);
+            } else if (key == "cpu_software_resolution_scale" && software::supported) {
+                cpu_resolution_scale = number;
+            } else if (key == "gpu_software_resolution_scale" && software::supported) {
+                gpu_resolution_scale = number;
             } else if (key == "graphics_api" && number >= 0 && number < 4) {
                 config.api_option = static_cast<GraphicsApi>(number);
             } else if (key == "refresh_rate" && number >= 0 && number < 3) {
@@ -2325,9 +2364,11 @@ void LoadSettings() {
             } else if (key == "modern_high_precision_fb" && number >= 0 && number < 3) {
                 g_modern_high_precision_fb = static_cast<HighPrecisionFramebuffer>(number);
             } else if (key == "modern_graphics_api" && number >= 0 && number < 4) {
-                g_modern_graphics_api = static_cast<GraphicsApi>(number);
+                legacy_modern_api = static_cast<GraphicsApi>(number);
             } else if (key == "modern_downsample") {
                 g_modern_downsample = std::clamp(number, 1, 8);
+            } else if (key == "accurate_resolution_scale") {
+                g_accurate_resolution_scale = dkr::display::clamp_accurate_scale(number);
             } else if (key == "online_host_control") {
                 g_online_host_control = number >= 0 && number <= 2 ? number : 0;
             } else if (key == "online_maximum_players") {
@@ -2587,7 +2628,17 @@ void LoadSettings() {
     if (!dkr::display::loaded)
         migrated = true;
     dkr::display::migrate(int(g_modern_resolution), int(g_modern_aspect), g_modern_downsample);
-    profile = resolved_profile;
+    // Older Accurate profiles wrote Auto to graphics_api even when the
+    // player had selected a hardware backend in Modern.
+    if (config.api_option == GraphicsApi::Auto)
+        config.api_option = legacy_modern_api;
+    const bool legacy_cpu_scale = render_mode == software::Mode::CpuOnly && !cpu_resolution_scale;
+    software::cpu_scale.store(
+        software::clamp_cpu_scale(cpu_resolution_scale.value_or(legacy_cpu_scale ? g_accurate_resolution_scale : 1)));
+    software::assisted_scale.store(software::clamp_assisted_scale(gpu_resolution_scale));
+    software::requested.store(render_mode);
+    migrated |= legacy_cpu_scale;
+    profile = software::accurate_required() ? decltype(profile)::Accurate : resolved_profile;
     dkr::runtime::enhancements::set_presentation_profile(profile);
     ApplyProfileGraphics(config, profile);
     config.developer_mode = false;
@@ -2758,8 +2809,10 @@ void RememberRomInCatalog(const std::filesystem::path& path, const dkr::runtime:
 }
 
 void CommitRomSelection(const std::filesystem::path& path, const dkr::runtime::rom::Identity& identity,
-                        std::filesystem::path& selected, std::vector<RomCatalogEntry>& catalog, std::string& status) {
+                        std::filesystem::path& selected, std::vector<RomCatalogEntry>& catalog, std::string& status,
+                        dkr::runtime::rom::Revision& revision) {
     selected = NormalizeRomPath(path);
+    revision = identity.revision;
     g_mod_browser_revision = identity.revision == dkr::runtime::rom::Revision::UsV80   ? 2U
                              : identity.revision == dkr::runtime::rom::Revision::UsV77 ? 1U
                                                                                        : 0U;
@@ -2772,7 +2825,8 @@ void CommitRomSelection(const std::filesystem::path& path, const dkr::runtime::r
 }
 
 bool SelectCatalogRom(const RomCatalogEntry& entry, std::filesystem::path& selected,
-                      std::vector<RomCatalogEntry>& catalog, std::string& status) {
+                      std::vector<RomCatalogEntry>& catalog, std::string& status,
+                      dkr::runtime::rom::Revision& revision) {
     std::string error;
     dkr::runtime::rom::Identity identity{};
     if (!dkr::runtime::ValidateRomForLauncher(entry.path, identity, error)) {
@@ -2782,7 +2836,7 @@ bool SelectCatalogRom(const RomCatalogEntry& entry, std::filesystem::path& selec
         SaveRomCatalog(catalog);
         return false;
     }
-    CommitRomSelection(entry.path, identity, selected, catalog, status);
+    CommitRomSelection(entry.path, identity, selected, catalog, status, revision);
     return true;
 }
 
@@ -4042,13 +4096,13 @@ SidebarLayout CalculateSidebarLayout(float panel_height, float panel_width) {
     SidebarLayout result{};
     const bool compact = panel_height < 840.0F;
     result.padding = std::clamp(panel_height * 0.020F, 10.0F, compact ? 16.0F : 24.0F);
-    result.item_spacing_y = compact ? 4.0F : 8.0F;
+    result.item_spacing_y = compact ? 6.0F : 8.0F;
     result.brand_gap = compact ? 10.0F : 18.0F;
     result.action_section_gap = compact ? 10.0F : 16.0F;
-    result.action_gap = compact ? 4.0F : 8.0F;
+    result.action_gap = compact ? 6.0F : 8.0F;
 
-    constexpr float kMinimumLogoSize = 64.0F;
-    constexpr float kMinimumButtonHeight = 26.0F;
+    constexpr float kMinimumLogoSize = 48.0F;
+    constexpr float kMinimumButtonHeight = 30.0F;
     constexpr float kButtonCount = static_cast<float>(kSidebarOrder.size() - 1);
     constexpr float kItemSpacingCount = kButtonCount + 3.0F;
     const float desired_logo =
@@ -4148,6 +4202,14 @@ const char* SupportPresentationName() {
 }
 
 const char* SupportGraphicsApiName(GraphicsApi api) {
+    switch (dkr::runtime::software_renderer::requested.load()) {
+    case dkr::runtime::software_renderer::Mode::CpuOnly:
+        return dkr::runtime::graphics_launch::api_name(dkr::runtime::graphics_launch::GraphicsApi::Software);
+    case dkr::runtime::software_renderer::Mode::GpuAssisted:
+        return dkr::runtime::graphics_launch::api_name(dkr::runtime::graphics_launch::GraphicsApi::GpuAssisted);
+    default:
+        break;
+    }
     if (api == GraphicsApi::D3D12)
         return "Direct3D 12";
     if (api == GraphicsApi::Vulkan)
@@ -5218,8 +5280,8 @@ void PumpDirectSessionIfDue() {
     dkr::runtime::netplay::session().pump();
 }
 
-void DrawFpsOverlay(RT64::Application&) {
-    if (!g_fps_overlay_enabled || !dkr::runtime::enhancements::modern_presentation_enabled()) {
+void DrawFpsOverlay(const RT64::Application& application) {
+    if (!g_fps_overlay_enabled) {
         g_fps_overlay_extent = {};
         return;
     }
@@ -5264,10 +5326,11 @@ void DrawFpsOverlay(RT64::Application&) {
     add_rate(interpolation, "INTERP %.1f HZ", measured.interpolated_hz);
     add_rate(audio, "AUDIO %.0f HZ", measured.audio_frames_per_second);
     if (target) {
-        const auto& config = ultramodern::renderer::get_graphics_config();
-        const int rate = config.rr_option == RefreshRate::Manual
-                             ? config.rr_manual_value
-                             : static_cast<int>(ultramodern::get_display_refresh_rate());
+        using Rate = RT64::UserConfiguration::RefreshRate;
+        const auto refresh = application.userConfig.refreshRate;
+        const int rate = refresh == Rate::Original ? 30
+                         : refresh == Rate::Manual ? application.userConfig.refreshRateTarget
+                                                   : static_cast<int>(ultramodern::get_display_refresh_rate());
         std::snprintf(buffer, sizeof(buffer), "TARGET %d FPS", rate);
         fields.emplace_back(buffer);
     }
@@ -6290,8 +6353,7 @@ bool DrawTexturePackManagementModal(const std::vector<dkr::runtime::texture_pack
     if (!compact)
         ImGui::SameLine();
     if (ImGui::Button("REFRESH PACK DETAILS", {action_width, 42.0F})) {
-        dkr::runtime::texture_packs::refresh();
-        g_texture_pack_status = "Texture-pack details refreshed.";
+        dkr::runtime::texture_packs::request_refresh();
     }
 
     bool request_removal = false;
@@ -7669,9 +7731,11 @@ void DrawGraphicsCompatibility(float width) {
     const auto& result = g_graphics_check.result();
     if (result.status == graphics_check::Status::Ready) {
         PaddockText(PaddockReading(14.F), PaddockRgb(0x72DDC6U),
-                    std::string(graphics_check::api_name(result.api)) + " ready Â· " + result.adapter, width);
+                    std::string(graphics_check::api_name(result.api)) + " ready | " + result.adapter, width);
+        if (!g_graphics_check.fallback_notice().empty())
+            PaddockText(PaddockReading(14.F), PaddockRgb(0xFFCF80U), g_graphics_check.fallback_notice(), width);
     } else if (result.status == graphics_check::Status::Checking) {
-        PaddockText(PaddockReading(14.F), PaddockRgb(0xB0C9CCU), "Checking graphics compatibilityâ€¦", width);
+        PaddockText(PaddockReading(14.F), PaddockRgb(0xB0C9CCU), "Checking graphics compatibility...", width);
     } else if (PlayNoticeButton("GRAPHICS COMPATIBILITY")) {
         RequestGraphicsCompatibilityWarning();
     }
@@ -7686,8 +7750,13 @@ void DrawGraphicsLaunchError() {
     const auto& alternate = g_graphics_check.alternate();
     const auto& adapters = g_graphics_check.adapters();
     const bool preflight = g_graphics_launch_error.empty();
-    const std::string_view title =
-        preflight ? graphics_check::failure_title(result, alternate) : "Graphics startup failed";
+    const auto& install_message = g_graphics_check.software_install_message();
+    const bool installing = g_graphics_check.software_install_active();
+    const bool installed = !install_message.empty() && result.status == graphics_check::Status::Ready;
+    const std::string_view title = installing  ? "Setting up CPU Renderer"
+                                   : installed ? "CPU Renderer Ready"
+                                   : preflight ? graphics_check::failure_title(result, alternate)
+                                               : "Graphics startup failed";
     if (!BeginSettingsDialog("Graphics startup", title, 690.F, 0x0B2433, 0x812B21))
         return;
     const float width = SettingsDialogInner();
@@ -7719,6 +7788,16 @@ void DrawGraphicsLaunchError() {
                     dkr::localisation::source("DKR-R needs a supported graphics card and driver. If this PC has "
                                               "another graphics card, select it in your system graphics settings."),
                     width);
+    }
+    if (preflight && g_graphics_check.can_install_software_renderer()) {
+        PaddockGap(12.F);
+        PaddockText(detail_type, muted, "Install Mesa Lavapipe to run the game in CPU Only mode.", width);
+        if (PaddockButton("Install CPU Renderer", PaddockButtonKind::Primary, std::min(width, 225.F), 42.F))
+            g_graphics_check.install_software_renderer();
+    }
+    if (!install_message.empty()) {
+        PaddockGap(8.F);
+        PaddockText(detail_type, installed ? PaddockRgb(0x72DDC6U) : muted, install_message, width);
     }
     PaddockGap(14.F);
     if (PlayNoticeButton(g_graphics_details_open ? "Hide technical details" : "Technical details"))
@@ -8105,7 +8184,7 @@ void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) 
     dkr::runtime::netplay::session().configure_artifact_directory(config_directory / "netplay" / "replays");
     RefreshCrtFilters();
     LoadSettings();
-    if (trial::exporting_video()) {
+    if (trial::exporting_video() && !dkr::runtime::software_renderer::accurate_required()) {
         using namespace ultramodern::renderer;
         auto graphics = get_graphics_config();
         graphics.rr_option = RefreshRate::Manual;
@@ -8154,7 +8233,6 @@ bool dkr::runtime::ui::self_test_settings(const std::filesystem::path& directory
 void dkr::runtime::ui::persist_graphics_api_fallback() {
     GraphicsConfig config = ultramodern::renderer::get_graphics_config();
     config.api_option = GraphicsApi::Auto;
-    g_modern_graphics_api = GraphicsApi::Auto;
     ultramodern::renderer::set_graphics_config(config);
     SaveSettings();
     std::fprintf(stderr, "[boot][settings] unavailable graphics API recovered to Automatic\n");
@@ -8188,7 +8266,7 @@ void dkr::runtime::ui::show_run_return_cover(bool force) {
 dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window* window,
                                                                      const std::filesystem::path& preselected_rom,
                                                                      bool software_failure_recovery) {
-    graphics_check::use_once(GraphicsApi::Auto);
+    graphics_check::use_once(graphics_check::GraphicsApi::Auto);
     auto last_graphics_config = graphics_check::requested_api();
     if constexpr (graphics_check::desktop)
         g_graphics_check.request(last_graphics_config, software_failure_recovery);
@@ -8224,8 +8302,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
     SDL_SetWindowTitle(window, "DKR-R - Diddy Kong Racing Recompiled");
     const auto launcher_renderer_started_at = dkr::runtime::startup_performance::Clock::now();
+    bool software_gl = false;
 #if defined(__linux__) && !defined(__ANDROID__)
-    SDL_Renderer* renderer = dkr::runtime::launcher::create_linux_launcher_renderer(window);
+    SDL_Renderer* renderer = dkr::runtime::launcher::create_linux_launcher_renderer(window, software_gl);
 #else
     SDL_Renderer* renderer = nullptr;
     struct ReturnFramebufferHint {
@@ -8312,8 +8391,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                      (renderer_info.flags & SDL_RENDERER_ACCELERATED) != 0 ? "yes" : "no",
                      static_cast<unsigned>(SDL_GetWindowFlags(window)));
     }
-    const bool bounded_software_return =
-        software_failure_recovery && (renderer_info.flags & SDL_RENDERER_ACCELERATED) == 0;
+    const bool sdl_software = (renderer_info.flags & SDL_RENDERER_ACCELERATED) == 0;
+    const bool cpu_rasterizer = sdl_software || software_gl;
+    const bool bounded_software_return = software_failure_recovery && sdl_software;
     if (software_failure_recovery)
         std::fprintf(stderr, "[rollback][recovery] fresh launcher return renderer=%s bounded-software=%d\n",
                      renderer_info.name ? renderer_info.name : "unknown", int(bounded_software_return));
@@ -8353,7 +8433,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         launcher_display_refresh_rate = std::clamp(launcher_display_mode.refresh_rate, 30, 240);
     }
     const int launcher_interactive_refresh_rate = std::min(launcher_display_refresh_rate, 60);
-    const int launcher_quiet_refresh_rate = launcher_interactive_refresh_rate;
+    const int launcher_quiet_refresh_rate =
+        dkr::runtime::launcher::refresh_target(true, true, false, false, launcher_display_refresh_rate, cpu_rasterizer);
     std::fprintf(stderr,
                  "[boot][launcher] refresh targets interactive=%dHz quiet=%dHz "
                  "unfocused=10Hz hidden=event-driven\n",
@@ -8401,6 +8482,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     std::uint64_t launcher_recovery_reported_present_us = 0U;
 
     std::filesystem::path selected_rom;
+    auto selected_revision = dkr::runtime::rom::Revision::Unsupported;
     g_mod_browser_revision = 0;
     std::filesystem::path online_manifest_rom;
     std::filesystem::path host_sync_rom;
@@ -8436,7 +8518,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         std::string error;
         dkr::runtime::rom::Identity identity{};
         if (dkr::runtime::ValidateRomForLauncher(*initial_rom, identity, error)) {
-            CommitRomSelection(*initial_rom, identity, selected_rom, rom_catalog, rom_status);
+            CommitRomSelection(*initial_rom, identity, selected_rom, rom_catalog, rom_status, selected_revision);
             rom_ready = true;
         } else if (dkr::runtime::rom::is_temporarily_disabled(identity.revision)) {
             SaveLastRom({});
@@ -8447,7 +8529,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
     if (!rom_ready && !rom_catalog.empty()) {
         const RomCatalogEntry fallback = rom_catalog.front();
-        rom_ready = SelectCatalogRom(fallback, selected_rom, rom_catalog, rom_status);
+        rom_ready = SelectCatalogRom(fallback, selected_rom, rom_catalog, rom_status, selected_revision);
     }
 
     int page = 0;
@@ -8699,7 +8781,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         }
         if constexpr (graphics_check::desktop) {
             const auto requested = graphics_check::requested_api();
-            if (requested != last_graphics_config) {
+            if (requested != last_graphics_config && !g_graphics_check.software_install_active()) {
                 last_graphics_config = requested;
                 g_graphics_check.request(requested);
             }
@@ -8977,7 +9059,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             animation_now - launcher_controller_activity <= kLauncherInteractionWindow;
         const int launcher_frame_rate = dkr::runtime::launcher::refresh_target(
             launcher_window_visible, launcher_window_focused, launcher_interaction_recent, launcher_controller_recent,
-            launcher_display_refresh_rate);
+            launcher_display_refresh_rate, cpu_rasterizer);
         const int launcher_wait_ms = launcher_schedule.wait_ms(animation_now, launcher_frame_rate);
         if (launcher_wait_ms > 0) {
             if (!launcher_window_visible)
@@ -9183,7 +9265,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             const bool update_handoff =
                 dkr::updates::service() && dkr::updates::service()->snapshot().state == dkr::updates::State::Preparing;
             ImGui::BeginDisabled(update_handoff);
-            const PlayPageContext play_context{selected_rom, rom_status, rom_ready, rom_catalog, launch_requested};
+            const PlayPageContext play_context{selected_rom, rom_status,       rom_ready,
+                                               rom_catalog,  launch_requested, selected_revision};
             g_launcher_rom = &play_context;
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
             g_online_experimental_rom = online_rom_ready ? online_rom : std::filesystem::path{};
@@ -9204,8 +9287,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
 #endif
             if (g_rom_browser.open) {
                 const bool accepted = DrawRomBrowser(g_rom_browser, rom_ready, [&](const auto& candidate) {
-                    return candidate ? AcceptBrowserRom(*candidate, selected_rom, rom_catalog, rom_status)
-                                     : SelectRomWithDialog(selected_rom, rom_catalog, rom_status);
+                    return candidate
+                               ? AcceptBrowserRom(*candidate, selected_rom, rom_catalog, rom_status, selected_revision)
+                               : SelectRomWithDialog(selected_rom, rom_catalog, rom_status, selected_revision);
                 });
                 rom_ready |= accepted;
             }
@@ -9407,7 +9491,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
 
     if (result.start_game && g_graphics_check.result().status == graphics_check::Status::Ready)
-        graphics_check::use_once(g_graphics_check.launch_override());
+        graphics_check::use_once(g_graphics_check.launch_override(), g_graphics_check.result().max_render_scale);
     g_launcher_animation_seconds = -1.0;
     if (auto* updates = dkr::updates::service())
         updates->cancel();
@@ -9476,7 +9560,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                  launcher_average_build_ms, launcher_average_present_ms);
     std::fprintf(stderr, "[boot][launcher] handoff complete window-flags=0x%08X\n",
                  static_cast<unsigned>(SDL_GetWindowFlags(window)));
-    g_shared_play = {selected_rom, rom_status, rom_ready, false, rom_catalog};
+    g_shared_play = {selected_rom, rom_status, rom_ready, false, std::move(rom_catalog), selected_revision};
     result.launcher_rom_path = selected_rom;
     return result;
 }
@@ -9568,7 +9652,7 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
     const auto magic_code = dkr::runtime::magic_menu::selection();
     const bool show_overlay = g_overlay_visible.load(std::memory_order_acquire) && !magic_code;
     const bool show_time_trial = dkr::runtime::time_trial::active();
-    const bool show_fps = g_fps_overlay_enabled && dkr::runtime::enhancements::modern_presentation_enabled();
+    const bool show_fps = g_fps_overlay_enabled;
     const bool show_crt = g_crt_enabled && g_crt_strength > 0.0F &&
                           dkr::runtime::enhancements::modern_presentation_enabled() && g_crt_filter_index >= 0 &&
                           g_crt_filter_index < static_cast<int>(g_crt_filters.size());
@@ -10090,6 +10174,13 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
     // frameMutex. Keep the main event pump free to service that presentation.
     return g_ios_ui_events.push(*event);
 #else
+    // The SDL ImGui backend polls controller axes itself. During a race the
+    // inspector stays attached even with the overlay hidden. Don't block the
+    // next physical input poll on its frame lock for unused axis events.
+    if (event->type == SDL_CONTROLLERAXISMOTION && !g_overlay_visible.load() &&
+        dkr::runtime::netplay::experimental::owned_runtime_active() && !input_capture_active() &&
+        !dkr::sdk2::tools_open.load() && !CameraTuningVisible())
+        return false;
     std::scoped_lock guard(g_inspector_guard);
     if (g_inspector == nullptr) {
         return false;
@@ -10409,7 +10500,8 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     LibraryNavigationCheckInit();
     // This function is reachable only after the NEW isolated-profile check.
     // Compare the public Modern preset without altering a real user's setup.
-    if (const char* modern = std::getenv("DKR_OWNED_CHECK_MODERN"); modern && std::string_view(modern) == "1") {
+    if (const char* modern = std::getenv("DKR_OWNED_CHECK_MODERN");
+        modern && std::string_view(modern) == "1" && !software_renderer::accurate_required()) {
         auto config = ultramodern::renderer::get_graphics_config();
         enhancements::set_presentation_profile(enhancements::PresentationProfile::Modern);
         ApplyProfileGraphics(config, enhancements::PresentationProfile::Modern);

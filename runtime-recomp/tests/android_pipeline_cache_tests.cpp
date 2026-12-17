@@ -50,12 +50,10 @@ int main() {
     require(save(id, payload));
     require(load(id) == payload);
     require(load(other).empty());
-#if !defined(_WIN32)
-    // Android uses POSIX atomic rename-over-existing semantics.
     payload.back() ^= 1;
     require(save(id, payload));
     require(load(id) == payload);
-#endif
+    require(std::distance(std::filesystem::directory_iterator(directory), std::filesystem::directory_iterator{}) == 1);
     const auto destination = path_for(id);
     {
         std::ofstream bad(destination, std::ios::binary | std::ios::trunc);

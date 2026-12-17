@@ -5,6 +5,7 @@
 #include "track_performance.hpp"
 #include "online_view_policy.hpp"
 #include "graphics_launch.hpp"
+#include "software_renderer.hpp"
 #include <utility>
 #include "ultramodern/renderer_context.hpp"
 
@@ -83,6 +84,7 @@ class RT64Renderer final : public ultramodern::renderer::RendererContext {
     void record_track_performance(std::uint8_t* snapshot, track_performance::Clock::time_point start);
     track_performance::Capture track_capture_{};
     std::chrono::steady_clock::time_point last_android_report_{};
+    std::chrono::steady_clock::time_point last_cache_sample_{};
     std::mutex presentation_mutex_;
     std::unique_ptr<RT64::Application> application_;
     F3DDKRRT64Bridge f3ddkr_;
@@ -98,6 +100,8 @@ class RT64Renderer final : public ultramodern::renderer::RendererContext {
     std::uint64_t observed_wait_generation_ = 0U;
     bool observed_overlay_visible_ = false;
     bool wait_replay_deferred_logged_ = false;
+    software_renderer::Mode render_mode_ = software_renderer::Mode::Hardware;
+    int assisted_limit_ = 0;
     bool owned_mode_ = false;
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     std::unique_ptr<netplay::experimental::present_gate::Registration> owned_registration_;

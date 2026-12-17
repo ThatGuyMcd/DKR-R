@@ -6,6 +6,7 @@ struct SharedPlaySnapshot {
     std::string status;
     bool ready = false, launch = false;
     std::vector<RomCatalogEntry> catalogue;
+    dkr::runtime::rom::Revision revision = dkr::runtime::rom::Revision::Unsupported;
 };
 SharedPlaySnapshot g_shared_play;
 bool LibrarySidebarInputBlocked() {
@@ -33,29 +34,22 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
         ImGui::Dummy({0.F, 54.F});
         return;
     }
-    if (launcher) {
-        g_shared_play.rom = launcher->selected_rom;
-        g_shared_play.status = launcher->rom_status;
-        g_shared_play.ready = launcher->rom_ready;
-        g_shared_play.catalogue = launcher->rom_catalog;
-    }
-    if (live && !g_shared_play.ready && dkr::runtime::saves::runtime_save_context_ready()) {
+    if (!launcher && live && !g_shared_play.ready && dkr::runtime::saves::runtime_save_context_ready()) {
         // A direct command-line launch can bypass the launcher's ROM card.
         // Show the running Game Pak without inventing or persisting a filename.
         g_shared_play.ready = true;
         g_shared_play.status = "Running Game Pak";
         g_shared_play.catalogue = {{std::filesystem::path{}, "Loaded Game Pak", RomPathKey({})}};
     }
-    PlayPageContext current{g_shared_play.rom, g_shared_play.status, g_shared_play.ready, g_shared_play.catalogue,
-                            g_shared_play.launch};
+    PlayPageContext current{g_shared_play.rom,       g_shared_play.status, g_shared_play.ready,
+                            g_shared_play.catalogue, g_shared_play.launch, g_shared_play.revision};
     const auto* play = launcher ? launcher : &current;
     const auto* previous = g_launcher_rom;
     g_launcher_rom = live && page != kPagePlay && page != kPageOnlineMp ? nullptr : play;
     const bool competition_page = page == kPageOnlineMp || page == dkr::library_ui::LeaderboardsPage;
-    const auto revision =
-        live ? dkr::runtime::revision_addresses::selected_revision()
-             : (competition_page && play->rom_ready ? dkr::runtime::rom::inspect(play->selected_rom).revision
-                                                    : dkr::runtime::rom::Revision::Unsupported);
+    const auto revision = live ? dkr::runtime::revision_addresses::selected_revision()
+                               : (competition_page && play->rom_ready ? play->selected_revision
+                                                                      : dkr::runtime::rom::Revision::Unsupported);
     if (competition_page && revision != dkr::runtime::rom::Revision::Unsupported &&
         !dkr::runtime::rom::supports_online_and_speedrunning(revision)) {
         DrawPageHeading(page == kPageOnlineMp ? "DKR-R Online" : "Speedrunning");

@@ -131,7 +131,8 @@ std::string signaling_ca_bundle() {
 
 class QuickJoinTransport final : public SessionTransport, public links::IntroducedTransport {
   public:
-    QuickJoinTransport(bool host, std::string code) : host_(host), code_(std::move(code)) {}
+    QuickJoinTransport(bool host, std::string code, const QuickJoinRelay* relay = nullptr)
+        : host_(host), code_(std::move(code)), relay_(relay ? *relay : QuickJoinRelay{}) {}
     ~QuickJoinTransport() override {
         close();
     }
@@ -772,6 +773,8 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
 #ifdef DKR_QUICK_JOIN_TESTING
         return quick_test_signaling_endpoint + "/" + std::string(peer_id);
 #endif
+        if (dkr::online_presentation::test_receive_delay::loopback_signaling.load())
+            return "ws://127.0.0.1:18791/" + std::string(peer_id);
         return "wss://0.peerjs.com/peerjs?key=peerjs&id=" + std::string(peer_id) +
                "&token=" + random_token(24U, kCodeAlphabet) + "&version=1.5.5";
     }
@@ -973,8 +976,14 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
         try {
             route_construction_check(0);
             rtc::Configuration configuration;
+            if (relay_.port) {
+                configuration.iceServers.emplace_back(relay_.hostname, relay_.port, relay_.username, relay_.password);
+                if (relay_.relay_only)
+                    configuration.iceTransportPolicy = rtc::TransportPolicy::Relay;
+            }
 #ifndef DKR_QUICK_JOIN_TESTING
-            configuration.iceServers.emplace_back("stun:stun.l.google.com:19302");
+            if (!relay_.relay_only && !dkr::online_presentation::test_receive_delay::loopback_signaling.load())
+                configuration.iceServers.emplace_back("stun:stun.l.google.com:19302");
 #endif
             peer->connection = std::make_shared<rtc::PeerConnection>(configuration);
             const std::weak_ptr<Peer> weak_peer(peer);
@@ -1419,6 +1428,7 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
     std::atomic<unsigned> signals_held_{0U};
 #endif
     std::string code_;
+    const QuickJoinRelay relay_;
     std::string local_peer_id_;
     std::string remote_host_id_;
     mutable std::mutex mutex_;
@@ -1475,8 +1485,13 @@ bool valid_quick_join_code(std::string_view code) {
 }
 
 std::unique_ptr<SessionTransport> make_quick_join_session_transport(bool host, std::string_view requested_code,
-                                                                    std::string& error) {
+                                                                    std::string& error, const QuickJoinRelay* relay) {
 #if DKR_NETPLAY_WEBRTC
+    if (relay &&
+        (!host || !relay->port || relay->hostname.empty() || relay->username.empty() || relay->password.empty())) {
+        error = "Quick Join host relay configuration is incomplete or unavailable.";
+        return {};
+    }
     std::string code = normalize_code(requested_code);
     if (host && code.empty())
         code = random_token(5U, kCodeAlphabet);
@@ -1485,8 +1500,9 @@ std::unique_ptr<SessionTransport> make_quick_join_session_transport(bool host, s
         return {};
     }
     error.clear();
-    return std::make_unique<QuickJoinTransport>(host, std::move(code));
+    return std::make_unique<QuickJoinTransport>(host, std::move(code), relay);
 #else
+    (void)relay;
     (void)host;
     (void)requested_code;
     error = "This build does not include the optional Quick Join transport.";

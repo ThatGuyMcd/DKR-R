@@ -300,8 +300,11 @@ void asymmetric_delay_recovery() {
 }
 
 void multi_racer_delivery(unsigned players, unsigned rtt, unsigned loss_every, unsigned outage_ms = 0,
-                          unsigned rollback_window = 3, unsigned spike_ms = 0, unsigned reported_rtt = 0) {
+                          unsigned rollback_window = 3, unsigned spike_ms = 0, unsigned reported_rtt = 0,
+                          unsigned jitter_max = 20, unsigned skew = 0) {
     namespace stability = dkr::online_stability;
+    check(skew <= rtt / 2, "asymmetric delay must preserve the configured RTT");
+    const auto propagation = [=](unsigned from, unsigned to) { return from < to ? rtt / 2 + skew : rtt / 2 - skew; };
     std::vector<std::unique_ptr<Fixture>> peers;
     for (unsigned p = 0; p < players; ++p) {
         peers.push_back(std::make_unique<Fixture>(false, p == 0, false, 6, rollback_window, players, p + 1));
@@ -401,13 +404,14 @@ void multi_racer_delivery(unsigned players, unsigned rtt, unsigned loss_every, u
                                 continue;
                             const unsigned burst =
                                 spike_ms && live && ms % 6000 >= 3000 && ms % 6000 < 3150 ? spike_ms : 0;
-                            pending.push_back({p, d, ms + rtt / 2 + serial % 21 + burst, packet.bytes, false});
+                            pending.push_back({p, d, ms + propagation(p, d) + serial % (1 + jitter_max) + burst,
+                                               packet.bytes, false});
                         }
                 }
             for (auto& packet : stability::control(&f)->outgoing())
                 for (unsigned d = 0; d < players; ++d)
                     if (d != p && (!packet.target || packet.target == d + 1))
-                        pending.push_back({p, d, ms + rtt / 2, packet.bytes, true});
+                        pending.push_back({p, d, ms + propagation(p, d), packet.bytes, true});
         }
         check(pending.size() < 4000, "multi-racer queues stay bounded");
         if (rtt >= 300 && ms % 5000 == 0)
@@ -437,9 +441,10 @@ void multi_racer_delivery(unsigned players, unsigned rtt, unsigned loss_every, u
     for (unsigned p = 1; p < players; ++p)
         check(peers[p]->world.state == peers[0]->world.state, "confirmed multi-racer state is byte exact");
     for (unsigned p = 0; p < players; ++p) {
-        std::cout << "Party delivery racers=" << players << " owner=" << p << " RTT=" << rtt << " jitter<=20ms loss=1/"
-                  << loss_every << " outage-ms=" << outage_ms << " wait-ms=" << wait[p]
-                  << " longest-wait-ms=" << longest[p] << " application-kbit-s=" << double(bytes[p]) * 8 / 48000
+        std::cout << "Party delivery racers=" << players << " owner=" << p << " RTT=" << rtt << " skew=" << skew
+                  << " jitter<=" << jitter_max << "ms loss-every=" << loss_every << " outage-ms=" << outage_ms
+                  << " wait-ms=" << wait[p] << " longest-wait-ms=" << longest[p]
+                  << " application-kbit-s=" << double(bytes[p]) * 8 / 48000
                   << " replayed=" << peers[p]->runtime->driver->statistics().replayed_frames
                   << " window=" << rollback_window << " spike-ms=" << spike_ms
                   << " mean-lead-frames=" << double(lead_sum[p]) / std::max(std::uint64_t(1), lead_count[p])

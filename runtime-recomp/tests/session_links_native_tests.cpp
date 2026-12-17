@@ -181,6 +181,8 @@ int main(int argc, char**) try {
         int owner = 0;
         auto hub = watch::party_link(&owner);
         hub->enabled = true;
+        auto signal = std::make_shared<net::TransportReceiveSignal>();
+        hub->outbound_signal = signal;
         auto packet = [](unsigned kind, std::uint64_t game, std::uint64_t transfer) {
             std::vector<std::uint8_t> bytes{'D', 'P', 'R', 2, std::uint8_t(kind)};
             for (auto v : {game, std::uint64_t(1), transfer})
@@ -202,6 +204,7 @@ int main(int argc, char**) try {
             check(hub->enqueue({target, Kind::Runtime, lane, packet(kind, game, transfer)}),
                   "Could not stage checkpoint supersession fixture.");
         }
+        check(signal->generation.load() == 3, "Expected one transport wake per newly occupied lane.");
         const auto before = hub->outgoing_bytes;
         check(watch::party_retire_checkpoint(&owner, 5, 77, 12) == 58,
               "Supersession did not discard exactly the old observer chunk and history.");

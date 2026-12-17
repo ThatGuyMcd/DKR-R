@@ -274,7 +274,7 @@ class DirectSession final {
                                 SaveReader reader = {});
     void configure_artifact_directory(std::filesystem::path directory);
     bool host(std::uint16_t port, std::string advertised_host, std::string room_name, ConnectionMethod method,
-              std::string player_name, const Rules& rules, std::string& error);
+              std::string player_name, const Rules& rules, std::string& error, const QuickJoinRelay* relay = nullptr);
     bool join(std::string_view invite, std::string player_name, std::string& error);
     bool join_friend_invite(std::string_view invite, std::string player_name, const secure::Key& admission,
                             std::string& error);
@@ -285,6 +285,7 @@ class DirectSession final {
 
     bool set_ready(bool ready, std::string& error);
     bool approve_join(std::uint64_t request_id, std::string& error);
+    bool approve_reserved_racer(std::uint64_t request_id, const secure::Key& client, std::string& error);
     bool reject_join(std::uint64_t request_id, bool block_for_session, std::string& error);
     bool set_lobby_locked(bool locked, std::string& error);
     bool kick_player(std::uint8_t slot, std::string& error);

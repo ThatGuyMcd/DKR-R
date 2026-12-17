@@ -104,6 +104,7 @@ struct PlayPageContext {
     bool& rom_ready;
     std::vector<RomCatalogEntry>& rom_catalog;
     bool& launch_requested;
+    dkr::runtime::rom::Revision& selected_revision;
 };
 
 // The launcher's ROM selection while a launcher frame is being drawn; the
@@ -323,12 +324,14 @@ void RemoveSelectedRom(const PlayPageContext& play) {
     std::erase_if(play.rom_catalog, [&](const RomCatalogEntry& entry) { return entry.key == key; });
     SaveRomCatalog(play.rom_catalog);
     play.selected_rom.clear();
+    play.selected_revision = dkr::runtime::rom::Revision::Unsupported;
     play.rom_ready = false;
     play.rom_status = kRomChoosePrompt;
     g_mod_browser_revision = 0U;
     while (!play.rom_catalog.empty() && !play.rom_ready) {
         const RomCatalogEntry next = play.rom_catalog.front();
-        play.rom_ready = SelectCatalogRom(next, play.selected_rom, play.rom_catalog, play.rom_status);
+        play.rom_ready =
+            SelectCatalogRom(next, play.selected_rom, play.rom_catalog, play.rom_status, play.selected_revision);
     }
     if (!play.rom_ready)
         SaveLastRom({});
@@ -342,7 +345,7 @@ void UndoRemoveRom(const PlayPageContext& play) {
         play.rom_status = error;
         return;
     }
-    CommitRomSelection(path, identity, play.selected_rom, play.rom_catalog, play.rom_status);
+    CommitRomSelection(path, identity, play.selected_rom, play.rom_catalog, play.rom_status, play.selected_revision);
     // Back where it was in the list.
     const std::string key = RomPathKey(play.selected_rom);
     const auto found = std::find_if(play.rom_catalog.begin(), play.rom_catalog.end(),
@@ -502,7 +505,7 @@ void DrawPlayDiscordAccount(float width, bool locked) {
 
 void DrawPlayLaunchOptions(float width, bool entered, bool live) {
     constexpr float gap = 14.F;
-    const bool paired = width >= 318.F;
+    const bool paired = width >= 470.F;
     const float column = paired ? (width - gap) * .5F : width;
     const auto at = ImGui::GetCursorScreenPos();
     const float fields_x = paired ? at.x + column + gap : at.x;
@@ -769,8 +772,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         ImGui::PopStyleColor();
         ImGui::SetCursorScreenPos({content_left, y + actions_height + 14.F});
         ImGui::BeginGroup();
-        const auto revision = live ? dkr::runtime::revision_addresses::selected_revision()
-                                   : dkr::runtime::rom::inspect(play.selected_rom).revision;
+        const auto revision = live ? dkr::runtime::revision_addresses::selected_revision() : play.selected_revision;
         DrawPlaySaveSummary(content_inner, live, launch_modal, revision);
         if (!live)
             DrawGraphicsCompatibility(content_inner);
@@ -881,11 +883,12 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     PlayLaunchBodyCheck();
     ImGui::EndChild();
     width = std::max(1.F, available_width);
-    DrawPlayLaunchSummary(width, launch_summary);
+    const float row_width =
+        live ? PlayLaunchRowWidth(width) : std::min(width, std::max(680.F, PlayLaunchRowWidth(width)));
+    DrawPlayLaunchSummary(width, launch_summary, row_width);
     {
         const bool can_start =
             live || (play.rom_ready && !imports_busy && !launch_modal && !g_play_offline_after_leave);
-        const float row_width = PlayLaunchRowWidth(width);
         const float button_width = live ? row_width : std::max(1.F, (row_width - kPlayLaunchActionGap) * .5F);
         const auto fit = [&](const char* label, RaceButtonLook look) {
             const float natural = PaddockRaceButtonWidth(label, look.font_px) - 34.F;

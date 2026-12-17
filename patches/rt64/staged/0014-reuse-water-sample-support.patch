@@ -1,0 +1,28 @@
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -3,4 +3,5 @@
+ //
+ 
++#include <optional>
+ #include "rt64_framebuffer_renderer.h"
+ #include "liquid_replacement_gate.hpp"
+@@ -1494,4 +1495,7 @@
+     void FramebufferRenderer::addFramebuffer(const DrawParams &p) {
+         assert(p.fbStorage != nullptr);
++        // The device's format support is constant across every draw in this
++        // framebuffer. Ask once when the first water draw needs the answer.
++        std::optional<RenderSampleCounts> waterSampleCounts;
+         
+         // Setup framebuffer pair data and descriptor set.
+@@ -1891,6 +1895,9 @@
+                     }
+                 }
++                if (wantsWater && !waterSampleCounts) {
++                    waterSampleCounts = p.worker->device->getSampleCountsSupported(RenderFormat::R32_FLOAT);
++                }
+                 const bool waterSamplesSupported = wantsWater &&
+-                    (p.worker->device->getSampleCountsSupported(RenderFormat::R32_FLOAT) & p.fbStorage->colorTarget->multisampling.sampleCount);
++                    (*waterSampleCounts & p.fbStorage->colorTarget->multisampling.sampleCount);
+                 if (wantsWater && waterRenderer && !waterUnavailable && waterRecovery.ready() && waterSamplesSupported &&
+                     dkr::runtime::water::style::projection_ready(proj.transformsIndex,drawData.modViewTransforms.size(),

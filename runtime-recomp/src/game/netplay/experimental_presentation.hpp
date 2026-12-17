@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <vector>
 #include "experimental_draw_events.h"
 #include "local_scenery.hpp"
+#include "../online_stability/ram_mirror.hpp"
 
 namespace dkr::runtime::netplay::experimental {
 struct SubmissionDomain;
@@ -34,6 +36,11 @@ class RenderSnapshot final {
     // Most production frames never request it. Concurrent readers compute it
     // exactly once against the retained immutable bytes, not a decode copy.
     std::uint64_t hash() const;
+    // Browser consumers hand a picture to the game worker without a native
+    // present queue. Record that handoff against this exact live lease.
+    void note_browser_submission() const;
+    std::chrono::steady_clock::time_point queued_at() const { return queued_; }
+    std::chrono::steady_clock::time_point taken_at() const { return taken_; }
     const RenderDescriptor& descriptor() const {
         return descriptor_;
     }
@@ -53,12 +60,49 @@ class RenderSnapshot final {
     friend class SubmissionPermit;
     friend struct SubmissionDomain;
     struct Storage {
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+        // The submission owns the backing pages until its final consumer
+        // releases the snapshot. The decoder only owns a private view.
+        class Image {
+            struct Mapping {
+                int fd = -1;
+                std::span<std::uint8_t> bytes;
+                ~Mapping();
+            };
+            std::unique_ptr<Mapping> mapped_;
+            std::vector<std::uint8_t> fallback_;
+
+          public:
+            void resize(std::size_t bytes);
+            std::span<std::uint8_t> private_view() const;
+            bool empty() const {
+                return !mapped_ && fallback_.empty();
+            }
+            std::uint8_t* data() {
+                return mapped_ ? mapped_->bytes.data() : fallback_.data();
+            }
+            operator std::span<std::uint8_t>() {
+                return mapped_ ? mapped_->bytes : std::span<std::uint8_t>(fallback_);
+            }
+            operator std::span<const std::uint8_t>() const {
+                return mapped_ ? std::span<const std::uint8_t>(mapped_->bytes)
+                               : std::span<const std::uint8_t>(fallback_);
+            }
+        };
+        Image ram;
+#else
         std::vector<std::uint8_t> ram;
+#endif
+        online_stability::MirrorStamp mirror{};
+#ifdef _WIN32
+        std::vector<std::uint64_t> versions;
+#endif
         std::vector<dkr_owned_draw_event> events;
     };
     RenderSnapshot(std::uint64_t epoch, std::uint64_t generation, RenderDescriptor descriptor,
                    std::span<const std::uint8_t> ram, std::span<const dkr_owned_draw_event> events,
-                   std::shared_ptr<SubmissionDomain> domain, std::shared_ptr<const LocalSceneryScene> scenery);
+                   std::shared_ptr<SubmissionDomain> domain, std::shared_ptr<const LocalSceneryScene> scenery,
+                   online_stability::RamSource* source, const online_stability::MirrorStamp& captured);
     std::uint64_t epoch_, generation_;
     mutable std::uint64_t hash_ = 0;
     mutable std::once_flag hash_once_;
@@ -68,7 +112,9 @@ class RenderSnapshot final {
     // RAM and metadata are acquired/released together, never separate owners.
     std::shared_ptr<SubmissionDomain> domain_;
     Storage storage_;
-    mutable bool consumed_ = false;                    // Set by take(), counts retained queue leases.
+    mutable bool consumed_ = false; // Counts retained queue leases.
+    mutable std::chrono::steady_clock::time_point queued_{};
+    mutable std::chrono::steady_clock::time_point taken_{};
     mutable std::atomic<bool> decoder_claimed_{false}; // Lifetime only; never simulation state.
 };
 
@@ -108,7 +154,7 @@ class DecodeWorkspace final {
   private:
     explicit DecodeWorkspace(std::shared_ptr<const RenderSnapshot> snapshot);
     std::shared_ptr<const RenderSnapshot> snapshot_;
-    std::vector<std::uint8_t> ram_;
+    std::span<std::uint8_t> ram_;
 };
 
 class PresentationMailbox final {
@@ -119,6 +165,8 @@ class PresentationMailbox final {
     };
     PresentationMailbox();
     ~PresentationMailbox();
+    // Only for a dedicated authority, before the first epoch begins.
+    bool validate_without_display();
     static constexpr std::size_t kImageBytes = 16U * 1024U * 1024U;
     static constexpr std::size_t kCodeImageBytes = 24U * 1024U * 1024U;
     // At most two queued leases + one latest pending + replacement candidate.
@@ -134,8 +182,12 @@ class PresentationMailbox final {
     bool begin_epoch(std::uint64_t epoch);
     bool publish(std::uint64_t epoch, RenderDescriptor descriptor, std::span<const std::uint8_t> ram,
                  std::span<const dkr_owned_draw_event> events = {},
-                 std::shared_ptr<const LocalSceneryScene> scenery = {});
+                 std::shared_ptr<const LocalSceneryScene> scenery = {}, online_stability::RamSource* source = nullptr,
+                 const online_stability::MirrorStamp& captured = {});
     std::shared_ptr<const RenderSnapshot> take();
+    // Native render thread only, after confirming queue capacity. Idle waits
+    // are bounded so a scene change, resize or shutdown cannot strand it.
+    std::shared_ptr<const RenderSnapshot> wait_for_display();
     // The renderer has finished ALL CPU readers of its writable workspace.
     // GPU queue ownership may retain the immutable lease; begin_epoch and
     // quiescent still wait for those owners, not merely this decoding slot.
@@ -153,18 +205,24 @@ class PresentationMailbox final {
     // adapter requiring fully retired presentation MUST await this, keeping
     // UI/network serviceable, before declaring retirement complete.
     bool submissions_drained() const;
+    bool already_submitted(std::uint64_t epoch, std::uint32_t frame) const;
+    // Claim one current immutable picture before native decode starts.
+    bool begin_display(const std::shared_ptr<const RenderSnapshot>& snapshot);
     bool quiescent() const;
     BufferStatistics buffer_statistics() const;
 
   private:
+    std::shared_ptr<const RenderSnapshot> take_locked(bool display);
     void retire_locked(std::uint32_t first_changed_frame, bool correction = false);
     // Serialize producers without holding the small consumer-state lock while
     // copying/hashing RAM. A correction may retire a candidate during that work.
     std::mutex producer_mutex_;
     mutable std::mutex mutex_;
     std::uint64_t epoch_ = 0, generation_ = 0;
+    bool validation_only_ = false;
     std::optional<std::uint32_t> last_frame_;
     std::shared_ptr<const RenderSnapshot> pending_;
+    bool display_waiting_ = false, display_reserved_ = false;
     std::weak_ptr<const RenderSnapshot> active_;
     std::shared_ptr<SubmissionDomain> domain_;
 };

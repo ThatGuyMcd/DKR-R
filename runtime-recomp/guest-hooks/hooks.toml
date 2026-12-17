@@ -189,6 +189,30 @@ match = "timetrial_ghost_staff(rdram, ctx);"
 replace = '''{ extern int dkr_practice_ghost_marker(int);
     if (dkr_practice_ghost_marker(1)) timetrial_ghost_staff(rdram, ctx); else ctx->r2 = 0; }'''
 
+# An official lobby has no host checkpoint to replace the guest startup
+# state. The owned engine already clocks its mixer synchronously.
+[[hook]]
+id = "owned-audio-start"
+function = "audioStartThread"
+payloads = ["funcs"]
+entry = "extern int dkr_owned_mixer_only(void); if (dkr_owned_mixer_only()) return;"
+
+# The game parks before its first main loop. Its private scheduler and
+# retrace inbox are unused from that point on. A wall-clock retrace during
+# construction must not become part of the first Rollback checkpoint.
+[[hook]]
+id = "owned-scheduler-start"
+function = "osCreateScheduler"
+payloads = ["funcs"]
+[[hook.edits]]
+match = "osViSetEvent_recomp(rdram, ctx);"
+replace = '''{ extern int dkr_owned_mixer_only(void);
+    if (!dkr_owned_mixer_only()) osViSetEvent_recomp(rdram, ctx); }'''
+[[hook.edits]]
+match = "osStartThread_recomp(rdram, ctx);"
+replace = '''{ extern int dkr_owned_mixer_only(void);
+    if (!dkr_owned_mixer_only()) osStartThread_recomp(rdram, ctx); }'''
+
 # A replay's mixer follows authored updates rather than host retraces.
 [[hook]]
 id = "theatre-audio-clock"
@@ -609,4 +633,83 @@ replace = '''L_{tail}:
         extern int dkr_magic_codes_draw_rows(uint8_t*, recomp_context*, void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*), void(*)(uint8_t*, recomp_context*));
         if (dkr_magic_codes_draw_rows(rdram, ctx, set_text_colour, draw_text, get_text_width))
             goto L_{epilogue};
+    }'''
+
+# In CPU Only, keep the actual retrace measurement and recover immediately
+# after an isolated missed deadline once the guest confirms a faster frame.
+[[hook]]
+id = "cpu-only-retrace-recovery"
+function = "fb_update"
+payloads = ["funcs"]
+entry = "extern void dkr_cpu_only_retrace_recovery(uint8_t*, unsigned); dkr_cpu_only_retrace_recovery(rdram, {revision});"
+
+# The title demo normally discards an already prepared frame as it unloads the
+# previous scene. Submit that real frame first, then load before the new list.
+[[hook]]
+id = "cpu-only-title-defer-demo-load"
+function = "menu_title_screen_loop"
+payloads = ["funcs"]
+[[hook.edits]]
+match = '''    load_level_for_menu(rdram, ctx);
+        goto after_6;'''
+replace = '''    {
+        extern int dkr_defer_cpu_title_load(uint8_t*, recomp_context*, unsigned);
+        if (!dkr_defer_cpu_title_load(rdram, ctx, {revision}))
+            load_level_for_menu(rdram, ctx);
+    }
+        goto after_6;'''
+
+[[hook]]
+id = "cpu-only-title-flush-demo-load"
+function = "main_game_loop"
+payloads = ["funcs"]
+[hook.vars.77]
+load_after = "8006C704"
+[hook.vars.80]
+load_after = "8006C944"
+[[hook.edits]]
+match = '''    MEM_W(0X0, ctx->r7) = ctx->r13;
+    // 0x{load_after}: lb'''
+replace = '''    MEM_W(0X0, ctx->r7) = ctx->r13;
+    {
+        typedef void (*dkr_title_guest_call)(uint8_t*, recomp_context*);
+        extern void dkr_flush_cpu_title_load(uint8_t*, recomp_context*, unsigned, dkr_title_guest_call, dkr_title_guest_call);
+        dkr_flush_cpu_title_load(rdram, ctx, {revision}, gfxtask_wait, load_level_for_menu);
+    }
+    // 0x{load_after}: lb'''
+
+[[hook]]
+id = "cpu-only-title-defer-first-scene"
+function = "menu_title_screen_init"
+payloads = ["funcs"]
+[[hook.edits]]
+match = "    load_level_for_menu(rdram, ctx);"
+replace = '''    {
+        extern int dkr_defer_cpu_title_load(uint8_t*, recomp_context*, unsigned);
+        if (!dkr_defer_cpu_title_load(rdram, ctx, {revision}))
+            load_level_for_menu(rdram, ctx);
+    }'''
+
+[[hook]]
+id = "cpu-only-title-defer-logos-scene"
+function = "menu_controller_pak_loop"
+payloads = ["funcs"]
+[[hook.edits]]
+match = "    load_level_for_menu(rdram, ctx);"
+replace = '''    {
+        extern int dkr_defer_cpu_title_load(uint8_t*, recomp_context*, unsigned);
+        if (!dkr_defer_cpu_title_load(rdram, ctx, {revision}))
+            load_level_for_menu(rdram, ctx);
+    }'''
+
+[[hook]]
+id = "cpu-only-title-camera-switch"
+function = "func_8001E45C"
+payloads = ["funcs"]
+[[hook.edits]]
+match = "    set_frame_blackout_timer(rdram, ctx);"
+replace = '''    {
+        extern int dkr_keep_cpu_title_cutscene_frame(uint8_t*, unsigned);
+        if (!dkr_keep_cpu_title_cutscene_frame(rdram, {revision}))
+            set_frame_blackout_timer(rdram, ctx);
     }'''

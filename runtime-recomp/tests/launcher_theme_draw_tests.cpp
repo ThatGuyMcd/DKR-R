@@ -14,7 +14,8 @@ int main() {
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     int maximum = 0;
     const auto atlas = reinterpret_cast<ImTextureID>(std::uintptr_t(1));
-    for (const ImVec2 size : {ImVec2{800, 600}, ImVec2{1280, 800}, ImVec2{2560, 1440}}) {
+    for (const ImVec2 size : {ImVec2{800, 600}, ImVec2{1239, 800}, ImVec2{1280, 759}, ImVec2{1240, 760},
+                              ImVec2{1280, 800}, ImVec2{2560, 1440}}) {
         for (int theme = 0; theme < int(Theme::Count); ++theme) {
             io.DisplaySize = size;
             io.DeltaTime = 1.F / 60;
@@ -24,7 +25,9 @@ int main() {
             weather(draw, {0, 0}, size, Theme(theme), 123.5, Calendar::UK);
             const auto before = draw->VtxBuffer.Size;
             corners(draw, {0, 0}, size, Theme(theme), atlas, Calendar::US);
-            assert(draw->VtxBuffer.Size - before == (theme == 0 ? 0 : 8));
+            // Compact windows reserve the lower corner for the launcher footer.
+            const int vertices = size.x < 1240 || size.y < 760 ? 4 : 8;
+            assert(draw->VtxBuffer.Size - before == (theme == 0 ? 0 : vertices));
             for (int i = before; i < draw->VtxBuffer.Size; ++i) {
                 const auto& v = draw->VtxBuffer[i];
                 assert(v.uv.x >= 0 && v.uv.x <= 1 && v.uv.y >= 0 && v.uv.y <= 1);

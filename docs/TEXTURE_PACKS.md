@@ -1,6 +1,13 @@
 # CRT filters and texture packs
 
-## v1.0.14 release contract
+## Installing a pack
+
+In **Installed Mods → Textures**, import the original pack, enable it and
+choose **Modern** in Graphics. Windows v1.0.19 can write converted Rice
+textures to folders with non-ASCII names. If the conversion fails, see
+[Troubleshooting](TROUBLESHOOTING.md).
+
+## Pack priority and loading
 
 Store-installed packs retain friendly names and managed installation receipts. Reinstall/update targets the selected owned copy. Recognised liquid animation families stay original until all matching HD frames are resident; incomplete families remain consistently original. Pack order and normal Stream/Stall/Preload policy are retained.
 

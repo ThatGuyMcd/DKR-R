@@ -1,0 +1,86 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -20,4 +20,7 @@
+ 
+ #include "texture_replacement_preparation.hpp"
++#include "performance_trace.hpp"
++
++#include <mutex>
+ #include "rt64_texture_cache.h"
+ #include "rt64_generated_mips.h"
+@@ -1504,4 +1507,44 @@
+     }
+     
++    struct TextureReplacementPreparationCache {
++        // Save JSON parsing on reorder or a repeated reload. Read the current
++        // database bytes and resolve paths from the current filesystem every
++        // time, so a replaced archive or nested directory edit stays visible.
++        static constexpr size_t MaxDatabaseSize = 512U * 1024U;
++        struct Entry {
++            std::vector<uint8_t> bytes;
++            ReplacementDatabase database;
++        };
++        std::mutex mutex;
++        std::array<Entry, 2> entries;
++        size_t next = 0;
++
++        ReplacementDatabase parse(const std::vector<uint8_t> &bytes) {
++            if (bytes.size() <= MaxDatabaseSize) {
++                std::lock_guard lock(mutex);
++                for (const auto &entry : entries) {
++                    if (entry.bytes == bytes) {
++                        dkr::runtime::performance_trace::event(dkr::runtime::performance_trace::Region::TexturePackDatabaseReuse);
++                        return entry.database;
++                    }
++                }
++            }
++
++            dkr::runtime::performance_trace::Scope parseCost(dkr::runtime::performance_trace::Region::TexturePackDatabaseParse, bytes.size());
++            ReplacementDatabase database = json::parse(bytes.begin(), bytes.end(), nullptr, true);
++            if (bytes.size() <= MaxDatabaseSize) {
++                Entry entry{bytes, database};
++                std::lock_guard lock(mutex);
++                entries[next] = std::move(entry);
++                next = (next + 1) % entries.size();
++            }
++            return database;
++        }
++    };
++
++    std::shared_ptr<TextureReplacementPreparationCache> createTextureReplacementPreparationCache() {
++        return std::make_shared<TextureReplacementPreparationCache>();
++    }
++
+     struct PreparedTextureReplacements {
+         std::vector<ReplacementDirectory> directories;
+@@ -1518,5 +1561,6 @@
+ 
+     std::shared_ptr<PreparedTextureReplacements>
+-    prepareTextureReplacements(const std::vector<ReplacementDirectory> &directories, const std::atomic<bool> *cancel) {
++    prepareTextureReplacements(const std::vector<ReplacementDirectory> &directories, const std::atomic<bool> *cancel,
++                               TextureReplacementPreparationCache *cache) {
+         try {
+             auto prepared = std::make_shared<PreparedTextureReplacements>();
+@@ -1557,6 +1601,8 @@
+                 if (fileSystem->load(ReplacementDatabaseFilename, databaseBytes)) {
+                     try {
+-                        ReplacementDatabase db = json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true);
++                        ReplacementDatabase db = cache ? cache->parse(databaseBytes)
++                                                       : json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true).get<ReplacementDatabase>();
+                         if (db.config.hashVersion <= TMEMHasher::CurrentHashVersion) {
++                            dkr::runtime::performance_trace::Scope paths(dkr::runtime::performance_trace::Region::TexturePackResolve);
+                             db.resolvePaths(fileSystem, uint32_t(i), prepared->resolvedPaths[i], false, nullptr, &prepared->streamSets[i]);
+                             prepared->hashVersions[i] = db.config.hashVersion;
+@@ -1579,4 +1625,5 @@
+                     auto &bytes = prepared->lowMipBytes[i];
+                     bytes.resize(mipSize);
++                    dkr::runtime::performance_trace::Scope read(dkr::runtime::performance_trace::Region::TexturePackMipRead, mipSize);
+                     if (fileSystem->load(ReplacementLowMipCacheFilename, bytes.data(), bytes.size())) {
+                         remainingPrefetch -= mipSize;
+@@ -1618,4 +1665,5 @@
+                 const auto *mipBytes = &prepared.lowMipBytes[i];
+                 if (prepared.readLowMipAtInstall[i]) {
++                    dkr::runtime::performance_trace::Scope read(dkr::runtime::performance_trace::Region::TexturePackMipRead);
+                     if (!prepared.fileSystems[i]->load(ReplacementLowMipCacheFilename, largeMipCache)) {
+                         continue;

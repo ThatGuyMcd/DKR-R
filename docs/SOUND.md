@@ -40,7 +40,7 @@ Set a separate playlist for Timber's Island, each world hub and all ten
 boss encounters, including rematches and both Wizpig races. During play, you
 can also edit playlists from **Options > Magic Codes > View Codes > Custom
 Soundtracks**. Saved changes apply when you next enter the area.
-Use DKR-R 1.0.18 with Custom Soundtracks 1.3.0. Existing playlists carry over.
+Use DKR-R 1.0.18 or later with Custom Soundtracks 1.3.0. Existing playlists carry over.
 
 MP3 and uncompressed WAV import directly. Other supported formats need
 FFmpeg at import. Shuffle picks one song per race or hub visit and

@@ -121,8 +121,17 @@ class SessionTransport {
 };
 
 std::unique_ptr<SessionTransport> make_udp_session_transport();
+// Supplied locally by the host. Never accepted from a join message or advertised to peers.
+struct QuickJoinRelay {
+    std::string hostname;
+    std::uint16_t port = 0;
+    std::string username;
+    std::string password;
+    bool relay_only = false;
+};
 std::unique_ptr<SessionTransport> make_quick_join_session_transport(bool host, std::string_view code,
-                                                                    std::string& error);
+                                                                    std::string& error,
+                                                                    const QuickJoinRelay* relay = nullptr);
 bool valid_quick_join_code(std::string_view code);
 
 } // namespace dkr::runtime::netplay

@@ -4,6 +4,11 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <vector>
+#include "../online_stability/tracked_ram.hpp"
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+#include "../online_stability/compared_ram.hpp"
+#endif
 
 namespace dkr::runtime::netplay {
 namespace {
@@ -52,6 +57,50 @@ void decode(const SerializableContext& source, recomp_context& destination) {
 
 } // namespace
 
+namespace {
+using online_stability::MirrorStamp;
+using online_stability::RamSource;
+
+class PlainRam final : public RamSource {
+    std::vector<std::uint8_t> bytes_;
+
+  public:
+    explicit PlainRam(std::size_t bytes) : bytes_(bytes) {}
+    std::span<std::uint8_t> memory() override {
+        return bytes_;
+    }
+    void mirror(std::span<std::uint8_t> dst, MirrorStamp& stamp) override {
+        stamp = {};
+        std::memcpy(dst.data(), bytes_.data(), dst.size());
+    }
+};
+
+#ifdef _WIN32
+using online_stability::TrackedRam;
+#endif
+} // namespace
+
+std::unique_ptr<online_stability::RamSource> make_owned_ram(std::size_t bytes) {
+#ifdef _WIN32
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    if (info.dwPageSize && bytes >= info.dwPageSize) {
+        auto ram = std::make_unique<TrackedRam>(bytes, info.dwPageSize);
+        if (ram->valid())
+            return ram;
+    }
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+    if (bytes >= 4096) {
+        try {
+            return std::make_unique<online_stability::ComparedRam>(bytes);
+        } catch (const std::bad_alloc&) {
+            // The optional comparison image must never prevent launch.
+        }
+    }
+#endif
+    return std::make_unique<PlainRam>(bytes);
+}
+
 RuntimeState::RuntimeState(std::size_t memory_bytes) : memory_bytes_(memory_bytes) {}
 
 bool RuntimeState::register_context(recomp_context* context) {
@@ -80,6 +129,10 @@ void RuntimeState::reset() {
     contexts_.fill(nullptr);
 }
 
+std::size_t RuntimeState::memory_offset() {
+    return sizeof(SnapshotHeader);
+}
+
 std::size_t RuntimeState::snapshot_size() const {
     return sizeof(SnapshotHeader) + memory_bytes_ + kMaximumTrackedContexts * sizeof(SerializableContext);
 }
@@ -90,7 +143,8 @@ std::size_t RuntimeState::active_context_count() const {
         std::count_if(contexts_.begin(), contexts_.end(), [](const auto* value) { return value != nullptr; }));
 }
 
-bool RuntimeState::capture(std::uint8_t* rdram, std::uint32_t frame, std::span<std::uint8_t> destination) const {
+bool RuntimeState::capture(std::uint8_t* rdram, std::uint32_t frame, std::span<std::uint8_t> destination,
+                           online_stability::RamSource* source, online_stability::MirrorStamp* stamp) const {
     if (rdram == nullptr || destination.size() != snapshot_size() ||
         memory_bytes_ > std::numeric_limits<std::uint32_t>::max()) {
         return false;
@@ -102,7 +156,7 @@ bool RuntimeState::capture(std::uint8_t* rdram, std::uint32_t frame, std::span<s
     std::size_t cursor = 0;
     std::memcpy(destination.data() + cursor, &header, sizeof(header));
     cursor += sizeof(header);
-    std::memcpy(destination.data() + cursor, rdram, memory_bytes_);
+    online_stability::copy_ram(destination.subspan(cursor, memory_bytes_), rdram, source, stamp);
     cursor += memory_bytes_;
     for (const recomp_context* context : contexts_) {
         const SerializableContext encoded = context != nullptr ? encode(*context) : SerializableContext{};
@@ -112,7 +166,9 @@ bool RuntimeState::capture(std::uint8_t* rdram, std::uint32_t frame, std::span<s
     return true;
 }
 
-bool RuntimeState::restore(std::uint8_t* rdram, std::span<const std::uint8_t> source, std::uint32_t& frame) {
+bool RuntimeState::restore(std::uint8_t* rdram, std::span<const std::uint8_t> source, std::uint32_t& frame,
+                           online_stability::RamSource* owner, online_stability::MirrorStamp stamp,
+                           online_stability::MirrorStamp live) {
     if (rdram == nullptr || source.size() != snapshot_size())
         return false;
     SnapshotHeader header{};
@@ -127,7 +183,11 @@ bool RuntimeState::restore(std::uint8_t* rdram, std::span<const std::uint8_t> so
         return false;
 
     std::size_t cursor = sizeof(header);
-    std::memcpy(rdram, source.data() + cursor, memory_bytes_);
+    if (owner && stamp.source && owner->memory().data() == rdram && memory_bytes_ <= owner->memory().size()) {
+        owner->rewind_capture(source.subspan(cursor, memory_bytes_), stamp, live);
+    } else {
+        std::memcpy(rdram, source.data() + cursor, memory_bytes_);
+    }
     cursor += memory_bytes_;
     for (recomp_context* context : contexts_) {
         SerializableContext encoded{};

@@ -120,6 +120,7 @@ bool Paks::start(std::uint64_t epoch, std::uint8_t mask, std::span<const std::ui
     std::vector<std::uint8_t> confirmed(images.begin(), images.end());
     working_ = std::move(staged);
     confirmed_ = std::move(confirmed);
+    working_matches_confirmed_ = true;
     mask_ = mask;
     epoch_ = epoch;
     return true;
@@ -129,9 +130,11 @@ bool Paks::begin_epoch(std::uint64_t epoch) {
         return false;
     for (unsigned p = 0; p < kPorts; ++p) {
         const auto bytes = encode(working_[p]);
-        if (!std::equal(bytes.begin(), bytes.end(), confirmed_.begin() + p * kImageBytes))
+        if (bytes.size() != kImageBytes ||
+            !std::equal(bytes.begin(), bytes.end(), confirmed_.begin() + p * kImageBytes))
             return false;
     }
+    working_matches_confirmed_ = true;
     epoch_ = epoch;
     next_ = confirmed_next_ = 0;
     return true;
@@ -174,6 +177,10 @@ bool Paks::capture(std::span<std::uint8_t> bytes) const {
     bytes[5] = mask_;
     put(bytes, 8, epoch_, 8);
     put(bytes, 16, next_);
+    if (working_matches_confirmed_ && confirmed_.size() == kImagesBytes) {
+        std::copy(confirmed_.begin(), confirmed_.end(), bytes.begin() + 32);
+        return true;
+    }
     for (unsigned p = 0; p < kPorts; ++p) {
         const auto image = encode(working_[p]);
         if (image.size() != kImageBytes)
@@ -190,11 +197,17 @@ bool Paks::restore(std::span<const std::uint8_t> bytes) {
     const auto frame = std::uint32_t(get(bytes, 16));
     if (frame < confirmed_next_ || frame > next_)
         return false;
-    std::array<Port, kPorts> staged;
-    for (unsigned p = 0; p < kPorts; ++p)
-        if (!decode(bytes.subspan(32 + p * kImageBytes, kImageBytes), staged[p]))
-            return false;
-    working_ = std::move(staged);
+    // Corrections can carry a different image at the same generation.
+    // Only skip decoding when both sides match the same canonical bytes.
+    const bool matches = std::equal(bytes.begin() + 32, bytes.end(), confirmed_.begin(), confirmed_.end());
+    if (!working_matches_confirmed_ || !matches) {
+        std::array<Port, kPorts> staged;
+        for (unsigned p = 0; p < kPorts; ++p)
+            if (!decode(bytes.subspan(32 + p * kImageBytes, kImageBytes), staged[p]))
+                return false;
+        working_ = std::move(staged);
+        working_matches_confirmed_ = matches;
+    }
     next_ = frame;
     open_ = false;
     journal_.clear();
@@ -207,6 +220,12 @@ bool Paks::commit(std::uint64_t epoch, std::uint32_t frame, std::span<const std:
         journal[3] != 'J' || journal[4] != 1 || journal[5] != mask_ || get(journal, 8, 8) != epoch ||
         get(journal, 16) != frame || get(journal, 6, 2) > 128)
         return false;
+    if (get(journal, 6, 2) == 0) {
+        if (journal.size() != kJournalHeader)
+            return false;
+        ++confirmed_next_;
+        return true;
+    }
     auto images = confirmed_;
     std::size_t cursor = kJournalHeader;
     for (unsigned i = 0; i < get(journal, 6, 2); ++i) {
@@ -232,6 +251,7 @@ bool Paks::commit(std::uint64_t epoch, std::uint32_t frame, std::span<const std:
     if (cursor != journal.size())
         return false;
     confirmed_ = std::move(images);
+    working_matches_confirmed_ = false;
     ++confirmed_next_;
     return true;
 }
@@ -310,6 +330,7 @@ int Paks::mutate(unsigned p, Port replacement) {
     std::copy(after.begin() + first, after.begin() + last, journal.begin() + cursor + 8);
     journal_ = std::move(journal);
     working_[p] = std::move(replacement);
+    working_matches_confirmed_ = false;
     ++operations_;
     return Ok;
 }
