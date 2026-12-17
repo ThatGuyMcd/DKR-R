@@ -1,175 +1,174 @@
-# DKR-R - Diddy Kong Racing Recompiled
+<p align="center">
+  <img width="100%" alt="DKR-R" src="https://github.com/user-attachments/assets/c913bee2-029c-4e29-9921-0f6abe7a3bf1" />
+</p>
 
-<img width="1672" height="941" alt="Diddy Kong Racing Recompiled" src="https://github.com/user-attachments/assets/c913bee2-029c-4e29-9921-0f6abe7a3bf1" />
+<h1 align="center">Diddy Kong Racing Recompiled</h1>
 
-[Join our Discord](https://discord.com/invite/AMWfXdBjNP) · [Open the Mod Library](https://positron-portal.com/dkr-r/) · [Downloads](https://github.com/ThatGuyMcd/DKR-R/releases)
+<p align="center">
+  <a href="#downloads"><img src="docs/images/button-download.png" width="144" alt="Download for Windows and Linux"></a>
+  <a href="https://positron-portal.com/dkr-r/play/"><img src="docs/images/button-play.png" width="144" alt="Play in Browser"></a>
+  <a href="https://positron-portal.com/dkr-r/#library"><img src="docs/images/button-library.png" width="144" alt="Mod Library"></a>
+  <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="144" alt="Join Discord"></a>
+</p>
 
-## DKR-R v1.0.19
+<h2 align="center">What's New in v1.0.19</h2>
 
-**[Download DKR-R](https://github.com/ThatGuyMcd/DKR-R/releases)** · **[Play in your browser](https://positron-portal.com/dkr-r/play)** · [What's new](docs/releases/1.0.19/RELEASE-NOTES.txt)
+**This one's been a big one!**
 
-Pick **DKR-R Online → Open lobbies → Public** to join one of three official
-lobbies. Everyone starts with a completed save, so the tracks are unlocked
-without touching your own Adventure. Prefer a custom lineup? Host a game,
-share the code and let your friends use **Sync with Host**.
+With v1.0.19 we've been working our way through DKR-R from top to bottom, improving performance, expanding hardware compatibility and giving DKR-R Online some much needed attention!
 
-This release adds software rendering options for PCs with limited graphics
-support, fixes a title-screen crash with enhanced water on Intel Iris Xe and
-handles Windows texture pack imports in folders with non-ASCII names.
-Rollback now reuses more work during corrections.
+We've introduced two new Software Rendering options, three permanent Official Lobbies, improvements to Rollback multiplayer, synchronised Friends lists and a whole host of fixes and optimisations throughout the game and Launcher.
 
-Bring your own legally obtained **US v1.0 or US Rev A/v1.1 ROM**. For Online,
-use the same revision as the other racers and matching builds. The clean
-**Japanese v1.0 ROM** works offline. See the [guides](docs/README.md)
-and [validation record](RELEASE-VALIDATION.md).
+We've also been busy expanding DKR-R into the browser, making it easier than ever to jump in and get racing with the community!
 
-## Get started
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Software Rendering</strong><br>
+      Try CPU Only at 1× or 2×, or give GPU Assisted a go at up to 8× on supported hardware. Both keep the original look of Accurate mode.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Online Overhaul</strong><br>
+      Jump into an Official Lobby with a completed save, or share a lobby code and race friends on Windows, Linux and the Web Launcher.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Performance</strong><br>
+      Rollback copies less game data during corrections. Texture packs prepare in the background, and Replay Theatre saves snapshots while you watch.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Compatibility</strong><br>
+      We've fixed the enhanced water crash on Intel Iris Xe and a Windows import issue that stopped Rice texture packs installing in folders with accented characters.
+    </td>
+  </tr>
+</table>
 
-1. Download the complete package for your platform from [GitHub Releases](https://github.com/ThatGuyMcd/DKR-R/releases).
-2. Windows: extract the whole ZIP and start **DKR-R.exe**. Keep `assets`,
-   `libexec`, helpers and licence notices together.
-3. Linux / Steam Deck: make the **AppImage** executable and launch it.
-4. Add your original ROM in **Play**, choose your controls and start.
+<p align="center">
+  <a href="docs/releases/1.0.19/RELEASE-NOTES.txt">Read the v1.0.19 release notes</a> ·
+  <a href="CHANGELOG.md">Full changelog</a>
+</p>
 
-The release targets Windows x64, Linux x86_64, Linux ARM64 and Steam Deck.
-Steam Deck uses the same payload as the Linux x86_64 AppImage. Android is not
-supported for current releases; macOS and iOS downloads remain on their earlier
-versions. See [platform support](docs/PLATFORMS.md) and the
-[validation record](RELEASE-VALIDATION.md) for requirements and actual coverage.
+<h2 align="center"><a name="downloads"></a>Downloads</h2>
 
-Some legacy `.xdelta` mods require a clean **US v1.0 ROM to install**, including
-manual imports. Add it once in Play; you can keep v1.1 selected for playing.
-There is no bundled revision-conversion data. See [ROM setup](docs/ROM_SETUP.md).
+| Windows | Linux x64 | Linux ARM64 | Steam Deck |
+| :---: | :---: | :---: | :---: |
+| **[Download ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/DKR-R-1.0.19-Windows-x64.zip)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/DKR-R-Version1.0.19-Linux-x86_64.AppImage)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/DKR-R-Version1.0.19-Linux-aarch64.AppImage)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/DKR-R-Version1.0.19-SteamDeck-x86_64.AppImage)** |
+| Extract the entire ZIP and open **DKR-R.exe**. | Make the AppImage executable and run it. | For 64-bit ARM Linux. Make the AppImage executable and run it. | Make it executable in Desktop Mode, then add it to Steam as a non-Steam game. |
 
-## Play and the overlay
+The Steam Deck download uses the same build as Linux x64. Already playing? Choose **Check for updates** in Play. If you installed through Quiver Launcher, update through Quiver.
 
-**Escape**, **F1** or controller **Back/View** opens the overlay. It uses the same
-pages as the launcher. **Play** contains Achievements,
-**Session Mods** and Save Manager. Turn **Session Mods** off to play Vanilla
-Adventure or on to play Modded Adventure. Each has its own save slots, balloons
-and unlocks. Online and development saves are stored separately. See the
-[Speedrunning guide](docs/SPEEDRUNNING.md) and [Saves](docs/SAVES.md).
+[All v1.0.19 files](https://github.com/ThatGuyMcd/DKR-R/releases/tag/Version1.0.19) · [Checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
 
-The pinned Play bar puts **Start Casual Gameplay** beside **Speedrunning &
-Leaderboards**. Casual Gameplay starts selected when a ROM is ready. The
-overlay uses the same position for Return to the Race.
+<h2 align="center">Getting Started</h2>
 
-**Skip launcher** boots the selected game automatically and can be turned off
-again in the overlay. **Language** changes the launcher and overlay immediately;
-it does not translate the ROM or community content. The initial eleven language
-packs are drafts awaiting native-speaker review. Seasonal colours, decorations
-and button patterns follow your computer's region and local date.
+**You'll need your own legally obtained Diddy Kong Racing ROM.** DKR-R doesn't include one.
 
-The left stick moves between page elements and the right stick scrolls. The
-sidebar switch chooses LB/RB or D-pad navigation. See the [launcher guide](docs/LAUNCHER.md),
-[languages](docs/LOCALISATION.md) and [seasonal themes](docs/LAUNCHER_THEMES.md).
+1. Open **Play → Add a ROM…** and select your original **US v1.0** or **US Rev A/v1.1** ROM. On a fresh install, choose **Browse for ROM**.
+2. Open **Controls** and pick your controller or keyboard.
+3. For your original Adventure, leave **Session Mods** off. Switch it on for Modded Adventure. Each has its own save slots, balloons and unlocks.
+4. Hit **Start Casual Gameplay** and you're off!
 
-## Graphics and controls
+Press **Esc**, **F1** or **Back/View** on your controller to open the in-game overlay. You can change settings and return to the race from there.
 
-Accurate keeps the original presentation. Modern offers wider aspect ratios,
-explicit render resolutions, interpolation and optional graphics features.
-You can render above the display's resolution if your GPU can handle it.
-**DKR colours** brightens enhanced water while keeping your reflection method.
-Hardware ray tracing remains experimental. CRT controls and standalone Look
-behind are in **Graphics > HUD & effects**. Look behind works online too.
+<details>
+<summary><strong>Launcher shortcuts and preferences</strong></summary>
 
-Choose **CPU Only Software Rendering** for Accurate at 1× or 2×, or
-**GPU Assisted Software Rendering** for up to 8× on compatible devices.
-Hardware backends support Accurate up to 4× and can also use Modern.
-Find the performance overlay in **Graphics → Game display**.
+- Use the left stick to navigate and the right stick to scroll. The sidebar switch lets you choose between LB/RB and the D-pad.
+- **Skip launcher** starts the selected game automatically. Turn it off again in **Play** in the overlay.
+- **Language** changes the Launcher and overlay. The game text follows your ROM. The initial eleven language packs are drafts awaiting native-speaker review.
+- The Launcher changes colours, decorations and button patterns for seasonal events using your region and local date.
 
-The optional **Analogue Acceleration & Braking** Custom Magic Code adds proper
-trigger travel for all three standard vehicle types. Its bindings, calibration
-and live bars are in the mod's **Details**. It must be installed and enabled.
+[Launcher guide](docs/LAUNCHER.md) · [Languages](docs/LOCALISATION.md) · [Seasonal themes](docs/LAUNCHER_THEMES.md)
 
-**Controls > Controller feedback** offers Classic/Enhanced effects, per-player
-settings and output diagnostics. DualSense extras and direct Deck patterns have
-capability checks and experimental options. Physical feel depends on the device
-and input route; the LCD Deck has trackpad haptics rather than grip rumble motors.
+</details>
 
-See [Graphics](docs/GRAPHICS.md), [analogue driving](docs/ANALOGUE-DRIVING.md)
-and [controller feedback](docs/CONTROLLER_FEEDBACK.md).
+<h2 align="center">DKR-R Online</h2>
 
-## Online
+**Fancy a quick race?** Sign in with Discord, open **DKR-R Online → Open lobbies → Public** and join one of the three permanent Official Lobbies. Select **Ready to Race**. Once there are at least two racers and everyone's ready, the countdown starts automatically. Official Lobbies use a completed save, so you can pick a track straight away without changing your own Adventure.
 
-Sign in with your Mod Library Discord account, browse Public/Friends lobbies,
-or host a Private/Public lobby. Up to four racers and eight spectators can share
-a supported lobby; Adventure supports two racers. Host approval, compatible
-ROM/build/settings, verified mods and save admission still apply.
+**Hosting your own game?** Open **Host / Quick Join**, choose Public or Private and share the code. You can pick your own mods or continue an Online Adventure. **Sync with Host** reuses verified mods you already have. Each player supplies the same supported US ROM revision.
 
-The Web Launcher and desktop builds share player-hosted lobby codes.
-Your signed-in Friends list syncs across devices. In official lobbies,
-the countdown starts when at least two racers are present and all are ready.
-To continue a host-owned Online Adventure, create a player-hosted lobby.
+**Cross-play** lets compatible Windows, Linux and Web Launcher players race together using the same lobby codes. **Rollback** predicts missing inputs and corrects the race when they arrive. Your **Friends** list syncs across devices when you sign in with the same account.
 
-Lobby cards show connection timing for hosts and clients. **Check Rollback
-connection** opens the shared Scoreboard. Ping and route readings describe the
-connection; they do not guarantee a frame rate. Initial startup uses the new
-Syncing Game screen until the game is ready.
+<details>
+<summary><strong>Racers, spectators and host settings</strong></summary>
 
-Hosts can open **Host settings** while the room is open or during a race. Press
-**Apply changes** to update prediction/input delay live or close new spectator
-joins. Capacity, menu and replay edits made during play wait until the lobby.
-Fresh profiles use automatic delay and a 14-frame prediction window; saved
-preferences are kept. Larger windows can cover more latency and need more memory
-and correction work. Spectators never supply racing inputs; loading and catching
-up can take longer than the initial 1.5-second playback-buffer target.
+- Supported lobbies allow up to four racers and eight spectators. Adventure supports two racers.
+- Lobby cards show connection timing. **Check Rollback connection** opens the Scoreboard. Ping describes the connection and can't guarantee a particular frame rate.
+- **Host settings → Apply changes** lets the host adjust prediction and input delay during a race. Fresh profiles start with automatic delay and a 14-frame prediction window. Larger windows use more memory and can require more work to correct a frame.
+- In a supported waiting lobby, the host can transfer ownership to another connected player. Wait for them to accept and the transfer to finish before leaving.
 
-See [Online](docs/ONLINE_MULTIPLAYER.md), [public lobbies](docs/PUBLIC_LOBBIES.md)
-and [spectators](docs/SPECTATORS.md). The portal handles discovery and accounts.
-In a supported player-hosted waiting lobby, the
-host can offer ownership to another connected player. Everyone stays in the
-lobby once the new host accepts and the transfer completes. If the current host
-disconnects before a transfer completes, the lobby closes.
+</details>
 
-## Free mods and authoring
+[Find a lobby](https://positron-portal.com/dkr-r/#online) · [Online guide](docs/ONLINE_MULTIPLAYER.md) · [Public lobbies](docs/PUBLIC_LOBBIES.md) · [Spectating](docs/SPECTATORS.md)
 
-**Mod Library** has its own sidebar page, including in the overlay. Browse free
-tracks, characters, custom cars, Custom Magic Codes and textures; open a card
-for details, download counts, comments and reviews. Downloads requested in-game
-wait for the launcher before installation. **Installed Mods** manages your local
-content, including Textures and Track Lab. Changed executable code needs approval.
+<h2 align="center">Play Anywhere</h2>
 
-Custom `.dkrkart` cars change visuals, not handling. They are selected after
-character selection in Track Select; custom hovercraft/planes remain reserved
-formats. Track Lab imports `.dkrmap` courses and supports Blender authoring,
-music, minimaps and matching HD packs. A battle map needs valid mode-specific
-objects and connected AI paths; selecting a battle type alone is not enough.
+**[Launch DKR-R in your browser](https://positron-portal.com/dkr-r/play/)** and pick your own ROM. It stays on your device. There's nothing to install.
 
-SDK 2.1 supports API 1 and API 2. See [Custom Soundtracks](docs/SOUND.md#custom-soundtracks),
-[mods](docs/LEGACY-MODS-BETA.md),
-[vehicles](docs/VEHICLES.md), [Track Lab](tools/blender/README.md) and the
-[Modding Bible](modding/MODDERS-GUIDE.txt). Distribute only assets you have
-permission to share; keep original-game texture dumps private.
+To pick up your Adventure on another device, sign in with the same **Discord** account and enable **Cloud Saves** beside the active save on **both devices**. Let the save finish syncing before you switch. Vanilla and Modded Adventure sync separately.
 
-## Saves, support and updates
+Playing on a PC without a browser? Choose **Sign in on another device** on the desktop Launcher and scan the QR code with your phone.
 
-[Saves and Save Manager](docs/SAVES.md) explains personal, online and development
-progress. Updating does not require a reset or mod reinstall. Portable mode
-selects a different profile location on the next launch; it does not move data.
+[Cloud Saves and Save Manager](docs/SAVES.md) · [Community Hub](https://positron-portal.com/dkr-r/)
 
-Automatic crash reporting is optional. The first-launch notice saves your choice,
-and **About DKR-R > Support** can change it later. Reports use redacted log
-snapshots and retry while the launcher is open after a connection failure.
-Raw dumps need separate consent and can contain personal information. Complete
-anonymity cannot be guaranteed. See [crash reporting](docs/CRASH_REPORTING.md).
+<h2 align="center">Graphics &amp; Performance</h2>
 
-The launcher checks GitHub for compatible signed updates; downloading and
-installing remain your choice. Use Quiver Launcher for Quiver-managed copies.
-See [Updates](docs/UPDATES.md).
+Start with **Automatic** in **Graphics**. On desktop you can choose a graphics API even with Accurate selected. To see how your system is doing, turn on the performance overlay under **Graphics → Game display**.
 
-Startup cleanup clears verified leftover downloads, installation preparation and
-old caches once per launch, continuing at low priority while playing.
-Completed Mod Library installs also clear their own verified disposable files
-without starting another full cleanup pass.
-**About DKR-R > Support > Storage** provides a preview and manual
-controls. Saves, ROMs and installed content are kept. See [Storage](docs/STORAGE.md).
+| Mode | What you get |
+| --- | --- |
+| **Accurate** | Original 4:3 presentation and 30 FPS timing, with up to 4× resolution on supported hardware backends. |
+| **Modern** | Widescreen, higher resolutions, frame interpolation, enhanced water, HUD options and CRT filters. |
+| **CPU Only Software Rendering** | Accurate at 1× or 2×. Try 1× first if your graphics card struggles to start the game. |
+| **GPU Assisted Software Rendering** | Accurate at up to 8× on compatible hardware. The available resolutions depend on your device. |
 
-## Documentation and contributing
+Windows supports Direct3D 12 and Vulkan and includes the CPU Vulkan driver. On Linux, CPU Only uses Mesa Lavapipe. If it's missing, supported distributions offer **Install CPU Renderer** in the graphics warning.
 
-- [All current guides](docs/README.md), [release notes](docs/releases/1.0.19/RELEASE-NOTES.txt)
-  and [known limitations/validation](RELEASE-VALIDATION.md).
-- [Troubleshooting](docs/TROUBLESHOOTING.md), [building](docs/BUILDING.md),
-  [development](docs/DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).
-- [Release procedure](docs/RELEASING.md), [third-party credits](THIRD_PARTY.md),
-  [licence](LICENSE.md) and [runtime licensing](runtime-recomp/COPYING-NOTICE.md).
+For analogue triggers, install and enable the **Analogue Acceleration & Braking** Custom Magic Code, then open its **Details** to calibrate them. Rumble and haptic settings are under **Controls → Controller feedback**.
+
+[Graphics guide](docs/GRAPHICS.md) · [Analogue driving](docs/ANALOGUE-DRIVING.md) · [Controller feedback](docs/CONTROLLER_FEEDBACK.md)
+
+<h2 align="center">Modding &amp; Track Lab</h2>
+
+Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for community tracks, characters, vehicles, Magic Codes and HD texture packs. Pick your favourites in **Installed Mods**. Set Graphics to **Modern** for texture replacements.
+
+- **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
+- **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
+- **Track Lab** imports `.dkrmap` courses. The Blender add-on includes collision tools to help you spot invisible walls before you race.
+- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.19/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
+
+[Modding Bible](modding/MODDERS-GUIDE.txt) · [Track Lab for Blender](tools/blender/README.md) · [Custom Soundtracks](docs/SOUND.md#custom-soundtracks) · [Texture packs](docs/TEXTURE_PACKS.md) · [Vehicles](docs/VEHICLES.md) · [Legacy mods](docs/LEGACY-MODS-BETA.md)
+
+<h2 align="center">Speedrunning &amp; Leaderboards</h2>
+
+**Fancy getting a time on the boards?** Open **Speedrunning & Leaderboards** from Play. Take the guided tour or head straight to **Runs → Run**. Pick a single track or a Full Game category and hit **Start Run**.
+
+Sign in with Discord and choose **Post to Leaderboard** when you finish an eligible personal best. Check **Runs → My Submitted Runs** for progress. **Top Players** shows the overall standings, and **Getting Started** explains how points work.
+
+Just practising? Race your best ghost, watch your inputs in Replay Theatre or pause your own single-track replay and choose **Take the wheel** to try that tricky corner again.
+
+[View the leaderboards](https://positron-portal.com/dkr-r/#leaderboards) · [Speedrunning and Replay Theatre guide](docs/SPEEDRUNNING.md)
+
+<h2 align="center">Compatibility &amp; Troubleshooting</h2>
+
+| If you're having trouble with… | Try this first |
+| --- | --- |
+| **Selecting a ROM** | US v1.0 and US Rev A/v1.1 support Online and Speedrunning. Japanese v1.0 is offline only. European support remains paused. [Check your ROM](docs/ROM_SETUP.md). |
+| **Joining a lobby** | Use matching builds, check the US ROM revision and finish **Sync with Host** before marking yourself ready. |
+| **Installing a mod** | Some older `.xdelta` mods need a clean US v1.0 ROM to install. You can keep v1.1 selected for playing. |
+| **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
+| **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
+
+Desktop downloads for v1.0.19 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
+
+**About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
+
+[All guides](docs/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Crash reporting](docs/CRASH_REPORTING.md) · [Storage](docs/STORAGE.md)
+
+<h2 align="center">Contributing · Building · Credits</h2>
+
+Thanks to everyone building tracks, sharing mods, testing releases and helping other racers get started!
+
+[Contributing](CONTRIBUTING.md) · [Building DKR-R](docs/BUILDING.md) · [Development](docs/DEVELOPMENT.md) · [Release procedure](docs/RELEASING.md) · [Third-party credits](THIRD_PARTY.md) · [Licence](LICENSE.md) · [Runtime licensing](runtime-recomp/COPYING-NOTICE.md)
