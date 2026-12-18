@@ -1,6 +1,7 @@
 #include "temporary_directory.hpp"
 #include "custom_tracks.hpp"
 #include "custom_track_files.hpp"
+#include "library_ui/dialog_jobs.hpp"
 
 #include <algorithm>
 #include <array>
@@ -384,7 +385,7 @@ void level_link_tests(const std::filesystem::path& base) {
         assert(level_links_for_object_map(static_cast<std::uint32_t>(maps[collectables])).empty());
         assert(level_links_for_object_map(0x0).empty()); // Retail map.
 
-        // Online, only races are admitted: a boss level would run retail's intro-scene scan,
+        // Online, a boss level would run retail's intro-scene scan,
         // which the frozen world does not carry, so the set is refused and the boss is named.
         std::array<std::vector<std::int32_t>, 7> base;
         for (auto& table : base)
@@ -395,8 +396,8 @@ void level_link_tests(const std::filesystem::path& base) {
         } catch (const std::exception& error) {
             refusal = error.what();
         }
-        assert(refusal.find("\"Hub\" is a boss level") != std::string::npos);
-        assert(refusal.find("turn it off to play online") != std::string::npos);
+        assert(refusal.find("Hub (boss level)") != std::string::npos);
+        assert(refusal.find("Disable these tracks to host a race or arena online") != std::string::npos);
     }
 }
 
@@ -977,6 +978,65 @@ int main() {
         assert(bare_installed);
     }
 
+    // Close while an actual import owns the staging paths. close() must wait
+    // for the rescan without running callbacks against the departing window.
+    {
+        dkr::library_ui::DialogJobs jobs;
+        unsigned finished = 0, callbacks = 0;
+        for (unsigned i = 0; i < 100; ++i) {
+            jobs.reopen();
+            const bool began = jobs.start([&] {
+                std::string error;
+                if (install(root / "bare.zip", error))
+                    ++finished;
+                return [&] { ++callbacks; };
+            });
+            assert(began);
+            jobs.close();
+            assert(!jobs.busy());
+            assert(!jobs.start([] { return [] {}; }));
+            jobs.pump();
+        }
+        assert(finished == 100 && callbacks == 0);
+        assert(std::filesystem::is_regular_file(root / "install" / "bare.dkrmap" / "manifest.json"));
+    }
+
+    // Simulate interruption at each side of the publish rename. The scanner
+    // can restore a complete previous copy, but never publish a partial or
+    // replace the user's current track. Invalid backups must survive untouched.
+    {
+        const auto live = root / "install" / "bare.dkrmap";
+        const auto backup = root / "install" / "bare.dkrmap.previous";
+        const auto partial = root / "install" / "bare.dkrmap.partial";
+        const auto broken = root / "install" / "broken.dkrmap.previous";
+        const auto working = root / "working";
+        std::filesystem::create_directories(working);
+        std::filesystem::copy(live, working / "bare.dkrmap.previous", std::filesystem::copy_options::recursive);
+        set_working_directory(working);
+        std::filesystem::create_directories(broken);
+        write_file(broken / "manifest.json", R"({"schemaVersion":"wrong"})");
+        std::filesystem::create_directories(partial);
+        write_file(partial / "manifest.json", "incomplete");
+        const auto original = read_file_text(live / "manifest.json");
+        for (int i = 0; i < 100; ++i) {
+            std::filesystem::rename(live, backup);
+            scan(root / "install");
+            assert(!std::filesystem::exists(backup));
+            assert(read_file_text(live / "manifest.json") == original);
+            assert(tracks().size() == 1 && tracks().front().id == "bare");
+        }
+        assert(read_file_text(partial / "manifest.json") == "incomplete");
+        assert(std::filesystem::exists(broken) && !std::filesystem::exists(root / "install" / "broken.dkrmap"));
+        assert(std::filesystem::exists(working / "bare.dkrmap.previous"));
+        assert(!std::filesystem::exists(working / "bare.dkrmap"));
+        std::filesystem::copy(live, backup, std::filesystem::copy_options::recursive);
+        write_file(backup / "manifest.json", track_manifest("bare", "\"author\":\"obsolete\","));
+        scan(root / "install");
+        assert(read_file_text(live / "manifest.json") == original);
+        assert(std::filesystem::exists(backup));
+        set_working_directory({});
+    }
+
     // A zip without a *.dkrmap folder installs under its manifest id, which
     // must not name a path outside the install directory.
     for (const std::string id : {"../escape", "a/b", "/abs", "C:\\\\x", "..", "trail.", "nul\\u0000end", "pipe|name"}) {
@@ -1239,6 +1299,38 @@ int main() {
         assert(entry("race")->level_id == resolved_level_id("race"));
         assert(entry("race")->name == "race" && entry("race")->vehicles == 7);
         assert(entry("battle")->level_id == resolved_level_id("battle") && entry("battle")->vehicles == 1);
+        // The offline Magic Code inventory must preserve every level ID
+        // while allowing each challenge type alongside normal races.
+        auto selection = tracks();
+        std::erase_if(selection, [](const Track& track) { return track.id != "battle" && track.id != "race"; });
+        std::array<std::vector<std::int32_t>, 7> tables;
+        for (auto& table : tables)
+            table.assign(std::begin(kRetail), std::end(kRetail));
+        for (unsigned char mode : {0x40, 0x41, 0x42}) {
+            for (auto& track : selection)
+                if (track.id == "battle")
+                    for (auto& item : track.entries)
+                        if (item.section == Section::LevelHeaders)
+                            item.bytes[0x4C] = mode;
+            const auto catalog = prepare_tracks(selection, tables, Preparation::Catalogue);
+            assert(catalog.courses.size() == 2);
+            assert(catalog.courses[0].level_id == 3 && catalog.courses[1].level_id == 4);
+            assert(catalog.courses[0].id == selection[0].id && catalog.courses[1].id == selection[1].id);
+            const auto online = prepare_tracks(selection, tables);
+            assert(online.courses.size() == 2 && online.courses[1].level_id == 4);
+            assert(online.model_arenas == catalog.model_arenas && online.model_batches == catalog.model_batches);
+        }
+        for (auto& track : selection)
+            for (auto& item : track.entries)
+                if (item.section == Section::LevelHeaders)
+                    item.bytes[0x4C] = kRaceTypeBoss;
+        try {
+            (void)prepare_tracks(selection, tables);
+            assert(false);
+        } catch (const std::runtime_error& error) {
+            const std::string reason = error.what();
+            assert(reason.find("battle") != reason.npos && reason.find("race (boss level)") != reason.npos);
+        }
         set_enabled("race", false);
         set_enabled("battle", false);
         assert(track_select_entries().empty());

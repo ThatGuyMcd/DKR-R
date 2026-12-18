@@ -1,4 +1,5 @@
 #include "legacy_mod_stage.hpp"
+#include "revision_editions.hpp"
 #include "legacy_mod_dependencies.hpp"
 #include <json/json.hpp>
 #include <algorithm>
@@ -29,10 +30,19 @@ ImportPreparation load_import_sources(const std::vector<std::filesystem::path>& 
         throw Error("Select imported original Game Paks before preparing patches.");
     ImportPreparation result;
     for (const auto& path : roms) {
-        auto base = read_file(path, MaxImage);
-        canonicalize_rom(base);
-        result.bases.try_emplace(verified_revision(base), std::move(base));
+        try {
+            auto base = read_file(path, MaxImage);
+            canonicalize_rom(base);
+            result.bases.try_emplace(verified_revision(base), std::move(base));
+        } catch (const Error&) {
+            // An unrelated regional or removed catalogue entry cannot be
+            // a source. Keep checking the remaining user-owned images.
+            if (roms.size() == 1)
+                throw;
+        }
     }
+    if (result.bases.empty())
+        throw Error("No readable, verified US v1.0 or US v1.1 Game Pak was found.");
     return result;
 }
 void reconstruct_import(ImportPreparation& preparation, View patch) {
@@ -65,7 +75,7 @@ void stage_import(const std::filesystem::path& source, const std::vector<std::fi
     auto local = preparation ? ImportPreparation{} : load_import_sources(owned_roms);
     const auto& bases = preparation ? preparation->bases : local.bases;
     report(progress, 0, 0, "Reading and checking archive");
-    const auto patches = read_patch_inputs(source);
+    const auto patches = select_editions(read_patch_inputs(source), bases);
     // create_directory (not create_directories) refuses existing transactions.
     if (!std::filesystem::create_directory(destination))
         throw Error("Refusing to reuse or overwrite an existing staging transaction.");
@@ -109,6 +119,9 @@ void stage_import(const std::filesystem::path& source, const std::vector<std::fi
             target = preparation->target;
         }
         for (const auto& [revision, base] : bases) {
+            const auto declared = edition_revision(patch.name);
+            if (!declared.empty() && declared != revision)
+                continue;
             if (matched)
                 break;
             for (unsigned order = 0; order < 3; ++order) {
@@ -200,9 +213,13 @@ void stage_import(const std::filesystem::path& source, const std::vector<std::fi
         packages.push_back(std::move(package));
     }
     report(progress, index, static_cast<unsigned>(patches.size()), "Preparing import review");
-    if (packages.empty())
-        throw Error(
-            "None of these patches could be decoded with the imported original Game Paks. No content was installed.");
+    if (packages.empty()) {
+        if (bases.size() == 1)
+            throw Error(std::string("The patch checksum did not match your verified US ") +
+                        (bases.contains("us.v77") ? "v1.0" : "v1.1") +
+                        " ROM. Choose a release for this revision or add the author's required original ROM in Play.");
+        throw Error("The patches did not match either verified US revision. Check the author's release requirements.");
+    }
     const json receipt = {{"schema", Schema},     {"state", "awaiting-review"},   {"packages", packages},
                           {"failures", failures}, {"stored_bytes", staged_bytes}, {"runtime_activated", false}};
     const auto encoded = receipt.dump(2);

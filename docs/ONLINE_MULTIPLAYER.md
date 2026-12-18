@@ -1,4 +1,4 @@
-# DKR-R Online — v1.0.19
+# DKR-R Online — v1.0.20
 
 Open **DKR-R Online** in the existing launcher. Public/Friends browsing,
 Private/Public hosting, Discord sign-in and a total online count sit alongside
@@ -7,7 +7,7 @@ explains discovery and player activity on the portal.
 
 Races and minigames support up to four racing ports; Adventure supports two
 racers. A spectator-capable lobby can also have eight spectators. Everyone
-needs a matching complete v1.0.19 package, supported original ROM revision,
+needs a matching complete v1.0.20 package, supported original ROM revision,
 admitted gameplay rules and verified session mods. Keep `assets` and private
 workers with the installation.
 
@@ -86,16 +86,29 @@ lobby does not automatically add anyone.
 
 ## Joining with mods
 
-The Session mods dialog shows what is happening, how long it has taken,
-and how much data was downloaded or reused. A busy host can queue your
-request. Temporary transfers can be repaired up to five times; if a join
-fails, use **Retry Join** or **Copy Join Diagnostics**. Verified completed
-downloads can be reused when you retry. A first join with lots of mods
-can still take longer while they are downloaded and prepared. Transfers and
-initial checkpoints have more capacity, verified cached content is reused and
-mod writes avoid flushing every chunk. Preparation still verifies complete files.
-Use **Copy Join Diagnostics** to distinguish network transfer from preparation;
-there is no fixed speed guarantee for every host or connection.
+**Sync with Host** checks installed files and the
+local cache before it requests missing files from the Mod Library. You can
+review the selection before downloading. DKR-R verifies file contents before
+activating a session profile. If several files fail, the launcher lists them
+together. For an unpublished mod, install the matching edition locally or ask
+the host to disable it. The host cannot supply an alternative download URL.
+
+Use a player-hosted room for Track Lab races, battles, banana challenges
+and egg challenges. Official rooms still use the stock game. A boss level,
+hub or cutscene can block preparation. Remove the listed entries and retry.
+Every racer needs the same release and US revision. A mod with patches for
+both revisions still uses one revision per session.
+
+The Session mods dialog separates bytes received from content verified for
+play. An interrupted Library download can retry once. If the join fails, use
+**Retry Join** or **Copy Join Diagnostics**. Verified files can be reused.
+A complete local match skips the Library request. First-time preparation
+and a cold restart can take longer than switching characters in the launcher.
+
+During synchronisation, hosts that report progress show who is ready and who
+is still loading. Older hosts can show a general wait instead. Only the host
+can start the race. Choose **Cancel** to stop waiting. If the lobby is still
+open, ready up again when everyone has returned.
 
 You can leave **Keep downloaded mods for offline play** enabled. Matching
 installed copies are reused, and missing selected content is kept as
@@ -141,6 +154,40 @@ The waiting lobby places the save/mod summary under its title and visibility
 under the lobby code on wide windows. **Close lobby** removes the hosted room
 without restarting the launcher. Your account can stay Online. A crash or lost
 connection still uses the directory lease expiry.
+
+## Starting from another app
+
+Pass one of these options without a ROM path. The launcher waits up to
+60 seconds for the ROM and connection to be ready.
+
+- `DKR-R --online-host` opens DKR-R Online and presses **CREATE LOBBY** with
+  the saved host settings, then copies the new lobby code to the clipboard.
+  The launcher keeps it out of the log.
+- `DKR-R --online-join XXXXX` opens DKR-R Online and presses **REQUEST TO
+  JOIN** with that code.
+
+Replace `XXXXX` with the five-character code. The host still approves a normal
+join request. Session checks and mod consent work just as they do in the UI.
+
+### Sharing an invite
+
+**Copy invite link** creates a ten-minute link you can share privately on
+Discord or in another chat. Treat it like the lobby code. The link expires
+independently of the lobby. Use **Copy code** and Quick Join if the website
+doesn't offer the handoff or the device has no registered app.
+
+Opening a link in the desktop launcher requires the companion website and
+optional per-user registration. The scripts below live in the repository.
+Run the appropriate one with the path to the launcher you intend to keep.
+
+- On Windows, run [Register-OnlineInvites.ps1](../scripts/Register-OnlineInvites.ps1)
+  with `-Launcher "C:\Games\DKR-R\DKR-R.exe"`. Use `-Remove` to unregister.
+- On Linux, run [register-online-invites.sh](../scripts/register-online-invites.sh)
+  with `sh scripts/register-online-invites.sh "/absolute/path/to/DKR-R.AppImage"`.
+  Use `--remove` in place of the path to unregister.
+
+The handler passes a `dkrr://join/` link to `--online-invite` and can forward
+the request to an open launcher. Re-register if you move the executable.
 
 ## Rollback connection Scoreboard
 

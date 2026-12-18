@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "Ce salon exécute du code pouvant modifier jeu et mémoire. Rejoignez uniquement si vous faites confiance à l'hôte et aux auteurs.",
     "help.online_dev_warning": "SALON DE DÉVELOPPEMENT - L'hôte peut changer le jeu avec ses outils. Progression temporaire.",
     "help.online_match_rom": "Utilisez la ROM et les codes de l'hôte puis reconnectez-vous. La ROM requise doit déjà être dans votre bibliothèque ; aucune ROM n'est téléchargée.",
-    "help.online_download_confirm": "Télécharger ces mods depuis l'hôte pour rejoindre ?",
+    "help.online_download_confirm": "Vérifier les fichiers installés et télécharger les versions manquantes depuis la bibliothèque de mods ?",
     "help.online_leave_install": "Quittez le salon en ligne avant d'installer.",
     "help.online_leave_offline": "Quitter ce salon et jouer hors ligne ? Si vous hébergez, le salon ferme pour tous. Progression en ligne séparée.",
     "help.online_departure": "Quitter votre place terminera la partie selon ses règles de départ habituelles.",

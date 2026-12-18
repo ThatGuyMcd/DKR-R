@@ -2383,7 +2383,10 @@ void DirectSession::send_loaded_locked() {
 void DirectSession::fail_runtime_start(std::string reason) {
     std::scoped_lock lock(mutex_);
     if (dkr::runtime::spectators::party_enabled(this)) {
+        // Failure before a simulation worker starts has no worker to report
+        // its return. Retire the local launch together with the Stop request.
         dkr::runtime::spectators::party_stop(this, std::move(reason));
+        dkr::runtime::spectators::party_returned(this, {});
         return;
     }
     fail_locked(std::move(reason));
@@ -6170,6 +6173,7 @@ void DirectSession::pump_locked() {
                         if (retire_party_member(member->id, "transport closed"))
                             continue;
                 } else if (departed == host_address_) {
+                    log_locked("[lobby-start] event=host-route-closed running=%u\n", unsigned(party->running));
                     fail_locked("The host disconnected. The lobby has closed.");
                     return;
                 }
@@ -6342,6 +6346,7 @@ void DirectSession::pump_locked() {
                 if (is_host_)
                     retire_party_member(packet_sender, "disconnect notice");
                 else if (packet_sender == host_sender_id_ && source == host_address_) {
+                    log_locked("[lobby-start] event=host-disconnect-notice running=%u\n", unsigned(party->running));
                     fail_locked("The host disconnected. The lobby has closed.");
                     return;
                 }
@@ -6743,7 +6748,9 @@ void DirectSession::pump_locked() {
                             gate->phase = dkr::runtime::party_start::Phase::Cancelled;
                         }
                         reset_launch_transaction_locked();
-                        party->stopping = true;
+                        // Stop can arrive after local retirement. Only an
+                        // outstanding launch has a worker left to retire.
+                        party->stopping = party->launch.has_value();
                         party->running = false;
                         party->status.assign(message.body.begin(), message.body.end());
                         launch_descriptor_.reset();
@@ -6796,7 +6803,7 @@ void DirectSession::pump_locked() {
             };
             auto stop = [&](std::string reason) {
                 party->running = false;
-                party->stopping = true;
+                party->stopping = party->launch.has_value();
                 party->ready.clear();
                 party->status = std::move(reason);
                 launch_descriptor_.reset();
@@ -6834,7 +6841,10 @@ void DirectSession::pump_locked() {
                         silent_members.push_back(peer.id);
                 for (auto id : silent_members)
                     retire_party_member(id, "authenticated traffic silent for 10 seconds");
-                if (party->returned) {
+                // A fast failure can post Stop and Returned in the same pump.
+                // Send Stop first. An earlier save refresh would correctly be
+                // rejected by peers still holding the committed launch.
+                if (party->returned && !party->stop_requested) {
                     if (party->seed.size() == 512) {
                         session_save_ = party->seed;
                         manifest_.session_save_hash =
@@ -7167,6 +7177,14 @@ void DirectSession::pump_locked() {
                         stop("Stopped watching.");
                 }
                 if (party->returned) {
+                    // Ignore retransmitted commits while our Stop is in
+                    // flight. A new launch requires its own descriptor.
+                    if (party->launch) {
+                        auto gate = dkr::runtime::party_start::gate(this);
+                        gate->retired = launch_descriptor_hash(*party->launch);
+                        gate->launch.reset();
+                        gate->phase = dkr::runtime::party_start::Phase::Cancelled;
+                    }
                     queue(party->authority, watch::LinkKind::Returned, {});
                     party->returned = false;
                     party->launch.reset();

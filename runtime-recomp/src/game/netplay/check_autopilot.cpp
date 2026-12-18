@@ -295,6 +295,51 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
     return PackedInput{buttons, std::int8_t(stick_x), std::int8_t(stick_y)};
 }
 
+bool check_arena_enabled() {
+    static const bool enabled = [] {
+        const char* setting = std::getenv("DKR_OWNED_CHECK_ARENA");
+        return setting && std::string_view(setting) == "1";
+    }();
+    return enabled;
+}
+
+PackedInput check_arena_input(const AutopilotObservation& obs, unsigned port, std::uint32_t age) {
+    // A fresh A press advances the postrace prompt once it accepts input.
+    // Keep generating edges even if the racer objects have already gone away.
+    const auto phase = age + 17u * port;
+    std::uint16_t buttons = phase % 30 < 2 ? 0 : A;
+    if (obs.race_finished)
+        return {buttons, 0, 0};
+
+    // Collect a weapon, then turn toward a live opponent. Stagger the search
+    // and back out of corners with ordinary brake + down inputs.
+    const auto* target = obs.balloon_quantity <= 0 && obs.has_balloon ? &obs.balloon
+                         : obs.has_opponent                           ? &obs.opponent
+                                                                      : nullptr;
+    int stick = (phase / 43) % 2 ? 42 : -42;
+    if (target)
+        stick = std::clamp(bearing_of(obs, *target) / 56, -AutopilotStickLimit, AutopilotStickLimit);
+    if (obs.arena_racer && obs.race_start_timer == 0 && obs.velocity > -1 && phase % 110 >= 87)
+        return {B, std::int8_t(-stick), -50};
+    // Z release fires. Prefer an aligned shot, but don't keep an item forever.
+    const bool aligned = obs.has_opponent && std::abs(bearing_of(obs, obs.opponent)) < 0xA00;
+    if (phase % 24 == 0 || (obs.balloon_quantity > 0 && aligned && phase % 3 == 0))
+        buttons |= Z;
+    if (std::abs(stick) >= 60)
+        buttons |= R;
+    return {buttons, std::int8_t(stick), 0};
+}
+
+PackedInput check_arena_rematch_input(bool owner, std::uint32_t age) {
+    // MENU_RESULTS opens on Select Track. Wait out the score animation,
+    // move down exactly once to Try Again, release, then confirm.
+    if (owner && age == 70)
+        return {0, 0, -AutopilotStickLimit};
+    if (owner && age == 90)
+        return {A, 0, 0};
+    return {};
+}
+
 AutopilotMode parse_autopilot_mode(const char* input, const char* skill) {
     const std::string_view in = input ? input : "", sk = skill ? skill : "";
     if (in == "wave")
@@ -437,11 +482,11 @@ void read_extras(const GuestRam& g, const Symbols& a, AutopilotObservation& obs,
         }
     }
 
-    // Nearest racers ahead and behind by course progress.
+    // A battle has no course progress. Aim by distance, skipping eliminated racers.
     const auto others = std::min<std::uint32_t>(g.get(a.racer_count), 8);
     if (others > 1 && g.range(racers, others * 4)) {
-        const double mine = course_progress(g, data, count);
-        double best_ahead = 1e30, best_behind = -1e30;
+        const double mine = obs.arena_racer ? 0 : course_progress(g, data, count);
+        double best_ahead = 1e30, best_behind = -1e30, nearest = 1e30;
         for (std::uint32_t j = 0; j < others; ++j) {
             const auto other = g.get(racers + j * 4);
             if (j == port || !g.range(other, 0x68) || g.get(other + 0x48, 2) != 1)
@@ -449,10 +494,19 @@ void read_extras(const GuestRam& g, const Symbols& a, AutopilotObservation& obs,
             const auto other_data = g.get(other + 0x64);
             if (!g.range(other_data, 0x1F8))
                 continue;
-            const double delta = course_progress(g, other_data, count) - mine;
             const CheckpointPoint at{g.real(other + 0x0C), g.real(other + 0x10), g.real(other + 0x14)};
             if (!sane(at.x) || !sane(at.y) || !sane(at.z))
                 continue;
+            if (obs.arena_racer) {
+                const auto distance = distance_xz(obs.position, at);
+                if (!g.get(other_data + 0x1D8, 1) && distance < nearest) {
+                    nearest = distance;
+                    obs.has_opponent = true;
+                    obs.opponent = at;
+                }
+                continue;
+            }
+            const double delta = course_progress(g, other_data, count) - mine;
             if (delta > 0 && delta < best_ahead) {
                 best_ahead = delta;
                 obs.has_ahead = true;
@@ -515,7 +569,8 @@ void read_extras(const GuestRam& g, const Symbols& a, AutopilotObservation& obs,
 //                    Object x_rotation 0x02. Globals: gRaceStartTimer, gNumRacers, gObjPtrList/gObjectCount,
 //                    gAssetsMisc* (balloon table).
 //   CheckpointNode:  x/y/z 0x10/0x14/0x18 (f32), altRouteID 0x3A (s8); sizeof 0x3C
-AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision) {
+AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                             bool allow_arena) {
     AutopilotView view{};
     if (revision != 77 && revision != 80)
         return view;
@@ -525,7 +580,8 @@ AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_
     const auto count = g.get(a.checkpoint_count);
     const auto nodes = g.get(a.checkpoints);
     const auto racers = g.get(a.racers_by_port);
-    if (count < 4 || count > 127 || !g.range(nodes, count * NodeSize) || !g.range(racers, 16))
+    const bool arena = allow_arena && count < 4;
+    if ((!arena && (count < 4 || count > 127 || !g.range(nodes, count * NodeSize))) || !g.range(racers, 16))
         return view;
     for (unsigned port = 0; port < view.size(); ++port) {
         const auto object = g.get(racers + port * 4);
@@ -539,6 +595,13 @@ AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_
         obs.vehicle = std::uint8_t(g.get(data + 0x1D6, 1));
         obs.position = {g.real(object + 0x0C), g.real(object + 0x10), g.real(object + 0x14)};
         obs.heading = std::int16_t(g.get(data + 0x1A0, 2));
+        if (arena) {
+            if (sane(obs.position.x) && sane(obs.position.y) && sane(obs.position.z) && g.range(data, 0x1F8)) {
+                obs.arena_racer = true;
+                read_extras(g, a, obs, port, racers, object, data, count);
+            }
+            continue;
+        }
         obs.next_checkpoint = std::int8_t(g.get(data + 0x192, 1));
         obs.checkpoint_distance = g.real(data + 0xA8);
         bool ok = sane(obs.position.x) && sane(obs.position.y) && sane(obs.position.z) && obs.next_checkpoint >= 0 &&

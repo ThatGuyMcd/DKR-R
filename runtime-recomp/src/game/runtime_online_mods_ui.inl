@@ -52,6 +52,7 @@ OnlineModRuntimePreparation(std::vector<std::filesystem::path> roms,
 
 dkr::mods::online::SyncSettings OnlineModSettings() {
     auto settings = g_online_mod_settings;
+    settings.library = dkr::mods::online::fetch_library;
     settings.offline_legacy_root = g_config_directory / "mods" / "legacy";
     settings.offline_tracks_root = dkr::runtime::custom_tracks::directory();
     settings.offline_code_root = g_config_directory / "mods" / "custom-magic-codes";
@@ -79,6 +80,13 @@ bool CreateOnlineLobby() {
         g_online_action_status = reason;
         ReportOnlinePreparationFailure(reason);
         return false;
+    }
+    // A failed guest remains available to inspect a compatibility offer.
+    // Choosing Host explicitly retires it before the asynchronous freeze.
+    // configure_manifest/save/admission only accept an Offline session.
+    if (session().view().state == ConnectionState::Failed) {
+        session().disconnect("Starting a new lobby after a failed join.");
+        std::fprintf(stderr, "[lobby-start] phase=reset outcome=retired-failed-guest\n");
     }
     OnlineHostRequest request;
     request.content_enabled = dkr::session_content::next_enabled.load();
@@ -263,8 +271,15 @@ void DrawOnlineModModal() {
                                     : "PREPARING LOBBY MODS");
     ImGui::Dummy({0, 8});
     if (failed) {
-        DrawColoredWrapped(
-            kWarm, dkr::runtime::copy::error_summary(g_online_mod_notice.error, dkr::runtime::copy::Area::Mods));
+        if (g_online_mod_notice.error.starts_with(library::FailureTitle)) {
+            const auto height = std::clamp(ImGui::GetIO().DisplaySize.y * 0.25F, 100.0F, 210.0F);
+            if (BeginPaddedChild("##library-problems", {0.0F, height}))
+                DrawColoredWrapped(kWarm, g_online_mod_notice.error);
+            ImGui::EndChild();
+        } else {
+            DrawColoredWrapped(
+                kWarm, dkr::runtime::copy::error_summary(g_online_mod_notice.error, dkr::runtime::copy::Area::Mods));
+        }
         DrawTechnicalDetails("ROM: " + g_online_mod_notice.revision + "\nOnline mode: " + g_online_mod_notice.backend +
                              "\nStage: " + g_online_mod_notice.stage + "\n" + g_online_mod_notice.error);
         ImGui::TextWrapped("Offline saves and mod selections weren't changed.");
@@ -303,7 +318,11 @@ void DrawOnlineModModal() {
             ImGui::TextWrapped("%s", view.stage.c_str());
         ImGui::Text("Elapsed %.0fs | Stage %.0fs", std::chrono::duration<double>(now - d.began).count(),
                     std::chrono::duration<double>(now - d.phase_began).count());
-        if (view.phase == SyncPhase::Downloading && view.total) {
+        if (view.phase == SyncPhase::Downloading && view.total && view.library_fetch) {
+            ImGui::Text("Mod Library: %.1f MiB received | Verified %.1f / %.1f MiB",
+                        double(view.library_bytes) / dkr::mods::MiB, double(view.received) / dkr::mods::MiB,
+                        double(view.total) / dkr::mods::MiB);
+        } else if (view.phase == SyncPhase::Downloading && view.total) {
             ImGui::Text("%.1f / %.1f MiB | Downloaded %.1f MiB | Reused %.1f MiB",
                         double(view.received) / dkr::mods::MiB, double(view.total) / dkr::mods::MiB,
                         double(d.wire) / dkr::mods::MiB, double(d.cached) / dkr::mods::MiB);
@@ -316,7 +335,7 @@ void DrawOnlineModModal() {
             g_online_code_offer = view.offer;
             g_online_approve_code = false;
         }
-        ImGui::TextWrapped("Download these mods from the host to join?");
+        ImGui::TextWrapped("Check installed files and fetch missing versions from the Mod Library?");
         BeginPaddedChild(
             "Required mods",
             {ImGui::GetContentRegionAvail().x,
@@ -334,7 +353,7 @@ void DrawOnlineModModal() {
         ImGui::EndChild();
         ImGui::Text("Required files: %.1f MiB (installed files are reused)", double(view.total) / dkr::mods::MiB);
         ImGui::TextWrapped(
-            "Offline copies are saved after joining and start disabled. Your current selections and saves are kept.");
+            "Missing files come from the Mod Library. Private mods must already be installed. Offline copies start disabled.");
         ImGui::Checkbox("Keep downloaded mods for offline play", &g_online_keep_downloads);
         if (!view.manifest->code.empty()) {
             ImGui::TextWrapped(

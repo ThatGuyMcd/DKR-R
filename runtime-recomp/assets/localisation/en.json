@@ -6195,7 +6195,7 @@
       "alias": true
     },
     "help.online_download_confirm": {
-      "text": "Download these mods from the host to join?",
+      "text": "Check installed files and fetch missing versions from the Mod Library?",
       "context": "help UI. Caption/help owned by DKR-R, not mod content.",
       "alias": true
     },

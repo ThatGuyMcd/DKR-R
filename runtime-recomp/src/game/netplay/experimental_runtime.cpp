@@ -18,6 +18,7 @@
 #include "experimental_checkpoint_hash.hpp"
 #include "experimental_rollback.hpp"
 #include "check_course.hpp"
+#include "../custom_tracks.hpp"
 #include "state_cross_check.hpp"
 #include "experimental_confirmed_output.hpp"
 #include "owned_game.hpp"
@@ -672,6 +673,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             auto menu_since = observed_cursor.frame;
             bool car_selection_sent = false;
             bool course_logged = false;
+            bool arena_played = false;
+            constexpr int results_menu = 17; // MENU_RESULTS
             std::optional<decltype(observed_cursor)> scripted_frontier;
             PackedInput scripted_sample{};
             dkr::online_stability::HostSettingsQualification host_settings_check(scripted_check);
@@ -697,6 +700,17 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     sampled = {};
                     const auto age = at.frame >= menu_since ? at.frame - menu_since : 0;
                     if (scene.menu) {
+                        if (arena_played && scene.menu_id == results_menu) {
+                            sampled = check_arena_rematch_input(local_port.load() == menu_owner_port, age);
+                            if ((sampled.buttons || sampled.stick_y) &&
+                                (!scripted_frontier || scripted_frontier->epoch != at.epoch ||
+                                 scripted_frontier->frame < at.frame)) {
+                                std::fprintf(stderr, "[check][arena] results epoch=%llu age=%u try-again-input=%s\n",
+                                             static_cast<unsigned long long>(at.epoch), unsigned(age),
+                                             sampled.buttons ? "A" : "down");
+                                scripted_frontier = at;
+                            }
+                        }
                         if (scene.menu_id == 0 && age >= 150 && age % 30 == 0)
                             sampled = {0x1000, 0, 0};
                         if ((scene.menu_id == 3 || scene.menu_id == 15) && age >= 50 && age % 30 == 20 &&
@@ -740,7 +754,26 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         // forward timeline, including its button press history.
                         if (!scripted_frontier || at.epoch != scripted_frontier->epoch ||
                             at.frame > scripted_frontier->frame) {
-                            scripted_sample = check_autopilot_input(scene.autopilot, local_port.load(), at.frame);
+                            const auto port = local_port.load();
+                            if (check_arena_enabled() && scene.race_type == custom_tracks::kRaceTypeChallengeBattle &&
+                                port < scene.autopilot.size()) {
+                                arena_played = true;
+                                const auto& racer = scene.autopilot[port];
+                                scripted_sample = check_arena_input(racer, port, age);
+                                if (age % 120 == 0 ||
+                                    (racer.balloon_quantity > 0 && (scripted_sample.buttons & 0x2000)))
+                                    std::fprintf(
+                                        stderr,
+                                        "[check][arena] epoch=%llu age=%u level=%d port=%u racer=%d "
+                                        "opponent=%d item=%d finished=%d finish-counter=%u buttons=%04x stick=%d\n",
+                                        static_cast<unsigned long long>(at.epoch), unsigned(age), scene.level,
+                                        unsigned(port), racer.arena_racer, racer.has_opponent,
+                                        int(racer.balloon_quantity), racer.race_finished,
+                                        unsigned(scene.finished_racers), unsigned(scripted_sample.buttons),
+                                        int(scripted_sample.stick_x));
+                            } else {
+                                scripted_sample = check_autopilot_input(scene.autopilot, port, at.frame);
+                            }
                             scripted_frontier = at;
                         }
                         sampled = scripted_sample;
@@ -790,8 +823,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                                   : cause == Pause::ScenePreparation                    ? PumpWait::ScenePreparation
                                   : cause == Pause::Pacing                              ? PumpWait::FramePacing
                                                                                         : PumpWait::None;
+                const auto progress = runtime.start_progress();
                 report({true, wait, cursor.epoch, cursor.frame, runtime.confirmed(), stats.rollbacks,
-                        stats.replayed_frames, runtime.status(), cursor.epoch == 0});
+                        stats.replayed_frames, runtime.status(), progress.waiting, 0, progress});
                 if (now >= next_save) {
                     if ((initial.host || save_owner) &&
                         !save_writer.submit(world->confirmed_save(), world->confirmed_paks(), message,

@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "Lobby führt Mod-Code aus, der Spiel und Speicher ändern kann. Nur bei Vertrauen in Host und Autoren beitreten.",
     "help.online_dev_warning": "ENTWICKLERLOBBY - Host kann Spiel per Werkzeugen ändern. Fortschritt vorübergehend.",
     "help.online_match_rom": "ROM und magische Codes des Hosts übernehmen, dann neu verbinden. ROM muss bereits lokal vorhanden sein; ROMs werden nicht geladen.",
-    "help.online_download_confirm": "Diese Mods vom Host laden und beitreten?",
+    "help.online_download_confirm": "Installierte Dateien prüfen und fehlende Versionen aus der Mod-Bibliothek laden?",
     "help.online_leave_install": "Vor Installation Onlinelobby verlassen.",
     "help.online_leave_offline": "Lobby verlassen und offline starten? Als Host schließt du sie für alle. Onlinefortschritt bleibt getrennt.",
     "help.online_departure": "Rennplatz verlassen beendet aktuelles Match nach normalen Abgangsregeln.",

@@ -2,6 +2,7 @@
 #include "../netplay/setup_policy.hpp"
 #include "online_mod_cache.hpp"
 #include <cerrno>
+#include <future>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -29,11 +30,45 @@ bool cached_payload(const std::filesystem::path& directory, const Payload& expec
 }
 void cache_bundle(const Bundle& bundle, const std::filesystem::path& directory, std::stop_token stop) {
     check_storage(directory, true);
-    for (const auto& item : bundle.manifest.payloads) {
+    const auto& payloads = bundle.manifest.payloads;
+    // Only overlap reads and full digest checks. Keep one additional read
+    // buffer bounded even when a course fills the session's transfer budget.
+    std::vector<std::size_t> main, helper;
+    std::uint64_t main_bytes = 0, helper_bytes = 0;
+    for (std::size_t i = 0; i < payloads.size(); ++i) {
+        const auto size = payloads[i].size;
+        if (size <= 16 * MiB && helper_bytes < main_bytes) {
+            helper.push_back(i);
+            helper_bytes += size;
+        } else {
+            main.push_back(i);
+            main_bytes += size;
+        }
+    }
+    std::vector<std::uint8_t> present(payloads.size());
+    const auto verify = [&](const std::vector<std::size_t>& indices) {
+        for (const auto i : indices) {
+            if (stop.stop_requested())
+                throw Error("Online mod preparation cancelled.");
+            present[i] = cached_payload(directory, payloads[i]);
+        }
+    };
+    if (helper_bytes >= MiB) {
+        auto pending = std::async(std::launch::async | std::launch::deferred, [&] { verify(helper); });
+        verify(main);
+        pending.get();
+    } else {
+        verify(main);
+        verify(helper);
+    }
+    // Both readers have completed. Publish missing files serially in manifest
+    // order, with the same verification and concurrent-publication fallback.
+    for (std::size_t i = 0; i < payloads.size(); ++i) {
         if (stop.stop_requested())
             throw Error("Online mod preparation cancelled.");
-        if (cached_payload(directory, item))
+        if (present[i])
             continue;
+        const auto& item = payloads[i];
         const auto found = bundle.payloads.find(item.digest);
         if (found == bundle.payloads.end() || !found->second || found->second->size() != item.size ||
             sha256(*found->second) != item.digest)

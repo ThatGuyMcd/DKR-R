@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "bf5bcf4322b0cdc0803b407b268f4c92900c08eba13881cc9e603b3ee9ac9874",
-      "reason": "Official Rollback v1 only. No local retrace thread before the first loop on non-racing-host clients. Community play retains host bootstrap, unchanged game ticks and original return-to-lobby behaviour. Dedicated coordinator alone turns stop and return into seat retirement."
+      "sha256": "aff9466cb05074d03b7c64e315f723f4d66731650b1b37fad0a955cd107217d2",
+      "reason": "A stopped voice with no sample assigned skips an invalid decode that could fence before a valid frame. Active playback, controller inputs, packet formats and checkpoint layout are unchanged. The host supplies the startup checkpoint. The existing release gate separates v1.0.19. Build all v1.0.20 targets with the same hooks."
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -316,12 +316,12 @@
       "reason": "After verifying the full retained image, use the original allocation and tracked writes to restore every changed page. No wire, input or canonical state changes."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "f987f4df6560f7037dfcac4ddb6bd47d0f21041f23b9a063392a2f9d10bf23c5",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "a0b488ea9e10792e9ab4a1c44ba94e67a2f66d6d38d77f83ba879ad07ed7dba3",
+      "reason": "Readiness UI uses optional DPR type 28. Older peers ignore it. Go, checkpoint proof, synchronization and input transport are unchanged. Arena controller inputs are opt-in self-test only."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
-      "sha256": "e2bd584098e45af7e67b6198f650d18a204d3b57be6bbe3214639e3abe73598c",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "9fecfc0ea1bd29d807a295b34289d66f7e54c52902f7d387778c69059f6d46e2",
+      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime_admission.hpp": {
       "sha256": "6e2e1b60086bebaccdb50089ea5dce8c40b572fab6912b2562acc7e81211f527",
@@ -384,12 +384,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "70bedfdeda12e8443bc2bd92d34da559967d1d409c649049cf982ec0a6d7d820",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer. The final layout pass is token-identical to the reviewed source."
+      "sha256": "8ebb246810a87e1e33ec2b4fdd7c00d75932b7b7e6823832bc65422ebe758188",
+      "reason": "Per-racer readiness is a disposable UI observation. Older peers ignore optional DPR type 28. Go, checkpoint proof, synchronization and input transport are unchanged. Arena controller inputs are opt-in self-test only."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
-      "sha256": "3b7e493d697fc2a5835da9a991be748260c763b2c07be8fbefd22a7d6504c2fb",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "e4549718d210425325bfec7d9dc7ebd88d410f89d58013a52537a33fd23ad335",
+      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
       "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",

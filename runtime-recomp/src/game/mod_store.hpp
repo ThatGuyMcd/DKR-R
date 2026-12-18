@@ -73,6 +73,9 @@ class Service {
     Service& operator=(const Service&) = delete;
     void configure(const std::filesystem::path&, std::string version);
     std::shared_ptr<const Snapshot> view() const;
+    Json sync_catalogue(std::stop_token stop);
+    std::vector<std::uint8_t> sync_release(std::string id, std::string digest, std::uint64_t size, std::stop_token stop,
+                                           const std::function<void(std::size_t)>& received);
     void refresh();
     void load_leaderboards(std::string cursor = {}, std::optional<LeaderboardTrackQuery> track = {});
     Json overall_rankings(const std::string& player = {}, unsigned offset = 0);

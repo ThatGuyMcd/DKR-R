@@ -444,6 +444,69 @@ int main(int argc, char**) try {
         }
     }
     check(launched, "A stale pre-roster starting-grid receipt prevented synchronized launch after handover.");
+    // A failure before the simulation worker starts has no party_returned()
+    // callback on that machine. Other members still retire their workers.
+    for (unsigned failing : {current_host - 1, 0U}) {
+        for (auto& s : sessions)
+            s.consume_launch_request();
+        sessions[failing].fail_runtime_start("Fixture failed before checkpoint capture.");
+        std::array<bool, 12> retired{};
+        retired[failing] = true;
+        const auto deadline = std::chrono::steady_clock::now() + 4s;
+        bool settled = false;
+        while (!settled && std::chrono::steady_clock::now() < deadline) {
+            pump();
+            settled = true;
+            for (unsigned i = 0; i < sessions.size(); ++i) {
+                auto hub = watch::party_link(&sessions[i]);
+                std::scoped_lock lock(hub->mutex);
+                if (!retired[i] && hub->stopping) {
+                    watch::party_returned(&sessions[i], {});
+                    retired[i] = true;
+                }
+                settled = settled && retired[i] && !hub->launch && !hub->stopping && !hub->returned &&
+                          !hub->stop_requested && !hub->running;
+            }
+        }
+        if (!settled) {
+            for (unsigned i = 0; i < sessions.size(); ++i) {
+                auto hub = watch::party_link(&sessions[i]);
+                std::scoped_lock lock(hub->mutex);
+                std::fprintf(
+                    stderr,
+                    "failed=%u member=%u retired=%u launch=%u stopping=%u returned=%u stop=%u running=%u status=%s\n",
+                    failing, i, unsigned(retired[i]), unsigned(bool(hub->launch)), unsigned(hub->stopping),
+                    unsigned(hub->returned), unsigned(hub->stop_requested), unsigned(hub->running),
+                    hub->status.c_str());
+            }
+        }
+        check(settled, "A pre-checkpoint failure stranded the original lobby.");
+        for (unsigned i = 0; i < 4; ++i)
+            watch::party_ready(&sessions[i], true);
+        const auto retry_end = std::chrono::steady_clock::now() + 15s;
+        bool requested = false, restarted = false;
+        while (!restarted && std::chrono::steady_clock::now() < retry_end) {
+            pump();
+            if (!requested) {
+                const auto host = watch::party_link_view(&sessions[current_host - 1]);
+                bool ready_again = true;
+                for (const auto& m : host.party.members)
+                    if (m.port)
+                        ready_again = ready_again && host.ready.contains(m.id) && host.ready.at(m.id);
+                if (ready_again) {
+                    watch::party_start(&sessions[current_host - 1]);
+                    requested = true;
+                }
+            }
+            restarted = requested;
+            for (auto& s : sessions) {
+                auto hub = watch::party_link(&s);
+                std::scoped_lock lock(hub->mutex);
+                restarted = restarted && hub->launch.has_value() && !hub->stopping;
+            }
+        }
+        check(restarted, "Original lobby could not launch again after recovery.");
+    }
     for (auto& s : sessions) {
         const auto v = watch::party_link_view(&s);
         check(v.party.members.size() == 12, "Native membership changed during mesh preparation.");

@@ -128,7 +128,18 @@ def main():
                 ),
                 encoding="utf-8",
             )
-            runtime.write_bytes(broken)
+            # The layout probe just ran this exact executable. On Windows
+            # its image mapping may outlive the launcher for a short time.
+            # Retry only the fixture write, never the recovery being tested.
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    runtime.write_bytes(broken)
+                    break
+                except PermissionError:
+                    if sys.platform != "win32" or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.05)
             subprocess.run([str(root / "DKR-R.exe"), "--self-test-pak", str(Path(folder) / "recovery-pak")], check=True)
             assert runtime.read_bytes() == old
             assert hashlib.sha256(saved.read_bytes()).hexdigest() == before

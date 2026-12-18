@@ -1,4 +1,5 @@
 #include "session_content/policy.hpp"
+#include "library_ui/online_invite.hpp"
 #include "crash_reports/reporting.hpp"
 #include "crash_reports/native_context.hpp"
 #include "online_stability/process_services.hpp"
@@ -466,6 +467,8 @@ struct LaunchOptions {
     std::filesystem::path rom_path;
     std::filesystem::path config_directory;
     unsigned timeout_seconds = 0;
+    bool online_host = false;
+    std::string online_join;
     dkr::runtime::time_trial::Mode time_trial = dkr::runtime::time_trial::Mode::None;
     std::filesystem::path replay_path;
     std::filesystem::path ghost_replay;
@@ -623,6 +626,24 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
                 error = "--timeout requires a non-negative whole number.";
                 return false;
             }
+        } else if (argument == "--online-invite") {
+            if (argc != 3 || index != 1 || (options.online_join = dkr::library_ui::invites::parse(argv[2])).empty()) {
+                error = "Invalid or expired invitation. Ask for a new link.";
+                return false;
+            }
+            ++index;
+        } else if (argument == "--online-host") {
+            options.online_host = true;
+        } else if (argument == "--online-join") {
+            const char* value = require_value("--online-join");
+            if (value == nullptr) {
+                return false;
+            }
+            if (!options.online_join.empty() || options.online_host || std::string_view(value).size() != 5) {
+                error = "Supply one five-character Quick Join code.";
+                return false;
+            }
+            options.online_join = value;
         } else if (argument.starts_with("--")) {
             error = "Unknown DKR-R option: " + std::string(argument);
             return false;
@@ -976,6 +997,9 @@ int DkrMain(int argc, char** argv) {
     // remain subject to the no-link policy; ordinary Android storage aliases
     // and portable roots must not accidentally select another profile later.
     const std::filesystem::path config_directory = std::filesystem::weakly_canonical(launch.config_directory);
+    if (argc == 3 && std::string_view(argv[1]) == "--online-invite" &&
+        dkr::library_ui::invites::forward(config_directory, argv[2]))
+        return 0;
     const unsigned timeout_seconds = launch.timeout_seconds;
     namespace time_trial = dkr::runtime::time_trial;
     if (launch.adventure != time_trial::Adventure::None && launch.time_trial != time_trial::Mode::Record) {
@@ -1155,6 +1179,13 @@ int DkrMain(int argc, char** argv) {
     {
         dkr::runtime::startup_performance::ScopedPhase phase("ui-configure");
         dkr::runtime::ui::configure(config_directory);
+    }
+    if (launch.online_host || !launch.online_join.empty()) {
+        // Launcher only: the same CREATE LOBBY / REQUEST TO JOIN a player would press.
+        if (!launch.rom_path.empty() || (launch.online_host && !launch.online_join.empty()) ||
+            !dkr::runtime::ui::queue_online_launch(launch.online_host, launch.online_join))
+            std::fprintf(stderr, "[online][launch] ignored: use --online-host or --online-join <code> "
+                                 "(a valid five-character Quick Join code), without a ROM\n");
     }
     if (launch.legacy_adventure_scenery) {
         // Early v7 recordings didn't identify the guest scenery settings. Reproduce the
@@ -1923,14 +1954,15 @@ int DkrMain(int argc, char** argv) {
                 static_cast<unsigned long long>(owned_descriptor->match_id), unsigned(initial_online.local_slot),
                 unsigned(owned_descriptor->player_count), online_mods ? online_mods->fingerprint().c_str() : "stock");
             dkr::lobby_stability::begin_bootstrap(owned_descriptor->match_id);
-            if (!initial_online.host) {
-                const auto party = dkr::runtime::spectators::party_link_view(admitted_lobby);
-                for (const auto& member : party.party.members)
-                    if (party.enabled && member.id == party.party.host)
-                        dkr::lobby_stability::local_bootstrap_mixer.store(!member.port);
-            }
             local_bootstrap_session = std::make_unique<dkr::runtime::netplay::DirectSession>();
             dkr::runtime::netplay::bind_external_session(local_bootstrap_session.get());
+            // This short session parks before INTRO, before any display list.
+            // Run the real VI clock and start_game on its first safe update
+            // without creating and immediately tearing down a second graphics
+            // device and texture workers. The owned renderer starts only after
+            // quiescence. Keep the ordinary renderer on all other launches.
+            session_configuration.renderer_callbacks.create_render_context = dkr::runtime::CreateDiagnosticRenderer;
+            std::fprintf(stderr, "[lobby-start][bootstrap] presentation=deferred-until-handoff\n");
             // Local construction has neutral virtual controls. It may neither
             // accept network inputs nor write the user's single-player save.
             session_configuration.input_callbacks.poll_input = +[]() {};
@@ -1994,8 +2026,22 @@ int DkrMain(int argc, char** argv) {
 #endif
         auto next_task_check = runtime_started_at;
         unsigned task_stalls_reported = 0;
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+        auto next_bootstrap_check = runtime_started_at + std::chrono::seconds(5);
+#endif
         while (!runtime_finished.load(std::memory_order_acquire)) {
             const auto task_check_now = std::chrono::steady_clock::now();
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+            if (owned_launch && task_check_now >= next_bootstrap_check) {
+                next_bootstrap_check = task_check_now + std::chrono::seconds(15);
+                std::fprintf(stderr, "[lobby-start][bootstrap] match=%llu waiting=%s elapsed-ms=%lld\n",
+                             static_cast<unsigned long long>(owned_descriptor->match_id),
+                             dkr_experimental_bootstrap_stage(),
+                             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                        task_check_now - runtime_started_at)
+                                                        .count()));
+            }
+#endif
             if (task_check_now >= next_task_check && task_stalls_reported < 8) {
                 next_task_check = task_check_now + std::chrono::milliseconds(250);
                 dkr::runtime::host_tasks::Task stalled;

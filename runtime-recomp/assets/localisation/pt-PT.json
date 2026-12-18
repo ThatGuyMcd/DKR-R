@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "Esta sala executa código que muda jogo e memória. Entra só se confiares no anfitrião e autores.",
     "help.online_dev_warning": "SALA DE DESENVOLVIMENTO - O anfitrião pode mudar o jogo com ferramentas. Progresso temporário.",
     "help.online_match_rom": "Usa ROM e códigos do anfitrião e volta a ligar. A ROM deve estar na biblioteca; ROMs não são transferidas.",
-    "help.online_download_confirm": "Transferir estes mods do anfitrião para entrar?",
+    "help.online_download_confirm": "Verificar os ficheiros instalados e transferir as versões em falta da biblioteca de mods?",
     "help.online_leave_install": "Sai da sala online antes de instalar.",
     "help.online_leave_offline": "Sair e jogar offline? Se fores anfitrião, fechas para todos. Progresso online separado.",
     "help.online_departure": "Sair do lugar termina a partida conforme regras normais de saída.",

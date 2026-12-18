@@ -119,7 +119,39 @@ bool DrawRuntimeStartingGame() {
                                   seconds, dkr::launcher_themes::preferences.calendar);
     dkr::mods::ModLaunchView state;
     state.stage = initial ? "Syncing game..." : "Starting game...";
-    const bool pressed = DrawStartingContent(state, intro.online(), intro.online(), seconds);
+    std::string receipts;
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+    if (intro.online() && initial && owned.start.measured) {
+        const auto& batch = owned.start;
+        state.progress = {std::size_t(std::popcount(batch.received)), std::size_t(std::popcount(batch.seats))};
+        const auto link = dkr::runtime::spectators::party_link_view(&dkr::runtime::netplay::session());
+        for (unsigned port = 0; port < dkr::runtime::spectators::RacingPorts; ++port) {
+            if (!(batch.seats & (1U << port)))
+                continue;
+            if (!receipts.empty())
+                receipts += '\n';
+            receipts += "P" + std::to_string(port + 1) + "  ";
+            for (const auto& member : link.party.members) {
+                if (member.role != dkr::runtime::spectators::Role::Racer || member.port != port)
+                    continue;
+                auto name = member.name;
+                if (name.size() > 24) {
+                    std::size_t end = 24;
+                    while (end && (static_cast<unsigned char>(name[end]) & 0xc0) == 0x80)
+                        --end;
+                    name.resize(end);
+                }
+                for (auto& ch : name)
+                    if (static_cast<unsigned char>(ch) < 32)
+                        ch = ' ';
+                receipts += name + "  ";
+                break;
+            }
+            receipts += dkr::localisation::text((batch.received & (1U << port)) ? "common.ready" : "common.loading");
+        }
+    }
+#endif
+    const bool pressed = DrawStartingContent(state, intro.online(), intro.online(), seconds, false, receipts);
     for (int i = first; i < draw->VtxBuffer.Size; ++i) {
         auto& colour = draw->VtxBuffer[i].col;
         const unsigned a = (colour >> IM_COL32_A_SHIFT) & 255U;

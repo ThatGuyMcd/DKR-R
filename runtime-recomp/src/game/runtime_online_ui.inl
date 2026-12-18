@@ -1529,6 +1529,8 @@ void OlRequestJoin(const OnlineFrame& frame) {
     g_online_page.join_error.clear();
     g_online_page.join_attempted = true;
     std::string error;
+    if (frame.view.state == dkr::runtime::netplay::ConnectionState::Failed)
+        dkr::runtime::netplay::session().disconnect("Retrying Quick Join.");
     ConfigurePartyJoin();
     if (!dkr::runtime::netplay::session().join(code, g_online_player_name, error)) {
         g_online_page.join_error = error;
@@ -2726,7 +2728,7 @@ float DrawOlLive(ImDrawList* draw, ImVec2 at, std::string_view text) {
 constexpr float kOlPlateWidth = 16.0F * 2.0F + 5.0F * 50.0F + 4.0F * 6.0F;
 
 float OlPlateHeight(bool host) {
-    return 14.0F + OlSignType(15.0F).line + 10.0F + 58.0F + (host ? 10.0F + 40.0F : 0.0F) + 12.0F;
+    return 14.0F + OlSignType(15.0F).line + 10.0F + 58.0F + (host ? 10.0F + 40.0F + 48.0F : 0.0F) + 12.0F;
 }
 
 void DrawOlPlate(ImVec2 at, float width, const OnlineFrame& frame) {
@@ -2761,6 +2763,15 @@ void DrawOlPlate(ImVec2 at, float width, const OnlineFrame& frame) {
                 g_online_action_status.clear();
                 OlNotify("Lobby code copied.");
             }
+        }
+        ImGui::SetCursorScreenPos({at.x + 16.0F, y + 48.0F});
+        if (OlButton("Copy invite link", OlTone::PlateStrong, width - 32.0F,
+                     "Anyone with the link can request to join for 10 minutes.")) {
+            const auto url = dkr::library_ui::invites::link(code);
+            if (!url.empty() && SDL_SetClipboardText(url.c_str()) == 0)
+                OlNotify("Invite link copied. Share it privately.");
+            else
+                OlNotify("Could not copy the invite. Use Copy code.");
         }
         ImGui::SetCursorScreenPos({at.x + 16.0F + OlButtonWidth("Copy code") + 8.0F, y});
         const OlDisabled disabled(frame.busy);
@@ -3921,6 +3932,37 @@ void DrawOlMain(float width, const OnlineFrame& frame) {
 
 #include "online_stability/lobby_ui.inl"
 
+// --online-host / --online-join <code> (game_main.cpp): one button press for a
+// launcher that starts DKR-R for its players, done when the button would be
+// enabled. Host approval and every lobby rule stay exactly as for a click.
+bool g_online_launch_host = false;
+std::string g_online_launch_code;
+bool g_online_launch_copy = false; // the host's new lobby code goes to the clipboard once
+std::chrono::steady_clock::time_point g_online_launch_deadline{};
+
+void RunQueuedOnlineLaunch(const OnlineFrame& frame) {
+    if (std::chrono::steady_clock::now() >= g_online_launch_deadline || (frame.active && !g_online_launch_copy)) {
+        g_online_launch_host = g_online_launch_copy = false;
+        g_online_launch_code.clear();
+        return;
+    }
+    if (g_online_launch_copy && frame.in_lobby && frame.view.host && !frame.view.invite.empty()) {
+        g_online_launch_copy = false;
+        if (CopyOnlineInviteToClipboard(frame.view.invite))
+            OlNotify("Lobby code copied.");
+    }
+    if (!g_online_launch_host && g_online_launch_code.empty())
+        return;
+    if (!frame.launcher || !frame.rom_ready || frame.active || OnlineModSelectionLocked() ||
+        (dkr::online::view()->feature_enabled && !dkr::online::view()->connected))
+        return;
+    if (std::exchange(g_online_launch_host, false)) {
+        g_online_launch_copy = CreateOnlineLobby();
+    } else if (SetOnlineInvite(std::exchange(g_online_launch_code, {}))) {
+        OlRequestJoin(frame);
+    }
+}
+
 void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
     using namespace dkr::runtime::netplay;
     DirectSession& online = session();
@@ -3953,6 +3995,7 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
         has_space = in_lobby && view.host && !view.lobby_locked && !g_ol_party.link.stopping &&
                     !g_ol_rollback_check.active && g_ol_party.link.party.members.size() < lobby_party::MaximumMembers;
     const OnlineFrame frame{view, launcher, rom_ready, active, joining, in_lobby, busy, has_space};
+    RunQueuedOnlineLaunch(frame);
     if (!launcher || active)
         DrawInviteInbox(std::max(available_width, 1.F));
     // A new session opens its lobby; leaving goes back to where you were.

@@ -655,6 +655,16 @@ void capture_extras_case() {
         ram.put(DataA + 0x1D6, 2, 1);
         view = capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), revision);
         assert(!view[0].has_zipper && view[0].has_balloon);
+        // No spline. Only the opt-in battle driver reads live opponents
+        // and pickups, and the regular steering observation stays invalid.
+        ram.put(s.checkpoint_count, 0, 4);
+        ram.put(DataB + 0x1D8, 1, 1);
+        view = capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), revision, false);
+        assert(!view[0].valid && !view[0].arena_racer);
+        view = capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), revision, true);
+        assert(!view[0].valid && view[0].arena_racer && view[0].has_balloon);
+        assert(view[0].has_opponent && view[0].opponent.x == -100 && view[0].balloon_quantity == 2);
+        ram.put(s.checkpoint_count, 6, 4);
         // No item: weapon stays unknown. Missing tables leave defaults.
         ram.put(DataA + 0x173, 0, 1);
         ram.put(s.object_count, 0, 4);
@@ -664,6 +674,40 @@ void capture_extras_case() {
         assert(view[0].valid && view[0].weapon_id == -1 && !view[0].has_zipper && !view[0].has_balloon);
         assert(!view[0].has_ahead && !view[0].has_behind && view[0].race_start_timer == 0);
     }
+}
+
+void arena_case() {
+    AutopilotObservation racer;
+    racer.arena_racer = true;
+    racer.heading = heading_for(0, 1);
+    racer.velocity = -5;
+    racer.has_balloon = racer.has_opponent = true;
+    racer.balloon = {100, 0, 200};
+    racer.opponent = {-100, 0, 200};
+    assert(check_arena_input(racer, 0, 10).stick_x < 0);
+    racer.balloon_quantity = 1;
+    assert(check_arena_input(racer, 0, 10).stick_x > 0);
+    assert(check_arena_input(racer, 0, 24).buttons & Z);
+    assert(!(check_arena_input(racer, 0, 25).buttons & Z));
+    racer.velocity = 0;
+    assert(check_arena_input(racer, 0, 98).buttons == B);
+    racer.race_finished = true;
+    assert(check_arena_input(racer, 0, 120) == PackedInput{});
+    assert(check_arena_input(racer, 0, 122) == (PackedInput{A, 0, 0}));
+    int moves = 0, confirms = 0;
+    for (unsigned age = 0; age < 400; ++age) {
+        assert(check_arena_rematch_input(false, age) == PackedInput{});
+        const auto input = check_arena_rematch_input(true, age);
+        if (input.stick_y) {
+            assert(age >= 60 && !confirms && input.stick_y < 0);
+            ++moves;
+        }
+        if (input.buttons) {
+            assert(moves == 1 && input.buttons == A && !input.stick_y);
+            ++confirms;
+        }
+    }
+    assert(moves == 1 && confirms == 1);
 }
 
 // DKR_OWNED_CHECK_TRACK: the host moves the cursor one row per pulse, nobody
@@ -718,6 +762,7 @@ int main() {
     expert_is_faster_case();
     capture_case();
     capture_extras_case();
+    arena_case();
     course_select_case();
     std::puts("check autopilot ok");
     return 0;

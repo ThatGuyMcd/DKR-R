@@ -1,0 +1,187 @@
+#pragma once
+#include "../mod_store.hpp"
+#include "../mod_store_install.hpp"
+#include "online_library_sync.hpp"
+#include "online_mod_cache.hpp"
+#include "online_mod_sync.hpp"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <mutex>
+#include <set>
+#include <thread>
+
+namespace dkr::mods::online {
+namespace library {
+using dkr::store::Json;
+inline std::string key(std::string_view label) {
+    std::string result;
+    for (unsigned char c : label) {
+        if (c >= 'A' && c <= 'Z')
+            c += 'a' - 'A';
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 128)
+            result.push_back(char(c));
+    }
+    return result;
+}
+struct Release {
+    std::string id, digest;
+    std::uint64_t size;
+};
+inline std::vector<Release> candidates(const Json& catalogue, const Payload& wanted, std::string_view title) {
+    std::vector<Release> wrapped;
+    const auto name = key(title);
+    for (const auto& item : catalogue) {
+        if (!item.contains("releases") || !item["releases"].is_array())
+            continue;
+        for (const auto& release : item["releases"]) {
+            if (!release.contains("size") || !release["size"].is_number_unsigned())
+                continue;
+            Release candidate{release.value("id", ""), release.value("sha256", ""),
+                              release["size"].get<std::uint64_t>()};
+            if (!valid_digest(candidate.digest) || candidate.size == 0 || candidate.size > MaxStaged)
+                continue;
+            if (candidate.digest == wanted.digest && candidate.size == wanted.size)
+                return {candidate};
+            // Names only narrow the search. They cannot authorize an install.
+            const auto category = item.value("category", "");
+            const auto format = release.value("format", "");
+            const auto filename = release.value("fileName", "");
+            const bool match = name == key(item.value("title", "")) ||
+                               (name.size() >= 5 && key(filename.substr(0, filename.rfind('.'))).ends_with(name));
+            if (wrapped.size() < 3 && !name.empty() && (format == ".zip" || format == ".dkrmap") &&
+                (category == "tracks" ||
+                 ((category == "characters" || category == "vehicles") && wanted.kind == PayloadKind::Xdelta)) &&
+                wanted.kind != PayloadKind::Code && match)
+                wrapped.push_back(candidate);
+        }
+    }
+    return wrapped;
+}
+struct Scratch {
+    std::filesystem::path dir;
+    explicit Scratch(const std::filesystem::path& parent) {
+        static std::atomic<unsigned> next{0};
+        dir = parent / (".sync-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
+                        std::to_string(next++));
+        if (!std::filesystem::create_directory(dir))
+            throw Error("Cannot reserve space for the Library download.");
+    }
+    ~Scratch() {
+        std::error_code ignored;
+        std::filesystem::remove_all(dir, ignored);
+    }
+};
+inline void materialize(const Release& release, const Payload& expected, Bytes bytes,
+                        const std::filesystem::path& directory, std::stop_token stop) {
+    check_cancelled(stop);
+    Scratch temp(directory);
+    if (release.digest != expected.digest) {
+        const auto archive = temp.dir / "source.zip";
+        write_new_file(archive, bytes);
+        bytes.clear();
+        if (expected.kind == PayloadKind::TrackLab) {
+            const auto stage = temp.dir / "course";
+            dkr::store::prepare_store_track(archive, stage, release.digest, stop);
+            bytes = pack_track_lab(stage / "course.dkrmap", stop);
+        } else if (expected.kind == PayloadKind::Xdelta) {
+            for (auto& patch : read_patch_inputs(archive))
+                if (patch.data.size() == expected.size && sha256(patch.data) == expected.digest) {
+                    bytes = std::move(patch.data);
+                    break;
+                }
+        }
+    }
+    check_cancelled(stop);
+    if (bytes.size() != expected.size || sha256(bytes) != expected.digest)
+        throw Error("The Library release does not match this lobby.");
+    PayloadFile verified(temp.dir / "verified", expected);
+    View remaining(bytes);
+    while (!remaining.empty()) {
+        check_cancelled(stop);
+        const auto chunk = remaining.first(std::min<std::size_t>(8192, remaining.size()));
+        verified.append(chunk);
+        remaining = remaining.subspan(chunk.size());
+    }
+    check_cancelled(stop);
+    verified.publish(directory / expected.digest);
+}
+inline std::string title_for(const Manifest& manifest, const Payload& p) {
+    for (const auto& item : manifest.content)
+        if (item.payload == p.digest)
+            return item.name;
+    for (const auto& code : manifest.code)
+        if (code.payload == p.digest)
+            return code.name;
+    return p.digest.substr(0, 12);
+}
+} // namespace library
+inline void fetch_library(const Manifest& manifest, const std::filesystem::path& directory,
+                          const std::set<std::string>& local, std::stop_token stop, const LibraryProgress& progress) {
+    library::check_cancelled(stop);
+    std::atomic<std::size_t> index{0};
+    std::vector<std::string> errors(manifest.payloads.size());
+    std::mutex progress_mutex;
+    std::uint64_t resolved = 0, transferred = 0;
+    for (const auto& payload : manifest.payloads)
+        if (local.contains(payload.digest))
+            resolved += payload.size;
+    progress(resolved, 0);
+    library::check_cancelled(stop);
+    const auto total = transfer_size(manifest);
+    if (resolved == total)
+        return;
+    auto& store = dkr::store::service();
+    const auto catalogue = store.sync_catalogue(stop);
+    library::check_cancelled(stop);
+    const auto fetch = [&] {
+        while (!stop.stop_requested()) {
+            const auto i = index++;
+            if (i >= manifest.payloads.size())
+                return;
+            const auto& p = manifest.payloads[i];
+            if (local.contains(p.digest))
+                continue;
+            try {
+                const auto name = library::title_for(manifest, p);
+                errors[i] = "No matching Library release.";
+                for (const auto& r : library::candidates(catalogue, p, name)) {
+                    if (stop.stop_requested())
+                        return;
+                    try {
+                        auto data = store.sync_release(r.id, r.digest, r.size, stop, [&](std::size_t bytes) {
+                            std::lock_guard lock(progress_mutex);
+                            transferred += bytes;
+                            progress(resolved, transferred);
+                        });
+                        library::materialize(r, p, std::move(data), directory, stop);
+                        {
+                            std::lock_guard lock(progress_mutex);
+                            resolved += p.size;
+                            progress(resolved, transferred);
+                        }
+                        errors[i].clear();
+                        break;
+                    } catch (const std::exception& e) {
+                        if (stop.stop_requested())
+                            return;
+                        errors[i] = *e.what() ? e.what() : "Library download failed.";
+                    }
+                }
+            } catch (const std::exception& e) {
+                if (stop.stop_requested())
+                    return;
+                errors[i] = *e.what() ? e.what() : "Library lookup failed.";
+            }
+        }
+    };
+    // One extra worker for small files. Keep peak unpack memory bounded.
+    if (total < 32 * MiB && manifest.payloads.size() > local.size() + 1) {
+        std::jthread parallel(fetch);
+        fetch();
+    } else {
+        fetch();
+    }
+    library::check_results(manifest, errors, stop);
+}
+} // namespace dkr::mods::online

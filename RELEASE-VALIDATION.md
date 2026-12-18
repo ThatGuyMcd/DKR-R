@@ -1,5 +1,33 @@
 # Release validation
 
+## v1.0.20 desktop release
+
+The release targets Windows x64 and Linux x86_64 and aarch64. Steam Deck
+uses a byte-identical copy of Linux x86_64. Verify the archive contents,
+mod workers, Linux dependencies and Rollback identifiers for each build.
+Check the signed updater against the final downloads and exercise upgrades
+from v1.0.19 in a separate profile before publishing.
+
+### Gameplay and content checks
+
+The following results come from private trials of the v1.0.20 gameplay code.
+They are separate from package verification and live service availability.
+
+| Area | Observed result | Limits |
+| --- | --- | --- |
+| Lobby start | 60 consecutive starts across three private rooms, with two to four racers. All 1,146 shared game state comparisons matched. | Public rooms were left alone. A separate Linux menu fault did not recur and its cause remains open. |
+| Recovery | Host and racer startup failures could return to the same player-hosted room and retry. | Recovery in live Official Lobbies remains unverified. |
+| Custom tracks | All ten available Library ZIPs passed local import and cache checks. Interrupted installs recovered in repeated trials. | The trials used a private catalogue. No physical power loss was induced. |
+| Legacy content | 62 character packages were checked against both US originals and both selection orders. | Single-edition patches still need the matching original. Other mod types need their own coverage. |
+| Custom arenas | Seven Windows/Linux sessions covered four battles and one egg challenge. All 1,177 common state comparisons matched. Two racers reached results and a rematch in Boiler Bay. | No custom banana map was available. Other endings, rematches and all egg objective transitions remain unverified. |
+| Cross-play | A private Chrome and Windows race reached completion through three simulated network disruptions. | Production service behaviour and live Discord invitations remain unverified. |
+| Platform coverage | Windows, Linux under WSL and a private browser build took part in testing. ARM64 CPU checks use QEMU. | No physical Deck controller or suspend test, native ARM64 GPU test or Mac wake test was available. |
+
+Per-racer status needs a host that supplies progress. Invite links require
+the matching site and optional launcher registration. The desktop packages
+do not deploy website or coordinator changes. Use Quick Join with a code
+when a link is unavailable.
+
 ## v1.0.19 desktop release
 
 The release checks cover the Windows x64 ZIP and Linux x86_64 and aarch64

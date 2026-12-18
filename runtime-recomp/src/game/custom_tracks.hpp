@@ -451,8 +451,10 @@ struct PreparedTracks {
     std::vector<Track> tracks;
     std::vector<std::int32_t> model_arenas, model_batches;
 };
+enum class Preparation { Online, Catalogue };
 [[nodiscard]] PreparedTracks prepare_tracks(std::vector<Track> tracks,
-                                            const std::array<std::vector<std::int32_t>, 7>& base_tables);
+                                            const std::array<std::vector<std::int32_t>, 7>& base_tables,
+                                            Preparation purpose = Preparation::Online);
 [[nodiscard]] std::vector<TrackSelectEntry> track_select_entries();
 
 // Triangle batches in the level model the track at `level_id` ships, summed

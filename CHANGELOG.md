@@ -1,5 +1,54 @@
 # DKR-R changelog
 
+## 1.0.20
+
+[Installation and patch notes](docs/releases/1.0.20/RELEASE-NOTES.txt) · [Online setup and invites](docs/ONLINE_MULTIPLAYER.md#starting-from-another-app)
+
+### From Ready to Race to the starting line
+
+- Fixed a crash that could happen when the game sent a command to a stopped audio voice before it had played its first sound. The fix covers both US revisions in ordinary play and Rollback.
+- Rollback keeps audio in step during startup. Each player now starts the renderer once, after the game captures a local startup checkpoint. This removes the duplicate graphics setup we saw on Linux.
+- While you wait for the host to start the game, you can see each racer's name, seat and **Ready** or **Loading** status when the host supplies progress. Hosts without that support show a general wait. You can still choose **Cancel**.
+- Failed connections are cleared before you join again or create a lobby. If a start fails in a player-hosted room that stays open, you can retry there once everyone returns. Late or duplicate start messages can't restart the old attempt. The game also handles a stop request arriving as players return to the lobby.
+
+### Sync with Host and the Mod Library
+
+- Review the selection before downloading. **Sync with Host** rechecks installed mods and the local session cache. A complete match skips the Library request. Missing public releases come from the Mod Library, so the host no longer has to upload those files.
+- DKR-R checks the downloaded archive and then verifies the content prepared for play. Progress separates data received from files that have passed verification. An interrupted Library download can retry once. Completed, verified items can be reused on the next attempt.
+- If several mods fail, the launcher shows them together in a scrollable list. For a private or unlisted mod, install the exact release locally or ask the host to disable it. You can keep downloaded mods for offline play. New copies start disabled.
+- Preparing a hosted game checks several cached files at a time. Changing characters can reuse verified music for unchanged tracks. A first launch or restart still needs more work.
+- Updated the download consent prompt in all 11 launcher languages.
+
+### Track imports, Magic Codes and custom arenas
+
+- Closing the launcher or starting the game waits for active import dialogs to finish. Library and manual track installs take turns so they can't replace the same folder at once.
+- If an interrupted update leaves a track missing, the next scan can restore its last valid copy. DKR-R cleans up abandoned extraction folders and reports malformed track descriptions as import errors.
+- You can import a Track Lab ZIP containing a complete `.dkrmap` folder. Keep the manifest and the assets it references together.
+- Offline Magic Codes can read a catalogue containing both races and arenas without losing course IDs. Trophy cups still use races only.
+- Player-hosted lobbies can prepare Track Lab battles, banana challenges and egg challenges. The launcher lists incompatible boss levels and other unsupported scenes together so you can turn them off. Official Lobbies keep the stock game.
+- Legacy mod authors can put matching patches under `us.v77/` and `us.v80/` in one ZIP. The installer checks the US originals you've added in Play and prefers US v1.0 if both are available. A single-edition patch still needs the original its author used. The launcher tells you when you need to add it.
+
+### Joining friends from another app
+
+- `DKR-R --online-host` creates a lobby using your saved settings and copies the code. `DKR-R --online-join XXXXX` requests a place using a five-character code. Use one option at a time without a ROM argument. The launcher waits up to 60 seconds for the connection and ROM to be ready. Normal approval and mod checks still apply.
+- **Copy invite link** creates a ten-minute link to share privately in Discord or another chat. Opening it in DKR-R needs the companion website and optional desktop registration. The handler can pass the request to a launcher that's already open. The lobby code continues to work separately.
+
+### Controllers, Linux and display
+
+- Switch Pro and Joy-Con face buttons now follow the printed Nintendo letters across SDL2 and SDL3. N64 and GameCube mappings keep their existing behaviour.
+- Resizing the window updates the HUD even when the overlay is closed. The macOS source also refreshes controller input and focus after wake.
+- On Linux, Automatic graphics can choose CPU Only before starting the renderer when Vulkan reports only software devices.
+- Startup logs distinguish waiting for other racers from a lost connection and record retries, cancellations and rejected controller input. Repeated ROM cache messages are quieter. Linux crash reports include the signal code, thread name and executable offsets to help narrow down faults.
+
+### Release engineering and contributor notes
+
+- Added both US audio fixes through the guest hook pipeline. The existing Rollback compatibility identifiers are unchanged. The launcher still checks the selected revision, mod contents and rules before admission.
+- Added a test controller for arena sessions and coverage for stopped audio voices, interrupted track replacement, catalogue handling, invitations, controller labels, connection recovery, Library sync and Linux crash context. The Windows updater tests retry writing temporary fixtures if the launcher is still releasing them.
+- Updated the GitHub homepage, including the four navigation buttons, the download table and the Japanese offline compatibility wording. Refreshed platform, controller, Online, update and troubleshooting guides, the packaged README and Linux release metadata. Modding SDK 2.1 is unchanged.
+- See [release validation](RELEASE-VALIDATION.md) for what was exercised and the remaining device and arena coverage.
+
+Thanks to **donkeyhigh** for the host and join options in [#222](https://github.com/ThatGuyMcd/DKR-R/pull/222) and **actuallyitsnathaniel** for the controller, wake and HUD work in [#87](https://github.com/ThatGuyMcd/DKR-R/pull/87) and [#88](https://github.com/ThatGuyMcd/DKR-R/pull/88). We've adapted those contributions for this release.
+
 ## 1.0.19
 
 ### DKR-R Online

@@ -30,7 +30,7 @@ bool AutomaticStartHasMods() {
 }
 
 bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool syncing, double seconds,
-                         bool returning = false) {
+                         bool returning = false, std::string_view receipts = {}) {
     auto* draw = ImGui::GetWindowDrawList();
     const auto at = ImGui::GetWindowPos();
     const auto size = ImGui::GetWindowSize();
@@ -39,9 +39,9 @@ bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool 
     const auto title = returning ? dkr::localisation::source("Returning to Launcher...")
                                  : dkr::localisation::text(syncing ? "play.syncing_game" : "play.starting_game");
     const auto loading = dkr::localisation::text(syncing ? "play.syncing_status" : "play.loading_mods");
-    const auto button = dkr::localisation::text("play.open_launcher");
-    const auto stage =
-        syncing ? std::string{} : std::string(dkr::localisation::source(dkr::runtime::copy::progress(state.stage)));
+    const auto button = dkr::localisation::text(syncing ? "common.cancel" : "play.open_launcher");
+    const auto stage = syncing ? std::string(receipts)
+                               : std::string(dkr::localisation::source(dkr::runtime::copy::progress(state.stage)));
     const auto heading = PaddockSign(27.F * scale), subheading = PaddockSign(19.F * scale);
     const auto reading = PaddockReading(13.F * scale, false, 1.4F);
     const auto button_type = PaddockSign(16.F * scale);

@@ -11,6 +11,8 @@
 // DKR_OWNED_CHECK_SKILL=cpu|expert (default cpu) picks how the driver races:
 // cpu follows the game's CPU racers (items, reverse when stuck), expert adds
 // what a strong human does (see AutopilotSkill).
+// DKR_OWNED_CHECK_ARENA=1 drives the party battle self-test through combat
+// and selects Try Again on the multiplayer Results menu.
 //
 // Test-only: it only ever produces the value a local controller would have
 // supplied, which is then sent to peers like any real input.
@@ -70,6 +72,10 @@ struct AutopilotObservation {
     // front of the racer and within a few hundred units.
     bool has_zipper = false, has_balloon = false;
     CheckpointPoint zipper, balloon;
+    // Battles lack a checkpoint spline. Keep valid false and report a
+    // readable racer and nearest surviving opponent separately.
+    bool arena_racer = false, has_opponent = false;
+    CheckpointPoint opponent;
 };
 
 enum class AutopilotSkill { Cpu, Expert };
@@ -121,8 +127,13 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
 using AutopilotView = std::array<AutopilotObservation, 4>;
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame);
 
+bool check_arena_enabled();
+PackedInput check_arena_input(const AutopilotObservation& obs, unsigned port, std::uint32_t age);
+PackedInput check_arena_rematch_input(bool owner, std::uint32_t age);
+
 // Reads every port's racer from guest RAM (the owned game's byte-swapped
 // image). Entries that are not a readable, racing racer have valid == false.
-AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision);
+AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                             bool allow_arena = check_arena_enabled());
 
 } // namespace dkr::runtime::netplay::experimental

@@ -30,12 +30,15 @@ bool requested_host = false;
 std::uint64_t requested_match = 0, requested_save_hash = 0;
 DkrExperimentalBootstrap memory_fixture;
 std::atomic<bool> bootstrap_complete{false};
+std::atomic<const char*> bootstrap_stage{"idle"};
 void after_quiescence(std::uint8_t* rdram, std::size_t memory_bytes) {
     using namespace dkr::runtime::netplay;
     // The constructor receives a locally booted CPU continuation; this image
     // is not itself a rollback checkpoint. Its other owners are now gone.
     if (!rdram || memory_bytes < kRollbackMemoryBytes || (!requested_memory && parked_path.empty()))
         return;
+    if (requested_memory)
+        bootstrap_stage.store("checkpoint-capture");
     try {
         // Both state participants read only while the retired native RAM is
         // still committed. Nothing exported by take_state borrows its address.
@@ -52,6 +55,7 @@ void after_quiescence(std::uint8_t* rdram, std::size_t memory_bytes) {
             memory_fixture.memory = std::move(fixture);
             memory_fixture.code = std::move(code);
             bootstrap_complete.store(true, std::memory_order_release);
+            bootstrap_stage.store("runtime-return");
             std::fprintf(
                 stderr,
                 "[rollback][handoff] all native workers retired; revision=%u bytes=%zu code-bytes=%zu code-captured-before-ram-release=1\n",
@@ -139,6 +143,9 @@ bool dkr_experimental_bootstrap_arm(const std::filesystem::path& output, std::st
 bool dkr_experimental_bootstrap_completed() {
     return bootstrap_complete.load();
 }
+const char* dkr_experimental_bootstrap_stage() {
+    return bootstrap_stage.load();
+}
 bool dkr_experimental_bootstrap_active() {
     return requested_memory;
 }
@@ -150,6 +157,7 @@ bool dkr_experimental_bootstrap_arm_memory(std::uint8_t players, bool host, std:
     }
     requested_players = players;
     requested_memory = true;
+    bootstrap_stage.store("initialisation");
     consumed = completed = false;
     capture_ticks = 0;
     requested_host = host;
@@ -181,6 +189,7 @@ std::uint8_t dkr_experimental_bootstrap_players() {
 DkrExperimentalBootstrap dkr_experimental_bootstrap_take_state() {
     // Caller must first join recomp::start, including the quiescence callback.
     dkr_set_quiesced_bootstrap_callback(nullptr);
+    bootstrap_stage.store("idle");
     requested_memory = false;
     consumed = completed = false;
     capture_ticks = 0;
@@ -270,6 +279,8 @@ void dkr_private_replay_capture(std::uint8_t* rdram, recomp_context* context) {
     parked_revision = a::gSelectedRevision == dkr::runtime::rom::Revision::UsV80 ? 80U : 77U;
     parked_path = path ? path : "";
     dkr_set_quiesced_bootstrap_callback(after_quiescence);
+    if (requested_memory)
+        bootstrap_stage.store("native-worker-retirement");
     std::fprintf(stderr, requested_memory
                              ? "[rollback][boot] retail pre-INTRO boundary parked; waiting for native owners to join\n"
                              : "[replay-probe][private] parking CPU; waiting for native owners to join\n");

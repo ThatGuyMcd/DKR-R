@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "Lobby voert code uit die spel en geheugen kan wijzigen. Doe alleen mee als je host en makers vertrouwt.",
     "help.online_dev_warning": "ONTWIKKELLOBBY - Host kan spel met hulpmiddelen wijzigen. Tijdelijke voortgang.",
     "help.online_match_rom": "Gebruik host-ROM en codes en verbind opnieuw. ROM moet al in je bibliotheek staan; ROMs worden niet gedownload.",
-    "help.online_download_confirm": "Deze mods van host downloaden om mee te doen?",
+    "help.online_download_confirm": "Geïnstalleerde bestanden controleren en ontbrekende versies uit de modbibliotheek downloaden?",
     "help.online_leave_install": "Verlaat onlinelobby vóór installatie.",
     "help.online_leave_offline": "Lobby verlaten en offline spelen? Als host sluit je voor iedereen. Onlinevoortgang blijft apart.",
     "help.online_departure": "Raceplek verlaten beëindigt wedstrijd volgens normale vertrekregels.",

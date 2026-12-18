@@ -1,5 +1,6 @@
 #include <resident_music_admission.hpp>
 #include "resident_music.hpp"
+#include "mods/legacy_mod_format.hpp"
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -27,6 +28,15 @@ struct Recording {
 };
 std::mutex recordings_mutex;
 std::map<const PCM*, std::weak_ptr<const Recording>> recordings;
+// Bounded process-local index. Only a completed decoder pass may populate
+// it. A matching digest never grants a mixer lease or skips boundary checks.
+struct RecordingProof {
+    std::uint64_t frames;
+    unsigned rate;
+    std::string pcm;
+};
+using RecordingKey = std::pair<std::string, dkr::runtime::custom_tracks::MusicCodec>;
+std::map<RecordingKey, RecordingProof> proofs;
 
 std::shared_ptr<const Recording> recording(const PCM* p) {
     std::lock_guard lock(recordings_mutex);
@@ -98,21 +108,45 @@ Prepared prepare(Bytes encoded, const dkr::runtime::custom_tracks::MusicInfo& in
     auto owner = std::make_shared<Recording>();
     owner->encoded = std::move(encoded);
     owner->codec = info.codec;
-    PCM pcm;
-    pcm.samples.reserve(std::size_t(info.frames) * 2);
-    std::string error;
-    std::atomic<bool> cancel{stop.stop_requested()};
-    std::stop_callback cancellation(stop, [&] { cancel = true; });
-    if (!dkr::runtime::custom_music::decode_bytes(owner->encoded.data(), owner->encoded.size(), owner->codec, pcm,
-                                                  error, &cancel, MaxDecoded))
-        throw Error(error);
     if (stop.stop_requested())
         throw Error("Online music preparation cancelled.");
-    if (pcm.frames != info.frames || pcm.sample_rate != info.sample_rate || pcm.samples.size() != pcm.frames * 2)
-        throw Error("The decoded frame count or sample rate differs from the track manifest.");
-    owner->descriptor.frames = pcm.frames;
-    owner->descriptor.sample_rate = pcm.sample_rate;
-    owner->proof = sha256_pcm_le(pcm.samples);
+    const RecordingKey key{sha256(owner->encoded), owner->codec};
+    // A cached proof can stand in for validation only when this song cannot
+    // occupy a mixer slot. A retained song must also have the original PCM.
+    if (info.frames * 4 > std::min(retain_budget, MaxRetainedPcm)) {
+        std::lock_guard lock(recordings_mutex);
+        if (const auto it = proofs.find(key); it != proofs.end()) {
+            if (it->second.frames != info.frames || it->second.rate != info.sample_rate)
+                throw Error("The decoded frame count or sample rate differs from the track manifest.");
+            owner->proof = it->second.pcm;
+        }
+    }
+    PCM pcm;
+    if (owner->proof.empty()) {
+        pcm.samples.reserve(std::size_t(info.frames) * 2);
+        std::string error;
+        std::atomic<bool> cancel{stop.stop_requested()};
+        std::stop_callback cancellation(stop, [&] { cancel = true; });
+        if (!dkr::runtime::custom_music::decode_bytes(owner->encoded.data(), owner->encoded.size(), owner->codec, pcm,
+                                                      error, &cancel, MaxDecoded))
+            throw Error(error);
+        if (stop.stop_requested())
+            throw Error("Online music preparation cancelled.");
+        if (pcm.frames != info.frames || pcm.sample_rate != info.sample_rate || pcm.samples.size() != pcm.frames * 2)
+            throw Error("The decoded frame count or sample rate differs from the track manifest.");
+        owner->descriptor.frames = pcm.frames;
+        owner->descriptor.sample_rate = pcm.sample_rate;
+        owner->proof = sha256_pcm_le(pcm.samples);
+        std::lock_guard lock(recordings_mutex);
+        if (proofs.size() >= 512)
+            proofs.erase(proofs.begin());
+        proofs.insert_or_assign(key, RecordingProof{pcm.frames, unsigned(pcm.sample_rate), owner->proof});
+    } else {
+        owner->descriptor.frames = info.frames;
+        owner->descriptor.sample_rate = info.sample_rate;
+    }
+    if (stop.stop_requested())
+        throw Error("Online music preparation cancelled.");
     std::shared_ptr<const PCM> metadata(owner, &owner->descriptor);
     {
         std::lock_guard lock(recordings_mutex);
@@ -124,7 +158,7 @@ Prepared prepare(Bytes encoded, const dkr::runtime::custom_tracks::MusicInfo& in
     }
     // Use the exact samples whose hash went into the music identity. A miss
     // keeps the original encoded bytes and the checked boundary decoder.
-    if (pcm.samples.capacity() <= MaxRetainedPcm / sizeof(std::int16_t)) {
+    if (!pcm.samples.empty() && pcm.samples.capacity() <= MaxRetainedPcm / sizeof(std::int16_t)) {
         const auto bytes = pcm.samples.capacity() * sizeof(std::int16_t);
         auto occupied = retained.load(std::memory_order_relaxed);
         while (bytes <= retain_budget && bytes <= MaxRetainedPcm - occupied) {

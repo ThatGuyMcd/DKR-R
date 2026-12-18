@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "input_protocol.hpp"
+#include "../controller_face_etiquette.hpp"
 #include "signals.hpp"
 
 #include <algorithm>
@@ -612,6 +613,17 @@ void FillDevicePacket(DevicePacket& packet, const HostDevice& device) {
     packet.button_bound = device.button_bound;
     for (std::size_t index = 0U; index < packet.buttons.size(); ++index) {
         packet.buttons[index] = SDL_GetGamepadButton(device.gamepad, static_cast<SDL_GamepadButton>(index)) ? 1U : 0U;
+    }
+    using namespace dkr::runtime::controllers;
+    const auto type = SDL_GetGamepadType(device.gamepad);
+    const bool nintendo =
+        type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO || type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT ||
+        type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT || type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR;
+    const auto family = detect_controller_family(device.name, nintendo ? kSdlControllerTypeNintendoSwitchPro
+                                                                       : kSdlControllerTypeUnknown);
+    if (uses_nintendo_face_etiquette(family)) {
+        apply_nintendo_face_etiquette(packet.buttons);
+        apply_nintendo_face_etiquette(packet.button_bound);
     }
     for (std::size_t index = 0U; index < packet.axes.size(); ++index) {
         packet.axes[index] = SDL_GetGamepadAxis(device.gamepad, static_cast<SDL_GamepadAxis>(index));

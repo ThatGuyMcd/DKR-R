@@ -1,6 +1,8 @@
 #include "vehicle_lighting/check.hpp"
 #include "launcher_themes/corner_atlas.hpp"
 #include "library_ui/control_layout.hpp"
+#include "library_ui/dialog_jobs.hpp"
+#include "library_ui/online_invite.hpp"
 #include "library_ui/finish_review.hpp"
 #include "library_ui/surface_policy.hpp"
 #include "dialog_style.hpp"
@@ -121,6 +123,7 @@
 #include "vehicle_protocol.hpp"
 #include "mods/legacy_mod_browser.hpp"
 #include "mods/online_mod_runtime.hpp"
+#include "mods/online_library.hpp"
 #include "netplay/online_mod_sync_link.hpp"
 #include "runtime_enhancements.hpp"
 #include "enhanced_water_settings.hpp"
@@ -3016,30 +3019,14 @@ bool StartTexturePackImport(const std::filesystem::path& source,
 // main_game_loop waits on it forever. Pickers, and the file work that follows
 // them, therefore run on their own thread; the job hands back a completion
 // that PumpDialogJob runs on the UI thread on a later frame.
-std::mutex g_dialog_job_mutex;
-bool g_dialog_job_running = false;
-std::function<void()> g_dialog_job_finish;
-// Keep the worker last so it is joined before the state above is destroyed.
-std::jthread g_dialog_job_worker;
+dkr::library_ui::DialogJobs g_dialog_jobs;
 
 bool DialogJobRunning() {
-    if (SharedSaveBusy())
-        return true;
-    std::scoped_lock lock(g_dialog_job_mutex);
-    return g_dialog_job_running;
+    return SharedSaveBusy() || g_dialog_jobs.busy();
 }
 
 bool StartDialogJob(std::function<std::function<void()>()> job) {
-    {
-        std::scoped_lock lock(g_dialog_job_mutex);
-        if (g_dialog_job_running)
-            return false;
-        g_dialog_job_running = true;
-    }
-    // A finished worker stays joinable until joined; retire it first.
-    if (g_dialog_job_worker.joinable())
-        g_dialog_job_worker.join();
-    g_dialog_job_worker = std::jthread([job = std::move(job)](std::stop_token) {
+    return g_dialog_jobs.start([job = std::move(job)] {
         std::function<void()> finish;
         try {
             finish = job();
@@ -3055,23 +3042,13 @@ bool StartDialogJob(std::function<std::function<void()>()> job) {
                 g_texture_pack_status = "The picker stopped safely.";
             };
         }
-        std::scoped_lock lock(g_dialog_job_mutex);
-        g_dialog_job_finish = std::move(finish);
-        g_dialog_job_running = false;
+        return finish;
     });
-    return true;
 }
 
 // Runs a finished job's completion. Called once per frame on the UI thread.
 void PumpDialogJob() {
-    std::function<void()> finish;
-    {
-        std::scoped_lock lock(g_dialog_job_mutex);
-        finish = std::move(g_dialog_job_finish);
-        g_dialog_job_finish = nullptr;
-    }
-    if (finish)
-        finish();
+    g_dialog_jobs.pump();
 }
 
 // A folder picker, for the dialog-job thread (which owns its own COM
@@ -4532,9 +4509,14 @@ bool FinishOnlineLobby(const OnlineHostRequest& request, std::string mod_digest,
         }
         manifest.owned_resources_hash = resources->fingerprint();
     }
+    if (session().view().state != ConnectionState::Offline) {
+        g_online_action_status = "Another lobby became active during preparation. Leave it before hosting.";
+        return false;
+    }
     session().configure_manifest(manifest);
     if (!session().configure_mod_admission(std::move(mod_digest), manifest_bytes)) {
-        g_online_action_status = "The lobby changed while host mods were being prepared. Nothing was activated.";
+        g_online_action_status = "The prepared mod list could not be verified. Refresh Installed Mods and try again.";
+        std::fprintf(stderr, "[lobby-start] phase=host-profile outcome=rejected bytes=%u\n", manifest_bytes);
         return false;
     }
     const auto save_mode = request.save_mode;
@@ -6685,6 +6667,25 @@ void FinishTrackImport(const dkr::runtime::custom_tracks::InstallOutcome& outcom
     ResetLibraryFilters(g_mod_browsers[0]);
 }
 
+// A discarded completion (launcher closes during import) still owns the
+// extraction directory until the UI hands it to the texture importer.
+std::function<void()> TrackImportCompletion(dkr::runtime::custom_tracks::InstallOutcome outcome) {
+    struct Pending {
+        dkr::runtime::custom_tracks::InstallOutcome outcome;
+        bool consumed = false;
+        ~Pending() {
+            if (!consumed)
+                dkr::runtime::custom_tracks::discard_install_temp(outcome.temp_root);
+        }
+    };
+    auto pending = std::make_shared<Pending>();
+    pending->outcome = std::move(outcome);
+    return [pending] {
+        if (!std::exchange(pending->consumed, true))
+            FinishTrackImport(pending->outcome);
+    };
+}
+
 // A track is a folder or a zip, so this is a folder picker rather than a file
 // picker. The picker and the copy run on the dialog-job thread - see
 // StartDialogJob for why they must never run on the graphics thread - and
@@ -6708,7 +6709,7 @@ void ImportTrackWithDialog() {
         if (!tracks_ns::install(source, error, &outcome)) {
             return [error] { g_track_import_status = error; };
         }
-        return [outcome] { FinishTrackImport(outcome); };
+        return TrackImportCompletion(std::move(outcome));
     });
     g_track_import_status = started ? "Choose the track in the folder picker..." : "A picker is already open.";
 }
@@ -6760,7 +6761,7 @@ void ImportTrackZipWithDialog() {
         if (!tracks_ns::install(source, error, &outcome)) {
             return [error] { g_track_import_status = error; };
         }
-        return [outcome] { FinishTrackImport(outcome); };
+        return TrackImportCompletion(std::move(outcome));
     });
     g_track_import_status = started ? "Choose the track ZIP in the file picker..." : "A picker is already open.";
 }
@@ -8118,7 +8119,16 @@ void DrawOverlayContent(float content_width) {
 
 } // namespace
 
+void dkr::runtime::ui::shutdown_dialog_jobs() {
+    g_dialog_jobs.close();
+    if (g_texture_import_worker.joinable()) {
+        g_texture_import_worker.request_stop();
+        g_texture_import_worker.join();
+    }
+}
+
 void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) {
+    g_dialog_jobs.reopen();
     LibraryNavigationCheckLauncherInit(config_directory);
     g_config_directory = config_directory;
     dkr::runtime::achievements::configure(config_directory);
@@ -8539,7 +8549,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     int sidebar_selection = 0;
     bool focus_content = true;
     bool running = true;
-    dkr::library_ui::AutomaticStart automatic_start(dkr::library_ui::skip_launcher && !LibraryStartupCheckEnabled(),
+    dkr::library_ui::AutomaticStart automatic_start(dkr::library_ui::skip_launcher && !LibraryStartupCheckEnabled() &&
+                                                        !g_online_launch_host && g_online_launch_code.empty(),
                                                     dkr::library_ui::startup_screen_seen, !preselected_rom.empty(),
                                                     software_failure_recovery);
     dkr::library_ui::LauncherFade launch_fade;
@@ -8563,9 +8574,15 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     // next ImGui frame consumes them, including controller modal requests.
     bool request_quit_popup = false;
     bool request_restart_popup = false;
+    dkr::library_ui::invites::Inbox invites(g_config_directory);
     while (running) {
         g_legacy_imports.tick();
         const bool lobby_active = dkr::runtime::netplay::session().active();
+        if (auto code = invites.receive(); !code.empty() && !lobby_active && !g_online_launch_host &&
+                                           g_online_launch_code.empty() && !OnlineModSelectionLocked()) {
+            dkr::runtime::ui::queue_online_launch(false, code);
+            SDL_RaiseWindow(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()));
+        }
         dkr::runtime::saves::set_online_save_protection(lobby_active);
         if (cloud_return_pending) {
             using dkr::cloud_saves::SyncScope;
@@ -8960,8 +8977,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             } else if (action == dkr::library_ui::AutomaticStart::Action::ShowLauncher)
                 launch_fade.clear();
             if (action == dkr::library_ui::AutomaticStart::Action::ShowLauncher)
-                std::fprintf(stderr,
-                             "[launcher][automatic-start] showing launcher for selection, cancellation or recovery\n");
+                std::fprintf(stderr, "[launcher][automatic-start] showing launcher reason=%s\n",
+                             !preparation.error.empty() ? "preparation-error"
+                             : !rom_ready               ? "rom-selection"
+                                                        : "cancel-or-recover");
         }
         if (g_time_trial_request && !graphics_ready && !graphics_pending) {
             g_time_trial_request.reset();
@@ -9010,7 +9029,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             automatic_start.cancel();
             report_graphics_block();
         }
-        if (launch_requested && graphics_ready && !SharedSaveBusy()) {
+        if (launch_requested && graphics_ready && !DialogJobRunning()) {
             launch_requested = false;
             if (!dkr::runtime::netplay::session().active() && !OnlineModSelectionLocked() &&
                 !dkr::store::installations().view()->busy && dkr::store::installations().view()->ready &&
@@ -9493,6 +9512,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     if (result.start_game && g_graphics_check.result().status == graphics_check::Status::Ready)
         graphics_check::use_once(g_graphics_check.launch_override(), g_graphics_check.result().max_render_scale);
     g_launcher_animation_seconds = -1.0;
+    g_dialog_jobs.close();
+    if (result.start_game)
+        g_dialog_jobs.reopen();
     if (auto* updates = dkr::updates::service())
         updates->cancel();
     g_mod_launch.abandon();
@@ -9728,12 +9750,6 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
     dkr::store::overlay::begin(application);
     if (show_overlay)
         StoreOverlayTestFrame();
-    if (auto* hud_window = static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window())) {
-        int hud_viewport_width = 0;
-        int hud_viewport_height = 0;
-        SDL_GetWindowSize(hud_window, &hud_viewport_width, &hud_viewport_height);
-        dkr::runtime::hud::set_viewport_extent(hud_viewport_width, hud_viewport_height);
-    }
     ApplyStyle();
     if (DrawRuntimeReturningFromRun() || DrawRuntimeStartingGame()) {
         DrawOnlineFailureModal();
@@ -10276,6 +10292,20 @@ std::shared_ptr<const dkr::mods::online::RuntimeResources> dkr::runtime::ui::onl
         !proof.profile || !proof.runtime || proof.profile->digest != digest)
         throw dkr::mods::Error("The accepted lobby's mod resources are not locally verified. Rejoin the lobby.");
     return std::static_pointer_cast<const dkr::mods::online::RuntimeResources>(proof.runtime);
+}
+
+bool dkr::runtime::ui::queue_online_launch(bool host, std::string_view join_code) {
+    if ((host && !join_code.empty()) || (!host && join_code.size() != 5))
+        return false;
+    const std::string code = NormalizeOnlineInvite(join_code);
+    if (!host && !dkr::runtime::netplay::valid_quick_join_code(code))
+        return false;
+    g_online_launch_host = host;
+    g_online_launch_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    g_online_launch_code = host ? std::string{} : code;
+    g_page_navigation_request = kPageOnlineMp;
+    g_online_page.section = OlSection::Play;
+    return true;
 }
 
 void dkr::runtime::ui::report_online_game_end(std::string message, bool lobby_retained) {

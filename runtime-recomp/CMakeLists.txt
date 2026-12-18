@@ -3732,6 +3732,10 @@ if(BUILD_TESTING)
     target_include_directories(DKRSchedulerEventPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRSchedulerEventPolicy COMMAND DKRSchedulerEventPolicyTests)
 
+    add_executable(DKRControllerFaceEtiquetteTests tests/controller_face_etiquette_tests.cpp)
+    target_include_directories(DKRControllerFaceEtiquetteTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
+    add_test(NAME DKRControllerFaceEtiquette COMMAND DKRControllerFaceEtiquetteTests)
+
     add_executable(DKRControllerAssignmentPolicyTests tests/controller_assignment_policy_tests.cpp)
     target_include_directories(DKRControllerAssignmentPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRControllerAssignmentPolicy COMMAND DKRControllerAssignmentPolicyTests)

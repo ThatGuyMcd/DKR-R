@@ -1,4 +1,6 @@
 #include "online_stability/control.hpp"
+#include "online_stability/start_progress.hpp"
+#include "diagnostics.hpp"
 #include "online_stability/live_delay.hpp"
 #include "online_stability/response_trace.hpp"
 #include "online_stability/live_inputs.hpp"
@@ -1069,6 +1071,37 @@ void replay_burst_regressions() {
 }
 } // namespace
 int main() {
+    {
+        using namespace dkr::runtime::spectators;
+        PartySnapshot room;
+        room.members = {{1, "Coordinator", Role::Spectator, {}, true, true},
+                        {2, "A", Role::Racer, 0, false, true},
+                        {3, "B", Role::Racer, 3, false, true},
+                        {4, "Observer", Role::Spectator, {}, false, true}};
+        const std::set<MemberId> verified{1, 3, 4};
+        const auto host = StartProgress::admission(room, &verified);
+        assert(host.measured && host.seats == 9 && host.received == 8);
+        auto client = StartProgress::admission(room, nullptr);
+        assert(client.waiting && !client.measured);
+        const std::uint8_t a[]{1}, b[]{8}, invalid[]{2}, large[]{1, 8};
+        assert(!client.observe(false, a) && !client.observe(true, invalid));
+        assert(!client.observe(true, large) && !client.observe(true, {}) && !client.measured);
+        assert(client.observe(true, b) && !client.observe(true, b));
+        assert(client.observe(true, a) && !client.observe(true, b));
+        assert(client.measured && client.received == 9 && client.waiting);
+        assert(!StartProgress{}.observe(true, a));
+    }
+    // A player host and an official room must start with the same mixer
+    // policy. A retry starts fresh and offline audio resumes on teardown.
+    assert(!dkr::lobby_stability::owned_mixer_only());
+    for (const auto match : {71U, 72U}) {
+        dkr::lobby_stability::begin_bootstrap(match);
+        assert(dkr::lobby_stability::owned_mixer_only());
+        assert(dkr::lobby_stability::bootstrap_events == 0);
+        dkr::lobby_stability::bootstrap_events.fetch_add(1);
+        dkr::lobby_stability::end_bootstrap();
+        assert(!dkr::lobby_stability::owned_mixer_only());
+    }
     replay_arrival_regressions();
     replay_burst_regressions();
     background_budget_checks();

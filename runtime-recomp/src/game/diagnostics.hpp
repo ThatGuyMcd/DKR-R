@@ -21,14 +21,18 @@ inline std::mutex diagnostics_mutex;
 inline std::map<const void*, Diagnostics> diagnostics;
 inline std::atomic<std::uint64_t> sequence{0};
 inline std::atomic<std::uint64_t> bootstrap_match{0};
-inline std::atomic<bool> local_bootstrap_mixer{false};
 inline std::atomic<unsigned> bootstrap_events{0};
+// Rollback match IDs are nonzero. The first checkpoint must capture a mixer
+// that has never advanced on wall-clock retraces. This includes the player
+// host whose checkpoint all other racers adopt.
+inline bool owned_mixer_only() {
+    return bootstrap_match.load() != 0;
+}
 inline void begin_bootstrap(std::uint64_t match) {
     bootstrap_events.store(0);
     bootstrap_match.store(match);
 }
 inline void end_bootstrap() {
-    local_bootstrap_mixer.store(false);
     bootstrap_match.store(0);
 }
 inline void bootstrap_event(const char* event, std::uint32_t scheduler, std::uint32_t task,

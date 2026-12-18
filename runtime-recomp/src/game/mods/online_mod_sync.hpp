@@ -41,12 +41,19 @@ class SyncLink {
     virtual void reject(std::uint64_t request, std::string_view reason) = 0;
     virtual void leave(std::string_view reason) = 0;
 };
+// Progress uses runtime payload bytes. Archive and payload sizes can differ.
+using LibraryProgress = std::function<void(std::uint64_t, std::uint64_t)>;
 struct SyncSettings {
     std::filesystem::path online_root, worker;
     std::vector<std::filesystem::path> imported_roms;
     std::filesystem::path offline_legacy_root, offline_tracks_root;
     std::filesystem::path offline_code_root;
     std::string host_version = "1.0.7";
+    // Bound by launchers. Resolve only from authenticated Library metadata,
+    // after the local consent and installed-file checks.
+    std::function<void(const Manifest&, const std::filesystem::path&, const std::set<std::string>&, std::stop_token,
+                       const LibraryProgress&)>
+        library;
 };
 enum class SyncPhase { Idle, HostPreparing, HostReady, ReadingOffer, Review, Downloading, Preparing, Verified, Failed };
 struct PeerProgress {
@@ -67,6 +74,8 @@ struct SyncView {
     std::string keep_error;
     std::vector<PeerProgress> peers;
     std::string offer;
+    std::uint64_t library_bytes = 0;
+    bool library_fetch = false;
 };
 using RuntimePreparation =
     std::function<std::shared_ptr<const RuntimeResources>(std::shared_ptr<const Profile>, std::stop_token)>;

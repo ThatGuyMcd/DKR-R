@@ -83,6 +83,9 @@ bool g_auto_boot = false;
 bool g_auto_boot_consumed = false;
 
 std::mutex g_mutex;
+// Import jobs from the launcher and the Library can target the same staging
+// path. Keep the long file copy out of the lock used by the course catalogue.
+std::mutex g_install_mutex;
 std::vector<Track> g_tracks;
 std::vector<Track> g_replay_tracks;
 
@@ -1269,9 +1272,31 @@ std::vector<std::int32_t> build_extended_table(Section section, const std::int32
     return assemble_table(section, retail_table, active_tracks_locked(), g_sections, g_resolved_level_ids, table_words);
 }
 
-PreparedTracks prepare_tracks(std::vector<Track> tracks, const std::array<std::vector<std::int32_t>, 7>& tables) {
+PreparedTracks prepare_tracks(std::vector<Track> tracks, const std::array<std::vector<std::int32_t>, 7>& tables,
+                              Preparation purpose) {
     // Caller supplies canonical order from the frozen manifest. Do not use
     // directory iteration order or the launcher's enabled Track Lab list.
+    if (purpose == Preparation::Online) {
+        // The existing Tracks-mode guest handles battles, bananas and eggs.
+        // Preserve the complete authored header and object maps in the frozen
+        // bank. Boss introductions, hubs and cutscenes need other resources.
+        std::string blocked;
+        for (const auto& track : tracks) {
+            for (const auto& entry : track.entries) {
+                if (entry.section != Section::LevelHeaders || entry.bytes.size() < 0xC8)
+                    continue;
+                const auto mode = entry.bytes[0x4C];
+                if (!track_select_race_type(mode)) {
+                    if (!blocked.empty())
+                        blocked += ", ";
+                    blocked += track.name + (mode == kRaceTypeBoss ? " (boss level)" : " (unsupported scene)");
+                    break;
+                }
+            }
+        }
+        if (!blocked.empty())
+            throw std::runtime_error("Disable these tracks to host a race or arena online: " + blocked);
+    }
     std::set<std::string> identities;
     for (auto& track : tracks) {
         if (track.id.empty() || !identities.insert(track.id).second)
@@ -1316,16 +1341,8 @@ PreparedTracks prepare_tracks(std::vector<Track> tracks, const std::array<std::v
                     std::find_if(tracks.begin(), tracks.end(), [&](const Track& t) { return t.id == added.track_id; });
                 if (found == tracks.end())
                     throw std::runtime_error("Online Track Lab header lost its owner.");
-                // Boss, challenge and hub levels run retail scenes the frozen online
-                // world does not carry (a boss's intro scan, for one), so they are
-                // refused here, by name, rather than failing in a race.
-                if (bytes.size() >= 0xC8 && bytes[0x4C] != 0)
-                    throw std::runtime_error(
-                        "\"" + found->name + "\" is a " +
-                        (bytes[0x4C] == kRaceTypeBoss ? "boss level" : "Track Lab level that is not a race") +
-                        ". Only races can be played online; turn it off to play online.");
                 if (bytes.size() < 0xC8 || bytes[0] != kCustomTrackWorld || !bytes[0x4E] || (bytes[0x4E] & ~7U))
-                    throw std::runtime_error("Online Track Lab course is not a playable Custom Tracks race.");
+                    throw std::runtime_error("Invalid Track Lab world or vehicle mask for " + found->name + ".");
                 out.courses.push_back({found->id, found->name, static_cast<std::int32_t>(added.index), bytes[0x4E]});
                 // The sixth world is a menu category only. The game indexes
                 // fixed five-world save/background arrays; serve Dino Domain.
@@ -1408,18 +1425,17 @@ std::int32_t sibling_index(Section from, std::uint32_t offset, Section to, MapSl
 
 namespace {
 
-const std::unordered_map<std::string, Section>& section_names() {
-    static const std::unordered_map<std::string, Section> names{
-        {"LEVEL_HEADERS", Section::LevelHeaders},
-        {"LEVEL_OBJECT_MAPS", Section::LevelObjectMaps},
-        {"LEVEL_NAMES", Section::LevelNames},
-        {"LEVEL_MODELS", Section::LevelModels},
-        {"TEXTURES_3D", Section::Textures3D},
-        {"TEXTURES_2D", Section::Textures2D},
-        {"SPRITES", Section::Sprites},
-    };
-    return names;
-}
+// Parsing can run on a background importer. Keep the keys in immutable
+// storage without dynamically constructed or destructed lookup buckets.
+constexpr std::pair<std::string_view, Section> section_names[]{
+    {"LEVEL_HEADERS", Section::LevelHeaders},
+    {"LEVEL_OBJECT_MAPS", Section::LevelObjectMaps},
+    {"LEVEL_NAMES", Section::LevelNames},
+    {"LEVEL_MODELS", Section::LevelModels},
+    {"TEXTURES_3D", Section::Textures3D},
+    {"TEXTURES_2D", Section::Textures2D},
+    {"SPRITES", Section::Sprites},
+};
 
 bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& bytes) {
     // Manifest entries use '/' separators. Windows extended paths do not
@@ -1820,8 +1836,10 @@ bool parse_track(const std::filesystem::path& input_root, Track& track, std::str
         return false;
     }
     for (const auto& item : *adds) {
-        const auto named = section_names().find(item.value("section", std::string{}));
-        if (named == section_names().end()) {
+        const auto name = item.value("section", std::string{});
+        const auto named = std::find_if(std::begin(section_names), std::end(section_names),
+                                        [&](const auto& pair) { return pair.first == name; });
+        if (named == std::end(section_names)) {
             error = "unknown section in adds";
             return false;
         }
@@ -2047,7 +2065,12 @@ bool parse_track(const std::filesystem::path& input_root, Track& track, std::str
 namespace dkr::runtime::custom_tracks {
 
 bool inspect_package(const std::filesystem::path& directory, Track& track, std::string& error) {
-    return parse_track(directory, track, error);
+    try {
+        return parse_track(directory, track, error);
+    } catch (const nlohmann::json::exception&) {
+        error = "manifest.json contains a field of the wrong type";
+        return false;
+    }
 }
 
 namespace {
@@ -2220,6 +2243,38 @@ void load_state_locked() {
 
 namespace {
 
+// A power loss between the two renames leaves the last complete installation
+// beside a potentially incomplete .partial. Only restore a valid old copy, and
+// only when the live name is absent. Never promote or discard the partial here.
+void recover_interrupted_install(std::filesystem::directory_entry& item) {
+    const auto& backup = item.path();
+    if (backup.extension() != ".previous")
+        return;
+    const auto live = backup.parent_path() / backup.stem();
+    std::error_code ec;
+    if (live.extension() != ".dkrmap" || !std::filesystem::is_directory(item.symlink_status(ec)) ||
+        std::filesystem::symlink_status(live, ec).type() != std::filesystem::file_type::not_found)
+        return;
+#if defined(_WIN32)
+    const auto attributes = GetFileAttributesW(backup.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        return;
+#endif
+    Track old;
+    std::string error;
+    if (!inspect_package(backup, old, error)) {
+        std::fprintf(stderr, "[custom-tracks] left interrupted install in place: %s\n", error.c_str());
+        return;
+    }
+    std::filesystem::rename(backup, live, ec);
+    if (ec) {
+        std::fprintf(stderr, "[custom-tracks] could not restore interrupted install: %s\n", ec.message().c_str());
+        return;
+    }
+    item.assign(live, ec);
+    std::fprintf(stderr, "[custom-tracks] restored previous installation of %s\n", old.id.c_str());
+}
+
 // Appends every *.dkrmap in one directory. Called for the install directory
 // and, when set, for the author's working directory.
 void scan_one(const std::filesystem::path& directory, const char* label) {
@@ -2231,19 +2286,22 @@ void scan_one(const std::filesystem::path& directory, const char* label) {
     // in a stable order on Windows and Linux, preserving installed-first
     // precedence over the author's working folder.
     std::vector<std::filesystem::directory_entry> items;
-    for (const auto& item : std::filesystem::directory_iterator(directory, code)) {
-        items.push_back(item);
-    }
+    for (std::filesystem::directory_iterator it(directory, code), end; !code && it != end; it.increment(code))
+        items.push_back(*it);
+    // Finish enumeration before renaming. Never modify the author's source folder.
+    if (directory == g_directory)
+        for (auto& item : items)
+            recover_interrupted_install(item);
     std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) {
         return a.path().filename().generic_u8string() < b.path().filename().generic_u8string();
     });
     for (const auto& item : items) {
-        if (!item.is_directory() || item.path().extension() != ".dkrmap") {
+        if (item.path().extension() != ".dkrmap" || !item.is_directory(code)) {
             continue;
         }
         Track track;
         std::string error;
-        if (!parse_track(item.path(), track, error)) {
+        if (!inspect_package(item.path(), track, error)) {
             std::fprintf(stderr, "[custom-tracks] skipped %s: %s\n", item.path().filename().string().c_str(),
                          error.c_str());
             continue;
@@ -2408,6 +2466,7 @@ static bool valid_folder_id(const std::string& id) {
 
 bool install(const std::filesystem::path& source, std::string& error, InstallOutcome* outcome) {
     dkr::storage::Activity storage_activity;
+    std::scoped_lock installing(g_install_mutex);
     std::filesystem::path destination_root;
     {
         std::scoped_lock lock(g_mutex);
@@ -2433,8 +2492,10 @@ bool install(const std::filesystem::path& source, std::string& error, InstallOut
         temp_root =
             destination_root.parent_path() /
             (".custom-track-import-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-        std::filesystem::remove_all(temp_root, code);
-        std::filesystem::create_directories(temp_root, code);
+        if (!std::filesystem::create_directories(temp_root, code)) {
+            error = "Could not create a temporary folder for the track.";
+            return false;
+        }
         std::string extract_error;
         if (!extract_zip(source, temp_root, extract_error)) {
             discard_install_temp(temp_root);
@@ -2463,7 +2524,7 @@ bool install(const std::filesystem::path& source, std::string& error, InstallOut
     // Parse before copying so a broken track is rejected rather than installed
     // and then reported as skipped on the next scan.
     Track probe;
-    if (!parse_track(track_dir, probe, error)) {
+    if (!inspect_package(track_dir, probe, error)) {
         discard_install_temp(temp_root);
         return false;
     }
@@ -2491,8 +2552,10 @@ bool install(const std::filesystem::path& source, std::string& error, InstallOut
         error = "Could not copy the track: " + code.message();
         return false;
     }
-    const bool replacing = std::filesystem::exists(destination, ignored);
-    if (replacing) {
+    // A concurrent rescan must not recover the backup mid-swap.
+    std::unique_lock publishing(g_mutex);
+    const bool replacing = std::filesystem::exists(destination, code);
+    if (!code && replacing) {
         std::filesystem::remove_all(previous, ignored);
         std::filesystem::rename(destination, previous, code);
     }
@@ -2507,6 +2570,7 @@ bool install(const std::filesystem::path& source, std::string& error, InstallOut
         error = "Could not replace the installed track: " + code.message();
         return false;
     }
+    publishing.unlock();
     if (replacing)
         std::filesystem::remove_all(previous, ignored);
 

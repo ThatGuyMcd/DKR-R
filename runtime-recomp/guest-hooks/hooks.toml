@@ -189,13 +189,69 @@ match = "timetrial_ghost_staff(rdram, ctx);"
 replace = '''{ extern int dkr_practice_ghost_marker(int);
     if (dkr_practice_ghost_marker(1)) timetrial_ghost_staff(rdram, ctx); else ctx->r2 = 0; }'''
 
-# An official lobby has no host checkpoint to replace the guest startup
-# state. The owned engine already clocks its mixer synchronously.
+# A Rollback host supplies the initial checkpoint to every racer. The owned
+# engine clocks its mixer synchronously after that handoff.
 [[hook]]
 id = "owned-audio-start"
 function = "audioStartThread"
 payloads = ["funcs"]
 entry = "extern int dkr_owned_mixer_only(void); if (dkr_owned_mixer_only()) return;"
+
+# A control event can precede the first note on a physical voice. The three
+# control branches in alEnvmixerPull then request a subframe even though the
+# envelope is stopped. alLoadNew sets first=1 and memin=0, but the table word
+# may still hold bytes from the initial ROM DMA. Leave the command cursor
+# unchanged for that silent interval. Process the event and advance its time
+# normally. Active voices and the final playing-only pull always run as usual.
+[[hook]]
+id = "unstarted-voice-subframe"
+function = "alEnvmixerPull"
+payloads = ["funcs", "owned"]
+entry = '''gpr dkr_decoder = 0;
+    if (MEM_W(0x3C, ctx->r4) && !MEM_W(0x48, ctx->r4)) {
+        const gpr resampler = MEM_W(0, ctx->r4);
+        if (resampler) dkr_decoder = MEM_W(0, resampler);
+    }'''
+[hook.vars.77]
+pull = "static_3_800CAC5C"
+[hook.vars.80]
+pull = "static_3_800CB1BC"
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_6;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_6;'''
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_12;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_12;'''
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_15;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_15;'''
+
+# AL_FILTER_RESET expects a never-assigned table to be null. Use that path
+# without clearing the audio heap or changing a valid voice's playback state.
+[[hook]]
+id = "unstarted-voice-reset"
+function = "alLoadParam"
+payloads = ["funcs", "owned"]
+entry = '''if (ctx->r5 == 4 && MEM_W(0x40, ctx->r4) == 1 && !MEM_W(0x44, ctx->r4))
+        MEM_W(0x28, ctx->r4) = 0;'''
 
 # The game parks before its first main loop. Its private scheduler and
 # retrace inbox are unused from that point on. A wall-clock retrace during

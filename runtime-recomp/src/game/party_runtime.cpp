@@ -1,7 +1,6 @@
 #include "admission_retry.hpp"
 #include <cstdio>
 #include <party_release.hpp>
-#include <cstdio>
 #include "rollback_policy.hpp"
 #include "party_runtime.hpp"
 #include "confirmed_observer.hpp"
@@ -58,7 +57,8 @@ enum class Msg : std::uint8_t {
     NeutralProposal,
     NeutralProof,
     NeutralCommit,
-    CourseReport // Optional observation to official coordinators only.
+    CourseReport, // Optional observation to official coordinators only.
+    StartProgress = 28
 };
 struct Write {
     Bytes b;
@@ -297,6 +297,7 @@ struct PartyRuntime::Impl {
     Clock::time_point spectator_report_at{};
     std::map<MemberId, Delivery> deliveries;
     std::set<MemberId> needing, prepared;
+    std::uint8_t reported_ready = 0;
     std::map<MemberId, Digest> scene_votes, frozen;
     std::map<MemberId, Clock::time_point> requested_at;
     std::optional<CheckpointOffer> receiving;
@@ -321,6 +322,8 @@ struct PartyRuntime::Impl {
     ex::BoundaryIntent boundary{};
     Digest phase_digest{};
     Clock::time_point admission_log{}, ready_retry{}, release_retry{}, release_until{};
+    Clock::time_point ready_sent{};
+    unsigned ready_attempts = 0;
     Bytes release_packet;
     std::optional<CheckpointOffer> last_offer;
     // A prepared scene or admitted observer checkpoint advances cursor before
@@ -375,6 +378,14 @@ struct PartyRuntime::Impl {
                 return false;
         return true;
     }
+    dkr::online_stability::StartProgress start_progress() const {
+        if (phase != Phase::Admission || go)
+            return {};
+        auto view = dkr::online_stability::StartProgress::admission(roster.snapshot(), server() ? &prepared : nullptr);
+        if (!server() && reported_ready)
+            view.observe(true, {&reported_ready, 1});
+        return view;
+    }
     template <class Map> bool all_votes(const Map& votes) const {
         for (auto id : required())
             if (!votes.contains(id))
@@ -385,6 +396,8 @@ struct PartyRuntime::Impl {
         Write w;
         w.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(type), 1).n(match).n(++serial).data(body);
         if (!party_send(key, target, w.b, lane)) {
+            if (type == Msg::StartProgress)
+                return;
             // The UI/transport may close the party after pulse's initial
             // snapshot. A send racing normal teardown is not queue overflow.
             {
@@ -617,7 +630,9 @@ struct PartyRuntime::Impl {
         Write w;
         w.at(b.next).n(controls).data(b.digest).n(b.magic_actions, 4);
         send(host, Msg::Ready, w.b);
-        ready_retry = Clock::now() + std::chrono::milliseconds(500);
+        ready_sent = Clock::now();
+        ready_attempts = 1;
+        ready_retry = ready_sent + std::chrono::milliseconds(500);
         if (phase == Phase::Admission)
             std::fprintf(stderr, "[party][checkpoint] canonical admission verified; Ready sent\n");
     }
@@ -675,6 +690,12 @@ struct PartyRuntime::Impl {
             prepared_at = {};
         }
         activated_release = std::pair{at, controls};
+        if (ready_attempts) {
+            const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - ready_sent);
+            std::fprintf(stderr, "[lobby-start] phase=release official=%u attempts=%u wait-ms=%lld\n",
+                         unsigned(local_admission), ready_attempts, static_cast<long long>(wait.count()));
+            ready_attempts = 0;
+        }
         if (local_admission && simulating() && !server() && !at.frame) {
             const auto view = world.scene_view();
             if (!view.menu && view.level > 0 && view.level <= 255) {
@@ -1166,9 +1187,24 @@ struct PartyRuntime::Impl {
                 std::fprintf(stderr, "[party][checkpoint] racer admission acknowledged\n");
             if (held && at == held->next && generation == held->control_generation && digest == held->digest &&
                 actions == held->magic_actions) {
-                prepared.insert(source);
+                const bool first = prepared.insert(source).second;
+                if (first && phase == Phase::Admission && roster.find(source)->role == Role::Racer) {
+                    const auto progress = start_progress();
+                    // The final vote is immediately followed by Go.
+                    if (progress.received && progress.received != progress.seats)
+                        racers(Msg::StartProgress, {&progress.received, 1}, Lane::Replica);
+                }
                 if (phase == Phase::SwapReady)
                     frozen[source] = digest;
+            }
+            break;
+        }
+        case Msg::StartProgress: {
+            auto progress = start_progress();
+            if (progress.observe(from_host && !server(), r.rest())) {
+                reported_ready = progress.received;
+                std::fprintf(stderr, "[lobby-start] phase=ready-progress received=%u seats=%u\n",
+                             unsigned(reported_ready), unsigned(progress.seats));
             }
             break;
         }
@@ -1938,6 +1974,10 @@ struct PartyRuntime::Impl {
             Write w;
             w.at(held->next).n(held->control_generation).data(held->digest).n(held->magic_actions, 4);
             send(host, Msg::Ready, w.b);
+            ++ready_attempts;
+            if (ready_attempts == 2 || ready_attempts % 10 == 0)
+                std::fprintf(stderr, "[lobby-start] phase=waiting-for-go official=%u attempts=%u\n",
+                             unsigned(local_admission), ready_attempts);
             ready_retry = now + std::chrono::milliseconds(500);
         }
         if (!callback_error.empty())
@@ -2370,6 +2410,9 @@ ex::Statistics PartyRuntime::statistics() const {
 }
 std::string PartyRuntime::status() const {
     return impl_->text;
+}
+dkr::online_stability::StartProgress PartyRuntime::start_progress() const {
+    return impl_->start_progress();
 }
 bool PartyRuntime::replay_ready() const {
     if (impl_->phase != Impl::Phase::Running || !impl_->driver || impl_->last_step != ex::Step::Replayed)
