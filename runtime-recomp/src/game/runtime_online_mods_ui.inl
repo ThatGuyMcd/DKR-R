@@ -93,6 +93,8 @@ bool CreateOnlineLobby() {
     request.rules.record_replay = g_online_record_replay;
     request.rules.development =
         g_online_development && request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
+    request.rules.full_detail =
+        g_online_full_detail && request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
     request.manifest = BuildNetplayManifest(g_online_mod_identity);
     request.save_mode = static_cast<dkr::runtime::saves::OnlineSaveSeedMode>(g_online_save_seed_mode);
     request.room = g_online_room_name;

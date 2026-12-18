@@ -1984,7 +1984,7 @@ void DrawOlHostSettings(float width) {
                                &g_online_allow_spectators, inner, false);
         static const std::vector<std::string> ownership{"Host until character select", "Host for shared menus",
                                                         "All players"};
-        static const std::vector<std::string> racers{"2", "3", "4"};
+        static const std::vector<std::string> racers{"2", "3", "4", "5", "6", "7", "8"};
         PaddockGap(16.F);
         changed |= OlSelect("menu-ownership", "Who controls the menus?", &g_online_host_control, ownership, inner);
         PaddockGap(16.F);
@@ -1994,7 +1994,9 @@ void DrawOlHostSettings(float width) {
             changed = true;
         }
         PaddockGap(16.F);
-        OlParagraph("Adventure supports 2 players. Races and minigames support up to 4.", 15.F, kOlSoft, inner);
+        OlParagraph("Adventure supports 2 players. Races support up to 8, minigames and bosses up to 4. "
+                    "With 5 or more racers everyone sees their own racer full screen.",
+                    15.F, kOlSoft, inner);
         PaddockGap(16.F);
         OlParagraph("Online mode: Rollback", 15.F, kOlCream, inner);
         PaddockGap(16.F);
@@ -2019,6 +2021,11 @@ void DrawOlHostSettings(float width) {
             "##development-lobby", "Development lobby",
             "Allows host tool commands. All racers must agree. Progress is temporary; achievements are paused.",
             &g_online_development, inner, false);
+        PaddockGap(16.F);
+        changed |= OlSwitchRow(
+            "##full-detail-lobby", "Full detail",
+            "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
+            &g_online_full_detail, inner, false);
         if (changed)
             SaveSettings();
     });

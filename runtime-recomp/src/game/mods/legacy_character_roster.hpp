@@ -23,6 +23,11 @@ class CharacterRoster {
     std::optional<unsigned> header(unsigned player, unsigned native_header) const;
     const std::string& active(unsigned slot) const;
     const AllocatedCharacter* entry(unsigned slot) const;
+    // Human racers of the current race, so entry index 4 (a computer racer in
+    // retail) can also be the fifth player.
+    unsigned humans() const {
+        return scene_humans_;
+    }
     bool ai(unsigned slot) const {
         return slot < 8 && ai_[slot];
     }
@@ -32,7 +37,8 @@ class CharacterRoster {
   private:
     std::shared_ptr<const CharacterNamespace> assets_;
     std::map<std::string, unsigned> indexes_; // immutable, reconstructed from the admitted namespace
-    std::array<std::string, 4> requested_{}, humans_{};
+    std::array<std::string, 8> requested_{}, humans_{};
+    unsigned scene_humans_ = 0;
     std::array<std::string, 8> active_{};
     std::array<bool, 8> ai_{};
     bool allow_duplicates_ = false;

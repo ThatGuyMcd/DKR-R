@@ -1,4 +1,5 @@
 #include "recomp.h"
+#include "probe_eight.h"
 #include "probe_bridge.h"
 #include "probe_presentation.h"
 #include "../../src/game/camera_clearance_metadata.h"
@@ -34,6 +35,9 @@ static int online_text_active;
 static struct online_hud_delta online_map, online_timer;
 static int online_map_active, online_timer_active;
 static unsigned online_timer_glyph;
+/* Display-list addresses where retail hud_render_general began and ended this
+   tick (local presentation pass: the presented frame draws its own). */
+static uint32_t general_range[2];
 #if DKR_PROBE_REVISION == 77
 enum {
     ONLINE_HUD_BASE = 0x800E1E64U,
@@ -53,6 +57,48 @@ enum {
     ONLINE_HUD_BATCH_COUNT = 0x80127740U
 };
 #endif
+/* Local presentation pass (probe_native.c dkr_probe_draw_sidecar_*): the
+   observation scopes and HUD deltas, saved and loaded byte for byte. */
+// clang-format off
+#define DKR_PARITY_STATICS(X) \
+    X(depth) X(overflow) X(camera_identity) X(sky) \
+    X(objects) X(wave) X(viewport) X(block) \
+    X(selection) X(selection_valid) X(transition_matrix) X(segment) \
+    X(segment_pass) X(segment_active) X(surface_active) X(shadow_active) \
+    X(billboard_active) X(hud_group) X(hud_layout) X(hud_owner) \
+    X(hud_element) X(hud_widget) X(hud_slide) X(hud_type) \
+    X(hud_trial) X(hud_general) X(widget_holder) X(map_holder) \
+    X(rect_holder) X(pass_holder) X(text_holder) X(text_box) \
+    X(widget_active) X(map_active) X(rect_active) X(pass_active) \
+    X(colour_changed) X(text_active) X(text_bias) X(timer_widget) \
+    X(online_widget) X(online_batch) X(online_batch_before) X(online_player_hud) \
+    X(online_widget_active) X(online_text) X(online_text_active) X(online_map) \
+    X(online_timer) X(online_map_active) X(online_timer_active) X(online_timer_glyph) \
+    X(general_range)
+// clang-format on
+#define DKR_PARITY_SIZE(v) +sizeof(v)
+#define DKR_PARITY_SAVE(v)                                                                                             \
+    memcpy(out, &(v), sizeof(v));                                                                                      \
+    out += sizeof(v);
+#define DKR_PARITY_LOAD(v)                                                                                             \
+    memcpy(&(v), in, sizeof(v));                                                                                       \
+    in += sizeof(v);
+void dkr_probe_hud_general_range(uint32_t out[2]) {
+    out[0] = general_range[0];
+    out[1] = general_range[1];
+}
+size_t dkr_probe_parity_sidecar_bytes(void) {
+    return 0 DKR_PARITY_STATICS(DKR_PARITY_SIZE);
+}
+void dkr_probe_parity_sidecar_save(uint8_t* out) {
+    DKR_PARITY_STATICS(DKR_PARITY_SAVE)
+}
+void dkr_probe_parity_sidecar_load(const uint8_t* in) {
+    DKR_PARITY_STATICS(DKR_PARITY_LOAD)
+}
+#undef DKR_PARITY_SIZE
+#undef DKR_PARITY_SAVE
+#undef DKR_PARITY_LOAD
 static gpr addr(uint32_t p) {
     return (gpr)(int32_t)p;
 }
@@ -743,8 +789,11 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
         }
         if (hud_group)
             hud_pass(rdram, pass_holder[general], 1, 3, emit);
-        if (general)
+        if (general) {
             hud_general = 1;
+            general_range[0] = command(rdram, pass_holder[general]);
+            general_range[1] = 0;
+        }
         return 1;
     }
     if (strcmp(name, "dkr_hud_player_pass_end") == 0 || strcmp(name, "dkr_hud_general_pass_end") == 0) {
@@ -754,8 +803,10 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
         if (pass_active[general])
             hud_pass(rdram, pass_holder[general], 0, 0, emit);
         pass_active[general] = 0;
-        if (general)
+        if (general) {
             hud_general = 0;
+            general_range[1] = command(rdram, pass_holder[general]);
+        }
         return 1;
     }
     if (strcmp(name, "dkr_hud_element_begin") == 0) {

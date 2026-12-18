@@ -15,7 +15,7 @@ namespace dkr::runtime::netplay::links {
 using Id = std::uint64_t;
 using Clock = std::chrono::steady_clock;
 using Digest = std::array<std::uint8_t, 32>;
-inline constexpr unsigned MaximumMembers = 12, MaximumRacers = 4;
+inline constexpr unsigned MaximumMembers = 16, MaximumRacers = 8;
 
 struct Member {
     Id id = 0;

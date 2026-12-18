@@ -577,6 +577,23 @@ void capture_case() {
         assert(!capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), revision)[1].valid);
         assert(!capture_autopilot_observations(nullptr, 0, revision)[1].valid);
         assert(!capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), 99)[1].valid);
+
+        // Ports 4..7 (offline eight-human prototype): the same racer moved to
+        // port 6 with playerIndex 6 counts only when the caller admits it.
+        ram.put(s.checkpoint_count, 6, 4);
+        ram.put(Data + 0x192, 0, 1);
+        ram.put(Ports + 4, 0, 4);
+        ram.put(Ports + 6 * 4, Object, 4);
+        ram.put(Data, 6, 2);
+        assert(!capture_autopilot_observations(ram.bytes.data(), ram.bytes.size(), revision)[1].valid);
+        assert(!capture_autopilot_observation(ram.bytes.data(), ram.bytes.size(), revision, 6, 3).valid);
+        const auto sixth = capture_autopilot_observation(ram.bytes.data(), ram.bytes.size(), revision, 6, 7);
+        assert(sixth.valid && sixth.position.x == 10 && sixth.next_checkpoint == 0);
+        assert(!capture_autopilot_observation(ram.bytes.data(), ram.bytes.size(), revision, 5, 7).valid);
+        assert(!capture_autopilot_observation(ram.bytes.data(), ram.bytes.size(), revision, 8, 7).valid);
+        // A CPU racer (-1) is never driven.
+        ram.put(Data, 0xFFFF, 2);
+        assert(!capture_autopilot_observation(ram.bytes.data(), ram.bytes.size(), revision, 6, 7).valid);
     }
 }
 

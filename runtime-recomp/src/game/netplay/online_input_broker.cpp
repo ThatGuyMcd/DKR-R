@@ -26,7 +26,6 @@ void OnlineInputBroker::clear_committed_locked() {
 
 void OnlineInputBroker::configure(bool enabled, std::uint8_t occupied_mask, std::uint8_t local_slot) {
     std::scoped_lock lock(mutex_);
-    occupied_mask &= 0x0FU;
     if (!enabled) {
         enabled_ = false;
         occupied_mask_ = 0U;

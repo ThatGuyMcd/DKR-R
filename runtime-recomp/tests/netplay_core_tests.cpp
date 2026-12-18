@@ -1053,6 +1053,17 @@ int main() {
     assert(decoded_state.rules.rollback_window == rollback_policy::prediction_window);
     assert(decoded_state.input_delay_frames == 3U);
     assert(decoded_state.players[1].display_name == "Client");
+    assert(!decoded_state.rules.full_detail);
+    {
+        auto detailed_state = state_payload;
+        detailed_state.rules.synchronization = SynchronizationMode::ExperimentalRollback;
+        detailed_state.rules.full_detail = true;
+        protocol::LobbyStatePayload detailed_decoded{};
+        if (rollback_policy::supported(SynchronizationMode::ExperimentalRollback)) {
+            assert(protocol::decode_lobby_state(protocol::encode_lobby_state(detailed_state), detailed_decoded, error));
+            assert(detailed_decoded.rules.full_detail && detailed_decoded.rules == detailed_state.rules);
+        }
+    }
     protocol::StateHashPayload state_hash{3U, 2U, 0x1122334455667788ULL, 1U, 2U, 3U};
     state_hash.racer_count = 2U;
     state_hash.racer_hashes[0] = 0x0102030405060708ULL;
@@ -1103,6 +1114,34 @@ int main() {
     assert(protocol::decode_start(encoded_start, decoded_start, error));
     assert(decoded_start.descriptor == launch);
     assert(decoded_start.descriptor_hash == start.descriptor_hash);
+    {
+        // Full detail shares the development byte (offset 31). Off keeps the
+        // bytes and hash of earlier builds; on sets bit 1, which builds that
+        // predate it refuse ("Invalid development-lobby flag.").
+        constexpr std::size_t policy_offset = 1U + 8U + 8U + 8U + 6U;
+        assert(encoded_start.size() == 40U && encoded_start[policy_offset] == 0U);
+        LaunchDescriptor development = launch;
+        development.synchronization = SynchronizationMode::ExperimentalRollback;
+        development.development = true;
+        assert(launch_policy_byte(development) == 1U);
+        const auto development_start = protocol::encode_start({0U, development, launch_descriptor_hash(development)});
+        assert(development_start[policy_offset] == 1U);
+        LaunchDescriptor detailed = development;
+        detailed.full_detail = true;
+        assert(valid_launch_descriptor(detailed));
+        assert(launch_descriptor_hash(detailed) != launch_descriptor_hash(development));
+        auto detailed_start = protocol::encode_start({0U, detailed, launch_descriptor_hash(detailed)});
+        assert(detailed_start[policy_offset] == 3U);
+        protocol::StartPayload detailed_decoded{};
+        assert(protocol::decode_start(detailed_start, detailed_decoded, error));
+        assert(detailed_decoded.descriptor == detailed && detailed_decoded.descriptor.full_detail);
+        detailed_start[policy_offset] = 4U;
+        assert(!protocol::decode_start(detailed_start, detailed_decoded, error));
+        LaunchDescriptor rollback_detail = launch;
+        rollback_detail.full_detail = true;
+        rollback_detail.synchronization = SynchronizationMode::Rollback;
+        assert(!valid_launch_descriptor(rollback_detail));
+    }
     LaunchDescriptor sparse = launch;
     sparse.occupied_mask = 0x01U;
     assert(!valid_launch_descriptor(sparse));

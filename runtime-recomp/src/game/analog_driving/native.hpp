@@ -20,8 +20,8 @@ inline std::uint32_t apply(std::uint8_t* ram, unsigned channel, std::uint32_t ra
     const auto byte = [&](std::uint32_t address) { return ram[(address - 0x80000000U) ^ 3U]; };
     std::int16_t player;
     std::memcpy(&player, ram + ((racer - 0x80000000U) ^ 2U), 2);
-    if (player < 0 || player >= 4 || word(frame.symbols.player) != unsigned(player) || byte(frame.symbols.blocked) ||
-        byte(racer + 0x1D8) || word(racer + 0x108))
+    if (player < 0 || player >= int(Players) || word(frame.symbols.player) != unsigned(player) ||
+        byte(frame.symbols.blocked) || byte(racer + 0x1D8) || word(racer + 0x108))
         return bits;
     if (symbol(frame.symbols.adventure) && symbol(frame.symbols.lead) && byte(frame.symbols.adventure) &&
         byte(frame.symbols.lead) && player < 2)

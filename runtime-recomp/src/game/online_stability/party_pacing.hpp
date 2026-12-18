@@ -98,7 +98,7 @@ template <class Step> Pause pause_reason(Step step, bool due, std::uint8_t missi
     if (step == Step::PredictionLimit || step == Step::WaitingForLocalInput) {
         if (!due)
             return Pause::Pacing;
-        return (missing & std::uint8_t(~(local < 4 ? 1U << local : 0U))) ? Pause::Network : Pause::LocalInput;
+        return (missing & std::uint8_t(~(local < 8 ? 1U << local : 0U))) ? Pause::Network : Pause::LocalInput;
     }
     return Pause::Running;
 }

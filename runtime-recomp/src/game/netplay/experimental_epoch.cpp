@@ -4,7 +4,7 @@
 namespace dkr::runtime::netplay::experimental {
 namespace {
 bool valid(const EpochMessage& m) {
-    if (m.players < 2 || m.players > 4 || !m.epoch || !m.confirmed_end || !m.boundary_hash || !m.schema)
+    if (m.players < 2 || m.players > kMaximumPlayers || !m.epoch || !m.confirmed_end || !m.boundary_hash || !m.schema)
         return false;
     switch (m.kind) {
     case EpochMessageKind::Boundary:
@@ -59,7 +59,7 @@ std::optional<EpochMessage> decode_epoch_message(std::span<const std::uint8_t> b
     return valid(m) ? std::optional(m) : std::nullopt;
 }
 bool EpochGate::begin(std::uint64_t epoch, std::uint8_t players, std::uint8_t local, std::uint64_t schema) {
-    if (!epoch || players < 2 || players > 4 || local >= players || !schema ||
+    if (!epoch || players < 2 || players > kMaximumPlayers || local >= players || !schema ||
         (boundary_.epoch && (!released() || !proposal_ || epoch != proposal_->next_epoch ||
                              players != boundary_.players || local != local_ || schema != boundary_.schema)))
         return false;

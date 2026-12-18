@@ -176,7 +176,7 @@ void append_rooms(State& s, const Json& data, bool replace) {
                 r.can_queue = j.value("canQueue", false);
             }
         }
-        if (r.id.empty() || r.racers > 4 || r.max_racers > 4 || r.spectators > 8 || r.max_spectators > 8)
+        if (r.id.empty() || r.racers > 8 || r.max_racers > 8 || r.spectators > 8 || r.max_spectators > 8)
             continue;
         auto found = std::find_if(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const auto& x) { return x.id == r.id; });
         if (found != s.ui.rooms.end())
@@ -203,7 +203,7 @@ bool receive_grid(State& s, const Json& item, Clock::time_point now) {
     if (!s.group_ready || !s.ui.joining || s.watch || s.ui.official_room.empty() || s.joining_id.empty() ||
         s.bootstrap.is_object() || string(item, "id", 80) != s.joining_id ||
         string(item, "room", 32) != s.ui.official_room || !item.contains("players") || !item["players"].is_array() ||
-        item["players"].empty() || item["players"].size() > 4 || !item.contains("placing") ||
+        item["players"].empty() || item["players"].size() > 8 || !item.contains("placing") ||
         !item["placing"].is_boolean() || !item.contains("remaining") || !item["remaining"].is_number_integer() ||
         item["remaining"] < 0 || item["remaining"] > 15000)
         return false;
@@ -526,7 +526,7 @@ void run(std::stop_token stop) {
                                 std::vector<SocialMember> members;
                                 const auto data = item.value("data", Json::object());
                                 if (item.value("ok", false) && data.is_object() && data.contains("members") &&
-                                    data["members"].is_array() && data["members"].size() <= 12) {
+                                    data["members"].is_array() && data["members"].size() <= 16) {
                                     for (const auto& row : data["members"]) {
                                         SocialMember member{string(row, "sender", 20), string(row, "publicKey", 64),
                                                             string(row, "identity", 13), string(row, "friendCode", 100),

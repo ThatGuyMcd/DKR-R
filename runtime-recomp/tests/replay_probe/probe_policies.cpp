@@ -13,9 +13,13 @@
 #include "hud_layout_policy.hpp"
 #include "water_scroll_policy.hpp"
 #include "mods/legacy_model_safety.hpp"
+#include "modern_camera_policy.hpp"
+#include "enhancements_symbols.hpp"
+#include "recomp.h"
 #include <bit>
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 
 // No ModWorld is installed in an unmodded owned session. Apply the same pure,
 // checked reference policy there; never fall through to a live runtime service.
@@ -30,6 +34,75 @@ extern "C" int dkr_probe_model_safety(uint8_t* ram, unsigned operation, uint32_t
         return -1;
     }
     return check.no_shading ? 1 : 0;
+}
+
+// Host "Full detail" rule (Rules::full_detail). The offline hooks in
+// runtime_enhancements.cpp read each player's own settings; here every peer
+// applies the same fixed values, so the hooked guest stays identical on all
+// peers. Register ABIs match runtime_enhancements.cpp exactly.
+namespace {
+constexpr std::uint16_t kTimeTrialGhostBehaviour = 0x003AU;
+gpr guest(std::uint32_t address) {
+    return static_cast<gpr>(static_cast<std::int32_t>(address));
+}
+int level_race_type(std::uint8_t* rdram) {
+    const auto& t =
+        DKR_PROBE_REVISION == 77 ? dkr::runtime::revision_addresses::kUsV77 : dkr::runtime::revision_addresses::kUsV80;
+    const auto header = static_cast<std::uint32_t>(MEM_W(0, guest(t.CurrentLevelHeader)));
+    if (header < 0x80000000U || header >= 0x80800000U)
+        return -1;
+    return static_cast<std::int8_t>(MEM_BU(0x4C, guest(header)));
+}
+} // namespace
+
+extern "C" int dkr_probe_full_detail_hook(const char* name, uint8_t* rdram, struct recomp_context* context) {
+    using namespace dkr::runtime::enhancements;
+    const std::string_view hook(name);
+    if (hook == "dkr_apply_maximum_racer_detail") {
+        // set_temp_model_transforms: r4 first valid (highest) LOD, r8 the index
+        // about to be stored, r16 the object. The ghost keeps its own model.
+        if (static_cast<std::uint16_t>(MEM_HU(0x48, context->r16)) != kTimeTrialGhostBehaviour) {
+            static bool reported = false;
+            if (!reported && context->r8 != context->r4) {
+                reported = true; // Diagnostics only; no guest or checkpoint state.
+                std::fprintf(stderr, "[rollback][full-detail] racer LOD %u -> %u\n", unsigned(context->r8),
+                             unsigned(context->r4));
+            }
+            context->r8 = context->r4;
+        }
+        return 1;
+    }
+    if (hook == "dkr_extend_object_draw_distance") {
+        // check_if_in_draw_range: r3 is the authored distance before retail
+        // halves it for the 4-viewport layout. Undo only that halving.
+        const auto& s = dkr::runtime::enhancements_symbols::for_revision(DKR_PROBE_REVISION == 80);
+        const int layout = static_cast<std::int32_t>(MEM_W(0, guest(s.player_viewports)));
+        context->r3 = static_cast<gpr>(object_distance_before_multiplayer_reduction(
+            PresentationProfile::Modern, static_cast<std::int32_t>(context->r3), 1, layout));
+        return 1;
+    }
+    if (hook == "dkr_keep_local_multiplayer_scenery") {
+        // track_setup_racers' NO_MULTIPLAYER pruning (r17 object, r16 header
+        // flags, objects.c:1384): keep every such object in track and boss
+        // races, so the world holds the 1P object set (palm trees, plants and
+        // their collision). The NO_TIME_TRIAL gate is unchanged.
+        const auto object = static_cast<std::uint32_t>(context->r17);
+        if (!(context->r16 & 0x40U) || object < 0x80000000U || object > 0x807FFF80U ||
+            !scenery_retention_enabled_for_race_type(PresentationProfile::Modern, level_race_type(rdram), false, true,
+                                                     false))
+            return 1;
+        static unsigned reported = 0;
+        if (reported < 64) {
+            ++reported; // Diagnostics only; no guest or checkpoint state.
+            const auto header = static_cast<std::uint32_t>(MEM_W(0x40, guest(object)));
+            std::fprintf(stderr, "[rollback][full-detail] keep object behaviour=%u model-type=%d\n",
+                         unsigned(MEM_HU(0x48, guest(object))),
+                         header >= 0x80000000U && header <= 0x807FFF88U ? int(MEM_BU(0x53, guest(header))) : -1);
+        }
+        context->r16 &= ~static_cast<gpr>(0x40U);
+        return 1;
+    }
+    return 0;
 }
 
 // Compile-time admission boundaries; no game window or test process required.

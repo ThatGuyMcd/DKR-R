@@ -65,7 +65,7 @@ void OlPartyProject(dkr::runtime::netplay::SessionView& view) {
     view.online_save_ready = {};
     view.local_slot = 255;
     view.local_online_save_ready = g_ol_party.save_ready;
-    for (unsigned port = 0; port < 4; ++port) {
+    for (unsigned port = 0; port < lobby_party::RacingPorts; ++port) {
         const auto* m = OlPartyMember(g_ol_party.link.party.controls[port].member);
         if (!m || m->role != lobby_party::Role::Racer)
             continue;
@@ -117,7 +117,7 @@ bool OlPartyJoinSpace(const OnlineFrame& frame, const dkr::runtime::netplay::Pen
     for (const auto& m : g_ol_party.link.party.members)
         if (m.role == lobby_party::Role::Racer)
             ++racers;
-    return racers < std::clamp<unsigned>(frame.view.room.rules.maximum_players, 2, 4);
+    return racers < std::clamp<unsigned>(frame.view.room.rules.maximum_players, 2, lobby_party::RacingPorts);
 }
 void DrawOlPartySpectators(float width, const OnlineFrame&);
 void DrawOlPartyStart(float width, const OnlineFrame&);

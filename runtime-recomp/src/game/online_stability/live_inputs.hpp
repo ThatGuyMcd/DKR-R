@@ -17,7 +17,7 @@ struct LiveInputs {
     std::array<Value, 8> inputs{};
 };
 inline Bytes encode_live_inputs(const LiveInputs& value) {
-    if (!value.controls || !value.epoch || !value.lease || value.owner >= 4 || !value.count || value.count > 8 ||
+    if (!value.controls || !value.epoch || !value.lease || value.owner >= 8 || !value.count || value.count > 8 ||
         std::uint64_t(value.first) + value.count > UINT32_MAX)
         return {};
     Bytes b;
@@ -75,7 +75,7 @@ inline bool decode_live_inputs(std::span<const std::uint8_t> bytes, LiveInputs& 
         if (p.driving_flags > 1 || (!p.driving_flags && (p.accelerator || p.brake)))
             return false;
     }
-    if (!v.controls || !v.epoch || !v.lease || v.owner >= 4 || std::uint64_t(v.first) + v.count > UINT32_MAX)
+    if (!v.controls || !v.epoch || !v.lease || v.owner >= 8 || std::uint64_t(v.first) + v.count > UINT32_MAX)
         return false;
     value = v;
     return true;

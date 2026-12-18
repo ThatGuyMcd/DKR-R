@@ -35,6 +35,8 @@ enum class Stage : unsigned {
     SceneryUpload,
     SceneryDraw,
     Confirm,
+    // Owned engine: retail render_scene inside a guest tick (forward and replay).
+    RenderPass,
     Count
 };
 struct Counter {
@@ -248,7 +250,7 @@ inline void report() {
         "capture",         "hash",           "store",        "load",      "restore",        "tick",        "publish",
         "decode",          "process",        "present",      "drain",     "metadata",       "upload-wait", "matching",
         "render-setup",    "frame-interval", "guest-tick",   "audio-dsp", "effect-journal", "video-proof", "identity",
-        "scenery-capture", "scenery-upload", "scenery-draw", "confirm"};
+        "scenery-capture", "scenery-upload", "scenery-draw", "confirm",   "render-pass"};
     static_assert(sizeof(names) / sizeof(names[0]) == unsigned(Stage::Count));
     const auto now = std::chrono::steady_clock::now();
     ReportBatch batch;

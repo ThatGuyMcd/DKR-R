@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 
 namespace dkr::runtime::raster_shader_warmup {
 // Packed combiner, other-mode and render-flag words for Vulkan shader keys
@@ -64,24 +65,35 @@ inline constexpr std::array<Seed, 35> titleKeys{{
     {0xbd8ee98d8f7b1c5cULL, {0xfc127eacU, 0xf00ff23fU, 0xc8112078U, 0x00182c0fU, 0x099b1008U}},
 }};
 
+// The native title warm-up needs RasterShaderCache::nativeWarmupEnabled and
+// submitNativeWarmup. No patch in patches/rt64 adds them at the pinned RT64
+// revision, so keep the build working without them (C++17: RT64 includes this).
+template <class Cache, class = void> struct has_native_warmup : std::false_type {};
+template <class Cache>
+struct has_native_warmup<Cache, std::void_t<decltype(std::declval<Cache&>().nativeWarmupEnabled(
+                                    std::declval<Cache&>().device, std::declval<Cache&>().shaderFormat))>>
+    : std::true_type {};
+
 template <class Description, class Cache> void queue(Cache& cache) {
     // When the renderer's packed format changes, prefer learning descriptors
     // on demand. Even layouts with the same size must agree with the key.
     static_assert(std::is_trivially_copyable_v<Description>);
     if constexpr (sizeof(Description) == sizeof(common.front().words)) {
-        if (cache.nativeWarmupEnabled(cache.device, cache.shaderFormat)) {
-            unsigned submitted = 0;
-            for (const auto& seed : titleKeys) {
-                Description shader{};
-                std::memcpy(&shader, seed.words.data(), sizeof(shader));
-                shader.maskUnusedParameters();
-                if (shader.hash() == seed.key) {
-                    cache.submitNativeWarmup(shader);
-                    ++submitted;
+        if constexpr (has_native_warmup<Cache>::value) {
+            if (cache.nativeWarmupEnabled(cache.device, cache.shaderFormat)) {
+                unsigned submitted = 0;
+                for (const auto& seed : titleKeys) {
+                    Description shader{};
+                    std::memcpy(&shader, seed.words.data(), sizeof(shader));
+                    shader.maskUnusedParameters();
+                    if (shader.hash() == seed.key) {
+                        cache.submitNativeWarmup(shader);
+                        ++submitted;
+                    }
                 }
+                std::fprintf(stderr, "[cpu-title-prep] requested=%u\n", submitted);
+                return;
             }
-            std::fprintf(stderr, "[cpu-title-prep] requested=%u\n", submitted);
-            return;
         }
         const char* control = std::getenv("DKR_RASTER_WARMUP");
         if (!(control && control[0] == '1' && control[1] == '\0'))

@@ -9,7 +9,7 @@ namespace dkr::runtime::netplay::experimental {
 namespace {
 // v4 adds a canonical component record; encoding/decoded size and chunk/ACK
 // progress remain scoped to the incarnation. DKRZ alone never implies encoding.
-constexpr std::array<std::uint8_t, 5> prefix{'D', 'K', 'X', 'A', 4};
+constexpr std::array<std::uint8_t, 5> prefix{'D', 'K', 'X', 'A', 5};
 enum Kind : unsigned { Hello = 1, Offer = 2, Chunk = 3, Ack = 4, Ready = 5, Progress = 6 };
 void put(std::vector<std::uint8_t>& b, std::uint32_t v) {
     for (unsigned i = 0; i < 4; ++i)
@@ -59,7 +59,7 @@ bool LobbyAdmission::accept_contract(std::span<const std::uint8_t> bytes) {
 }
 bool LobbyAdmission::begin(std::vector<std::uint8_t> baseline, Prepare prepare, std::string& error) {
     const auto maximum = transport_.maximum_plaintext_datagram_bytes();
-    if (begun_ || players_ < 2 || players_ > 4 || local_ >= players_ || host_ != (local_ == 0) ||
+    if (begun_ || players_ < 2 || players_ > kMaximumPlayers || local_ >= players_ || host_ != (local_ == 0) ||
         !nonzero(contract_.engine) || !nonzero(contract_.rom) || !contract_.schema || !contract_.state_bytes ||
         contract_.state_bytes > kMaximumBaseline || !transport_.is_open() ||
         maximum < AdmissionContract::wire_bytes + 79 || (!host_ && !prepare) ||
@@ -304,11 +304,11 @@ bool LobbyAdmission::packet(std::uint8_t peer, std::span<const std::uint8_t> byt
             return true;
         }
         if (kind == Progress) {
-            if (data.size() != 49)
+            if (data.size() != 33 + 4 * kMaximumPlayers)
                 return fail("Malformed startup coordinator progress.");
             if (baseline_.empty() || !std::equal(data.begin(), data.begin() + 32, incarnation_.begin()))
                 return true;
-            const auto mask = data[48];
+            const auto mask = data[32 + 4 * kMaximumPlayers];
             if (mask & ~((1U << players_) - 1U))
                 return fail("Invalid startup coordinator roster.");
             for (unsigned p = 0; p < players_; ++p) {
@@ -426,7 +426,7 @@ bool LobbyAdmission::service_admission(Clock::time_point now) {
         next_peer_ = std::uint8_t(1 + next_peer_ % (players_ - 1));
         if (!release_seen_ && (!coordinator_at_.time_since_epoch().count() || now - coordinator_at_ >= retry)) {
             std::vector<std::uint8_t> progress(incarnation_.begin(), incarnation_.end());
-            for (unsigned p = 0; p < 4; ++p)
+            for (unsigned p = 0; p < kMaximumPlayers; ++p)
                 put(progress, p == 0 ? total_bytes() : acknowledged_[p]);
             std::uint8_t mask = 0;
             for (unsigned p = 0; p < players_; ++p)

@@ -8,7 +8,7 @@
 
 namespace dkr::runtime::netplay::experimental {
 namespace {
-constexpr std::array<std::uint8_t, 5> kPrefix{'D', 'K', 'X', 'N', 1};
+constexpr std::array<std::uint8_t, 5> kPrefix{'D', 'K', 'X', 'N', 2};
 constexpr std::size_t kMaximumWireBytes = kNetworkMaximumWireBytes;
 bool nonzero(const secure::Key& key) {
     return std::any_of(key.begin(), key.end(), [](auto byte) { return byte != 0; });
@@ -40,8 +40,9 @@ bool Network::fail(std::string message) {
 }
 bool Network::start(NetworkConfiguration configuration, std::string& error) {
     const unsigned players = session_.player_count(), local = session_.local_owner();
-    if (started_ || !session_.epoch() || players < 2 || players > 4 || local >= players || !configuration.match_id ||
-        !configuration.local_sender_id || !nonzero(configuration.incarnation) || !transport_.is_open()) {
+    if (started_ || !session_.epoch() || players < 2 || players > kMaximumPlayers || local >= players ||
+        !configuration.match_id || !configuration.local_sender_id || !nonzero(configuration.incarnation) ||
+        !transport_.is_open()) {
         error = "Invalid or already started experimental transport.";
         return false;
     }

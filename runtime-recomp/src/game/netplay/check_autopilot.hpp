@@ -16,6 +16,7 @@
 // supplied, which is then sent to peers like any real input.
 #include "analog_driving/packed_input.hpp"
 #include <array>
+#include <optional>
 #include <cstdint>
 
 namespace dkr::runtime::netplay::experimental {
@@ -118,11 +119,25 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
 // this process drives, the frame. Keeps its own AutopilotState (thread local),
 // returns the same answer if asked twice for one frame, and logs about once
 // per 60 frames: "[check][autopilot] frame=.. stick=.. checkpoint=.. valid=..".
-using AutopilotView = std::array<AutopilotObservation, 4>;
+// Self-test character select. DKR_OWNED_CHECK_PICK holds this peer's cursor moves
+// (l, r, u, d and L, R for the shoulder buttons); DKR_OWNED_CHECK_CONFIRM_AT the
+// first menu frame it presses A, or "never". Empty when neither is set.
+std::optional<PackedInput> check_character_select_input(std::uint32_t age);
+
+using AutopilotView = std::array<AutopilotObservation, 8>;
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame);
 
 // Reads every port's racer from guest RAM (the owned game's byte-swapped
 // image). Entries that are not a readable, racing racer have valid == false.
 AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision);
+
+// One port's racer (gRacersByPort[port], port < AutopilotMaximumPorts). It
+// counts only while its Object_Racer::playerIndex is 0..max_player_index, so a
+// CPU racer (-1) or a finished one is invalid. capture_autopilot_observations
+// is this for ports 0..3 with max_player_index 3; the offline eight-human
+// prototype (eight_humans/runtime.cpp) asks for ports 0..7 with 7.
+inline constexpr unsigned AutopilotMaximumPorts = 8;
+AutopilotObservation capture_autopilot_observation(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                                   unsigned port, unsigned max_player_index);
 
 } // namespace dkr::runtime::netplay::experimental

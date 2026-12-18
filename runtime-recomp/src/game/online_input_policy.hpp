@@ -13,7 +13,7 @@ constexpr bool keyboard_owns_input_port(bool online_routing, std::size_t player,
 }
 
 constexpr bool online_port_occupied(bool online_routing, std::uint8_t occupied_mask, std::size_t player) {
-    return online_routing && player < 4U && (occupied_mask & static_cast<std::uint8_t>(1U << player)) != 0U;
+    return online_routing && player < 8U && (occupied_mask & static_cast<std::uint8_t>(1U << player)) != 0U;
 }
 
 // Physical devices are sampled into a private lane during online play.  They

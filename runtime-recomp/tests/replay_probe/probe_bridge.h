@@ -139,9 +139,30 @@ typedef struct dkr_probe_native_state {
     uint32_t character_animation_active, character_animation_phase; // IEEE-754 phase bits.
     uint32_t postrace_contracted, postrace_pending;                 // Owned wooden-frame gate, not renderer globals.
     uint32_t preview_loads; // Confirmed preview replacements; renderer history is separate from the network epoch.
-    uint32_t restore_multiplayer_music; // Host's initial policy, admitted/captured with the owned world.
+    /* Host's initial presentation policy bits, admitted/captured with the owned
+       world: DKR_PROBE_POLICY_*. Keeps the field and checkpoint size of builds
+       that only knew bit 0; those reject any other bit in valid_native. */
+    uint32_t restore_multiplayer_music;
     dkr_owned_identity_state presentation;
 } dkr_probe_native_state;
+#define DKR_PROBE_POLICY_MULTIPLAYER_MUSIC 1u
+#define DKR_PROBE_POLICY_FULL_DETAIL 2u
+#define DKR_PROBE_POLICY_ALL (DKR_PROBE_POLICY_MULTIPLAYER_MUSIC | DKR_PROBE_POLICY_FULL_DETAIL)
+/* Canonical "Full detail" behaviour of the offline enhancement hooks, with fixed
+   values instead of a participant's local settings (probe_policies.cpp). Returns
+   1 when the hook was handled. Isolated per revision here, like
+   dkr_probe_sdk2_pulse, so both linked owned engines keep their own copy. */
+#if DKR_PROBE_REVISION == 77
+#define dkr_probe_full_detail_hook dkr_experimental_v77_full_detail_hook
+#define dkr_probe_full_detail_camera dkr_experimental_v77_full_detail_camera
+#else
+#define dkr_probe_full_detail_hook dkr_experimental_v80_full_detail_hook
+#define dkr_probe_full_detail_camera dkr_experimental_v80_full_detail_camera
+#endif
+int dkr_probe_full_detail_hook(const char* name, uint8_t* ram, struct recomp_context* context);
+/* guest-hooks "owned-full-detail-camera-*": called right after the chase
+   cameras' cam_get_viewport_layout() call (r2). */
+void dkr_probe_full_detail_camera(uint8_t* ram, struct recomp_context* context);
 dkr_probe_native_state dkr_probe_native_capture(void);
 void dkr_probe_native_restore(dkr_probe_native_state state);
 void dkr_probe_draw_begin(void);

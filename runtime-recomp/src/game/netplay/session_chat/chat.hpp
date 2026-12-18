@@ -15,7 +15,7 @@ namespace dkr::chat {
 using Id = std::uint64_t;
 using Bytes = std::vector<std::uint8_t>;
 using Clock = std::chrono::steady_clock;
-inline constexpr std::size_t MaximumText = 256, MaximumHistory = 100, MaximumMembers = 12;
+inline constexpr std::size_t MaximumText = 256, MaximumHistory = 100, MaximumMembers = 16;
 enum class Kind : std::uint8_t { Policy = 1, Submit, Delivery, Receipt, Reject };
 enum class Delivery { Waiting, Sent, Failed };
 struct Member {

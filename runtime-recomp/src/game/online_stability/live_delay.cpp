@@ -65,13 +65,13 @@ void InputQueue::reset() {
 Bytes encode(const DelayMessage& m) {
     if (m.kind < DelayKind::Hello || m.kind > DelayKind::Target || !m.room || !m.epoch || !m.controls ||
         m.delay > MaximumDelay || m.rtt_ms > 5000 || m.late_frames > 48 || m.network_waits > 65535 || m.samples > 255 ||
-        m.blocked_ms > 65535 || m.arrival_age_ms > 65535 || (m.owner > 3 && m.owner != 255) || m.work_us > 10000000 ||
-        m.replay_us > m.work_us || m.interval_us > 10000000)
+        m.blocked_ms > 65535 || m.arrival_age_ms > 65535 || (m.owner >= MaximumOwners && m.owner != 255) ||
+        m.work_us > 10000000 || m.replay_us > m.work_us || m.interval_us > 10000000)
         return {};
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < MaximumOwners; ++i)
         if (m.owner_late[i] > 48 || m.owner_samples[i] > 255 || m.owner_waits[i] > 65535)
             return {};
-    Bytes b{'D', 'K', 'R', 'X', 1, DelayPayloadKind};
+    Bytes b{'D', 'K', 'R', 'X', 2, DelayPayloadKind};
     put(b, unsigned(m.kind), 1);
     put(b, m.room, 8);
     put(b, m.epoch, 8);
@@ -89,7 +89,7 @@ Bytes encode(const DelayMessage& m) {
     put(b, m.arrival_age_ms, 2);
     put(b, m.target, 8);
     put(b, m.owner, 1);
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < MaximumOwners; ++i) {
         put(b, m.owner_late[i], 1);
         put(b, m.owner_samples[i], 1);
         put(b, m.owner_waits[i], 2);
@@ -100,8 +100,9 @@ Bytes encode(const DelayMessage& m) {
     return b;
 }
 bool decode(std::span<const std::uint8_t> b, DelayMessage& m) {
-    if (b.size() != 96 || !std::equal(b.begin(), b.begin() + 6,
-                                      std::array<std::uint8_t, 6>{'D', 'K', 'R', 'X', 1, DelayPayloadKind}.begin()))
+    if (b.size() != 80 + 4 * MaximumOwners ||
+        !std::equal(b.begin(), b.begin() + 6,
+                    std::array<std::uint8_t, 6>{'D', 'K', 'R', 'X', 2, DelayPayloadKind}.begin()))
         return false;
     DelayMessage n;
     std::size_t at = 6;
@@ -125,7 +126,7 @@ bool decode(std::span<const std::uint8_t> b, DelayMessage& m) {
     n.arrival_age_ms = unsigned(get(b, at, 2));
     n.target = get(b, at, 8);
     n.owner = unsigned(get(b, at, 1));
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < MaximumOwners; ++i) {
         n.owner_late[i] = unsigned(get(b, at, 1));
         n.owner_samples[i] = unsigned(get(b, at, 1));
         n.owner_waits[i] = unsigned(get(b, at, 2));
@@ -394,7 +395,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             std::min(now - pulse_at_, std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(50)));
         blocked_time_ += elapsed;
         wait_time_ += elapsed;
-        for (unsigned o = 0; o < 4; ++o)
+        for (unsigned o = 0; o < MaximumOwners; ++o)
             if (waiting_owners_ & (1U << o))
                 owner_blocked_[o] += elapsed;
     }
@@ -415,7 +416,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
     if (waiting && waiting_frame_ != frame) {
         waits_ = std::min(65535U, waits_ + 1);
         waiting_frame_ = frame;
-        for (unsigned o = 0; o < 4; ++o)
+        for (unsigned o = 0; o < MaximumOwners; ++o)
             if (o != local_owner_ && (missing_owners & (1U << o)))
                 owner_waits_[o] = std::min(65535U, owner_waits_[o] + 1);
     }
@@ -456,7 +457,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             DelayMessage hello;
             hello.kind = DelayKind::Hello;
             hello.delay = current_;
-            hello.owner = local_owner_ < 4 ? local_owner_ : 255;
+            hello.owner = local_owner_ < MaximumOwners ? local_owner_ : 255;
             hello.enabled = id.authority ? negotiated_ : true;
             send(id.authority ? 0 : id.host, hello);
             hello_at_ = now + std::chrono::milliseconds(500);
@@ -466,7 +467,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             report.kind = DelayKind::Report;
             report.enabled = true;
             report.delay = current_;
-            report.owner = local_owner_ < 4 ? local_owner_ : 255;
+            report.owner = local_owner_ < MaximumOwners ? local_owner_ : 255;
             report.sequence = ++report_serial_;
             for (const auto& route : id.routes)
                 if (input_path(route))
@@ -486,7 +487,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             report.owner_waits = owner_waits_;
             // Deadline p90 rejects an isolated old/reordered packet. Real
             // exhausted-window pauses still take the measured wait path.
-            for (unsigned o = 0; o < 4; ++o)
+            for (unsigned o = 0; o < MaximumOwners; ++o)
                 if (owner_samples_[o]) {
                     const auto rank = (owner_samples_[o] * 90 + 99) / 100;
                     unsigned count = 0;
@@ -498,7 +499,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                         }
                     }
                 }
-            for (unsigned o = 0; o < 4; ++o) {
+            for (unsigned o = 0; o < MaximumOwners; ++o) {
                 // The wire carries aggregate blocked_ms. Only identify owners
                 // that individually caused at least half a tick of waiting.
                 const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(owner_blocked_[o]).count();
@@ -534,10 +535,10 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
     if (id.authority && negotiated_ && !paused && !confirmed_gate && now >= decision_at_) {
         decision_at_ = now + std::chrono::milliseconds(500);
         std::vector<std::pair<Member, unsigned>> racers;
-        if (id.local_racer && local_owner_ < 4)
+        if (id.local_racer && local_owner_ < MaximumOwners)
             racers.push_back({id.local, local_owner_});
         for (const auto& route : id.routes)
-            if (route.racer && route.owner < 4)
+            if (route.racer && route.owner < MaximumOwners)
                 racers.push_back({route.id, route.owner});
         for (const auto& [member, owner] : racers) {
             if (targets_.contains(member))
@@ -629,7 +630,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
     const bool stalled = wait_time_ >= std::chrono::milliseconds(1200);
     std::uint8_t stalled_owners = 0;
     unsigned oldest = 0;
-    for (unsigned owner = 0; owner < 4; ++owner)
+    for (unsigned owner = 0; owner < MaximumOwners; ++owner)
         if (owner != local_owner_ && (missing_owners & (1U << owner))) {
             const auto at = owner_arrivals_[owner].time_since_epoch().count() ? owner_arrivals_[owner] : wait_started_;
             const auto age = at.time_since_epoch().count() && now >= at
@@ -664,7 +665,7 @@ bool LiveDelay::capture(Input input, Clock::time_point now) {
     return inputs_.capture(input, now);
 }
 void LiveDelay::arrival(unsigned owner, std::uint32_t frame, bool repair) {
-    if (owner >= 4 || owner == local_owner_)
+    if (owner >= MaximumOwners || owner == local_owner_)
         return;
     owner_arrivals_[owner] = arrival_at_ = pulse_at_;
     if (repair)

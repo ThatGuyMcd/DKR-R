@@ -713,3 +713,270 @@ replace = '''    {
         if (!dkr_keep_cpu_title_cutscene_frame(rdram, {revision}))
             set_frame_blackout_timer(rdram, ctx);
     }'''
+
+# Offline eight-human race prototype (eight_humans/runtime.cpp, phase B of
+# docs/notes/2026-12-16-online-8-players-study.md). Every hook returns at once
+# unless --experimental-eight-humans admitted the current Tracks race. funcs
+# only: the owned online payload is unchanged.
+[[hook]]
+id = "eight-humans-setup"
+function = "track_setup_racers"
+payloads = ["funcs"]
+entry = "extern void dkr_eight_humans_setup_begin(uint8_t*, recomp_context*); dkr_eight_humans_setup_begin(rdram, ctx);"
+returns = "{ extern void dkr_eight_humans_setup_end(uint8_t*); dkr_eight_humans_setup_end(rdram); }"
+
+[[hook]]
+id = "eight-humans-racer-init"
+function = "obj_init_racer"
+payloads = ["funcs"]
+entry = "const uint32_t eight_object = (uint32_t)ctx->r4; const uint32_t eight_entry = (uint32_t)ctx->r5;"
+returns = "{ extern void dkr_eight_humans_racer_init(uint8_t*, uint32_t, uint32_t); dkr_eight_humans_racer_init(rdram, eight_object, eight_entry); }"
+
+[[hook]]
+id = "eight-humans-selected-vehicle"
+function = "get_player_selected_vehicle"
+payloads = ["funcs"]
+entry = "{ extern void dkr_eight_humans_vehicle_player(recomp_context*); dkr_eight_humans_vehicle_player(ctx); }"
+
+[[hook]]
+id = "eight-humans-input-frame"
+function = "input_update"
+payloads = ["funcs"]
+returns = "{ extern void dkr_eight_humans_input_frame(uint8_t*); dkr_eight_humans_input_frame(rdram); }"
+
+[[hook]]
+id = "eight-humans-input-held"
+function = "input_held"
+payloads = ["funcs"]
+entry = "{ extern int dkr_eight_humans_input(uint8_t*, recomp_context*, unsigned); if (dkr_eight_humans_input(rdram, ctx, 0)) return; }"
+
+[[hook]]
+id = "eight-humans-input-pressed"
+function = "input_pressed"
+payloads = ["funcs"]
+entry = "{ extern int dkr_eight_humans_input(uint8_t*, recomp_context*, unsigned); if (dkr_eight_humans_input(rdram, ctx, 1)) return; }"
+
+[[hook]]
+id = "eight-humans-input-released"
+function = "input_released"
+payloads = ["funcs"]
+entry = "{ extern int dkr_eight_humans_input(uint8_t*, recomp_context*, unsigned); if (dkr_eight_humans_input(rdram, ctx, 2)) return; }"
+
+[[hook]]
+id = "eight-humans-input-stick-x"
+function = "input_clamp_stick_x"
+payloads = ["funcs"]
+entry = "{ extern int dkr_eight_humans_input(uint8_t*, recomp_context*, unsigned); if (dkr_eight_humans_input(rdram, ctx, 3)) { input_clamp_stick_mag(rdram, ctx); return; } }"
+
+[[hook]]
+id = "eight-humans-input-stick-y"
+function = "input_clamp_stick_y"
+payloads = ["funcs"]
+entry = "{ extern int dkr_eight_humans_input(uint8_t*, recomp_context*, unsigned); if (dkr_eight_humans_input(rdram, ctx, 4)) { input_clamp_stick_mag(rdram, ctx); return; } }"
+
+# Players 5..8 have no retail camera slot; their follow camera is swapped into
+# slot 0 while update_player_racer runs for them.
+[[hook]]
+id = "eight-humans-camera"
+function = "update_player_racer"
+payloads = ["funcs"]
+entry = "const uint32_t eight_racer = (uint32_t)ctx->r4; { extern void dkr_eight_humans_camera_enter(uint8_t*, uint32_t); dkr_eight_humans_camera_enter(rdram, eight_racer); }"
+returns = "{ extern void dkr_eight_humans_camera_leave(uint8_t*, uint32_t); dkr_eight_humans_camera_leave(rdram, eight_racer); }"
+
+# The same eight-racer hooks in the owned online payload (tests/replay_probe/
+# probe_eight.cpp). Their state lives in the checkpointed block of
+# probe_eight.h; with 2-4 racers the block stays inactive and each hook
+# returns at once.
+[[hook]]
+id = "owned-eight-setup"
+function = "track_setup_racers"
+payloads = ["owned"]
+entry = "extern void dkr_experimental_v{revision}_eight_setup(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_setup(rdram, ctx);"
+
+[[hook]]
+id = "owned-eight-racer-init"
+function = "obj_init_racer"
+payloads = ["owned"]
+entry = "const uint32_t eight_object = (uint32_t)ctx->r4; const uint32_t eight_entry = (uint32_t)ctx->r5;"
+returns = "{ extern void dkr_experimental_v{revision}_eight_racer_init(uint8_t*, uint32_t, uint32_t); dkr_experimental_v{revision}_eight_racer_init(rdram, eight_object, eight_entry); }"
+
+[[hook]]
+id = "owned-eight-selected-vehicle"
+function = "get_player_selected_vehicle"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_vehicle(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_vehicle(rdram, ctx); }"
+
+[[hook]]
+id = "owned-eight-input-held"
+function = "input_held"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 0)) return; }"
+
+[[hook]]
+id = "owned-eight-input-pressed"
+function = "input_pressed"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 1)) return; }"
+
+[[hook]]
+id = "owned-eight-input-released"
+function = "input_released"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 2)) return; }"
+
+[[hook]]
+id = "owned-eight-input-stick-x"
+function = "input_clamp_stick_x"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 3)) { input_clamp_stick_mag(rdram, ctx); return; } }"
+
+[[hook]]
+id = "owned-eight-input-stick-y"
+function = "input_clamp_stick_y"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 4)) { input_clamp_stick_mag(rdram, ctx); return; } }"
+
+[[hook]]
+id = "owned-eight-camera"
+function = "update_player_racer"
+payloads = ["owned"]
+entry = "const uint32_t eight_racer = (uint32_t)ctx->r4; { extern void dkr_experimental_v{revision}_eight_camera_enter(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_camera_enter(rdram, eight_racer); }"
+returns = "{ extern void dkr_experimental_v{revision}_eight_camera_leave(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_camera_leave(rdram, eight_racer); }"
+
+# Host "Full detail" rule: the chase cameras read the viewport layout only to
+# choose their split-screen distance, height and angle. With the rule on every
+# port gets the 1P values (probe_native.c dkr_probe_full_detail_camera).
+[[hook]]
+id = "owned-full-detail-camera-car"
+function = "update_camera_car"
+payloads = ["owned"]
+[[hook.edits]]
+match = '''cam_get_viewport_layout(rdram, ctx);
+        goto after_0;'''
+replace = '''cam_get_viewport_layout(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_full_detail_camera(uint8_t*, recomp_context*); dkr_experimental_v{revision}_full_detail_camera(rdram, ctx); }
+        goto after_0;'''
+
+[[hook]]
+id = "owned-full-detail-camera-hovercraft"
+function = "update_camera_hovercraft"
+payloads = ["owned"]
+[[hook.edits]]
+match = '''cam_get_viewport_layout(rdram, ctx);
+        goto after_0;'''
+replace = '''cam_get_viewport_layout(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_full_detail_camera(uint8_t*, recomp_context*); dkr_experimental_v{revision}_full_detail_camera(rdram, ctx); }
+        goto after_0;'''
+
+[[hook]]
+id = "owned-full-detail-camera-plane"
+function = "update_camera_plane"
+payloads = ["owned"]
+[[hook.edits]]
+match = '''cam_get_viewport_layout(rdram, ctx);
+        goto after_0;'''
+replace = '''cam_get_viewport_layout(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_full_detail_camera(uint8_t*, recomp_context*); dkr_experimental_v{revision}_full_detail_camera(rdram, ctx); }
+        goto after_0;'''
+
+[[hook]]
+id = "owned-full-detail-camera-loop"
+function = "update_camera_loop"
+payloads = ["owned"]
+[[hook.edits]]
+match = '''cam_get_viewport_layout(rdram, ctx);
+        goto after_0;'''
+replace = '''cam_get_viewport_layout(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_full_detail_camera(uint8_t*, recomp_context*); dkr_experimental_v{revision}_full_detail_camera(rdram, ctx); }
+        goto after_0;'''
+
+# Diagnostics only: report main-pool allocations that found no block (retail
+# returns NULL and the caller skips the object or effect). No guest state.
+[[hook]]
+id = "owned-allocation-failure-report"
+function = "mempool_slot_find"
+payloads = ["owned"]
+entry = "const uint32_t slot_find_pool = (uint32_t)ctx->r4; const uint32_t slot_find_size = (uint32_t)ctx->r5;"
+returns = "if (!ctx->r2) { extern void dkr_experimental_v{revision}_eight_allocation_failed(uint32_t, uint32_t); dkr_experimental_v{revision}_eight_allocation_failed(slot_find_pool, slot_find_size); }"
+
+# Character select for 5 to 8 online racers (tests/replay_probe/probe_select.cpp).
+# Each hook leaves the retail body alone unless such a world has the screen open.
+[[hook]]
+id = "owned-eight-select-join"
+function = "charselect_new_player"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_select_join(uint8_t*); if (dkr_experimental_v{revision}_eight_select_join(rdram)) return; }"
+
+[[hook]]
+id = "owned-eight-select-input"
+function = "charselect_input"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_select_input(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_eight_select_input(rdram, ctx, sound_play, sndp_stop)) return; }"
+
+[[hook]]
+id = "owned-eight-select-pick"
+function = "charselect_pick"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_eight_select_pick(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_eight_select_pick(rdram, ctx, sound_play, sndp_stop)) return; }"
+
+[[hook]]
+id = "owned-eight-select-text"
+function = "charselect_render_text"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_eight_select_text(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*)); dkr_experimental_v{revision}_eight_select_text(rdram, ctx, draw_text); }"
+
+[[hook]]
+id = "owned-eight-select-leave"
+function = "charselect_free"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_select_leave(uint8_t*); dkr_experimental_v{revision}_eight_select_leave(rdram); }"
+
+[[hook]]
+id = "owned-eight-select-assign"
+function = "charselect_assign_ai"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_select_assign(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_select_assign(rdram, ctx); }"
+returns = "{ extern void dkr_experimental_v{revision}_eight_select_done(uint8_t*); dkr_experimental_v{revision}_eight_select_done(rdram); }"
+
+[[hook]]
+id = "owned-eight-select-status"
+function = "charselect_status"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_eight_select_status(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_select_status(rdram, ctx); }"
+
+[[hook]]
+id = "owned-eight-select-signs"
+function = "obj_loop_char_select"
+payloads = ["owned"]
+[hook.vars.77]
+collected = "80038498"
+store = "800385DC"
+[hook.vars.80]
+collected = "800384D8"
+store = "8003861C"
+[[hook.edits]]
+match = "// 0x{collected}: lui         $t7, 0x800E"
+replace = '''{ extern void dkr_experimental_v{revision}_eight_select_cursors(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_select_cursors(rdram, ctx); }
+    // 0x{collected}: lui         $t7, 0x800E'''
+[[hook.edits]]
+match = "// 0x{store}: sb          $t4, 0x0($a0)"
+replace = '''{ extern void dkr_experimental_v{revision}_eight_select_sign(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_select_sign(rdram, ctx); }
+    // 0x{store}: sb          $t4, 0x0($a0)'''
+
+[[hook]]
+id = "owned-eight-select-sign-texture"
+function = "render_mesh"
+payloads = ["owned"]
+entry = "uint32_t eight_sign_original; { extern uint32_t dkr_experimental_v{revision}_eight_select_sign_begin(uint8_t*, uint32_t); eight_sign_original = dkr_experimental_v{revision}_eight_select_sign_begin(rdram, (uint32_t)ctx->r4); }"
+returns = "{ extern void dkr_experimental_v{revision}_eight_select_sign_end(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_select_sign_end(rdram, eight_sign_original); }"
+
+# Time the retail render pass of every owned tick under DKR_ROLLBACK_PROFILE=1,
+# and run the local presentation pass after the canonical one on ticks that
+# advance the newest frame (probe_eight.cpp). Guest RAM and natives return to
+# the canonical result byte for byte before the tick continues.
+[[hook]]
+id = "owned-render-profile"
+function = "render_scene"
+payloads = ["owned"]
+entry = "extern void dkr_experimental_v{revision}_eight_render_begin(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_render_begin(rdram, ctx);"
+returns = "{ extern void dkr_experimental_v{revision}_eight_render_end(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); dkr_experimental_v{revision}_eight_render_end(rdram, ctx, render_scene, rdp_init, hud_render_general); }"

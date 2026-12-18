@@ -1,3 +1,4 @@
+#include "online_presentation/local_pass.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include "online_input_broker.hpp"
 #include "online_stability/startup_transport.hpp"
@@ -70,13 +71,13 @@ std::vector<std::uint8_t> read_rom(const std::filesystem::path& path) {
 }
 class LobbyRoute final : public SessionTransport {
     DirectSession& lobby_;
-    std::array<std::uint8_t, 4> slots_{};
+    std::array<std::uint8_t, kMaximumPlayers> slots_{};
     unsigned count_ = 0;
 
   public:
     LobbyRoute(DirectSession& lobby, const LaunchDescriptor& d) : lobby_(lobby) {
         slots_.fill(255);
-        for (std::uint8_t slot = 0; slot < 4; ++slot)
+        for (std::uint8_t slot = 0; slot < kMaximumPlayers; ++slot)
             if (d.occupied(slot))
                 slots_[count_++] = slot;
     }
@@ -590,6 +591,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     for (const auto& m : v.party.members)
                         if (m.port)
                             session.names[*m.port] = m.name;
+                    dkr::runtime::online_presentation::local_port.store(session.owner, std::memory_order_relaxed);
                     renderer.set_online_view_session(std::move(session));
                     generation = v.party.generation;
                     previous_target = target;
@@ -630,7 +632,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 OwnedBootOptions{true, launch.player_count, launch.host_control,
                                  enhancements::multiplayer_race_music_enabled(), mods, std::move(mod_bootstrap),
                                  mods ? mods->code() : nullptr, std::move(code_bootstrap), launch.match_id,
-                                 launch.development});
+                                 launch.development, launch.full_detail});
             if (!world)
                 throw std::runtime_error(message);
             std::fprintf(stderr, "[party][boot] owned world ready; bytes=%zu\n", world->contract().state_bytes);
@@ -702,6 +704,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         if ((scene.menu_id == 3 || scene.menu_id == 15) && age >= 50 && age % 30 == 20 &&
                             !(scene.menu_id == 15 && check_course_world() >= 0))
                             sampled = {0x8000, 0, 0};
+                        if (scene.menu_id == 3)
+                            if (const auto pick = check_character_select_input(age))
+                                sampled = *pick;
                         // DKR_OWNED_CHECK_TRACK: steer the real track cursor, then confirm.
                         if (scene.menu_id == 15 && check_course_world() >= 0)
                             if (const auto pick = check_track_select_input(check_course_world(),
@@ -852,7 +857,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         if (port != routed) {
             for (int p = 0; p < 4; ++p)
                 platform::set_rumble(p, false);
-            platform::set_online_input_routing(true, launch.occupied_mask, port < 4 ? std::uint8_t(port) : 255);
+            platform::set_online_input_routing(true, launch.occupied_mask,
+                                               port < kMaximumPlayers ? std::uint8_t(port) : 255);
             routed = port;
         }
         const auto motor = shared.confirmed_motor.exchange(-1);
@@ -1015,12 +1021,13 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
             online_view::Session online_view;
             online_view.owner = local;
             online_view.players = launch->player_count;
-            for (unsigned slot = 0; slot < 4; ++slot)
+            for (unsigned slot = 0; slot < kMaximumPlayers; ++slot)
                 if (launch->occupied(slot)) {
                     const auto owner = route.owner(std::uint8_t(slot));
                     if (owner < online_view.names.size())
                         online_view.names[owner] = admitted_players[slot].display_name;
                 }
+            dkr::runtime::online_presentation::local_port.store(online_view.owner, std::memory_order_relaxed);
             renderer.set_online_view_session(std::move(online_view));
             if (!renderer.valid())
                 throw std::runtime_error("The normal renderer could not start for owned play.");
@@ -1070,7 +1077,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     OwnedBootOptions{true, launch->player_count, launch->host_control,
                                      enhancements::multiplayer_race_music_enabled(), mods, std::move(mod_bootstrap),
                                      mods ? mods->code() : nullptr, std::move(code_bootstrap), launch->match_id,
-                                     launch->development});
+                                     launch->development, launch->full_detail});
             }
             if (!world)
                 throw std::runtime_error(message);

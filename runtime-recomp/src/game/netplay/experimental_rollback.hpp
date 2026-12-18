@@ -266,7 +266,7 @@ class Driver final {
         bool valid = false;
         bool simulated = false;
         std::uint8_t actual_mask = 0U;
-        std::uint8_t dependencies = 15U;
+        std::uint8_t dependencies = 0xFFU;
         dkr::sdk2::Command actual_command{}, used_command{};
         FrameInputs actual{};
         FrameInputs used{};

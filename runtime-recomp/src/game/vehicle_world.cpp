@@ -335,7 +335,7 @@ void World::race(std::span<std::uint8_t> ram, const recomp_context& ctx, unsigne
     // ABI reviewed by legacy_character_ai_policy for BOTH admitted revisions.
     const auto humans = g.get(sp + 0x144), racers = g.get(std::uint32_t(ctx.r6)), type = g.get(sp + 0x68),
                mode = g.get(sp + 0x138);
-    if (!humans || humans > 4 || racers < humans || racers > 8)
+    if (!humans || humans > 8 || racers < humans || racers > 8)
         bad("invalid car race topology.");
     if (mode == 1 || !(type == 0 || (type >= 64 && type <= 66)) || racers == humans)
         return;
@@ -369,7 +369,7 @@ void World::race(std::span<std::uint8_t> ram, const recomp_context& ctx, unsigne
 unsigned World::slot(std::span<std::uint8_t> ram, std::uint32_t object, std::uint32_t racer) const {
     Memory g(ram);
     const auto player = g.get(racer, 2);
-    if (player < 4)
+    if (player < 8) // Online players 5 to 8 race stock cars.
         return !race_racers_ || player < race_humans_ ? player : 8;
     const auto index = g.get(racer + 2, 1);
     if (player != 0xffffU || index >= race_racers_ || index < race_humans_ || cpu_objects_[index] != object)
@@ -485,7 +485,7 @@ void World::advance_wheels(std::span<std::uint8_t> ram, std::uint32_t object, fl
     // never reinterpret a real CPU, ghost or arbitrary actor as a player.
     if (player >= 8 && g.get(racer, 2) == 0xffffU && g.get(racer + 0x1d8, 1) == 1) {
         const auto owner = g.get(s.current_player), ports = g.get(s.racers_by_port);
-        if (owner < 4 && (!race_racers_ || owner < race_humans_) && ports && g.get(ports + owner * 4) == object) {
+        if (owner < 8 && (!race_racers_ || owner < race_humans_) && ports && g.get(ports + owner * 4) == object) {
             player = owner;
             static std::atomic<unsigned> reported_ports{0};
             if (!(reported_ports.fetch_or(1U << owner, std::memory_order_relaxed) & (1U << owner)))
@@ -575,7 +575,7 @@ std::shared_ptr<World> World::stage_checkpoint(View bytes) const {
     out->picker_ = in.flag();
     out->option_pending_ = in.flag();
     out->wheel_epoch_ = in.u32();
-    out->race_humans_ = in.bounded(4);
+    out->race_humans_ = in.bounded(8);
     out->race_racers_ = in.bounded(8);
     out->spawn_slot_ = in.bounded(8);
     out->race_serial_ = in.u64();

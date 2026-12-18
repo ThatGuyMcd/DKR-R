@@ -115,7 +115,8 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 const auto room = std::find_if(snapshot->rooms.begin(), snapshot->rooms.end(),
                                                [&](const auto& entry) { return entry.id == snapshot->official_room; });
                 OlParagraph((room != snapshot->rooms.end() ? room->title : snapshot->official_room) + "  |  " +
-                                std::to_string(grid.players.size()) + " / 4 racers",
+                                std::to_string(grid.players.size()) + " / " +
+                                std::to_string(std::max<std::size_t>(4, grid.players.size())) + " racers",
                             16.F, kOlCream, inner);
                 bool ready = false;
                 for (const auto& player : grid.players) {

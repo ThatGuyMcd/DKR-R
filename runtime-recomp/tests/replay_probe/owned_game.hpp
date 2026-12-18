@@ -32,6 +32,9 @@ struct OwnedBootOptions {
     std::vector<std::uint8_t> code_bootstrap;
     std::uint64_t code_seed = 0x444B52434F444531ULL;
     bool development = false;
+    // Host "Full detail" rule (Rules::full_detail). Construction only, admitted
+    // with the owned world like restore_multiplayer_music.
+    bool full_detail = false;
 };
 struct ConfirmedAudio {
     std::uint64_t epoch = 0;

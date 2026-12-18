@@ -10,7 +10,7 @@ namespace dkr::online_stability::flow {
 using Clock = std::chrono::steady_clock;
 struct Owner {
     std::uint32_t have = 0, offered = 0, repair = 0;
-    std::array<std::uint32_t, 4> ack{}, sent{};
+    std::array<std::uint32_t, 8> ack{}, sent{};
 };
 struct Event {
     std::uint32_t frame = 0;
@@ -21,7 +21,7 @@ struct State {
     std::uint64_t match = 0, epoch = 0, received = 0, duplicates = 0, blocked = 0;
     unsigned local = 0, events = 0;
     Clock::time_point report{}, started{}, now{};
-    std::array<Owner, 4> owners{};
+    std::array<Owner, 8> owners{};
     std::array<Event, 64> recent{};
     void event(unsigned peer, unsigned owner, unsigned kind, std::uint32_t frame) {
         const auto ms =
@@ -53,7 +53,7 @@ inline void pulse(const void* key, std::uint64_t match, std::uint64_t epoch, uns
     if (now < s.report)
         return;
     s.report = now + std::chrono::seconds(5);
-    for (unsigned o = 0; o < 4; ++o) {
+    for (unsigned o = 0; o < 8; ++o) {
         const auto& p = s.owners[o];
         std::fprintf(
             stderr,
@@ -65,9 +65,9 @@ inline void pulse(const void* key, std::uint64_t match, std::uint64_t epoch, uns
 }
 template <class Packet> void offer(const void* key, unsigned peer, const Packet& p, bool repair) {
     auto& s = state(key);
-    if (p.owner >= 4 || peer >= 4)
+    if (p.owner >= 8 || peer >= 8)
         return;
-    for (unsigned o = 0; o < 4; ++o)
+    for (unsigned o = 0; o < 8; ++o)
         s.owners[o].have = std::max(s.owners[o].have, p.received_next[o]);
     auto& owner = s.owners[p.owner];
     owner.offered = std::max(owner.offered, p.first_frame + p.count);
@@ -77,17 +77,17 @@ template <class Packet> void offer(const void* key, unsigned peer, const Packet&
 }
 template <class Packet> void received(const void* key, unsigned peer, const Packet& p, bool duplicate) {
     auto& s = state(key);
-    if (peer >= 4 || p.owner >= 4)
+    if (peer >= 8 || p.owner >= 8)
         return;
     ++s.received;
     s.duplicates += duplicate;
-    for (unsigned o = 0; o < 4; ++o)
+    for (unsigned o = 0; o < 8; ++o)
         s.owners[o].ack[peer] = std::max(s.owners[o].ack[peer], p.received_next[o]);
     s.event(peer, p.owner, 3, p.first_frame);
 }
 template <class Packet> void sent(const void* key, unsigned peer, const Packet& p, bool accepted) {
     auto& s = state(key);
-    if (peer >= 4 || p.owner >= 4)
+    if (peer >= 8 || p.owner >= 8)
         return;
     if (accepted)
         s.owners[p.owner].sent[peer] = std::max(s.owners[p.owner].sent[peer], p.first_frame + p.count);

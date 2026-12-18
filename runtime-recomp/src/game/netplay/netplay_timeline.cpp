@@ -49,7 +49,7 @@ FrameInputs InputTimeline::inputs_for(std::uint32_t frame) {
 std::uint8_t InputTimeline::predicted_mask(std::uint32_t frame, std::uint8_t occupied_mask) const {
     const Entry* current = find(frame);
     if (current == nullptr)
-        return occupied_mask & 0x0FU;
+        return occupied_mask;
     std::uint8_t mask = 0U;
     for (std::uint8_t slot = 0U; slot < kMaximumPlayers; ++slot) {
         if ((occupied_mask & static_cast<std::uint8_t>(1U << slot)) != 0U && current->predicted[slot]) {
@@ -73,7 +73,6 @@ bool InputTimeline::confirmed(std::uint32_t frame, std::uint8_t player_count) co
 
 bool InputTimeline::confirmed_mask(std::uint32_t frame, std::uint8_t occupied_mask) const {
     const Entry* current = find(frame);
-    occupied_mask &= 0x0FU;
     if (!current || occupied_mask == 0U)
         return false;
     for (std::uint8_t slot = 0U; slot < kMaximumPlayers; ++slot) {

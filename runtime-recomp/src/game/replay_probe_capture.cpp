@@ -144,7 +144,8 @@ bool dkr_experimental_bootstrap_active() {
 }
 bool dkr_experimental_bootstrap_arm_memory(std::uint8_t players, bool host, std::uint64_t match_id,
                                            std::uint64_t save_hash, std::string& error) {
-    if (requested_memory || !requested_output.empty() || players < 2 || players > 4 || !match_id || !save_hash) {
+    if (requested_memory || !requested_output.empty() || players < 2 ||
+        players > dkr::runtime::netplay::kSupportedOnlinePlayers || !match_id || !save_hash) {
         error = "The local owned bootstrap cannot be armed in this state.";
         return false;
     }

@@ -1,6 +1,7 @@
 #include "../../src/game/netplay/owned_menu_policy.h"
 #include "recomp.h"
 #include "funcs.h"
+#include "probe_eight.h"
 #include "probe_bridge.h"
 #include "probe_audio.h"
 #include "probe_input.h"
@@ -1353,6 +1354,74 @@ static void void_primitive(uint8_t* rdram, recomp_context* ctx) {
         MEM_H(i * 10 + 4, vertices) = widened[i][1];
     }
 }
+/* Local presentation pass (probe_eight.cpp): every native the render pass can
+   touch, saved and loaded byte for byte around the extra full-screen render so
+   the canonical tick continues exactly as if it had never run. The draw subset
+   alone composes the presented frame's observations. */
+// clang-format off
+#define DKR_PROBE_DRAW_STATICS(X) \
+    X(draw_events) X(draw_count) X(local_models) X(local_objects) \
+    X(local_model_count) X(local_object_count) X(local_model_overflow) X(local_object_overflow) \
+    X(local_flushed) X(draw_invalid) X(framed_scope) X(lens_scope) \
+    X(split_world_scope) X(panel_scope) X(clear_scope) X(mosaic_scope) \
+    X(chequer_scope) X(scenery_viewmask) X(online_divider_holders) X(track_draw)
+// clang-format on
+#define DKR_PROBE_SIM_STATICS(X) X(state) X(effect_count)
+#define DKR_PROBE_SIZE(v) +sizeof(v)
+#define DKR_PROBE_SAVE(v)                                                                                              \
+    memcpy(out, &(v), sizeof(v));                                                                                      \
+    out += sizeof(v);
+#define DKR_PROBE_LOAD(v)                                                                                              \
+    memcpy(&(v), in, sizeof(v));                                                                                       \
+    in += sizeof(v);
+size_t dkr_probe_draw_sidecar_bytes(void) {
+    return 0 DKR_PROBE_DRAW_STATICS(DKR_PROBE_SIZE) + dkr_probe_parity_sidecar_bytes();
+}
+void dkr_probe_draw_sidecar_save(uint8_t* out) {
+    DKR_PROBE_DRAW_STATICS(DKR_PROBE_SAVE)
+    dkr_probe_parity_sidecar_save(out);
+}
+void dkr_probe_draw_sidecar_load(const uint8_t* in) {
+    DKR_PROBE_DRAW_STATICS(DKR_PROBE_LOAD)
+    dkr_probe_parity_sidecar_load(in);
+}
+size_t dkr_probe_sim_sidecar_bytes(void) {
+    return 0 DKR_PROBE_SIM_STATICS(DKR_PROBE_SIZE);
+}
+void dkr_probe_sim_sidecar_save(uint8_t* out) {
+    DKR_PROBE_SIM_STATICS(DKR_PROBE_SAVE)
+}
+void dkr_probe_sim_sidecar_load(const uint8_t* in) {
+    DKR_PROBE_SIM_STATICS(DKR_PROBE_LOAD)
+}
+unsigned dkr_probe_draw_raw(dkr_owned_draw_event* out, unsigned from, unsigned capacity) {
+    /* Raw observations [from, draw_count) before capture merges local models. */
+    if (draw_invalid || from > draw_count)
+        return 0;
+    const unsigned n = draw_count - from;
+    if (out && n <= capacity)
+        memcpy(out, draw_events + from, n * sizeof(*out));
+    return n;
+}
+unsigned dkr_probe_draw_now(void) {
+    return draw_invalid ? 0U : draw_count;
+}
+void dkr_probe_draw_append(const dkr_owned_draw_event* events, unsigned count) {
+    for (unsigned i = 0; i < count; ++i)
+        parity_emit(&events[i]);
+}
+#undef DKR_PROBE_SIZE
+#undef DKR_PROBE_SAVE
+#undef DKR_PROBE_LOAD
+/* Host "Full detail" rule: update_camera_car/hovercraft/plane/loop read the
+   viewport layout only to pick the split-screen chase distance, height and
+   angle (decomp racer.c). Give every port the 1P values. The policy bit is
+   checkpointed native state admitted from the host, so all peers agree. */
+void dkr_probe_full_detail_camera(uint8_t* ram, struct recomp_context* context) {
+    (void)ram;
+    if (DKR_PROBE_HAS_FULL_SCENES && (state.restore_multiplayer_music & DKR_PROBE_POLICY_FULL_DETAIL))
+        context->r2 = 0; /* VIEWPORT_LAYOUT_1_PLAYER */
+}
 dkr_probe_native_state dkr_probe_native_capture(void) {
     return state;
 }
@@ -1376,13 +1445,19 @@ int dkr_probe_native(const char* name, uint8_t* ram, struct recomp_context* cont
     if (offline) {
         if (DKR_PROBE_HAS_FULL_SCENES && canonical_presentation && owned_presentation_hook(name, ram, context))
             return 0;
+        // Host "Full detail" rule: the same canonical values on every peer,
+        // checked before the identity fallback below neutralises these hooks.
+        if (DKR_PROBE_HAS_FULL_SCENES && canonical_presentation &&
+            (state.restore_multiplayer_music & DKR_PROBE_POLICY_FULL_DETAIL) &&
+            dkr_probe_full_detail_hook(name, ram, context))
+            return 0;
         if (DKR_PROBE_HAS_FULL_SCENES && canonical_presentation &&
             strcmp(name, "dkr_restore_multiplayer_race_music") == 0) {
             // Same register-only Patch Pipeline ABI as runtime_enhancements:
             // reuse retail's existing level_music_start/fade/countdown branch.
             // Policy is checkpointed/admitted from the host, not a live local
             // preference read during a speculative or replayed CPU frame.
-            if (state.restore_multiplayer_music && (int32_t)context->r2 >= 2)
+            if ((state.restore_multiplayer_music & DKR_PROBE_POLICY_MULTIPLAYER_MUSIC) && (int32_t)context->r2 >= 2)
                 context->r2 = 1;
             return 0;
         }
@@ -1472,11 +1547,13 @@ int dkr_probe_native(const char* name, uint8_t* ram, struct recomp_context* cont
                     MEM_B(p, guest_address(a[5])) = ids[p];
                 MEM_W(0, guest_address(a[0])) = count;
                 MEM_W(0, guest_address(a[1])) = 0;
+                dkr_probe_eight_select_enter(ram);
             } else {
                 for (unsigned p = 0; p < 4; ++p)
                     MEM_W(p * 4, guest_address(a[6])) =
                         dkr_probe_roster_buttons((state.owner_mask >> p) & 1, (int8_t)MEM_B(p, guest_address(a[3])),
                                                  MEM_W(p * 4, guest_address(a[6])));
+                dkr_probe_eight_select_frame(ram);
             }
             return 0;
         }

@@ -73,8 +73,8 @@ class Timeline final {
     bool feed();
     Driver driver_;
     OwnerInputHistory inputs_;
-    std::array<std::array<Pending, 128>, 4> pending_{};
-    std::array<unsigned, 4> pending_counts_{};
+    std::array<std::array<Pending, 128>, kMaximumPlayers> pending_{};
+    std::array<unsigned, kMaximumPlayers> pending_counts_{};
     TimelineConfiguration configuration_{};
     std::uint32_t frontier_ = 0;
     bool started_ = false;

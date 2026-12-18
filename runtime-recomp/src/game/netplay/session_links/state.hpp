@@ -8,7 +8,7 @@
 namespace dkr::runtime::netplay::links {
 // Version 2 transfers the authenticated architecture inventory. Older local
 // playtests retain the ordinary host route and cannot enter this handover.
-inline constexpr std::uint8_t ProtocolVersion = 2;
+inline constexpr std::uint8_t ProtocolVersion = 3;
 enum class Kind : std::uint8_t {
     Hello = 1,
     Introduce,

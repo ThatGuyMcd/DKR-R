@@ -1,3 +1,4 @@
+#include "netplay/eight_racer_block.h"
 #include "display_list_symbols.hpp"
 #include "legacy_world_symbols.hpp"
 #include "guest_call_context.hpp"
@@ -719,7 +720,27 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
             throw dkr::mods::Error("Invalid character-menu hook ABI.");
         dkr::mods::CharacterMenuFields addresses;
         std::copy_n(fields, addresses.size(), addresses.begin());
-        dkr::mods::CharacterMenuMemory guest({rdram, legacy::guest_memory_size()}, addresses);
+        // A 5 to 8 racer online world keeps this menu's player arrays eight wide
+        // in its own block (tests/replay_probe/probe_select.cpp), above retail
+        // RAM. Everything else stays where the retail menu has it.
+        const unsigned wide = legacy::private_world ? dkr_eight_select_players(rdram) : 0U;
+        const std::size_t guest_bytes =
+            wide ? DKR_EIGHT_BLOCK - 0x80000000U + DKR_EIGHT_BYTES : legacy::guest_memory_size();
+        if (wide) {
+            using Field = dkr::mods::CharacterMenuField;
+            const auto at = [&](Field field, std::uint32_t offset) {
+                addresses[static_cast<unsigned>(field)] = DKR_EIGHT_BLOCK + offset;
+            };
+            at(Field::Active, DKR_EIGHT_SELECT_ACTIVE);
+            at(Field::Status, DKR_EIGHT_SELECT_STATUS);
+            at(Field::NativeIndices, DKR_EIGHT_SELECT_CHARS);
+            at(Field::Buttons, DKR_EIGHT_SELECT_BUTTONS);
+            at(Field::StickX, DKR_EIGHT_SELECT_STICK_X);
+            at(Field::StickY, DKR_EIGHT_SELECT_STICK_Y);
+            at(Field::SoundHandles, DKR_EIGHT_SELECT_SOUNDS);
+        }
+        const unsigned choosing = wide ? wide : 4U;
+        dkr::mods::CharacterMenuMemory guest({rdram, guest_bytes}, addresses, choosing);
         const auto p = legacy::guest_payload();
         if (!p)
             throw dkr::mods::Error("Character menu has no selected ROM revision.");
@@ -771,7 +792,7 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                 std::lock_guard lock(state->mutex);
                 view = state->selector->view(guest);
             }
-            return state->stage.update({rdram, legacy::guest_memory_size()}, addresses, *ctx, stage, view);
+            return state->stage.update({rdram, guest_bytes}, addresses, *ctx, stage, view);
         } else if (event == 7) {
             // Checked call site keeps the physical cursor index in s0.
             const auto player = static_cast<unsigned>(ctx->r16);
@@ -788,7 +809,7 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                 return 0;
             const auto handle = static_cast<std::uint32_t>(ctx->r5);
             const auto handles = guest.address(dkr::mods::CharacterMenuField::SoundHandles);
-            if (handle < handles || handle >= handles + 16 || (handle - handles) % 4)
+            if (handle < handles || handle >= handles + 4 * choosing || (handle - handles) % 4)
                 return 0;
             const unsigned player = (handle - handles) / 4;
             std::optional<std::size_t> selected;
@@ -851,8 +872,8 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
             const bool duplicates = (static_cast<std::uint32_t>(cheats->r2) & (1U << 22)) != 0;
             std::vector<unsigned> sounds;
             auto previous = *state->selector;
-            std::array<unsigned, 4> previous_indices{};
-            for (unsigned i = 0; i < 4; ++i)
+            std::array<unsigned, dkr::mods::CharacterMenuPlayers> previous_indices{};
+            for (unsigned i = 0; i < choosing; ++i)
                 previous_indices[i] = guest.get(dkr::mods::CharacterMenuField::NativeIndices, i, 1);
             const auto previous_music = guest.get(dkr::mods::CharacterMenuField::CurrentMusic);
             {
@@ -873,12 +894,21 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                                                         state->selector->entries(), state->selector->view(guest))) {
                 std::lock_guard lock(state->mutex);
                 *state->selector = std::move(previous);
-                for (unsigned i = 0; i < 4; ++i)
+                for (unsigned i = 0; i < choosing; ++i)
                     guest.set(dkr::mods::CharacterMenuField::NativeIndices, previous_indices[i], i, 1);
                 guest.set(dkr::mods::CharacterMenuField::CurrentMusic, previous_music);
                 sounds = {0x15C};
                 std::fprintf(stderr,
                              "[legacy][stage] Browsing retained the prior roster: native model budget unavailable\n");
+            }
+            // Who is on which character: two characters may share a retail base,
+            // so the confirmation check needs the logical one.
+            for (unsigned i = 0; wide && i < wide; ++i) {
+                const auto custom = state->selector->custom(i);
+                guest.write(DKR_EIGHT_BLOCK + DKR_EIGHT_SELECT_IDENTITY + 2 * i,
+                            custom ? 0x100U + static_cast<unsigned>(*custom)
+                                   : guest.get(dkr::mods::CharacterMenuField::NativeIndices, i, 1),
+                            2);
             }
             for (auto id : sounds) {
                 if (!p->menu_sound_play)

@@ -1440,7 +1440,7 @@ bool DirectSession::approve_join_locked(std::uint64_t request_id, std::string& e
         }
         std::optional<std::uint8_t> port;
         if (!kind->second) {
-            for (unsigned i = 0; i < std::min<unsigned>(4, room_view_.rules.maximum_players); ++i)
+            for (unsigned i = 0; i < std::min<unsigned>(kMaximumPlayers, room_view_.rules.maximum_players); ++i)
                 if (!party->party.snapshot().controls[i].member) {
                     port = std::uint8_t(i);
                     break;
@@ -1867,7 +1867,7 @@ dkr::runtime::rollback_check::Context DirectSession::rollback_context_locked() {
             p.member = p.id;
     } else {
         c.roster = room.generation;
-        c.local_member = local_slot_ < 4 ? std::uint64_t(local_slot_) + 1 : 0;
+        c.local_member = local_slot_ < kMaximumPlayers ? std::uint64_t(local_slot_) + 1 : 0;
         c.host_member = 1;
         for (unsigned i = 0; i < room.players.size(); ++i)
             if (room.players[i].occupied)
@@ -6947,6 +6947,7 @@ void DirectSession::pump_locked() {
                             launch.synchronization = SynchronizationMode::ExperimentalRollback;
                             launch.host_control = room_view_.rules.host_control;
                             launch.development = room_view_.rules.development;
+                            launch.full_detail = room_view_.rules.full_detail;
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {
                                 const auto retired = gate->retired;
@@ -10388,6 +10389,7 @@ LaunchDescriptor DirectSession::make_launch_descriptor() const {
         synchronization_has_prediction_window(room.rules.synchronization) ? room.rules.rollback_window : 0U;
     descriptor.host_control = room.rules.host_control;
     descriptor.development = room.rules.development;
+    descriptor.full_detail = room.rules.full_detail;
     for (std::size_t slot = 0; slot < room.players.size(); ++slot) {
         if (!room.players[slot].occupied)
             continue;

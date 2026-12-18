@@ -30,6 +30,15 @@ void DrawCrashReportingConsent() {
     using namespace dkr::crash_reports;
     if (view().consent.choice != -1)
         return;
+    // Rollback self-tests start from a brand-new profile every run; their
+    // windows are screenshot evidence. DKR_OWNED_CHECK_NO_CONSENT_PROMPT=1
+    // leaves the choice unanswered (nothing is sent) and draws no prompt.
+    static const bool self_test_quiet = [] {
+        const char* quiet = std::getenv("DKR_OWNED_CHECK_NO_CONSENT_PROMPT");
+        return quiet && quiet[0] == '1' && !quiet[1];
+    }();
+    if (self_test_quiet)
+        return;
     constexpr const char* name = "##crash-report-consent";
     if (!ImGui::IsPopupOpen(name))
         ImGui::OpenPopup(name);

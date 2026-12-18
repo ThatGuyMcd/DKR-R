@@ -8,7 +8,7 @@
 
 namespace dkr::runtime::spectators {
 using MemberId = std::uint64_t;
-inline constexpr unsigned RacingPorts = 4, MaximumSpectators = 8, MaximumMembers = RacingPorts + MaximumSpectators;
+inline constexpr unsigned RacingPorts = 8, MaximumSpectators = 8, MaximumMembers = RacingPorts + MaximumSpectators;
 enum class Role : std::uint8_t { Racer, Spectator };
 struct Cursor {
     std::uint64_t epoch = 0;

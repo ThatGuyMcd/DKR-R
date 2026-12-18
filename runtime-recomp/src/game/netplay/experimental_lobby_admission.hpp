@@ -80,13 +80,13 @@ class LobbyAdmission final : public SessionTransport {
     // Keep the wire image for idempotent late chunks. The prepared game and
     // its identity always use the original, losslessly decoded checkpoint.
     std::vector<std::uint8_t> baseline_, chunks_;
-    std::array<std::uint32_t, 4> acknowledged_{}, sent_end_{};
-    std::array<std::uint32_t, 4> coordinator_bytes_{};
-    std::array<bool, 4> ready_{};
-    std::array<bool, 4> hello_{};
-    std::array<bool, 4> offer_accepted_{};
-    std::array<Clock::time_point, 4> sent_{};
-    std::array<Clock::time_point, 4> peer_progress_{}, repair_at_{};
+    std::array<std::uint32_t, kMaximumPlayers> acknowledged_{}, sent_end_{};
+    std::array<std::uint32_t, kMaximumPlayers> coordinator_bytes_{};
+    std::array<bool, kMaximumPlayers> ready_{};
+    std::array<bool, kMaximumPlayers> hello_{};
+    std::array<bool, kMaximumPlayers> offer_accepted_{};
+    std::array<Clock::time_point, kMaximumPlayers> sent_{};
+    std::array<Clock::time_point, kMaximumPlayers> peer_progress_{}, repair_at_{};
     Clock::time_point progress_{}, last_{}, started_{}, coordinator_at_{}, coordinator_seen_{};
     std::uint8_t next_peer_ = 1, coordinator_ready_ = 0;
     std::size_t chunk_bytes_ = 0;

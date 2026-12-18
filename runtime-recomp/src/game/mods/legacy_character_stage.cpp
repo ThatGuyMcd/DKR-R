@@ -1,5 +1,6 @@
 #include "../guest_call_context.hpp"
 #include "legacy_character_stage.hpp"
+#include "../netplay/eight_racer_block.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -163,7 +164,7 @@ void CharacterStage::label_anchors(std::span<std::uint8_t> memory, CharacterMenu
     CharacterMenuMemory g(memory, fields_);
     for (const auto& actor : actors_) {
         bool selected = false;
-        for (unsigned p = 0; p < 4; ++p)
+        for (unsigned p = 0; p < view.active.size(); ++p)
             selected |= view.active[p] && view.custom[p] == actor.entry;
         if (!selected || view.displayed[actor.slot] != actor.entry)
             continue;
@@ -225,14 +226,14 @@ bool CharacterStage::update(std::span<std::uint8_t> memory, const CharacterMenuF
         return std::ranges::find(retiring_, object) != retiring_.end();
     auto& actor = *found;
     const auto id = actor.entry;
-    CharacterMenuMemory g(memory, fields);
+    CharacterMenuMemory g(memory, fields, view.wide ? CharacterMenuPlayers : 4);
     const auto camera = invoke(calls.camera, memory, ctx, 0);
     // Validate the complete transform before offset arithmetic/read access.
     g.read(camera, 4);
     g.read(camera + 0x17, 1);
     face_camera(g, object, camera);
     std::vector<unsigned> players;
-    for (unsigned p = 0; p < 4; ++p)
+    for (unsigned p = 0; p < view.active.size(); ++p)
         if (view.active[p] && view.custom[p] == id)
             players.push_back(p);
     const auto dt = std::min(static_cast<unsigned>(ctx.r5), 8U);
@@ -248,8 +249,11 @@ bool CharacterStage::update(std::span<std::uint8_t> memory, const CharacterMenuF
     const auto batches = g.read(model + 0x38);
     g.write(object + 0x74, 0);
     if (!players.empty()) {
+        auto number = players[actor.sign_index];
+        if (view.wide)
+            number = dkr_eight_sign_record(memory.data(), model, number);
         for (const auto b : actor.sign_batches)
-            g.write(batches + 12 * b, players[actor.sign_index], 1);
+            g.write(batches + 12 * b, number, 1);
         for (const auto p : players)
             if (g.get(CharacterMenuField::Status, p, 1) == 1) {
                 g.write(object + 0x74, 1);

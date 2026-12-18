@@ -7,6 +7,7 @@
 
 namespace dkr::runtime::driving {
 inline constexpr std::uint8_t Enabled = 1;
+inline constexpr unsigned Players = 8; // Online racers 5 to 8 have pedals too; offline only 0 to 3 are used.
 struct Pedals {
     std::uint8_t accelerator = 0, brake = 0, flags = 0;
     constexpr bool operator==(const Pedals&) const = default;
@@ -41,8 +42,8 @@ struct Symbols {
     std::uint32_t buttons = 0, player = 0, blocked = 0, adventure = 0, lead = 0;
 };
 struct Frame {
-    std::array<Pedals, 4> inputs{};
-    std::array<Request, 4> requests{};
+    std::array<Pedals, Players> inputs{};
+    std::array<Request, Players> requests{};
     Symbols symbols{};
     bool owned = false, available = false;
 };
@@ -53,7 +54,7 @@ class InputScope {
     Frame prior_;
 
   public:
-    explicit InputScope(const std::array<Pedals, 4>& values) : prior_(frame) {
+    explicit InputScope(const std::array<Pedals, Players>& values) : prior_(frame) {
         frame = {};
         frame.inputs = values;
         frame.owned = true;
@@ -70,7 +71,7 @@ inline void begin_frame(bool online) {
     if (frame.owned)
         return;
     frame.available = !online;
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < physical.size(); ++i)
         frame.inputs[i] = online ? Pedals{} : unpack(physical[i].load());
 }
 // Cap partial input after native buildup; endpoints stay on the native path.

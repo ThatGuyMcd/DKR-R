@@ -937,6 +937,8 @@ std::vector<std::uint8_t> encode_lobby_state(const LobbyStatePayload& payload) {
     rule_flags |= payload.rules.relay_only ? 2U : 0U;
     rule_flags |= payload.rules.record_replay ? 4U : 0U;
     rule_flags |= payload.rules.development ? 8U : 0U;
+    // Builds without full detail reject bit 16 as invalid lobby rules.
+    rule_flags |= payload.rules.full_detail ? 16U : 0U;
     out.push_back(rule_flags);
     out.push_back(payload.rules.manual_input_delay);
     out.push_back(payload.rules.rollback_window);
@@ -996,7 +998,7 @@ bool decode_lobby_state(std::span<const std::uint8_t> bytes, LobbyStatePayload& 
         return false;
     }
     if (visibility > static_cast<std::uint8_t>(Visibility::Lan) ||
-        host_control > static_cast<std::uint8_t>(HostControlPolicy::EveryAssignedPort) || (rule_flags & ~15U) != 0U ||
+        host_control > static_cast<std::uint8_t>(HostControlPolicy::EveryAssignedPort) || (rule_flags & ~31U) != 0U ||
         !valid_synchronization_mode(static_cast<SynchronizationMode>(synchronization)) ||
         payload.input_delay_frames > 9U || countdown_active > 1U || payload.countdown_remaining_ms > 5000U) {
         error = "Lobby rules are invalid.";
@@ -1008,6 +1010,7 @@ bool decode_lobby_state(std::span<const std::uint8_t> bytes, LobbyStatePayload& 
     payload.rules.relay_only = (rule_flags & 2U) != 0U;
     payload.rules.record_replay = (rule_flags & 4U) != 0U;
     payload.rules.development = (rule_flags & 8U) != 0U;
+    payload.rules.full_detail = (rule_flags & 16U) != 0U;
     payload.rules.synchronization = static_cast<SynchronizationMode>(synchronization);
     payload.countdown_active = countdown_active != 0U;
     if (!dkr::runtime::netplay::rollback_policy::supported(payload.rules.synchronization)) {
@@ -1170,7 +1173,7 @@ std::vector<std::uint8_t> encode_start(const StartPayload& payload) {
     out.push_back(payload.descriptor.rollback_window);
     out.push_back(static_cast<std::uint8_t>(payload.descriptor.synchronization));
     out.push_back(static_cast<std::uint8_t>(payload.descriptor.host_control));
-    out.push_back(payload.descriptor.development ? 1U : 0U);
+    out.push_back(launch_policy_byte(payload.descriptor));
     Put64(out, payload.descriptor_hash);
     return out;
 }
@@ -1207,11 +1210,12 @@ bool decode_start(std::span<const std::uint8_t> bytes, StartPayload& payload, st
         return false;
     }
     payload.descriptor.host_control = static_cast<HostControlPolicy>(bytes[cursor++]);
-    if (bytes[cursor] > 1) {
+    if (bytes[cursor] > (kLaunchPolicyDevelopment | kLaunchPolicyFullDetail)) {
         error = "Invalid development-lobby flag.";
         return false;
     }
-    payload.descriptor.development = bytes[cursor++] != 0;
+    payload.descriptor.development = (bytes[cursor] & kLaunchPolicyDevelopment) != 0;
+    payload.descriptor.full_detail = (bytes[cursor++] & kLaunchPolicyFullDetail) != 0;
     if (!Take64(bytes, cursor, payload.descriptor_hash) || cursor != bytes.size() ||
         !valid_launch_descriptor(payload.descriptor) ||
         payload.descriptor_hash != launch_descriptor_hash(payload.descriptor)) {
