@@ -30,6 +30,8 @@
     "runtime-recomp/src/game/mods/online_mod_transfer.*",
     "runtime-recomp/src/game/mods/online_mod_wire_version.hpp",
     "runtime-recomp/src/game/netplay/runtime_state.hpp",
+    "runtime-recomp/src/game/netplay/eight_racer_block.h",
+    "runtime-recomp/src/game/eight_humans/*.hpp",
     "runtime-recomp/src/game/netplay/owned_menu_policy.h",
     "runtime-recomp/src/game/netplay/setup_policy.hpp",
     "runtime-recomp/src/game/party_runtime.*",
@@ -123,6 +125,18 @@
       "sha256": "372fde22433d98410bb92910d09172bd2cb5dc65d75b21708eecf548f9f346ce",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/src/game/eight_humans/number_signs.hpp": {
+      "sha256": "377709227f27a0b44968eac74e429e6b025a37bee682b4461e47ead40b58f1af",
+      "reason": "online identity changed to 93c85be7a3cb"
+    },
+    "runtime-recomp/src/game/eight_humans/policy.hpp": {
+      "sha256": "0f7562171f5bd015dee0a419a30268e17a402cf072dac180a80747d622b91a1d",
+      "reason": "online identity changed to 93c85be7a3cb"
+    },
+    "runtime-recomp/src/game/eight_humans/runtime.hpp": {
+      "sha256": "89b49e0b57d58529b996fc28b55cdf03ef6bb607bb5096360fcb150787f56f85",
+      "reason": "online identity changed to 93c85be7a3cb"
+    },
     "runtime-recomp/src/game/mods/online_mod_manifest.cpp": {
       "sha256": "ee0a6a7e06855309c8e880f46cfa92735b6aa95c6f70804c9ee39b482b0e4b97",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -158,6 +172,10 @@
     "runtime-recomp/src/game/netplay/authoritative_state_codec.hpp": {
       "sha256": "f5d4db73e1d4cae9830f731f5d0acfe5a9c564a2298f4b221be2f2cd69d05ed4",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/src/game/netplay/eight_racer_block.h": {
+      "sha256": "a01691237110c025f745fa6dce58ef692c4db89afd1325c7444e9208d814f784",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_admission_contract.hpp": {
       "sha256": "4cde5e43fc3307fac753453c65061dbdf434e61d76b5991b530547103470a601",
@@ -696,7 +714,7 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_select.cpp": {
-      "sha256": "f6647ae33e48be1e9b2b6c9be36c665cd963f4ac73bda4c3467a79647c127b10",
+      "sha256": "e01b852a9cebd47ea8528613f527cc949c2fa738c7b8260b3ab6209c37eeeb75",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
@@ -736,8 +754,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "c8e5aaa35be046c47f16eef0fee365d5906a95917f660becfa38d17f5cb3af27",
-      "reason": "Custom Soundtracks only changes local offline music presentation. Ranked and online sessions leave playback disabled. The replay probe hash records unchanged online control flow."
+      "sha256": "96f033c5c91807f9047b8763406a697e253d43aac08ecd535e827d9f0d79ab42",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

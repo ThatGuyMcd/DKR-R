@@ -4481,9 +4481,6 @@ bool PasteOnlineInviteFromClipboard() {
     return true;
 }
 
-#if defined(DKR_EXPERIMENTAL_RACE_TEST)
-bool g_owned_check_host = false; // This process hosts the isolated online self-test.
-#endif
 bool FinishOnlineLobby(const OnlineHostRequest& request, std::string mod_digest, std::uint32_t manifest_bytes) {
     using namespace dkr::runtime::netplay;
     const auto& rules = request.rules;
@@ -4536,18 +4533,6 @@ bool FinishOnlineLobby(const OnlineHostRequest& request, std::string mod_digest,
         g_online_action_status = error;
         return false;
     }
-#if defined(DKR_EXPERIMENTAL_RACE_TEST)
-    // DKR_OWNED_CHECK_CLEARED=1: the self-test host offers a save with every course cleared, so Track Select
-    // offers each vehicle a track allows.
-    if (const char* cleared = std::getenv("DKR_OWNED_CHECK_CLEARED");
-        g_owned_check_host && cleared && std::string_view(cleared) == "1") {
-        dkr::runtime::saves::codec::SaveImage image;
-        if (dkr::runtime::saves::codec::decode(online_save, image)) {
-            image.slots[0].course_status.fill(2);
-            online_save = dkr::runtime::saves::codec::encode(image);
-        }
-    }
-#endif
     session().configure_session_save(std::move(online_save), dkr::runtime::saves::install_synchronized_online_adventure,
                                      dkr::runtime::saves::read_online_adventure);
     dkr::runtime::spectators::request_party_host(
@@ -10695,7 +10680,17 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     if (const char* full = std::getenv("DKR_OWNED_CHECK_FULL_DETAIL"); full && full[0] == '1' && !full[1])
         request.rules.full_detail = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
-    g_owned_check_host = true;
+    // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby
+    // copies it, so Track Select offers each vehicle a track allows.
+    if (const char* cleared = std::getenv("DKR_OWNED_CHECK_CLEARED"); cleared && std::string_view(cleared) == "1") {
+        saves::codec::SaveImage image;
+        if (!saves::codec::decode(saves::codec::blank_bytes(), image, &error))
+            return false;
+        image.slots[0].course_status.fill(2);
+        if (!saves::commit_adventure(image, error))
+            return false;
+        request.save_mode = saves::OnlineSaveSeedMode::CopySinglePlayer;
+    }
     request.room = g_online_room_name;
     request.name = netplay::check_names::choose();
     std::fprintf(stderr, "[check][name] %s\n", request.name.c_str());

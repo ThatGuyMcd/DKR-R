@@ -197,8 +197,7 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
     if (!humans)
         return 0;
     const auto& s = guest_symbols();
-    const recomp_context saved = *ctx;
-    dkr::runtime::GuestCallContext codes(saved);
+    dkr::runtime::GuestCallContext codes(*ctx);
     cheats(rdram, codes.get());
     const bool shared = (static_cast<std::uint32_t>(codes->r2) & kSamePlayerCode) != 0;
     for (unsigned p = 0; p < humans; ++p) {
@@ -208,7 +207,7 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
         if (status(rdram, p)) {
             if (buttons & kB) {
                 MEM_B(DKR_EIGHT_SELECT_STATUS + p, block(0)) = 0;
-                speak(rdram, saved, sound, stop, p, kVoiceDeselected);
+                speak(rdram, *ctx, sound, stop, p, kVoiceDeselected);
             }
             continue;
         }
@@ -217,11 +216,11 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
             for (unsigned other = 0; other < humans && !shared; ++other)
                 taken |= other != p && status(rdram, other) && identity(rdram, other) == identity(rdram, p);
             if (taken) {
-                play(rdram, saved, sound, kRefused, 0);
+                play(rdram, *ctx, sound, kRefused, 0);
                 continue;
             }
             MEM_B(DKR_EIGHT_SELECT_STATUS + p, block(0)) = 1;
-            speak(rdram, saved, sound, stop, p, kVoiceSelect);
+            speak(rdram, *ctx, sound, stop, p, kVoiceSelect);
             continue;
         }
         if ((!x && !y) || cursor(rdram, p) >= kTableRows)
@@ -231,7 +230,7 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
         const std::uint32_t offset = y > 0 ? 0U : y < 0 ? 2U : x < 0 ? 4U : 8U;
         const auto next = static_cast<std::int8_t>(MEM_B(offset, guest(row(rdram, cursor(rdram, p)))));
         if (next < 0 || static_cast<unsigned>(next) >= kTableRows) {
-            play(rdram, saved, sound, kRefused, 0);
+            play(rdram, *ctx, sound, kRefused, 0);
             continue;
         }
         MEM_B(DKR_EIGHT_SELECT_CHARS + p, block(0)) = next;
@@ -239,7 +238,7 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
         MEM_B(0, guest(s.menu_current_character)) = static_cast<std::int8_t>(voice(rdram, unsigned(next)));
         MEM_B(1, guest(s.menu_current_character)) = 20;
         MEM_H(2, guest(s.menu_current_character)) = 0;
-        play(rdram, saved, sound, kMoved, 0);
+        play(rdram, *ctx, sound, kMoved, 0);
     }
     publish(rdram, humans);
     return 1;
@@ -260,11 +259,10 @@ extern "C" int DKR_SELECT_NAME(pick)(uint8_t* rdram, recomp_context* ctx, GuestF
         MEM_W(0, guest(s.menu_buttons)) = MEM_W(0, guest(s.menu_buttons)) | static_cast<std::int32_t>(kA);
         return 0;
     }
-    const recomp_context saved = *ctx;
     for (unsigned p = 0; p < humans; ++p)
         if (static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_SELECT_BUTTONS + p * 4, block(0))) & kB) {
             MEM_B(DKR_EIGHT_SELECT_STATUS + p, block(0)) = 0;
-            speak(rdram, saved, sound, stop, p, kVoiceDeselected);
+            speak(rdram, *ctx, sound, stop, p, kVoiceDeselected);
         }
     publish(rdram, humans);
     return 1;
@@ -467,10 +465,9 @@ extern "C" void DKR_SELECT_NAME(setup_input)(uint8_t* rdram, recomp_context* ctx
         return;
     constexpr std::uint32_t kPicked = 0x0EB, kConfirmed = 0x0EF,
                             kBack = 0x241; // SOUND_MENU_PICK2, _SELECT2, _MENU_BACK3
-    const recomp_context saved = *ctx;
     const bool ignored = MEM_W(0, guest(s.menu_ignore_input)) != 0;
     const bool cleared = setup_cleared(rdram);
-    const auto allowed = setup_allowed(rdram, saved, usable);
+    const auto allowed = setup_allowed(rdram, *ctx, usable);
     bool moved = false, confirmed = false, back = false;
     for (unsigned p = kRetailPlayers; p < humans; ++p) {
         const auto i = p - kRetailPlayers, pad = kPad + p * 8, state = DKR_EIGHT_SELECT_REPEAT + i * 4;
@@ -498,7 +495,7 @@ extern "C" void DKR_SELECT_NAME(setup_input)(uint8_t* rdram, recomp_context* ctx
         }
     }
     if (back || confirmed || moved)
-        play(rdram, saved, sound, back ? kBack : confirmed ? kConfirmed : kPicked, 0);
+        play(rdram, *ctx, sound, back ? kBack : confirmed ? kConfirmed : kPicked, 0);
     const unsigned ready = setup_count(rdram, humans), retail = setup_count(rdram, kRetailPlayers);
     const bool waiting = ready - retail < humans - kRetailPlayers;
     if (waiting && stage > 0) // Player 5 to 8 took the confirmation back.
@@ -521,19 +518,18 @@ extern "C" void DKR_SELECT_NAME(setup_draw)(uint8_t* rdram, recomp_context* ctx,
     const auto delay = MEM_W(0, guest(s.menu_delay));
     if (!humans || delay < -22 || delay > 30)
         return;
-    const recomp_context saved = *ctx;
-    const gpr stack = saved.r29 - 0x40;
+    const gpr stack = ctx->r29 - 0x40;
     const auto opacity = MEM_W(0, guest(s.menu_opacity));
-    const auto allowed = setup_allowed(rdram, saved, usable);
+    const auto allowed = setup_allowed(rdram, *ctx, usable);
     const unsigned ready = setup_count(rdram, humans);
     const auto set_font = [&](unsigned id) {
-        dkr::runtime::GuestCallContext call(saved);
+        dkr::runtime::GuestCallContext call(*ctx);
         call->r29 = stack;
         call->r4 = id;
         font(rdram, call.get());
     };
     const auto set_colour = [&](unsigned red, unsigned green, unsigned blue, unsigned blend) {
-        dkr::runtime::GuestCallContext call(saved);
+        dkr::runtime::GuestCallContext call(*ctx);
         call->r29 = stack;
         call->r4 = red;
         call->r5 = green;
@@ -547,7 +543,7 @@ extern "C" void DKR_SELECT_NAME(setup_draw)(uint8_t* rdram, recomp_context* ctx,
         std::snprintf(bytes, sizeof(bytes), "%s", value);
         for (unsigned i = 0; i < sizeof(bytes); ++i)
             MEM_B(DKR_EIGHT_SETUP_TEXT + i, block(0)) = bytes[i];
-        dkr::runtime::GuestCallContext call(saved);
+        dkr::runtime::GuestCallContext call(*ctx);
         call->r29 = stack;
         call->r4 = guest(s.menu_display_list);
         call->r5 = x;
