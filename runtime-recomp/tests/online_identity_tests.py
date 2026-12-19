@@ -32,6 +32,61 @@ ENGINE_SALTS = (
 
 
 class OnlineIdentityTests(unittest.TestCase):
+    def test_runtime_uses_separate_network_and_package_versions(self):
+        cmake = (RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('dkr_read_network_compatibility("${CMAKE_CURRENT_LIST_DIR}/../NETWORK_COMPATIBILITY")', cmake)
+        self.assertIn('DKR_RELEASE_VERSION="${DKR_RELEASE_VERSION}"', cmake)
+        self.assertIn('DKR_NETWORK_RELEASE_VERSION="${DKR_NETWORK_RELEASE_VERSION}"', cmake)
+        self.assertEqual((ROOT / "NETWORK_COMPATIBILITY").read_text(encoding="ascii").strip(), "1.0.20")
+
+    def network_release(self, pin):
+        with tempfile.TemporaryDirectory() as scratch:
+            script = Path(scratch) / "release.cmake"
+            script.write_text(
+                "cmake_minimum_required(VERSION 3.24)\n"
+                f'include("{(RUNTIME / "cmake/NetworkCompatibility.cmake").as_posix()}")\n'
+                f'dkr_read_network_compatibility("{pin.as_posix()}")\n'
+                'message("package=${DKR_RELEASE_VERSION} network=${DKR_NETWORK_RELEASE_VERSION}")\n',
+                encoding="utf-8",
+            )
+            return subprocess.run(
+                ["cmake", "-DDKR_RELEASE_VERSION=1.0.21-rc2", "-DDKR_NETWORK_RELEASE_VERSION=9.9.9", "-P", str(script)],
+                capture_output=True,
+                text=True,
+            )
+
+    @unittest.skipUnless(shutil.which("cmake"), "needs cmake")
+    def test_future_package_and_stale_cache_do_not_change_network_release(self):
+        done = self.network_release(ROOT / "NETWORK_COMPATIBILITY")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("package=1.0.21-rc2 network=1.0.20", done.stderr)
+
+    @unittest.skipUnless(shutil.which("cmake"), "needs cmake")
+    def test_network_release_requires_a_single_numeric_version(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            pin = Path(scratch) / "NETWORK_COMPATIBILITY"
+            self.assertNotEqual(self.network_release(pin).returncode, 0)
+            for invalid in (
+                b"",
+                b"v1.0.20",
+                b"01.0.20",
+                b"1.0",
+                b"1.0.20-rc1",
+                b"1.0.20 ",
+                b"1.0.20\n1.0.21",
+                b"1.0.20\x00",
+                b"1.0." + b"9" * 42,
+            ):
+                with self.subTest(invalid=invalid):
+                    pin.write_bytes(invalid)
+                    self.assertNotEqual(self.network_release(pin).returncode, 0)
+            for ending in (b"", b"\n", b"\r\n"):
+                with self.subTest(ending=ending):
+                    pin.write_bytes(b"2.10.0" + ending)
+                    done = self.network_release(pin)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertIn("network=2.10.0", done.stderr)
+
     def test_header_holds_the_approved_contracts(self):
         text = HEADER.read_text(encoding="utf-8")
         for revision, value in CONTRACTS.items():
