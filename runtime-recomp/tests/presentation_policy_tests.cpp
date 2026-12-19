@@ -14,6 +14,7 @@ using dkr::runtime::enhancements::maximum_detail_effective;
 using dkr::runtime::enhancements::modern_options_visible;
 using dkr::runtime::enhancements::multiplayer_race_music_effective;
 using dkr::runtime::enhancements::normalise_presentation_profile;
+using dkr::runtime::enhancements::party_boot_multiplayer_music;
 using dkr::runtime::enhancements::PresentationProfile;
 using dkr::runtime::enhancements::resolve_effective_presentation_rate;
 using dkr::runtime::enhancements::resolve_settings_profile;
@@ -36,6 +37,14 @@ static_assert(!maximum_detail_effective(PresentationProfile::Modern, false));
 static_assert(!multiplayer_race_music_effective(PresentationProfile::Accurate, true));
 static_assert(multiplayer_race_music_effective(PresentationProfile::Modern, true));
 static_assert(!multiplayer_race_music_effective(PresentationProfile::Modern, false));
+// The Web Launcher and all other non-host racers construct the same state
+// even when a Modern desktop has Multiplayer music enabled.
+static_assert(!party_boot_multiplayer_music(false, PresentationProfile::Accurate, true));
+static_assert(!party_boot_multiplayer_music(false, PresentationProfile::Modern, true));
+static_assert(!party_boot_multiplayer_music(false, PresentationProfile::Modern, false));
+static_assert(!party_boot_multiplayer_music(true, PresentationProfile::Accurate, true));
+static_assert(!party_boot_multiplayer_music(true, PresentationProfile::Modern, false));
+static_assert(party_boot_multiplayer_music(true, PresentationProfile::Modern, true));
 static_assert(!interpolation_allowed(PresentationProfile::Accurate));
 static_assert(interpolation_allowed(PresentationProfile::Modern));
 static_assert(is_finish_camera_mode(5));

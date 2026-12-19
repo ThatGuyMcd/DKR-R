@@ -16,6 +16,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.21" date="2026-12-19" type="stable">
+      <description>
+        <p>Fix an official lobby disconnect after the countdown when racers use different multiplayer music settings.</p>
+        <p>Keep compatible releases connected and download up to four missing Mod Library files at once.</p>
+      </description>
+    </release>
     <release version="1.0.20" date="2026-12-18" type="stable">
       <description>
         <p>Fix an audio crash at match start, start the Rollback renderer once and recover from failed lobby starts.</p>

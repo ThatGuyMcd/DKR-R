@@ -1,5 +1,30 @@
 # Release validation
 
+## v1.0.21 desktop hotfix
+
+The v1.0.20 Windows and Linux clients could disconnect at the end of the
+official lobby countdown on either supported US ROM. In isolated sessions
+the coordinator reported different starting game states when a Modern
+desktop with **Multiplayer music** on joined an Accurate or browser player.
+The fix keeps the official starting state independent of this setting.
+Verify that players reach the first confirmed frames with different local
+preferences. Also check a player-hosted session and a v1.0.20 client with
+the option off. A successful process exit alone does not establish a start.
+
+In isolated Linux tests, ten two- to four-player launches produced 195
+matching state samples and no mismatches. Two negative tests reproduced
+the refusal with an older Modern client still using Multiplayer music.
+
+Three paired first-join tests used 36 real character patches totalling
+44,445,147 bytes and a simulated 50 ms delay on each of 74 requests. Median
+Library download and verification time fell from 6.51 s to 2.42 s. Every
+file matched its expected digest. Repeat joins made no requests. These
+figures exclude game reconstruction and live internet conditions.
+
+The release targets Windows x64 and both Linux architectures. Steam Deck
+uses the Linux x86_64 payload. ARM64 checks run under QEMU. No physical
+ARM64 or Steam Deck test hardware was available.
+
 ## v1.0.20 desktop release
 
 The release targets Windows x64 and Linux x86_64 and aarch64. Steam Deck

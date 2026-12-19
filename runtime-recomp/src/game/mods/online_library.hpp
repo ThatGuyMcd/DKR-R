@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -121,18 +122,26 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
     library::check_cancelled(stop);
     std::atomic<std::size_t> index{0};
     std::vector<std::string> errors(manifest.payloads.size());
-    std::mutex progress_mutex;
+    std::mutex progress_mutex, unpack_mutex;
+    library::DownloadBudget budget;
+    std::size_t missing = 0;
     std::uint64_t resolved = 0, transferred = 0;
-    for (const auto& payload : manifest.payloads)
+    for (const auto& payload : manifest.payloads) {
         if (local.contains(payload.digest))
             resolved += payload.size;
+        else
+            ++missing;
+    }
     progress(resolved, 0);
     library::check_cancelled(stop);
     const auto total = transfer_size(manifest);
     if (resolved == total)
         return;
     auto& store = dkr::store::service();
+    using Clock = std::chrono::steady_clock;
+    const auto started = Clock::now();
     const auto catalogue = store.sync_catalogue(stop);
+    const auto listed = Clock::now();
     library::check_cancelled(stop);
     const auto fetch = [&] {
         while (!stop.stop_requested()) {
@@ -149,12 +158,20 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
                     if (stop.stop_requested())
                         return;
                     try {
+                        library::DownloadBudget::Lease lease(budget, std::max<std::uint64_t>(p.size, r.size), stop);
                         auto data = store.sync_release(r.id, r.digest, r.size, stop, [&](std::size_t bytes) {
                             std::lock_guard lock(progress_mutex);
                             transferred += bytes;
                             progress(resolved, transferred);
                         });
-                        library::materialize(r, p, std::move(data), directory, stop);
+                        {
+                            // Archives can expand beyond their transfer size. Only
+                            // one extractor runs at a time, even for tiny ZIPs.
+                            std::unique_lock unpack(unpack_mutex, std::defer_lock);
+                            if (r.digest != p.digest)
+                                unpack.lock();
+                            library::materialize(r, p, std::move(data), directory, stop);
+                        }
                         {
                             std::lock_guard lock(progress_mutex);
                             resolved += p.size;
@@ -175,13 +192,20 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
             }
         }
     };
-    // One extra worker for small files. Keep peak unpack memory bounded.
-    if (total < 32 * MiB && manifest.payloads.size() > local.size() + 1) {
-        std::jthread parallel(fetch);
-        fetch();
-    } else {
+    const auto workers = std::min(missing, library::MaxDownloads);
+    {
+        std::vector<std::jthread> parallel;
+        for (std::size_t i = 1; i < workers; ++i)
+            parallel.emplace_back(fetch);
         fetch();
     }
+    const auto ms = [](Clock::duration d) {
+        return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(d).count());
+    };
+    std::fprintf(
+        stderr, "[online-mods][library] missing=%zu workers=%zu bytes=%llu catalogue-ms=%lld download-verify-ms=%lld\n",
+        missing, workers, static_cast<unsigned long long>(transferred), ms(listed - started),
+        ms(Clock::now() - listed));
     library::check_results(manifest, errors, stop);
 }
 } // namespace dkr::mods::online

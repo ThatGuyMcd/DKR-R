@@ -1,14 +1,52 @@
 #pragma once
 #include "../cache_repair.hpp"
+#include <algorithm>
+#include <condition_variable>
 #include <map>
+#include <mutex>
 #include <set>
 #include <stop_token>
 
 namespace dkr::mods::online::library {
+inline constexpr std::size_t MaxDownloads = 4;
+
 inline void check_cancelled(std::stop_token stop) {
     if (stop.stop_requested())
         throw Error("Mod Library sync cancelled.");
 }
+
+// Reserve only the bytes of active transfers. A large release can still
+// use the existing per-file limit, but must have the whole budget to itself.
+class DownloadBudget {
+    static constexpr std::uint64_t limit = 32 * MiB;
+    std::mutex mutex_;
+    std::condition_variable_any changed_;
+    std::uint64_t available_ = limit;
+
+  public:
+    class Lease {
+        DownloadBudget& owner_;
+        const std::uint64_t bytes_;
+
+      public:
+        Lease(DownloadBudget& owner, std::uint64_t size, std::stop_token stop)
+            : owner_(owner), bytes_(std::min(size, limit)) {
+            std::unique_lock lock(owner_.mutex_);
+            owner_.changed_.wait(lock, stop, [&] { return owner_.available_ >= bytes_; });
+            check_cancelled(stop);
+            owner_.available_ -= bytes_;
+        }
+        Lease(const Lease&) = delete;
+        Lease& operator=(const Lease&) = delete;
+        ~Lease() {
+            {
+                std::lock_guard lock(owner_.mutex_);
+                owner_.available_ += bytes_;
+            }
+            owner_.changed_.notify_all();
+        }
+    };
+};
 
 // The installed-mod scan can copy a file into the cache without crediting it.
 // Verify those destinations before asking for a catalogue or downloading anything.

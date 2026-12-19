@@ -30,8 +30,6 @@
     "runtime-recomp/src/game/mods/online_mod_transfer.*",
     "runtime-recomp/src/game/mods/online_mod_wire_version.hpp",
     "runtime-recomp/src/game/netplay/runtime_state.hpp",
-    "runtime-recomp/src/game/netplay/eight_racer_block.h",
-    "runtime-recomp/src/game/eight_humans/*.hpp",
     "runtime-recomp/src/game/netplay/owned_menu_policy.h",
     "runtime-recomp/src/game/netplay/setup_policy.hpp",
     "runtime-recomp/src/game/party_runtime.*",
@@ -125,18 +123,6 @@
       "sha256": "372fde22433d98410bb92910d09172bd2cb5dc65d75b21708eecf548f9f346ce",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
-    "runtime-recomp/src/game/eight_humans/number_signs.hpp": {
-      "sha256": "377709227f27a0b44968eac74e429e6b025a37bee682b4461e47ead40b58f1af",
-      "reason": "online identity changed to 93c85be7a3cb"
-    },
-    "runtime-recomp/src/game/eight_humans/policy.hpp": {
-      "sha256": "0f7562171f5bd015dee0a419a30268e17a402cf072dac180a80747d622b91a1d",
-      "reason": "online identity changed to 93c85be7a3cb"
-    },
-    "runtime-recomp/src/game/eight_humans/runtime.hpp": {
-      "sha256": "89b49e0b57d58529b996fc28b55cdf03ef6bb607bb5096360fcb150787f56f85",
-      "reason": "online identity changed to 93c85be7a3cb"
-    },
     "runtime-recomp/src/game/mods/online_mod_manifest.cpp": {
       "sha256": "ee0a6a7e06855309c8e880f46cfa92735b6aa95c6f70804c9ee39b482b0e4b97",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -172,10 +158,6 @@
     "runtime-recomp/src/game/netplay/authoritative_state_codec.hpp": {
       "sha256": "f5d4db73e1d4cae9830f731f5d0acfe5a9c564a2298f4b221be2f2cd69d05ed4",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
-    },
-    "runtime-recomp/src/game/netplay/eight_racer_block.h": {
-      "sha256": "a01691237110c025f745fa6dce58ef692c4db89afd1325c7444e9208d814f784",
-      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_admission_contract.hpp": {
       "sha256": "4cde5e43fc3307fac753453c65061dbdf434e61d76b5991b530547103470a601",
@@ -334,7 +316,7 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "28d756fd4044c9903df1f5e9bf6d2c390facb35b84e960d5d2edf7d9d2a3ee06",
+      "sha256": "81963414b9acdfe092424bcdfd028f56ec8552e734eb425c61841da0c0262894",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
