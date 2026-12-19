@@ -13,6 +13,9 @@ struct Symbols {
         light_intensity, inverse_view, viewport_layout;
 };
 const Symbols& symbols(bool revision80);
+// Racers who choose a vehicle. With more than four (online only) players 5 to 8
+// have their vehicle and input in the eight-racer block (netplay/eight_racer_block.h).
+inline constexpr unsigned MaxPlayers = 8;
 class World {
   public:
     using Resources = dkr::mods::vehicles::Resources;
@@ -49,7 +52,7 @@ class World {
     bool rev80_ = false, in_tracks_ = false, picker_ = false, option_pending_ = false;
     int before_ = -2, next_ = 0;
     unsigned players_ = 0;
-    std::array<unsigned, 4> selected_{}, committed_{};
+    std::array<unsigned, MaxPlayers> selected_{}, committed_{};
     // Low 32 bits are one turn; upper bits retain direction/full revolutions.
     // This is deterministic simulation state, not a wall-clock animation.
     std::array<std::array<std::uint64_t, 4>, 8> wheel_phases_{};
@@ -57,7 +60,7 @@ class World {
     std::array<unsigned, 8> cpu_choices_{}, cpu_objects_{};
     unsigned race_humans_ = 0, race_racers_ = 0, spawn_slot_ = 0;
     std::uint64_t race_serial_ = 0;
-    std::array<bool, 4> active_{}, ready_{};
+    std::array<bool, MaxPlayers> active_{}, ready_{};
     std::uint32_t scratch_ = 0;
     std::vector<std::uint32_t> portraits_;
     // Render-call scratch only. Never part of simulation/checkpoint state.

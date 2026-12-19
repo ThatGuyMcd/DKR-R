@@ -1031,6 +1031,151 @@ function = "menu_trophy_race_round_init"
 payloads = ["owned"]
 entry = "{ extern void dkr_experimental_v{revision}_eight_select_setup_forget(uint8_t*); dkr_experimental_v{revision}_eight_select_setup_forget(rdram); }"
 
+# Results for 5 to 8 online racers (tests/replay_probe/probe_rankings.cpp): the
+# counts and the RANKINGS table of all players, the buttons of players 5 to 8
+# after a race, and the cup screens' player count.
+[[hook]]
+id = "owned-eight-results-forget"
+function = "init_racer_headers"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_eight_results_forget(uint8_t*); dkr_experimental_v{revision}_eight_results_forget(rdram); }"
+
+[[hook]]
+id = "owned-eight-results-finished"
+function = "postrace_start"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_results_finished(uint8_t*); dkr_experimental_v{revision}_eight_results_finished(rdram); }"
+
+[[hook]]
+id = "owned-eight-results-open"
+function = "menu_results_init"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_eight_results_open(uint8_t*); dkr_experimental_v{revision}_eight_results_open(rdram); }"
+
+[[hook]]
+id = "owned-eight-results-input"
+function = "menu_results_loop"
+payloads = ["owned"]
+[[hook.edits]]
+match = '''menu_input(rdram, ctx);
+'''
+replace = '''menu_input(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_eight_results_input(uint8_t*); dkr_experimental_v{revision}_eight_results_input(rdram); }
+'''
+
+[[hook]]
+id = "owned-eight-results-continue"
+function = "menu_postrace"
+payloads = ["owned"]
+[[hook.edits]]
+match = "input_pressed(rdram, ctx);"
+replace = '''{ const int eight_first = ctx->r4 == 0; input_pressed(rdram, ctx);
+      if (eight_first) { extern void dkr_experimental_v{revision}_eight_results_pressed(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_results_pressed(rdram, ctx); } }'''
+
+[[hook]]
+id = "owned-eight-results-draw"
+function = "results_render"
+payloads = ["owned"]
+entry = "extern int dkr_experimental_v{revision}_eight_results_title(uint8_t*); const int eight_title = dkr_experimental_v{revision}_eight_results_title(rdram);"
+[hook.vars.77]
+players = "// 0x80096AD0: lw          $v0, -0xB44($v0)"
+options = "// 0x80096F7C: lui         $t5, 0x8012"
+[hook.vars.80]
+players = "// 0x80096FD4: lw          $v0, -0x5C4($v0)"
+options = "// 0x800974B8: lui         $t1, 0x8012"
+[[hook.edits]]
+match = '''draw_text(rdram, ctx);
+        goto after_5;'''
+replace = '''if (eight_title) ctx->r6 = eight_title;
+    draw_text(rdram, ctx);
+        goto after_5;'''
+[[hook.edits]]
+match = "{players}"
+replace = '''if (eight_title) {
+        typedef void (*eight_call)(uint8_t*, recomp_context*);
+        extern uint32_t dkr_legacy_character_portrait_lookup(uint8_t*, recomp_context*, uint32_t);
+        extern void dkr_experimental_v{revision}_eight_results_draw(uint8_t*, recomp_context*, eight_call, eight_call, eight_call, eight_call, eight_call, eight_call, eight_call, eight_call, eight_call, uint32_t (*)(uint8_t*, recomp_context*, uint32_t));
+        dkr_experimental_v{revision}_eight_results_draw(rdram, ctx, texrect_draw, texrect_draw_scaled, set_text_font, set_text_colour, draw_text, rendermode_reset, cam_set_sprite_anim_mode, sprite_opaque, menu_element_render, dkr_legacy_character_portrait_lookup);
+        goto L_eight_options;
+    }
+    {players}'''
+[[hook.edits]]
+match = "{options}"
+replace = '''L_eight_options:
+    {options}'''
+
+[[hook]]
+id = "owned-eight-cup-order"
+function = "menu_trophy_race_rankings_init"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_results_cup_begin(uint8_t*); dkr_experimental_v{revision}_eight_results_cup_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_eight_results_cup_end(uint8_t*); dkr_experimental_v{revision}_eight_results_cup_end(rdram); }"
+
+[[hook]]
+id = "owned-eight-cup-continue"
+function = "menu_trophy_race_rankings_loop"
+payloads = ["owned"]
+[[hook.edits]]
+match = "input_pressed(rdram, ctx);"
+replace = '''{ const int eight_first = ctx->r4 == 0; input_pressed(rdram, ctx);
+      if (eight_first) { extern void dkr_experimental_v{revision}_eight_results_pressed(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_results_pressed(rdram, ctx); } }'''
+
+# Rumble, fog zones and the custom-vehicle picker's input for players 5 to 8
+# (tests/replay_probe/probe_extras.cpp). Retail keeps them in arrays of four and
+# ignores other players, so its body always runs unchanged. obj_loop_fogchanger
+# and update_fog only run inside the guest tick; the own-view pass, which draws
+# the scene a second time, does not advance anything.
+[[hook]]
+id = "owned-eight-rumble-set"
+function = "rumble_set"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_extras_rumble_set(uint8_t*, recomp_context*, int); dkr_experimental_v{revision}_eight_extras_rumble_set(rdram, ctx, 0); }"
+
+[[hook]]
+id = "owned-eight-rumble-fade"
+function = "rumble_set_fade"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_extras_rumble_set(uint8_t*, recomp_context*, int); dkr_experimental_v{revision}_eight_extras_rumble_set(rdram, ctx, 1); }"
+
+[[hook]]
+id = "owned-eight-rumble-update"
+function = "rumble_update"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_extras_rumble_update(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_extras_rumble_update(rdram, ctx); }"
+
+[[hook]]
+id = "owned-eight-fog-set"
+function = "set_fog"
+payloads = ["owned"]
+entry = "const uint32_t eight_fog_index = (uint32_t)ctx->r4;"
+returns = "{ extern void dkr_experimental_v{revision}_eight_extras_fog_level(uint8_t*, uint32_t, int); dkr_experimental_v{revision}_eight_extras_fog_level(rdram, eight_fog_index, 0); }"
+
+[[hook]]
+id = "owned-eight-fog-reset"
+function = "reset_fog"
+payloads = ["owned"]
+entry = "const uint32_t eight_fog_index = (uint32_t)ctx->r4;"
+returns = "{ extern void dkr_experimental_v{revision}_eight_extras_fog_level(uint8_t*, uint32_t, int); dkr_experimental_v{revision}_eight_extras_fog_level(rdram, eight_fog_index, 1); }"
+
+[[hook]]
+id = "owned-eight-fog-zone"
+function = "obj_loop_fogchanger"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_extras_fog_zone(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_extras_fog_zone(rdram, (uint32_t)ctx->r4); }"
+
+[[hook]]
+id = "owned-eight-fog-update"
+function = "update_fog"
+payloads = ["owned"]
+entry = "const uint32_t eight_fog_rate = (uint32_t)ctx->r5;"
+returns = "{ extern void dkr_experimental_v{revision}_eight_extras_fog_update(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_extras_fog_update(rdram, eight_fog_rate); }"
+
+[[hook]]
+id = "owned-eight-vehicle-picker"
+function = "func_80092188"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_extras_picker_input(uint8_t*); dkr_experimental_v{revision}_eight_extras_picker_input(rdram); }"
+
 [[hook]]
 id = "owned-eight-select-signs"
 function = "obj_loop_char_select"

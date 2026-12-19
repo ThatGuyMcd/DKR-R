@@ -1360,7 +1360,7 @@ static void void_primitive(uint8_t* rdram, recomp_context* ctx) {
    alone composes the presented frame's observations. */
 // clang-format off
 #define DKR_PROBE_DRAW_STATICS(X) \
-    X(draw_events) X(draw_count) X(local_models) X(local_objects) \
+    X(draw_count) X(local_models) X(local_objects) \
     X(local_model_count) X(local_object_count) X(local_model_overflow) X(local_object_overflow) \
     X(local_flushed) X(draw_invalid) X(framed_scope) X(lens_scope) \
     X(split_world_scope) X(panel_scope) X(clear_scope) X(mosaic_scope) \
@@ -1374,15 +1374,25 @@ static void void_primitive(uint8_t* rdram, recomp_context* ctx) {
 #define DKR_PROBE_LOAD(v)                                                                                              \
     memcpy(&(v), in, sizeof(v));                                                                                       \
     in += sizeof(v);
+/* draw_events is 608 KiB and a frame uses a small part of it. Every reader and
+   writer stays below draw_count, so only those entries are state: save and
+   load that prefix, at a fixed place so the layout does not depend on it. */
+static size_t draw_events_used(void) {
+    return (draw_count < DKR_OWNED_MAX_DRAW_EVENTS ? draw_count : DKR_OWNED_MAX_DRAW_EVENTS) * sizeof(*draw_events);
+}
 size_t dkr_probe_draw_sidecar_bytes(void) {
-    return 0 DKR_PROBE_DRAW_STATICS(DKR_PROBE_SIZE) + dkr_probe_parity_sidecar_bytes();
+    return 0 DKR_PROBE_DRAW_STATICS(DKR_PROBE_SIZE) + sizeof(draw_events) + dkr_probe_parity_sidecar_bytes();
 }
 void dkr_probe_draw_sidecar_save(uint8_t* out) {
     DKR_PROBE_DRAW_STATICS(DKR_PROBE_SAVE)
+    memcpy(out, draw_events, draw_events_used());
+    out += sizeof(draw_events);
     dkr_probe_parity_sidecar_save(out);
 }
 void dkr_probe_draw_sidecar_load(const uint8_t* in) {
     DKR_PROBE_DRAW_STATICS(DKR_PROBE_LOAD)
+    memcpy(draw_events, in, draw_events_used()); /* draw_count was loaded just above. */
+    in += sizeof(draw_events);
     dkr_probe_parity_sidecar_load(in);
 }
 size_t dkr_probe_sim_sidecar_bytes(void) {

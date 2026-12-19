@@ -26,18 +26,41 @@
 #define DKR_EIGHT_SELECT_REPEAT 0x0C0U  /* s8[4][4] players 5..8: x, y, x delay, y delay */
 #define DKR_EIGHT_SELECT_SOUNDS 0x0D0U  /* u32[8] voice handles, as gMenuSoundMasks */
 /* 0x100: banked cameras (probe_eight.h) */
-#define DKR_EIGHT_SIGNS 0x330U /* 16 x { u32 model, u32 player } held signs */
+#define DKR_EIGHT_SIGNS 0x330U /* 16 x { u32 model, u32 player } held signs, newest first */
 #define DKR_EIGHT_SIGN_ROWS 16U
 #define DKR_EIGHT_SELECT_IDENTITY 0x3B0U /* u16[8] chosen character: 0x100 + custom index, or the table index */
-#define DKR_EIGHT_SIGN_TEXTURES 0x3C0U   /* u32[4] TextureHeader of number signs 5..8, 0 until built */
+#define DKR_EIGHT_SIGN_TEXTURES 0x3C0U   /* u32[4] pixels of number signs 5..8, 0 until written */
 #define DKR_EIGHT_SELECT_TEXT 0x3D0U     /* char[24] "5 OF 8 CONFIRMED" */
 #define DKR_EIGHT_SIGN_SLOT 0x3F8U       /* u32 texture slot swapped by the mesh being drawn */
-#define DKR_EIGHT_SIGN_DATA 0x400U       /* their headers, pixels and load commands */
+#define DKR_EIGHT_SIGN_DATA 0x400U       /* u16[4][32 * 32] those pixels, up to 0x2400 */
+/* A TextureHeader and its load commands for each sign and each width and height
+   a model's own sign texture can have (eight_humans/number_signs.hpp). */
+#define DKR_EIGHT_SIGN_VIEWS 0x6000U /* [4][4][4] of 0x60 bytes, up to 0x7800 */
+#define DKR_EIGHT_SIGN_VIEW_BYTES 0x60U
+/* Results, from 0x2600 to 0x2FFF (tests/replay_probe/probe_rankings.cpp). */
+#define DKR_EIGHT_RESULTS_RACED 0x2600U  /* u32 players of the event that just finished, 0 once counted */
+#define DKR_EIGHT_RESULTS_STICK 0x2604U  /* s8[4][2] players 5..8: y, repeat delay */
+#define DKR_EIGHT_RESULTS_PLACES 0x2610U /* u16[8][8] how often each player finished 1st to 8th */
+/* Minigames, where racers 5 to 8 watch (tests/replay_probe/probe_modes.cpp). */
+#define DKR_EIGHT_GRID_KEPT 0x3000U   /* u32 1 while DKR_EIGHT_GRID waits for the next race */
+#define DKR_EIGHT_GRID 0x3004U        /* s8[8] starting places from before the minigame */
+#define DKR_EIGHT_CHECK_TICKS 0x300CU /* u32 self-test only: ticks of the running minigame */
 /* Track setup. Players 1 to 4 stay in the retail arrays; 5 to 8 choose here. */
 #define DKR_EIGHT_SETUP 0x7F00U         /* u32 1 while the choices below are for the next race */
 #define DKR_EIGHT_SETUP_VEHICLE 0x7F04U /* s8[4] players 5..8 */
 #define DKR_EIGHT_SETUP_CONFIRM 0x7F08U /* s8[4] players 5..8 */
 #define DKR_EIGHT_SETUP_TEXT 0x7F10U    /* char[32] */
+/* 0x5000 to 0x5FFF: rumble, fog and the custom-vehicle picker of players 5 to 8
+   (probe_extras.cpp; the picker also vehicle_world.cpp). */
+#define DKR_EIGHT_RUMBLE 0x5000U       /* 4 x 16 bytes: s16 type, strength, timer, lingering, spin, u16 flags */
+#define DKR_EIGHT_RUMBLE_READY 0x5040U /* u32 1 once the rows above are initialised */
+#define DKR_EIGHT_FOG 0x5100U          /* 4 x 17 words: now, step, target (r, g, b, near, far), timer, zone */
+#define DKR_EIGHT_FOG_BYTES 0x44U
+#define DKR_EIGHT_PICKER 0x5300U         /* u32 1 while the custom-vehicle picker is open */
+#define DKR_EIGHT_PICKER_BUTTONS 0x5304U /* u32[4] players 5..8, newly pressed */
+#define DKR_EIGHT_PICKER_STICK_X 0x5314U /* s32[4] -1, 0, 1 */
+#define DKR_EIGHT_PICKER_REPEAT 0x5324U  /* s8[4][2] stick value, repeat delay */
+#define DKR_EIGHT_PICKER_PLAYERS 0x532CU /* u32 racers the picker would ask, 0 for the retail four */
 
 static inline uint32_t dkr_eight_word(const uint8_t* ram, uint32_t offset) {
     uint32_t value; /* Guest words are stored in host order. */
@@ -46,6 +69,14 @@ static inline uint32_t dkr_eight_word(const uint8_t* ram, uint32_t offset) {
 }
 static inline void dkr_eight_set_word(uint8_t* ram, uint32_t offset, uint32_t value) {
     memcpy(ram + (DKR_EIGHT_BLOCK - 0x80000000U) + offset, &value, 4);
+}
+/* Racers choosing vehicles on the track setup screen, or 0. */
+static inline unsigned dkr_eight_setup_players(const uint8_t* ram) {
+    const uint32_t humans = dkr_eight_word(ram, DKR_EIGHT_HUMANS);
+    return dkr_eight_word(ram, 0) == DKR_EIGHT_MAGIC && dkr_eight_word(ram, DKR_EIGHT_SETUP) == 1 && humans > 4 &&
+                   humans <= 8
+               ? humans
+               : 0U;
 }
 /* Racers choosing on the open character select screen, or 0. */
 static inline unsigned dkr_eight_select_players(const uint8_t* ram) {
@@ -57,25 +88,22 @@ static inline unsigned dkr_eight_select_players(const uint8_t* ram) {
 }
 /* A character model holds one number sign, and its four sign textures are 1 to
    4. Remember which player a model shows; players 5 to 8 borrow texture
-   player - 4, whose pointer is replaced only while that model is drawn. Returns
-   the texture index to store in the sign's batch. */
+   player - 4, whose pointer is replaced only while that model is drawn. Browsing
+   the modded characters keeps loading models at new addresses, so the model that
+   went longest without a sign gives way: at most eight show one at a time.
+   Returns the texture index to store in the sign's batch. */
 static inline uint32_t dkr_eight_sign_record(uint8_t* ram, uint32_t model, uint32_t player) {
-    uint32_t row, spare = DKR_EIGHT_SIGN_ROWS;
+    uint32_t row = 0;
     if (!dkr_eight_select_players(ram))
         return player;
-    for (row = 0; row < DKR_EIGHT_SIGN_ROWS; ++row) {
-        const uint32_t key = dkr_eight_word(ram, DKR_EIGHT_SIGNS + row * 8);
-        if (key == model)
-            break;
-        if (!key && spare == DKR_EIGHT_SIGN_ROWS)
-            spare = row;
+    while (row < DKR_EIGHT_SIGN_ROWS - 1 && dkr_eight_word(ram, DKR_EIGHT_SIGNS + row * 8) != model)
+        ++row;
+    for (; row > 0; --row) {
+        dkr_eight_set_word(ram, DKR_EIGHT_SIGNS + row * 8, dkr_eight_word(ram, DKR_EIGHT_SIGNS + row * 8 - 8));
+        dkr_eight_set_word(ram, DKR_EIGHT_SIGNS + row * 8 + 4, dkr_eight_word(ram, DKR_EIGHT_SIGNS + row * 8 - 4));
     }
-    if (row == DKR_EIGHT_SIGN_ROWS)
-        row = spare;
-    if (row == DKR_EIGHT_SIGN_ROWS)
-        return player & 3U; /* More signs than models: show the plain number. */
-    dkr_eight_set_word(ram, DKR_EIGHT_SIGNS + row * 8, model);
-    dkr_eight_set_word(ram, DKR_EIGHT_SIGNS + row * 8 + 4, player);
+    dkr_eight_set_word(ram, DKR_EIGHT_SIGNS, model);
+    dkr_eight_set_word(ram, DKR_EIGHT_SIGNS + 4, player);
     return player & 3U;
 }
 #endif

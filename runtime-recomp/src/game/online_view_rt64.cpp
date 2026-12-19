@@ -76,6 +76,8 @@ void Pass::prepare(const Session& session, std::span<const dkr_owned_draw_event>
                                                requested_layout.load(std::memory_order_relaxed) == Layout::MyRacer,
                                                requested_labels.load(std::memory_order_relaxed),
                                                requested_label_size.load(std::memory_order_relaxed));
+    if (!p.plan.eligible)
+        p.plan = own_view_plan(session, events);
     p.count = 0;
     p.view = 4;
     p.phase = Impl::Phase::Shared;
@@ -92,6 +94,11 @@ void Pass::prepare(const Session& session, std::span<const dkr_owned_draw_event>
         if (e.kind < DKR_OWNED_ONLINE_VIEW || e.kind == DKR_OWNED_LOCAL_MODEL || e.kind == DKR_OWNED_LOCAL_OBJECT ||
             e.kind == DKR_OWNED_CAMERA_WORLD_END)
             continue;
+        // An own-view frame needs only the world's bounds and its racers: the
+        // HUD and the rest of the picture are already full screen.
+        if (p.plan.own_view && e.kind != DKR_OWNED_ONLINE_VIEW && e.kind != DKR_OWNED_ONLINE_HUD &&
+            e.kind != DKR_OWNED_ONLINE_SHARED && e.kind != DKR_OWNED_ONLINE_RACER)
+            continue;
         if (p.count == p.events.size() || !dkr_owned_draw_event_valid(&e)) {
             p.plan = {};
             p.count = 0;
@@ -102,6 +109,11 @@ void Pass::prepare(const Session& session, std::span<const dkr_owned_draw_event>
     std::sort(p.events.begin(), p.events.begin() + p.count, [](const auto& a, const auto& b) {
         return a.event.address != b.event.address ? a.event.address < b.event.address : a.order < b.order;
     });
+    if (p.plan.own_view) {
+        p.names.prepare_own_view(session, p.plan, events, decoder,
+                                 presentation::normalise_identity(scene ^ 0x46554C4CU ^ p.plan.owner));
+        return;
+    }
     p.names.prepare(session, p.plan, decoder,
                     p.plan.focus ? presentation::normalise_identity(scene ^ 0x46554C4CU ^ session.owner) : scene);
 }

@@ -9,6 +9,7 @@
 namespace dkr::runtime::saves::records {
 void install(legacy::ModWorld&, std::uint8_t*);
 }
+#include "netplay/minigame_seats.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include "session_log.hpp"
 #include "probe_driver.hpp"
@@ -381,6 +382,18 @@ class Component final : public SceneSimulation {
         std::memcpy(&mode, ram_.data() + (DKR_PROBE_REVISION == 77 ? 0x1234EC : 0x123A6C), 4);
         return mode != 0; // Menu/intro, never ordinary racing or hub gameplay.
     }
+    // The loaded level's LevelHeader.race_type, or -1.
+    int race_type() const {
+        std::uint32_t header = 0;
+        std::memcpy(&header, ram_.data() + (DKR_PROBE_REVISION == 80 ? 0x1216E8 : 0x121168), 4);
+        return header >= 0x80000000U && header <= 0x80FFFFB3U ? std::int8_t(ram_[((header - 0x80000000U) + 0x4C) ^ 3])
+                                                              : -1;
+    }
+    // A minigame with more than four racers in the lobby. Like the menu's, this
+    // is checkpointed guest state at the start of the tick, the same on replay.
+    bool minigame_tick_active() const {
+        return eight_humans_ && dkr::runtime::netplay::minigames::is_minigame(race_type()) && !menu_tick_active();
+    }
     void enable_menu_prediction_for_test() {
         speculative_menus_ = true;
     }
@@ -389,6 +402,8 @@ class Component final : public SceneSimulation {
             menu_tick_active() && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
             (!native_.assigned_ports_released ||
              (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
+        if (minigame_tick_active()) // Racers who watch cannot cause a correction.
+            return dkr::runtime::netplay::minigames::players(eight_humans_);
         return std::uint8_t(host_only ? (1U << menu_owner_port_) : racer_mask_ ? racer_mask_ : 15);
     }
     RestoreStep prepare_tick(std::uint64_t epoch, std::uint32_t frame, bool agreed, std::string& error) override {
@@ -748,7 +763,10 @@ class Component final : public SceneSimulation {
                 (!native_.assigned_ports_released ||
                  (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
             std::array<dkr_probe_eight_pad, dkr::runtime::eight_humans::kHumanRacers> extra{};
-            for (unsigned p = 4; p < eight_humans_ && !host_only; ++p)
+            const bool minigame = minigame_tick_active();
+            if (minigame)
+                dkr_probe_modes_check_end(ram_.data());
+            for (unsigned p = 4; p < eight_humans_ && !host_only && !minigame; ++p)
                 extra[p] = {inputs[p].buttons, inputs[p].stick_x, inputs[p].stick_y};
             dkr_probe_eight_pads(ram_.data(), extra.data());
         }
@@ -1146,7 +1164,7 @@ class Component final : public SceneSimulation {
         auto staged_save = save_;
         auto staged_paks = paks_;
         auto staged_magic = magic_;
-        std::array<std::int8_t, 4> confirmed_motors{-1, -1, -1, -1};
+        std::array<std::int8_t, 8> confirmed_motors{-1, -1, -1, -1, -1, -1, -1, -1};
         if (input_phases_) {
             if (effects.size() < 8 + MagicCodes::kJournalBytes ||
                 !std::equal(effects.begin(), effects.begin() + 4, "DKGM"))
@@ -1185,7 +1203,7 @@ class Component final : public SceneSimulation {
                 return false;
             for (unsigned m = 0; m < motors; ++m) {
                 const auto port = read(16 + gameplay + save + m * 8), enabled = read(20 + gameplay + save + m * 8);
-                if (port > 3 || enabled > 1)
+                if (port >= std::max(4U, eight_humans_) || enabled > 1)
                     return false;
                 confirmed_motors[port] = std::int8_t(enabled);
             }
@@ -1234,10 +1252,16 @@ class Component final : public SceneSimulation {
         // All nested journals were validated before this irreversible sink.
         // No device access in tick()/replay; confirmation invokes exactly once.
         if (rumble_sink_)
-            for (unsigned port = 0; port < 4; ++port)
+            for (unsigned port = 0; port < confirmed_motors.size(); ++port)
                 if (confirmed_motors[port] >= 0) {
                     try {
                         rumble_sink_(port, confirmed_motors[port] != 0);
+                        // Diagnostics only: racers 5 to 8 have no N64 controller port (probe_extras.cpp).
+                        if (port >= 4 && confirmed_motors[port] > 0 && reported_motors_ < 64) {
+                            ++reported_motors_;
+                            std::fprintf(stderr, "[rollback][rumble] confirmed motor start player=%u frame=%u\n",
+                                         port + 1, frame);
+                        }
                     } catch (...) {
                         error = "Confirmed controller output threw; experimental world halted.";
                         return false;
@@ -1356,14 +1380,17 @@ class Component final : public SceneSimulation {
         if (epoch != display_epoch_ || frame + 1 != display_next_ || audio_.next_frame != display_next_)
             display_capture_ = {};
         // The local presentation pass's image, if this frame has one, is a
-        // separate buffer: copy it whole, never through the RAM mirror stamp.
+        // separate buffer: never copy it through the RAM mirror stamp. Its own
+        // source (written_image.hpp) knows which of its pages changed; without
+        // one the image is copied whole.
         const auto* local_image = dkr_probe_local_pass_image(ram_.data(), ram_.size());
         const bool published =
             local_image
                 ? box.publish(epoch,
                               {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
                                native_.video_depthbuffer, native_.video_black},
-                              std::span<const std::uint8_t>(local_image, ram_.size()), draw_events_, local_scene)
+                              std::span<const std::uint8_t>(local_image, ram_.size()), draw_events_, local_scene,
+                              static_cast<dkr::online_stability::RamSource*>(dkr_probe_local_pass_source()))
                 : box.publish(epoch,
                               {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
                                native_.video_depthbuffer, native_.video_black},
@@ -1393,12 +1420,10 @@ class Component final : public SceneSimulation {
             return v;
         };
         const bool rev80 = DKR_PROBE_REVISION == 80;
-        const auto header = word(rev80 ? 0x1216E8 : 0x121168);
         const auto views = word(rev80 ? 0xDFA3C : 0xDF4BC);
         OwnedSceneView view{menu_tick_active(), menu_for_test(), std::uint8_t(owner_count_for_test())};
         view.level = std::int32_t(word(rev80 ? 0x1216E4 : 0x121164));
-        if (header >= 0x80000000U && header <= 0x80FFFFB3U)
-            view.race_type = std::int8_t(ram_[((header - 0x80000000U) + 0x4C) ^ 3]);
+        view.race_type = race_type();
         view.viewports = views <= 4 ? std::uint8_t(views) : 0;
         view.two_player_adventure = word(rev80 ? 0xDFA40 : 0xDF4C0) != 0;
         const auto finished = word(rev80 ? 0x11B340 : 0x11ADC0);
@@ -2051,6 +2076,7 @@ class Component final : public SceneSimulation {
     bool retain_proofs_ = true;
     ConfirmedAudioSink audio_sink_;
     ConfirmedRumbleSink rumble_sink_;
+    unsigned reported_motors_ = 0;
     bool water_phases_ = false;
     bool mode_phases_ = false;
     bool audio_phases_ = false;

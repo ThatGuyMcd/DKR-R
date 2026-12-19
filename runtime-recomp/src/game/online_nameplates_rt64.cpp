@@ -53,6 +53,14 @@ struct Label {
     unsigned width = 0, tiles = 0;
     std::uint32_t address = 0;
 };
+std::string display_name(const std::string& lobby, unsigned owner) {
+    auto name = lobby;
+    if (name.empty())
+        name = "Player " + std::to_string(owner + 1);
+    if (name.size() > 24)
+        name.resize(24); // Lobby byte limit; decoder also validates UTF-8.
+    return name;
+}
 } // namespace
 struct Nameplates::Impl {
     std::array<std::string, 4> names{};
@@ -63,6 +71,16 @@ struct Nameplates::Impl {
     Label ghost_outline{};
     bool outline = false;
     std::vector<std::uint8_t> pixels;
+    // Own view. Eight names times eight ranks could outgrow the label range and
+    // are never needed at once: each text is rasterised when it first shows up
+    // and a frame copies only the labels it draws (at most seven).
+    struct Cached {
+        Label label;
+        std::vector<std::uint8_t> pixels;
+    };
+    std::array<std::string, 8> own_names{};
+    std::array<std::array<Cached, 8>, 9> own_cache{}; // [port][rank], then the rank alone.
+    std::array<Label, 8> own{};                       // This frame's label of each port.
     Plan plan;
     std::uint32_t scene = 0;
     bool ready = false, built = false;
@@ -70,10 +88,13 @@ struct Nameplates::Impl {
     struct Box {
         float left, top, right, bottom;
     };
-    std::array<Box, 4> boxes{};
+    std::array<Box, 8> boxes{};
     void draw_label(RT64::State&, const Label&, const hlslpp::float4x4&, IdentitySelector, float x, float y, float z,
                     float object_scale, float opacity, unsigned owner);
     Label raster(const stbtt_fontinfo& font, std::string_view text) {
+        return raster(font, text, pixels);
+    }
+    static Label raster(const stbtt_fontinfo& font, std::string_view text, std::vector<std::uint8_t>& pixels) {
         constexpr unsigned Width = 512;
         std::array<unsigned char, Width * Height> alpha{};
         const float scale = stbtt_ScaleForPixelHeight(&font, float(FontHeight));
@@ -143,7 +164,7 @@ void Nameplates::prepare(const Session& session, const Plan& plan, std::span<std
     if (!plan.eligible || plan.labels == Labels::Off || decoder.size() < kLabelTextureEnd)
         return;
     try {
-        // Labels exist only on the split screen, which has at most four racers.
+        // The split screen has at most four racers; see prepare_own_view for more.
         if (!p.built || !std::equal(p.names.begin(), p.names.end(), session.names.begin())) {
             p.built = false;
             p.ghost_name.clear();
@@ -157,20 +178,60 @@ void Nameplates::prepare(const Session& session, const Plan& plan, std::span<std
             for (unsigned rank = 0; rank < 8; ++rank) {
                 const auto number = std::to_string(rank + 1);
                 p.position[rank] = p.raster(font, number);
-                for (unsigned owner = 0; owner < 4; ++owner) {
-                    auto name = p.names[owner];
-                    if (name.empty())
-                        name = "Player " + std::to_string(owner + 1);
-                    if (name.size() > 24)
-                        name.resize(24); // Lobby byte limit; decoder also validates UTF-8.
-                    p.named[owner][rank] = p.raster(font, number + ". " + name);
-                }
+                for (unsigned owner = 0; owner < 4; ++owner)
+                    p.named[owner][rank] = p.raster(font, number + ". " + display_name(p.names[owner], owner));
             }
             p.built = true;
         }
         if (p.pixels.empty() || p.pixels.size() > kLabelTextureEnd - kLabelTextureBegin)
             return;
         std::memcpy(decoder.data() + kLabelTextureBegin, p.pixels.data(), p.pixels.size());
+        p.ready = true;
+    } catch (...) {
+        p.ready = false;
+    } // Optional labels must never end an online race.
+}
+void Nameplates::prepare_own_view(const Session& session, const Plan& plan,
+                                  std::span<const dkr_owned_draw_event> events, std::span<std::uint8_t> decoder,
+                                  std::uint32_t scene) noexcept {
+    auto& p = *impl_;
+    p.plan = plan;
+    p.scene = scene;
+    p.ready = false;
+    p.view = 4;
+    p.occupied = 0;
+    p.own.fill({});
+    if (!plan.eligible || !plan.own_view || plan.labels == Labels::Off || decoder.size() < kLabelTextureEnd)
+        return;
+    try {
+        for (unsigned port = 0; port < p.own_names.size(); ++port)
+            if (p.own_names[port] != session.names[port]) {
+                p.own_cache[port].fill({});
+                p.own_names[port] = session.names[port];
+            }
+        std::uint32_t used = kLabelTextureBegin;
+        for (const auto& e : events) {
+            if (e.kind != DKR_OWNED_ONLINE_RACER)
+                continue;
+            const auto port = e.parameters[0], rank = e.parameters[1]; // Bounds checked by own_view_plan.
+            auto& cached = p.own_cache[plan.labels == Labels::NameAndPosition ? port : 8][rank - 1];
+            if (!cached.label.tiles) {
+                stbtt_fontinfo font{};
+                if (!stbtt_InitFont(&font, reinterpret_cast<const unsigned char*>(dkr_selawik_semibold_font), 0))
+                    return;
+                auto text = std::to_string(rank);
+                if (plan.labels == Labels::NameAndPosition)
+                    text += ". " + display_name(p.own_names[port], port);
+                cached.pixels.clear();
+                cached.label = Impl::raster(font, text, cached.pixels);
+            }
+            if (cached.pixels.size() > kLabelTextureEnd - used)
+                return;
+            std::memcpy(decoder.data() + used, cached.pixels.data(), cached.pixels.size());
+            p.own[port] = cached.label;
+            p.own[port].address = used;
+            used += std::uint32_t(cached.pixels.size());
+        }
         p.ready = true;
     } catch (...) {
         p.ready = false;
@@ -213,8 +274,15 @@ void Nameplates::draw(RT64::State& s, const dkr_owned_draw_event& e, const hlslp
                       IdentitySelector select) {
     auto& p = *impl_;
     const auto owner = e.parameters[0], rank = e.parameters[1];
-    if (!p.ready || !select || e.token != p.view || owner == p.view || owner >= 4 || rank < 1 || rank > 8 ||
-        (p.plan.focus && p.view != p.plan.owner) || !dkr_owned_draw_event_valid(&e))
+    if (!p.ready || !select || e.token != p.view || rank < 1 || rank > 8 || !dkr_owned_draw_event_valid(&e))
+        return;
+    if (p.plan.own_view) { // One view; its own racer is never among the observations.
+        p.draw_label(s, p.own[owner], camera, select, std::bit_cast<float>(e.parameters[2]),
+                     std::bit_cast<float>(e.parameters[3]), std::bit_cast<float>(e.parameters[4]),
+                     std::bit_cast<float>(e.parameters[5]), 1.F, owner);
+        return;
+    }
+    if (owner == p.view || owner >= 4 || (p.plan.focus && p.view != p.plan.owner))
         return;
     const auto& label = p.plan.labels == Labels::NameAndPosition ? p.named[owner][rank - 1] : p.position[rank - 1];
     p.draw_label(s, label, camera, select, std::bit_cast<float>(e.parameters[2]), std::bit_cast<float>(e.parameters[3]),
@@ -261,7 +329,7 @@ void Nameplates::Impl::draw_label(RT64::State& s, const Label& label, const hlsl
     float screen_y = -ny * float(viewport.scale.y) + float(viewport.translate.y) - float(Height) * pixel_scale;
     const float height = float(Height) * pixel_scale;
     // Bounded local placement, not a change to the actor's transform or rank.
-    for (unsigned attempt = 0; attempt < 4; ++attempt) {
+    for (unsigned attempt = 0; attempt < (plan.own_view ? 8U : 4U); ++attempt) {
         bool overlap = false;
         for (unsigned i = 0; i < occupied; ++i) {
             const auto& b = boxes[i];
@@ -289,7 +357,7 @@ void Nameplates::Impl::draw_label(RT64::State& s, const Label& label, const hlsl
     billboard[1] = hlslpp::float4(0, -w * pixel_scale / float(viewport.scale.y), 0, 0);
     billboard[2] = hlslpp::float4(0, 0, 0, 0);
     billboard[3] = anchor;
-    // Native scenery owns placement bytes 1..128. Labels use 241..244,
+    // Native scenery owns placement bytes 1..128. Labels use 241..248,
     // retaining the native high bit and never matching canonical game draws.
     select(rsp,
            local_scenery::native_identity(presentation::normalise_identity(scene ^ 0x4E414D45U), 0xF0U + owner, view));

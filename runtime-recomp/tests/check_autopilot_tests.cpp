@@ -1,6 +1,7 @@
 #include "netplay/check_autopilot.hpp"
 #include "autopilot_symbols.hpp"
 #include "netplay/check_course.hpp"
+#include "netplay/minigame_seats.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -754,6 +755,59 @@ void course_select_case() {
         assert(row == 0 || host_confirm >= last_move + 40);
     }
 }
+
+// DKR_OWNED_CHECK_MINIGAME: down to the world, right to its minigame, and back
+// left to the world's first race afterwards. Nobody presses A on the way.
+void minigame_select_case() {
+    for (const bool back : {false, true})
+        for (int world = 0; world < kCheckCourseWorlds; ++world) {
+            int down = 0, sideways = 0;
+            std::uint32_t last_move = 0, host_confirm = 0, peer_confirm = 0;
+            for (std::uint32_t age = 0; age < 600; ++age) {
+                const auto host = check_minigame_select_input(world, true, age, back);
+                const auto peer = check_minigame_select_input(world, false, age, back);
+                if (host && !host->buttons) {
+                    assert(!host_confirm && (host->stick_x == 0) != (host->stick_y == 0));
+                    assert(!host->stick_y || (host->stick_y < 0 && !sideways));
+                    down += host->stick_y != 0;
+                    sideways += host->stick_x > 0 ? 1 : host->stick_x < 0 ? -1 : 0;
+                    last_move = age;
+                }
+                if (host && host->buttons && !host_confirm)
+                    host_confirm = age;
+                if (peer && !peer_confirm) {
+                    assert(peer->buttons == 0x8000 && !peer->stick_x && !peer->stick_y);
+                    peer_confirm = age;
+                }
+            }
+            assert(down == (back ? 0 : world) && sideways == (back ? -5 : 5));
+            assert(host_confirm == peer_confirm && host_confirm >= last_move + 40);
+        }
+}
+
+// Who plays a minigame: the first four ports, whatever the lobby's size.
+void minigame_seats_case() {
+    using namespace minigames;
+    assert(is_minigame(64) && is_minigame(65) && is_minigame(66));
+    assert(!is_minigame(0) && !is_minigame(5) && !is_minigame(8) && !is_minigame(63) && !is_minigame(67));
+    assert(players(2) == 0x3 && players(3) == 0x7 && players(4) == 0xF);
+    for (unsigned racers = 5; racers <= 8; ++racers) {
+        assert(players(racers) == 0xF);
+        for (unsigned port = 0; port < racers; ++port) {
+            const auto arena = view(false, 64, port, racers);
+            assert(arena.running && arena.watching == (port >= 4) && arena.cameras == 4);
+            const auto race = view(false, 0, port, racers);
+            assert(!race.running && !race.watching && race.cameras == racers);
+            assert(!view(true, 64, port, racers).running); // The results screen is for everyone.
+        }
+        assert(!view(false, 64, racers, racers).watching); // A real spectator is not a racer left over.
+    }
+    for (unsigned racers = 1; racers <= 4; ++racers)
+        for (unsigned port = 0; port < racers; ++port) {
+            const auto arena = view(false, 66, port, racers);
+            assert(!arena.running && !arena.watching && arena.cameras == racers && plays(port, racers));
+        }
+}
 } // namespace
 
 int main() {
@@ -781,6 +835,8 @@ int main() {
     capture_extras_case();
     arena_case();
     course_select_case();
+    minigame_select_case();
+    minigame_seats_case();
     std::puts("check autopilot ok");
     return 0;
 }

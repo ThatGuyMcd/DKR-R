@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "93c85be7a3cb7e9d8cdabce2598d7b2a9e19fce7731fc0712ca76cea418f0bbb",
+  "identity": "d2cf94350d8ae3f6f8a80436fc3cbaa420703e943d3e1329ec38ed74ca879eca",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "68d3007d9db8ff43969fdebc11084b15f9e6b592823959862f6fe82cb850413f",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "df66e604dc56107ebb594c03345861513018854bedd799d620a411b6a14d0116",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -180,8 +180,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_draw_events.h": {
-      "sha256": "6bb3ad6213c323084e27a95022443614b603f6e67d55113e08b789b066bc6b1b",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "228e13bce2549475fdb824b3c5cdee175f1fa0585505d52aaed15fe3d1bb9bca",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/src/game/netplay/experimental_eeprom.cpp": {
       "sha256": "8d63623c2e36726da9bbc5c1fcd73da47a85b6fc461b9e7f4c479e89caec27a2",
@@ -268,8 +268,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_performance.hpp": {
-      "sha256": "6a152edf1e5e7a1835853f3eec4fd241551781d23950019234a7d8ce238c19c8",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "99c4edd1a67c77a843916d2025a15ca9c06e08ee71bc5b15887d36678cb6fe20",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/src/game/netplay/experimental_present_gate.cpp": {
       "sha256": "11fff06bd17bc8069274e090de7f6a005972bd5c909f09d75b121e8c109f98bf",
@@ -308,20 +308,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "826354baa474f679517a542606e24ced2343e71c73b00be06e8a7b75b775329b",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "a03df099614b6bfa9d8cea77ddff898c5bd7f5da58a93da306fd84decfbbf28d",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
       "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "81963414b9acdfe092424bcdfd028f56ec8552e734eb425c61841da0c0262894",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "e402a59fe0ffaeaa384acfb2731e334539132beac60ef46ec40cda03ac5da9ee",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
-      "sha256": "9fecfc0ea1bd29d807a295b34289d66f7e54c52902f7d387778c69059f6d46e2",
-      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
+      "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime_admission.hpp": {
       "sha256": "6e2e1b60086bebaccdb50089ea5dce8c40b572fab6912b2562acc7e81211f527",
@@ -452,8 +452,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/symbols/eight_humans_symbols.toml": {
-      "sha256": "896755ebc4b9437fd2965d93bc570fdbb7320c44214bfdc5e4e102dae70195e8",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "2530212f690c403e45450d9d8e9805a343c27379d95c6dfd19d1ecf6d2a12b89",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/symbols/enhancements_symbols.toml": {
       "sha256": "1288f1dd49ae5f5bbf966fa8fcba69f67bc8edfb8e1cd28cd5e7db52eec473ea",
@@ -572,8 +572,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "4bcd8f51f938d714031ee13600a0b483df5c372843514b33a58930d7a72c7075",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "909a823a1467aae4e1a72cde5806710259f1b9ccef5564d81affa5536c04c381",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -588,24 +588,28 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "f0d1765b35f25a04c09641bd84efc81f106ffbebbdf20a76ecd8148e6ec6a3fa",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "46d64bc5401f8cdff2d83b9ae70ef8364842f3057cbea40f5c934b6d55a90c73",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "844b0ae1a742b7b3f2752f01309ef47372ba88d0394ed57d18cd34562160f78f",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "9b527651af4a5f1febe66ada580b53e76f83d32ac0ab425a3e7f36b0b64baaf9",
+      "reason": "online identity changed to d2cf94350d8a"
+    },
+    "runtime-recomp/tests/replay_probe/probe_extras.cpp": {
+      "sha256": "9388ecdaac718a781ba224b61d38ffab31943ffbc8505541addd690c7ba802e9",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_input.c": {
-      "sha256": "40eef7c9fdd82da5e1247711b9cca1ef38852176681b5e3addb819eca1d7ced7",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "45c7f32cab7683c4cd92df45b835e781b46e49dc5630f9c96e7edbbdfca66622",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_input.cpp": {
       "sha256": "745c252843a2d6bf8f3ceb393c183813b2e61990dca2deaf45b42e1d0853e0bf",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_input.h": {
-      "sha256": "4792fa733f9e5e0185058d8df91a984f050bb7faa4e62fbdb9cc43e8bb75faf3",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "dbd3a21d3cc05972e8fab8da932f50e628a2f48a4b7723edcc166b708927017a",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -635,9 +639,13 @@
       "sha256": "bb9e045b74973eb2184150d1dcc511bd8a920c14dc5dab42236e9afbafd845b0",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/tests/replay_probe/probe_modes.cpp": {
+      "sha256": "442e0798b42f8d4d9b0a3ec704cbb0e28724abfffe06cbb2f4ff1679cd78cf98",
+      "reason": "online identity changed to d2cf94350d8a"
+    },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "f87e6e299896ed6b0b81b70ef6b5c97c5ffe8234aadd060f2deee96f1214e459",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "59c9b371c57cfb3c81ad3f292c3f0f677f10f06ade0ccb9405521c3944ba1869",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -676,12 +684,16 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "883060216b7760498f29d620ef2ac06dbfc3cba39eeea1a933543058f0bf76ee",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "f9ad5b73fcfa87fc51a681f3418b6ac0a3ccc4d8251ccb89391b3e488e026cce",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/tests/replay_probe/probe_rankings.cpp": {
+      "sha256": "4f4f1b65b12ca84914aff52ee2f4decd8ee598d6f41b1772f04fe428b13ad559",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_save.c": {
       "sha256": "f42a69f93fc95136015431bc2729e3d2db8c613142aa01e213801779ac855133",
@@ -696,16 +708,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_select.cpp": {
-      "sha256": "e01b852a9cebd47ea8528613f527cc949c2fa738c7b8260b3ab6209c37eeeb75",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "aa223adbd898ca7ac8926a674e3b7fb5d41f2f868ddf0ace918c00243ef39867",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
       "sha256": "31e3ee096f4ea16f5189298852854aa2ae1f77d4e48393ee3062aa9cd48f4639",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_signs.cpp": {
-      "sha256": "26fde8b3f98c6d7eeee64c09f39c8563c491ab9f2798c12348b462b1c104e835",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "7cd8eb98b95edb0f347114cb5d42d70db394270df0b7feacf805ba3820978f8c",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "scripts/audio_queue_policy.py": {
       "sha256": "9f0594b0493d953280510389249fb9eb528f195fe51c55368f7d8d662b6a4733",
@@ -736,8 +748,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "96f033c5c91807f9047b8763406a697e253d43aac08ecd535e827d9f0d79ab42",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "7c7435bef3d3385c8d64fe227216f46b34e54147eed2d4fa4b3d4fdf033c9707",
+      "reason": "online identity changed to d2cf94350d8a"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

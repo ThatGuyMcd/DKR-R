@@ -265,17 +265,23 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
     uint32_t r[3];
     dkr_probe_online_addresses(r);
     const uint32_t list = read32(rdram, r[0]), count = read32(rdram, r[1]);
-    if (count > 8 || !valid(list, count * 4, 4))
+    const int viewer = dkr_probe_local_pass_viewer();
+    if (count > 8 || !valid(list, count * 4, 4) || (viewer >= 0 && view != 0))
         return;
-    for (unsigned i = 0; i < count; ++i) {
+    for (unsigned i = viewer >= 0 ? 1 : 0; i < count; ++i) { /* Own view: entry 0 is the viewer. */
         const uint32_t obj = read32(rdram, list + i * 4);
         if (!valid(obj, 0x68, 4))
             continue;
         const uint32_t racer = read32(rdram, obj + 0x64);
         if (!valid(racer, 0x1B0, 4))
             continue;
-        const int owner = (int16_t)MEM_H(0, addr(racer)), rank = (int16_t)MEM_H(0x1AE, addr(racer));
-        if (owner < 0 || owner > 3 || rank < 1 || rank > 8 || (MEM_H(6, addr(obj)) & 0x5000))
+        int owner = (int16_t)MEM_H(0, addr(racer));
+        const int rank = (int16_t)MEM_H(0x1AE, addr(racer));
+        /* A negative player index is a computer racer. The own view knows all
+           eight ports; the split screen has four. */
+        if (viewer >= 0 && owner >= 0)
+            owner = (int)dkr_own_view_port(i, (unsigned)viewer);
+        if (owner < 0 || owner > (viewer >= 0 ? 7 : 3) || rank < 1 || rank > 8 || (MEM_H(6, addr(obj)) & 0x5000))
             continue;
         dkr_owned_draw_event e = {DKR_OWNED_ONLINE_RACER, p, view, {0}};
         e.parameters[0] = (uint32_t)owner;
@@ -283,6 +289,7 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
         for (unsigned j = 0; j < 3; ++j)
             e.parameters[2 + j] = read32(rdram, obj + 12 + j * 4);
         e.parameters[5] = read32(rdram, obj + 8);
+        e.parameters[6] = (uint32_t)(viewer + 1);
         emit(&e);
     }
 }
@@ -428,6 +435,35 @@ static void camera(uint8_t* rdram, uint32_t ref, unsigned role, dkr_owned_identi
     uint32_t sample[4] = {read32(rdram, base + 0xC), read32(rdram, base + 0x10), read32(rdram, base + 0x14),
                           read32(rdram, a[15])};
     uint32_t mode = (uint32_t)(int32_t)MEM_H(0x36, addr(base));
+    /* Own-view render: the viewer's camera stands in this slot, but the slot's
+       history is the canonical camera's (player 1's for slot 0). Comparing the
+       two would change the epoch whenever the viewer comes within one camera
+       step of that player, and the picture would lose a frame of
+       interpolation each time. Continue the viewer's own history instead. It
+       is presentation only: not checkpointed, and the slot returns to the
+       canonical state with the rest of the native state after the pass. */
+    static struct {
+        uint32_t scene;
+        int viewer;
+        dkr_owned_camera camera;
+    } own_view[8];
+    const int viewer = dkr_probe_local_pass_viewer();
+    if (viewer >= 0) {
+        dkr_owned_camera* own = &own_view[slot].camera;
+        if (own->valid && (own_view[slot].scene != s->scene || own_view[slot].viewer != viewer)) {
+            if (!++own->epoch) /* Another racer or scene: never continuous. */
+                own->epoch = 1;
+            memcpy(own->position, sample, sizeof(sample));
+            own->frame = frame;
+            own->shot_owner = own->shot_node = 0;
+            own->mode = mode;
+        }
+        own_view[slot].scene = s->scene;
+        own_view[slot].viewer = viewer;
+        own->owner = c->owner; /* This render's finish-camera observation. */
+        own->node = c->node;
+        *c = *own;
+    }
     if (!c->valid) {
         c->valid = 1;
         c->epoch = 1;
@@ -442,6 +478,8 @@ static void camera(uint8_t* rdram, uint32_t ref, unsigned role, dkr_owned_identi
     c->shot_owner = mode == 7 ? c->owner : 0;
     c->shot_node = mode == 7 ? c->node : 0;
     c->mode = mode;
+    if (viewer >= 0)
+        own_view[slot].camera = *c;
     camera_identity = dkr_probe_camera_identity(s->scene, (unsigned)slot, c->epoch, 2);
     uint32_t projection[3] = {0};
     if (role == 1)

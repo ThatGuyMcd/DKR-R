@@ -32,8 +32,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `57d81f42daf3e5a12596e7be5d24afbb7c41728dde4a592196fe2eff0be99bb9` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `9ee3eb6d126d1918f706114cb55ad3e978f0a141fde2979b259ba39176320511` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0` |
 
 ## Where they live
 
@@ -52,20 +52,26 @@ The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 
 ## Provenance
 
-The contracts are `sha256("<previous contract>|full-detail-v2|eight-racers-v1")`
+The contracts are `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
 for each revision. Both changes alter what peers simulate:
 
 - `full-detail-v2` is the host rule "Full detail" (rule flag bit 16, launch
   policy bit 1). When it is on, every peer simulates with the single-player
   racer detail, draw distance and object set, and with the single-player chase
   camera distance, height and angle. When it is off the simulation is as before.
-- `eight-racers-v1` is online races with 5 to 8 racers: the checkpointed
+- `eight-racers-v2` is online races with 5 to 8 racers: the checkpointed
   eight-racer guest block, eight human racers in a race, character select for
   eight, and the wire layouts of protocol 53 (lobby roster, owner inputs,
-  admission, party and input-delay messages).
+  admission, party and input-delay messages). Version 2 also covers what 5 to 8
+  racers gained afterwards: results and rankings for all of them, rumble, fog
+  zones and custom cars for players 5 to 8, minigames that players 5 to 8
+  watch, and the reworked number signs. All of it lives in the same guest block.
 
-The change was approved by both owners on 2026-12-18, as reported by
-leite-matheus. `OfficialRollbackVersion` stays 1: the official rooms' own
+`eight-racers-v1` was approved by both owners on 2026-12-18, as reported by
+leite-matheus. It was on `main` from that day but never in a release. Version 2
+**awaits both owners' approval** on its pull request; builds of the two
+versions simulate different memory with 5 to 8 racers and refuse each other.
+Sessions with 2 to 4 racers simulate the same in both. `OfficialRollbackVersion` stays 1: the official rooms' own
 protocol did not change here. The previous contracts were
 `5e4546d1209d785da50787207228884e02a47a6a8aad06838c3df1243dd321d4` (v77) and
 `a52b30e2761b60e7526296858cf858478244b1d6308b63174c9e5310f1d9d57b` (v80).

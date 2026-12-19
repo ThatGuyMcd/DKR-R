@@ -150,6 +150,7 @@
 #include "netplay/experimental_rollback.hpp"
 #include "netplay/check_course.hpp"
 #include "netplay/experimental_runtime.hpp"
+#include "netplay/minigame_seats.hpp"
 #include "netplay/experimental_performance.hpp"
 #include "netplay/secure_channel.hpp"
 #endif
@@ -6127,6 +6128,38 @@ void DrawOnlineWaitingNotification(const dkr::runtime::netplay::SessionView& vie
     ImGui::PopStyleVar(2);
 }
 
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+// A racer without a seat in the running minigame: say why they are watching.
+// At the bottom edge, between the item slot and the minimap: the watched
+// racer's HUD fills the top.
+void DrawMinigameWatchNotice() {
+    if (!dkr::runtime::netplay::experimental::runtime_view().watching_minigame)
+        return;
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    const float width = std::min(std::clamp(display.x * 0.46F, 360.0F, 680.0F), std::max(280.0F, display.x - 32.0F));
+    ImGui::SetNextWindowPos({display.x * 0.5F, display.y - 18.0F}, ImGuiCond_Always, {0.5F, 1.0F});
+    ImGui::SetNextWindowSize({width, 0.0F}, ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.76F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {18.0F, 10.0F});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, {0.025F, 0.08F, 0.12F, 0.86F});
+    ImGui::PushStyleColor(ImGuiCol_Border, kAccent);
+    if (ImGui::Begin("##dkr-r-minigame-watching", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs |
+                         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, kWarm);
+        ImGui::TextWrapped("%s", dkr::runtime::netplay::minigames::kWatchingNotice);
+        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
+        ImGui::TextWrapped("%s", "D-pad left/right: racer. C-up: camera. You race again after it.");
+        ImGui::PopStyleColor();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+}
+#endif
+
 bool OnlineNotificationActive() {
     return InviteUiVisible() || g_online_notifications.current(std::chrono::steady_clock::now()) != nullptr;
 }
@@ -10000,6 +10033,10 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
     DrawControllerInputOverlay();
     DrawOnlineStartCountdown();
     DrawOnlineWaitingNotification(online_session_view);
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+    if (!show_overlay)
+        DrawMinigameWatchNotice();
+#endif
     DrawMipmapLoadingModal();
     DrawOnlineFailureModal();
     if (show_online_error)
@@ -10538,6 +10575,15 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         else
             std::fprintf(stderr, "[check][course] steering to world %d (first track, default vehicle)\n", world);
     }
+    if (const char* minigame = std::getenv("DKR_OWNED_CHECK_MINIGAME"); minigame && *minigame) {
+        namespace check = dkr::runtime::netplay::experimental;
+        if (minigame[1] || minigame[0] < '0' || minigame[0] >= '0' + check::kCheckCourseWorlds) {
+            error = "DKR_OWNED_CHECK_MINIGAME must be a world index 0 to 3.";
+            return false;
+        }
+        check::g_check_minigame_world.store(minigame[0] - '0');
+        std::fprintf(stderr, "[check][minigame] steering to the minigame of world %c, then to a race\n", minigame[0]);
+    }
     if (const char* missing = std::getenv("DKR_OWNED_CHECK_MISSING_TARGET");
         missing && std::string_view(missing) == "1")
         dkr::online_presentation::test_fixture::missing_gpu_target = true;
@@ -10681,12 +10727,18 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         request.rules.full_detail = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
     // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby
-    // copies it, so Track Select offers each vehicle a track allows.
-    if (const char* cleared = std::getenv("DKR_OWNED_CHECK_CLEARED"); cleared && std::string_view(cleared) == "1") {
+    // copies it, so Track Select offers each vehicle a track allows. DKR_OWNED_CHECK_MINIGAME needs the four keys.
+    const char* cleared = std::getenv("DKR_OWNED_CHECK_CLEARED");
+    const bool all_cleared = cleared && std::string_view(cleared) == "1";
+    const bool keys = netplay::experimental::check_minigame_world() >= 0;
+    if (all_cleared || keys) {
         saves::codec::SaveImage image;
         if (!saves::codec::decode(saves::codec::blank_bytes(), image, &error))
             return false;
-        image.slots[0].course_status.fill(2);
+        if (all_cleared)
+            image.slots[0].course_status.fill(2);
+        if (keys)
+            image.slots[0].keys = 0x1E; // One bit for each world, from 1.
         if (!saves::commit_adventure(image, error))
             return false;
         request.save_mode = saves::OnlineSaveSeedMode::CopySinglePlayer;

@@ -5,8 +5,8 @@ Private/Public hosting, Discord sign-in and a total online count sit alongside
 the existing lobby controls. The [public lobby guide](PUBLIC_LOBBIES.md) also
 explains discovery and player activity on the portal.
 
-Races and minigames support up to four racing ports; Adventure supports two
-racers. A spectator-capable lobby can also have eight spectators. Everyone
+Player-hosted races support up to eight racers, minigames four players and
+Adventure two racers, boss races included. A spectator-capable lobby can also have eight spectators. Everyone
 needs a complete installation, the same supported ROM revision, compatible
 gameplay rules and verified session mods. Starting with v1.0.20, compatible
 releases can share a network version even when package numbers differ.
@@ -58,7 +58,7 @@ The portal shows public lobbies and recorded player activity. Use the lobby's
 measurements to compare hosts. The current host offers ownership to a member,
 who accepts before the transfer completes. The original Online save owner
 and racer seats remain assigned. Racers can exchange live inputs directly
-with host-path recovery. A lobby supports four racers and eight spectators.
+with host-path recovery. A lobby supports eight racers and eight spectators.
 
 ## Profile, pictures and friends
 
@@ -95,7 +95,9 @@ together. For an unpublished mod, install the matching edition locally or ask
 the host to disable it. The host cannot supply an alternative download URL.
 
 Use a player-hosted room for Track Lab races, battles, banana challenges
-and egg challenges. Official rooms still use the stock game. A boss level,
+and egg challenges. Minigames have four players: with five or more racers in
+the lobby, racers 1 to 4 play and the others watch that one, then everyone
+races again. Official rooms still use the stock game. A boss level,
 hub or cutscene can block preparation. Remove the listed entries and retry.
 Every racer needs the same release and US revision. A mod with patches for
 both revisions still uses one revision per session.

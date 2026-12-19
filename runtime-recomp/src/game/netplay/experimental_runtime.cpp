@@ -19,6 +19,7 @@
 #include "experimental_checkpoint_hash.hpp"
 #include "experimental_rollback.hpp"
 #include "check_course.hpp"
+#include "minigame_seats.hpp"
 #include "../custom_tracks.hpp"
 #include "state_cross_check.hpp"
 #include "experimental_confirmed_output.hpp"
@@ -358,6 +359,16 @@ struct Shared {
     std::atomic<bool> stop{false}, renderer_ready{false}, simulation_done{false}, renderer_done{false};
     PhysicalInput input;
     std::atomic<int> confirmed_motor{-1};
+    // The running minigame, from the simulation worker: whether one is running
+    // with racers left over, and whether this machine's racer is one of them.
+    std::atomic<bool> minigame{false}, watching_minigame{false};
+    void observe(const OwnedSceneView& scene, unsigned port, unsigned racers) {
+        const auto view = minigames::view(scene.menu, scene.race_type, port, racers);
+        minigame.store(view.running, std::memory_order_relaxed);
+        if (watching_minigame.exchange(view.watching, std::memory_order_relaxed) != view.watching)
+            std::fprintf(stderr, "[minigame][seats] port=%u racers=%u level=%d type=%d %s\n", port, racers, scene.level,
+                         scene.race_type, view.watching ? "watching" : "racing again");
+    }
     std::mutex mutex;
     std::string failure;
     std::vector<std::uint8_t> confirmed_save;
@@ -431,7 +442,7 @@ struct RuntimeWorkers {
         retire();
         // While the immutable lobby routing is still installed, stop only
         // this participant's physical controller. Never replay a motor edge.
-        for (int port = 0; port < 4; ++port)
+        for (int port = 0; port < int(kMaximumPlayers); ++port)
             platform::set_rumble(port, false);
         platform::set_online_input_routing(false);
         report({});
@@ -459,6 +470,76 @@ RuntimeView runtime_view() {
 void request_runtime_stop() {
     requested_stop = true;
 }
+namespace {
+// C-up: next camera mode. D-pad left and right: follow another racer.
+void choose_watch_camera(DirectSession& lobby, std::uint16_t pressed, unsigned cameras) {
+    namespace party = dkr::runtime::spectators;
+    const auto camera = party::party_link_view(&lobby);
+    if (pressed & 0x0008)
+        party::party_camera(&lobby, party::WatchCamera((unsigned(camera.camera) + 1) % 3), camera.target);
+    if (pressed & 0x0300)
+        party::party_camera(&lobby, party::WatchCamera::Follow,
+                            (camera.target + ((pressed & 0x0100) ? 1U : cameras - 1U)) % cameras);
+}
+// The render worker's view in a lobby without spectator support, which has no
+// watchers of its own: it only changes while a minigame runs.
+class MinigameView final {
+    using Camera = dkr::runtime::spectators::WatchCamera;
+    online_view::Layout saved_ = online_view::Layout::SplitScreen;
+    bool minigame_ = false, watching_ = false;
+    unsigned target_ = 0;
+    Camera camera_ = Camera::Follow;
+    void finish() {
+        if (watching_)
+            online_view::requested_layout = saved_;
+        dkr::runtime::spectators::spectator_director = false;
+    }
+
+  public:
+    ~MinigameView() {
+        finish();
+    }
+    void pulse(const Shared& shared, DirectSession& lobby, RT64Renderer& renderer, const online_view::Session& own) {
+        const bool minigame = shared.minigame.load(std::memory_order_relaxed);
+        const bool watching = shared.watching_minigame.load(std::memory_order_relaxed);
+        if (!minigame && !minigame_)
+            return;
+        if (watching && !watching_)
+            saved_ = online_view::requested_layout.load();
+        else if (!watching)
+            finish();
+        unsigned target = own.owner;
+        Camera camera = Camera::Follow;
+        if (watching) {
+            const auto v = dkr::runtime::spectators::party_link_view(&lobby);
+            camera = v.camera;
+            const auto seconds =
+                std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch())
+                    .count();
+            target = camera == Camera::Director ? unsigned(seconds / 8) % minigames::kSeats
+                                                : std::min(v.target, minigames::kSeats - 1U);
+            online_view::requested_layout =
+                camera == Camera::AllSplits ? online_view::Layout::SplitScreen : online_view::Layout::MyRacer;
+            const auto cars = dkr::mods::vehicles::render_resources();
+            dkr::runtime::spectators::spectator_director =
+                camera == Camera::Director && (!cars || cars->library.packages.empty());
+        }
+        if (minigame == minigame_ && watching == watching_ && target == target_ && camera == camera_)
+            return;
+        auto session = own;
+        if (minigame) {
+            session.players = minigames::kSeats;
+            session.owner = target;
+        }
+        dkr::runtime::online_presentation::local_port.store(session.owner, std::memory_order_relaxed);
+        renderer.set_online_view_session(std::move(session));
+        minigame_ = minigame;
+        watching_ = watching;
+        target_ = target;
+        camera_ = camera;
+    }
+};
+} // namespace
 bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::filesystem::path& canonical_rom,
                        std::vector<std::uint8_t> bootstrap, DirectSession& lobby, const LaunchDescriptor& launch,
                        unsigned timeout_seconds, std::string& error, bool scripted_check,
@@ -554,6 +635,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             shared.renderer_ready = true;
             std::uint64_t generation = 0;
             unsigned previous_target = 99;
+            unsigned previous_cameras = 0;
             bool previous_watching = true;
             party::WatchCamera previous_camera = party::WatchCamera::AllSplits;
             while (!shared.stop) {
@@ -565,30 +647,35 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 }
                 const auto v = party::party_link_view(&lobby);
                 const auto p = local_port.load();
+                // A minigame shows its four players; racers without a seat use
+                // the spectator cameras while it runs (minigame_seats.hpp).
+                const bool minigame = shared.minigame.load(std::memory_order_relaxed);
+                const unsigned cameras = minigame ? minigames::kSeats : launch.player_count;
+                const bool viewing = watching.load() || shared.watching_minigame.load(std::memory_order_relaxed);
                 const auto auto_target = unsigned(std::chrono::duration_cast<std::chrono::seconds>(
                                                       party::PartyRuntime::Clock::now().time_since_epoch())
                                                       .count() /
                                                   8) %
-                                         launch.player_count;
-                const auto target =
-                    watching.load() ? (v.camera == party::WatchCamera::Director ? auto_target : v.target) : p;
-                if (watching.load())
+                                         cameras;
+                const auto target = viewing ? (v.camera == party::WatchCamera::Director ? auto_target : v.target) : p;
+                if (viewing)
                     online_view::requested_layout = v.camera == party::WatchCamera::AllSplits
                                                         ? online_view::Layout::SplitScreen
                                                         : online_view::Layout::MyRacer;
                 else if (previous_watching)
                     online_view::requested_layout = saved_layout;
-                previous_watching = watching.load();
+                previous_watching = viewing;
                 const auto custom_cars = dkr::mods::vehicles::render_resources();
                 // The legacy private camera closure predates GPU-only custom
                 // car draws. Keep those cars/seat alignment intact by using
                 // the automatic full-screen racing camera for their director.
-                party::spectator_director = watching.load() && v.camera == party::WatchCamera::Director &&
+                party::spectator_director = viewing && v.camera == party::WatchCamera::Director &&
                                             (!custom_cars || custom_cars->library.packages.empty());
-                if (generation != v.party.generation || target != previous_target || previous_camera != v.camera) {
+                if (generation != v.party.generation || target != previous_target || previous_camera != v.camera ||
+                    previous_cameras != cameras) {
                     online_view::Session session;
-                    session.players = launch.player_count;
-                    session.owner = std::min(target, unsigned(launch.player_count - 1));
+                    session.players = cameras;
+                    session.owner = std::min(target, cameras - 1U);
                     for (const auto& m : v.party.members)
                         if (m.port)
                             session.names[*m.port] = m.name;
@@ -597,6 +684,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     generation = v.party.generation;
                     previous_target = target;
                     previous_camera = v.camera;
+                    previous_cameras = cameras;
                 }
                 if (renderer.owned_capacity_available()) {
                     if (auto lease = shared.mailbox.wait_for_display()) {
@@ -703,7 +791,15 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     sampled = {};
                     const auto age = at.frame >= menu_since ? at.frame - menu_since : 0;
                     if (scene.menu) {
-                        if (arena_played && scene.menu_id == results_menu) {
+                        if (check_minigame_world() >= 0 && scene.menu_id == 15) {
+                            // Steers alone: the default pulse below would confirm too early.
+                            if (const auto pick = check_minigame_select_input(
+                                    check_minigame_world(), local_port.load() == menu_owner_port, age, arena_played))
+                                sampled = *pick;
+                        } else if (check_minigame_world() >= 0 && arena_played && scene.menu_id == results_menu) {
+                            if (local_port.load() == menu_owner_port && age >= 120 && age % 30 == 0)
+                                sampled = {0x8000, 0, 0}; // Select Track is the first option.
+                        } else if (arena_played && scene.menu_id == results_menu) {
                             sampled = check_arena_rematch_input(local_port.load() == menu_owner_port, age);
                             if ((sampled.buttons || sampled.stick_y) &&
                                 (!scripted_frontier || scripted_frontier->epoch != at.epoch ||
@@ -717,12 +813,12 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         if (scene.menu_id == 0 && age >= 150 && age % 30 == 0)
                             sampled = {0x1000, 0, 0};
                         if ((scene.menu_id == 3 || scene.menu_id == 15) && age >= 50 && age % 30 == 20 &&
-                            !(scene.menu_id == 15 && check_course_world() >= 0))
+                            !(scene.menu_id == 15 && (check_course_world() >= 0 || check_minigame_world() >= 0)))
                             sampled = {0x8000, 0, 0};
                         if (scene.menu_id == 3)
                             if (const auto pick = check_character_select_input(age, local_port.load()))
                                 sampled = *pick;
-                        if (scene.menu_id == 15 && check_course_world() < 0)
+                        if (scene.menu_id == 15 && check_course_world() < 0 && check_minigame_world() < 0)
                             if (const auto choice = check_track_setup_input(age))
                                 sampled = *choice;
                         // DKR_OWNED_CHECK_TRACK: steer the real track cursor, then confirm.
@@ -764,6 +860,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         if (!scripted_frontier || at.epoch != scripted_frontier->epoch ||
                             at.frame > scripted_frontier->frame) {
                             const auto port = local_port.load();
+                            arena_played = arena_played || minigames::is_minigame(scene.race_type);
                             if (check_arena_enabled() && scene.race_type == custom_tracks::kRaceTypeChallengeBattle &&
                                 port < scene.autopilot.size()) {
                                 arena_played = true;
@@ -813,6 +910,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     break;
                 watching = runtime.watching();
                 local_port = runtime.local_port();
+                if (launch.player_count > minigames::kSeats)
+                    shared.observe(world->scene_view(), local_port.load(), launch.player_count);
                 if (prior_watching != watching.load() || prior_port != local_port.load()) {
                     // A role transition starts fresh local achievement context;
                     // no observation from spectating can retroactively unlock.
@@ -834,7 +933,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                                                                                         : PumpWait::None;
                 const auto progress = runtime.start_progress();
                 report({true, wait, cursor.epoch, cursor.frame, runtime.confirmed(), stats.rollbacks,
-                        stats.replayed_frames, runtime.status(), progress.waiting, 0, progress});
+                        stats.replayed_frames, runtime.status(), progress.waiting, 0, progress,
+                        shared.watching_minigame.load(std::memory_order_relaxed)});
                 if (now >= next_save) {
                     if ((initial.host || save_owner) &&
                         !save_writer.submit(world->confirmed_save(), world->confirmed_paks(), message,
@@ -893,14 +993,17 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         }
         const auto port = local_port.load();
         if (port != routed) {
-            for (int p = 0; p < 4; ++p)
+            for (int p = 0; p < int(kMaximumPlayers); ++p)
                 platform::set_rumble(p, false);
             platform::set_online_input_routing(true, launch.occupied_mask,
                                                port < kMaximumPlayers ? std::uint8_t(port) : 255);
             routed = port;
         }
         const auto motor = shared.confirmed_motor.exchange(-1);
-        if (motor >= 0 && port < 4 && !watching.load())
+        const bool viewing = watching.load() || shared.watching_minigame.load(std::memory_order_relaxed);
+        const unsigned cameras =
+            shared.minigame.load(std::memory_order_relaxed) ? minigames::kSeats : unsigned(launch.player_count);
+        if (motor >= 0 && port < kMaximumPlayers && !watching.load())
             platform::set_rumble(int(port), motor != 0);
         platform::pump_window_events(nullptr);
         platform::poll_input();
@@ -910,17 +1013,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         platform::get_local_online_input(&buttons, &x, &y, &blocked);
         const auto pressed = std::uint16_t(buttons & ~prior_buttons);
         prior_buttons = buttons;
-        if (watching.load() && !blocked) {
-            const auto camera = party::party_link_view(&lobby);
-            if (pressed & 0x0008)
-                party::party_camera(&lobby, party::WatchCamera((unsigned(camera.camera) + 1) % 3), camera.target);
-            if (pressed & 0x0300)
-                party::party_camera(&lobby, party::WatchCamera::Follow,
-                                    (camera.target + ((pressed & 0x0100) ? 1 : unsigned(launch.player_count - 1))) %
-                                        launch.player_count);
-        }
-        shared.input.publish(
-            pack(blocked || watching.load() ? PackedInput{} : online_input_broker().local_sample().input));
+        if (viewing && !blocked)
+            choose_watch_camera(lobby, pressed, cameras);
+        shared.input.publish(pack(blocked || viewing ? PackedInput{} : online_input_broker().local_sample().input));
         for (unsigned i = 0; i < ConfirmedAudioMailbox::kCapacity && shared.audio.take(block); ++i) {
             for (std::size_t j = 0; j < block.bytes / 2; ++j)
                 pcm[j ^ 1] = std::int16_t(std::uint16_t(block.pcm[2 * j]) | (std::uint16_t(block.pcm[2 * j + 1]) << 8));
@@ -1066,11 +1161,12 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                         online_view.names[owner] = admitted_players[slot].display_name;
                 }
             dkr::runtime::online_presentation::local_port.store(online_view.owner, std::memory_order_relaxed);
-            renderer.set_online_view_session(std::move(online_view));
+            renderer.set_online_view_session(online_view);
             if (!renderer.valid())
                 throw std::runtime_error("The normal renderer could not start for owned play.");
             auto config = ultramodern::renderer::get_graphics_config();
             shared.renderer_ready = true;
+            MinigameView watch;
             while (!shared.stop) {
                 renderer.reap_owned();
                 auto next = ultramodern::renderer::get_graphics_config();
@@ -1078,6 +1174,8 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     renderer.update_config(config, next);
                     config = next;
                 }
+                if (launch->player_count > minigames::kSeats)
+                    watch.pulse(shared, lobby, renderer, online_view);
                 if (renderer.owned_capacity_available()) {
                     if (auto lease = shared.mailbox.wait_for_display()) {
                         renderer.present_owned(lease, shared.mailbox);
@@ -1312,6 +1410,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                             static_cast<unsigned long long>(observed_epoch), scene.menu, scene.menu_id,
                             unsigned(scene.owners), scene.level, scene.race_type, unsigned(scene.viewports));
                     }
+                    shared.observe(scene, local, launch->player_count);
                     host_settings_check.pulse(&lobby, initial.host, session.epoch(), now);
                     const bool dynamic = lobby.view().room.rules.automatic_input_delay;
                     const bool delay_paused =
@@ -1437,9 +1536,18 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     const auto next_view = std::tuple{pump.view().wait,       session.epoch(), stats.next_frame,
                                                       stats.confirmed_frames, stats.rollbacks, stats.replayed_frames};
                     if (!reported_view || *reported_view != next_view) {
-                        report({true, pump.view().wait, session.epoch(), stats.next_frame, stats.confirmed_frames,
-                                stats.rollbacks, stats.replayed_frames, "Rollback", false,
-                                session.missing_input_mask()});
+                        report({true,
+                                pump.view().wait,
+                                session.epoch(),
+                                stats.next_frame,
+                                stats.confirmed_frames,
+                                stats.rollbacks,
+                                stats.replayed_frames,
+                                "Rollback",
+                                false,
+                                session.missing_input_mask(),
+                                {},
+                                shared.watching_minigame.load(std::memory_order_relaxed)});
                         reported_view = next_view;
                     }
                     if (now >= next_save) {
@@ -1499,6 +1607,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
     });
     const auto started = Network::Clock::now();
     unsigned overlay_check = 0;
+    std::uint16_t prior_buttons = 0;
     ConfirmedAudioMailbox::Block audio_block;
     std::array<std::int16_t, ConfirmedAudioMailbox::kMaximumBytes / 2> pcm{};
     std::uint64_t reported_audio_drops = 0;
@@ -1548,7 +1657,12 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
         float x = 0, y = 0;
         bool blocked = false;
         platform::get_local_online_input(&buttons, &x, &y, &blocked);
-        shared.input.publish(pack(blocked ? PackedInput{} : online_input_broker().local_sample().input));
+        const auto pressed = std::uint16_t(buttons & ~prior_buttons);
+        prior_buttons = buttons;
+        const bool viewing = shared.watching_minigame.load(std::memory_order_relaxed);
+        if (viewing && !blocked)
+            choose_watch_camera(lobby, pressed, minigames::kSeats);
+        shared.input.publish(pack(blocked || viewing ? PackedInput{} : online_input_broker().local_sample().input));
         // Device calls share SDL/input synchronization. Keep them on the event
         // owner, AFTER input sampling, never on the rollback packet consumer.
         for (unsigned i = 0; i < ConfirmedAudioMailbox::kCapacity && !shared.stop && shared.audio.take(audio_block);

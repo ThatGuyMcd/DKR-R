@@ -10,7 +10,17 @@ namespace dkr::runtime::online_presentation {
 // The port whose racer this machine shows (spectators: the watched racer).
 // 4 or more: no local pass. Device-local, never sent or checkpointed.
 inline std::atomic<unsigned> local_port{4};
-// Set by the rollback timeline around ticks that advance the newest frame;
-// replayed and corrected frames never run the extra pass.
+// Set by the rollback timeline around ticks whose frame can be shown: one that
+// advances the newest frame, and the last frame of a correction. Replays
+// before it never run the extra pass.
 inline std::atomic<bool> presentation_tick{false};
+// While the extra pass draws, its racer carries player index 0 and player 1's
+// racer carries this port instead; kNoPass outside the pass.
+inline constexpr unsigned kNoPass = ~0U;
+inline std::atomic<unsigned> drawing_port{kNoPass};
+// The player a racer's index stands for, inside the pass or not.
+inline unsigned simulated_player(unsigned index) {
+    const auto port = drawing_port.load(std::memory_order_relaxed);
+    return port == kNoPass ? index : index == 0U ? port : index == port ? 0U : index;
+}
 } // namespace dkr::runtime::online_presentation

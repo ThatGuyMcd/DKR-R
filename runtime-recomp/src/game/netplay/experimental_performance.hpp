@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -37,6 +38,17 @@ enum class Stage : unsigned {
     Confirm,
     // Owned engine: retail render_scene inside a guest tick (forward and replay).
     RenderPass,
+    // Parts of RenderPass. Canonical: the render every peer runs, in every
+    // tick. Own view: the second render of a presented tick, and the snapshots
+    // and restores around it. Compose: building the presented image afterwards.
+    CanonicalRender,
+    OwnViewRender,
+    OwnViewCopies,
+    OwnViewCompose,
+    // CPU time the simulation thread itself spent in Tick (coarse per call, so
+    // read its mean, not its percentiles). Tick minus this is time it was not
+    // running: other peers on the same PC, not this peer's cost.
+    TickCpu,
     Count
 };
 struct Counter {
@@ -246,11 +258,37 @@ struct ReportBatch {
 inline void report() {
     if (!enabled())
         return;
-    constexpr const char* names[]{
-        "capture",         "hash",           "store",        "load",      "restore",        "tick",        "publish",
-        "decode",          "process",        "present",      "drain",     "metadata",       "upload-wait", "matching",
-        "render-setup",    "frame-interval", "guest-tick",   "audio-dsp", "effect-journal", "video-proof", "identity",
-        "scenery-capture", "scenery-upload", "scenery-draw", "confirm",   "render-pass"};
+    constexpr const char* names[]{"capture",
+                                  "hash",
+                                  "store",
+                                  "load",
+                                  "restore",
+                                  "tick",
+                                  "publish",
+                                  "decode",
+                                  "process",
+                                  "present",
+                                  "drain",
+                                  "metadata",
+                                  "upload-wait",
+                                  "matching",
+                                  "render-setup",
+                                  "frame-interval",
+                                  "guest-tick",
+                                  "audio-dsp",
+                                  "effect-journal",
+                                  "video-proof",
+                                  "identity",
+                                  "scenery-capture",
+                                  "scenery-upload",
+                                  "scenery-draw",
+                                  "confirm",
+                                  "render-pass",
+                                  "canonical-render",
+                                  "own-view-render",
+                                  "own-view-copies",
+                                  "own-view-compose",
+                                  "tick-cpu"};
     static_assert(sizeof(names) / sizeof(names[0]) == unsigned(Stage::Count));
     const auto now = std::chrono::steady_clock::now();
     ReportBatch batch;
@@ -260,10 +298,13 @@ inline void report() {
     // Retain cumulative counters and subtract reader-owned snapshots. Never
     // reset counters while another thread records. These relaxed snapshots
     // are approximate CPU telemetry, not GPU/scanout timing or a safety gate.
+    std::array<std::uint64_t, unsigned(Stage::Count)> spent{}, calls{};
     for (unsigned i = 0; i < unsigned(Stage::Count); ++i) {
         const auto current = sample(counters[i]);
         const auto interval = difference(current, report_window.stages[i]);
         report_window.stages[i] = current;
+        spent[i] = interval.nanos;
+        calls[i] = interval.count;
         if (!current.count)
             continue;
         batch.line(
@@ -276,6 +317,26 @@ inline void report() {
             interval.count ? double(interval.nanos) / double(interval.count) / 1000.0 : 0.0,
             static_cast<unsigned long long>(percentile_upper(interval, 95)),
             static_cast<unsigned long long>(percentile_upper(interval, 99)));
+    }
+    // What one presented frame cost each thread in this interval, replays and
+    // corrections included. The simulation thread's share that was CPU time
+    // estimates its cost on a PC it does not share with other peers.
+    if (const auto frames = calls[unsigned(Stage::Publish)]) {
+        const auto ns = [&](Stage stage) { return spent[unsigned(stage)]; };
+        const double simulation =
+            double(ns(Stage::Tick) + ns(Stage::Capture) + ns(Stage::Hash) + ns(Stage::Store) + ns(Stage::Load) +
+                   ns(Stage::Restore) + ns(Stage::Confirm) + ns(Stage::OwnViewCompose) + ns(Stage::Publish)) /
+            double(frames) / 1e6;
+        const auto drawn = calls[unsigned(Stage::Process)];
+        const double render =
+            drawn ? double(ns(Stage::Decode) + ns(Stage::Process) + ns(Stage::Present)) / double(drawn) / 1e6 : 0.0;
+        const double running = ns(Stage::Tick) && calls[unsigned(Stage::TickCpu)]
+                                   ? (std::min)(1.0, double(ns(Stage::TickCpu)) / double(ns(Stage::Tick)))
+                                   : 1.0;
+        batch.line(
+            "[rollback][frame-cost] presented=%llu ticks=%llu simulation-thread-ms=%.2f render-thread-ms=%.2f tick-running-share=%.2f simulation-thread-alone-ms=%.2f\n",
+            static_cast<unsigned long long>(frames), static_cast<unsigned long long>(calls[unsigned(Stage::Tick)]),
+            simulation, render, running, simulation * running);
     }
     constexpr const char* event_names[]{"history-first",
                                         "history-scene",

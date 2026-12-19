@@ -23,6 +23,12 @@ class CharacterRoster {
     std::optional<unsigned> header(unsigned player, unsigned native_header) const;
     const std::string& active(unsigned slot) const;
     const AllocatedCharacter* entry(unsigned slot) const;
+    // What a human confirmed, also while the current scene seats fewer humans
+    // (entry is empty then).
+    const AllocatedCharacter* human(unsigned slot) const {
+        const auto found = slot < humans_.size() ? indexes_.find(humans_[slot]) : indexes_.end();
+        return found == indexes_.end() ? nullptr : &assets_->characters[found->second];
+    }
     // Human racers of the current race, so entry index 4 (a computer racer in
     // retail) can also be the fifth player.
     unsigned humans() const {

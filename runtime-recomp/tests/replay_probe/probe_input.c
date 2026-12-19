@@ -61,6 +61,13 @@ unsigned dkr_probe_motor_events(dkr_probe_motor_event out[128]) {
     memcpy(out, motors, motor_count * sizeof(*motors));
     return motor_count;
 }
+void dkr_probe_motor_emit(unsigned channel, int value) {
+    if (!enabled)
+        return;
+    if (channel < 4 || channel > 7 || motor_count == 128)
+        dkr_probe_block("invalid-owned-rumble-intent");
+    motors[motor_count++] = (dkr_probe_motor_event){channel, value != 0};
+}
 int dkr_probe_input_service(const char* name, uint8_t* rdram, recomp_context* ctx) {
     if (!enabled)
         return 0;
