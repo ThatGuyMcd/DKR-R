@@ -80,8 +80,7 @@ void publish(std::uint8_t* rdram, unsigned humans) {
         MEM_B(p, guest(s.select_characters)) = static_cast<std::int8_t>(cursor(rdram, p));
     }
 }
-void play(std::uint8_t* rdram, const recomp_context& ctx, GuestFunction sound, std::uint32_t id,
-          std::uint32_t handle) {
+void play(std::uint8_t* rdram, const recomp_context& ctx, GuestFunction sound, std::uint32_t id, std::uint32_t handle) {
     dkr::runtime::GuestCallContext call(ctx);
     call->r4 = id;
     call->r5 = guest(handle);
@@ -290,23 +289,29 @@ extern "C" void DKR_SELECT_NAME(leave)(uint8_t* rdram) {
 }
 
 // charselect_render_text returns. Retail shows "OK?" once everyone is ready;
-// with eight players, show how many are until then, in the same place and font.
-extern "C" void DKR_SELECT_NAME(text)(uint8_t* rdram, recomp_context* ctx, GuestFunction draw) {
+// with eight players, show how many are until then. The big title font has no
+// digits, so this uses the menus' ordinary one (no slash there), below the characters.
+extern "C" void DKR_SELECT_NAME(text)(uint8_t* rdram, recomp_context* ctx, GuestFunction font, GuestFunction draw) {
     const unsigned humans = choosing(rdram);
     const auto& s = guest_symbols();
     const auto delay = MEM_W(0, guest(s.menu_delay));
     const auto ready = static_cast<std::uint32_t>(MEM_W(0, guest(s.ready_player_count)));
     if (!humans || !ready || ready >= humans || delay <= -23 || delay >= 23)
         return;
-    const char text[8] = {char('0' + ready), '/', char('0' + humans), ' ', 'O', 'K', 0, 0};
+    char text[24]{};
+    std::snprintf(text, sizeof(text), "%u OF %u CONFIRMED", unsigned(ready), humans);
     for (unsigned i = 0; i < sizeof(text); ++i)
         MEM_B(DKR_EIGHT_SELECT_TEXT + i, block(0)) = text[i];
     dkr::runtime::GuestCallContext call(*ctx);
     const gpr stack = ctx->r29 - 0x40; // Below the caller's frame, as a call from it would be.
     call->r29 = stack;
+    call->r4 = 0; // ASSET_FONTS_FUNFONT
+    font(rdram, call.get());
+    call.reset(*ctx);
+    call->r29 = stack;
     call->r4 = guest(s.menu_display_list);
     call->r5 = 160;
-    call->r6 = 208;
+    call->r6 = 226;
     call->r7 = block(DKR_EIGHT_SELECT_TEXT);
     MEM_W(0x10, stack) = 12; // ALIGN_MIDDLE_CENTER
     draw(rdram, call.get());
@@ -341,8 +346,8 @@ extern "C" void DKR_SELECT_NAME(status)(uint8_t* rdram, recomp_context* ctx) {
 // The sign batch's texture index for a player (t4) on a model (s3).
 extern "C" void DKR_SELECT_NAME(sign)(uint8_t* rdram, recomp_context* ctx) {
     if (choosing(rdram))
-        ctx->r12 = dkr_eight_sign_record(rdram, static_cast<std::uint32_t>(ctx->r19),
-                                         static_cast<std::uint32_t>(ctx->r12));
+        ctx->r12 =
+            dkr_eight_sign_record(rdram, static_cast<std::uint32_t>(ctx->r19), static_cast<std::uint32_t>(ctx->r12));
 }
 
 // render_mesh entry and returns (a0 = model). A model showing player 5 to 8 is

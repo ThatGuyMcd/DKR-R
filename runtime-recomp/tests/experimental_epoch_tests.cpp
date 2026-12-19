@@ -76,13 +76,13 @@ void failures() {
 }
 void distributed(unsigned players) {
     constexpr unsigned rounds = 5;
-    std::array<EpochGate, 4> gates;
-    std::array<unsigned, 4> round{}, began{}, preparations{};
-    std::array<std::array<secure::Key, 4>, 4> keys;
-    std::array<std::array<std::uint64_t, 4>, 4> sequences{};
+    std::array<EpochGate, 8> gates;
+    std::array<unsigned, 8> round{}, began{}, preparations{};
+    std::array<std::array<secure::Key, 8>, 8> keys;
+    std::array<std::array<std::uint64_t, 8>, 8> sequences{};
     // The production SecureChannel primitives authenticate each host-star
     // route. This harness does not attach a new lane to live DirectSession.
-    std::array<std::array<ReceiveSequenceWindow, 4>, 4> replay;
+    std::array<std::array<ReceiveSequenceWindow, 8>, 8> replay;
     for (unsigned p = 0; p < players; ++p) {
         assert(gates[p].begin(100, players, p, 7));
         for (unsigned q = p + 1; q < players; ++q)
@@ -172,6 +172,6 @@ int main() {
     codec();
     lost_release_ack();
     failures();
-    for (unsigned players : {2, 3, 4})
+    for (unsigned players : {2, 3, 4, 8})
         distributed(players);
 }

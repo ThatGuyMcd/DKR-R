@@ -705,7 +705,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                             !(scene.menu_id == 15 && check_course_world() >= 0))
                             sampled = {0x8000, 0, 0};
                         if (scene.menu_id == 3)
-                            if (const auto pick = check_character_select_input(age))
+                            if (const auto pick = check_character_select_input(age, local_port.load()))
                                 sampled = *pick;
                         // DKR_OWNED_CHECK_TRACK: steer the real track cursor, then confirm.
                         if (scene.menu_id == 15 && check_course_world() >= 0)

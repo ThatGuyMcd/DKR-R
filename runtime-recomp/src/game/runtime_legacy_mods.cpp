@@ -720,6 +720,8 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
             throw dkr::mods::Error("Invalid character-menu hook ABI.");
         dkr::mods::CharacterMenuFields addresses;
         std::copy_n(fields, addresses.size(), addresses.begin());
+        // The stage keeps these between events and only reads its own object and display-list fields.
+        const auto retail = addresses;
         // A 5 to 8 racer online world keeps this menu's player arrays eight wide
         // in its own block (tests/replay_probe/probe_select.cpp), above retail
         // RAM. Everything else stays where the retail menu has it.
@@ -760,7 +762,7 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                 state->selector->reset();
                 state->selector->set_unlocks(drum->r2 != 0, tt->r2 != 0);
             }
-            state->stage.initialize({rdram, legacy::guest_memory_size()}, addresses, *ctx, stage,
+            state->stage.initialize({rdram, legacy::guest_memory_size()}, retail, *ctx, stage,
                                     state->selector->entries());
             state->menu_active = true;
             const auto active = legacy::session.load();
@@ -784,8 +786,8 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                 p->menu_text,         p->menu_render_reset, p->menu_text_width,   p->menu_view_matrix,
                 p->menu_projection};
             state->stage.label_anchors({rdram, legacy::guest_memory_size()}, view);
-            state->hints.draw_hint({rdram, legacy::guest_memory_size()}, addresses, *ctx, draw,
-                                   state->selector->entries(), view);
+            state->hints.draw_hint({rdram, legacy::guest_memory_size()}, retail, *ctx, draw, state->selector->entries(),
+                                   view);
         } else if (event == 6) {
             dkr::mods::CharacterMenuView view;
             {
@@ -796,7 +798,7 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
         } else if (event == 7) {
             // Checked call site keeps the physical cursor index in s0.
             const auto player = static_cast<unsigned>(ctx->r16);
-            if (player >= 4)
+            if (player >= choosing)
                 throw dkr::mods::Error("Native stage cursor is invalid.");
             std::lock_guard lock(state->mutex);
             if (state->selector->custom(player))

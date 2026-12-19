@@ -313,12 +313,12 @@ struct DirectSessionTestAccess {
         client.room_view_.generation = 7U;
         for (auto& player : client.room_view_.players)
             player.occupied = true;
-        protocol::OnlineSaveStatusPayload status{7U, 9U, 1234U, 15U};
+        protocol::OnlineSaveStatusPayload status{7U, 9U, 1234U, 255U};
         client.apply_online_save_status_locked(status);
         assert(!client.local_online_save_acknowledged_ && !client.online_save_status_); // not installed
         client.local_online_save_ready_ = true;
         for (const auto invalid :
-             {protocol::OnlineSaveStatusPayload{7U, 8U, 1234U, 15U}, {7U, 9U, 4567U, 15U}, {6U, 9U, 1234U, 15U}}) {
+             {protocol::OnlineSaveStatusPayload{7U, 8U, 1234U, 255U}, {7U, 9U, 4567U, 255U}, {6U, 9U, 1234U, 255U}}) {
             client.apply_online_save_status_locked(invalid);
             assert(!client.local_online_save_acknowledged_ && !client.online_save_status_);
         }
@@ -344,7 +344,7 @@ struct DirectSessionTestAccess {
         }
         client.apply_lobby_payload(roster);
         assert(!client.view().online_save_ready[2]);
-        status.verified_mask = 15U;
+        status.verified_mask = 255U;
         client.apply_online_save_status_locked(status); // stale generation 7
         assert(!client.view().online_save_ready[2]);
         status.room_generation = 8U;
@@ -354,7 +354,7 @@ struct DirectSessionTestAccess {
         // Future status can precede LobbyState; never display its bits early.
         client.local_online_save_acknowledged_ = false;
         status.room_generation = 9U;
-        status.verified_mask = 15U;
+        status.verified_mask = 255U;
         client.apply_online_save_status_locked(status);
         assert(!client.local_online_save_acknowledged_ && !client.view().online_save_ready[2]);
         roster.generation = 9U;

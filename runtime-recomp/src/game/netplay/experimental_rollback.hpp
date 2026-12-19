@@ -72,7 +72,7 @@ class Simulation {
     // Actual receipt/confirmation still covers every owner. Ignored controller
     // ports need not trigger a correction of a host-controlled menu animation.
     virtual std::uint8_t input_dependencies() const {
-        return 15;
+        return 0xFF;
     }
     // Called only after input admission, before tick/checkpoint mutation.
     // Resource-changing ticks can retire render work and wait without blocking

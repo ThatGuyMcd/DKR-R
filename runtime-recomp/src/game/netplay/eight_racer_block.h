@@ -30,7 +30,7 @@
 #define DKR_EIGHT_SIGN_ROWS 16U
 #define DKR_EIGHT_SELECT_IDENTITY 0x3B0U /* u16[8] chosen character: 0x100 + custom index, or the table index */
 #define DKR_EIGHT_SIGN_TEXTURES 0x3C0U   /* u32[4] TextureHeader of number signs 5..8, 0 until built */
-#define DKR_EIGHT_SELECT_TEXT 0x3D0U     /* char[16] "5/8 OK" */
+#define DKR_EIGHT_SELECT_TEXT 0x3D0U     /* char[16] "5/8 CONFIRMED" */
 #define DKR_EIGHT_SIGN_SLOT 0x3F8U       /* u32 texture slot swapped by the mesh being drawn */
 #define DKR_EIGHT_SIGN_DATA 0x400U       /* their headers, pixels and load commands */
 

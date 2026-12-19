@@ -361,6 +361,8 @@ void catalogue_freshness() {
     assert(CatalogueFixture::scans == 3);
 }
 void fullscreen_checks() {
+    // The cropped split view stops at four; five or more racers use the local presentation pass.
+    assert(view_eligibility(0, 5, {}).reason == ViewReason::Session);
     for (unsigned players = 2; players <= 4; ++players)
         for (unsigned owner = 0; owner < players; ++owner)
             for (unsigned race : {0U, 3U, 64U, 65U, 66U, 67U, 5U, 8U}) {
@@ -548,15 +550,15 @@ void codec_checks() {
         m.arrival_age_ms = 1200;
         m.target = 9;
         m.owner = 2;
-        m.owner_late = {1, 2, 3, 4};
-        m.owner_samples = {5, 6, 7, 8};
-        m.owner_waits = {9, 10, 11, 12};
+        m.owner_late = {1, 2, 3, 4, 5, 6, 7, 8};
+        m.owner_samples = {5, 6, 7, 8, 9, 10, 11, 12};
+        m.owner_waits = {9, 10, 11, 12, 13, 14, 15, 16};
         m.work_us = 25000;
         m.replay_us = 6000;
         m.interval_us = 500000;
         auto b = encode(m);
         DelayMessage next;
-        assert(b.size() == 96 && b[5] == DelayPayloadKind && b[5] != 3 && b[5] != 4 && decode(b, next) && next == m);
+        assert(b.size() == 112 && b[5] == DelayPayloadKind && b[5] != 3 && b[5] != 4 && decode(b, next) && next == m);
         for (std::size_t n = 0; n < b.size(); ++n)
             assert(!decode(std::span(b).first(n), next));
         b.push_back(0);

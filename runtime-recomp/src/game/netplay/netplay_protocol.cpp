@@ -471,7 +471,7 @@ std::uint64_t frame_commit_hash(std::uint64_t match_id, const FrameCommitPayload
     add(commit.revision, 2U);
     add(commit.occupied_mask, 1U);
     add(commit.predicted_mask, 1U);
-    for (const PackedInput input : commit.inputs) {
+    for (const PackedInput input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
         add(input.buttons, 2U);
         add(static_cast<std::uint8_t>(input.stick_x), 1U);
         add(static_cast<std::uint8_t>(input.stick_y), 1U);
@@ -483,6 +483,8 @@ std::uint64_t frame_commit_hash(std::uint64_t match_id, const FrameCommitPayload
     return hash != 0U ? hash : 1U;
 }
 
+// Frame commits belong to the modes that stop at four racers (supported_players), so they carry four inputs.
+// Experimental rollback sends owner inputs instead.
 std::vector<std::uint8_t> encode_frame_commit_batch(const FrameCommitBatch& batch) {
     if (batch.commits.empty() || batch.commits.size() > 16U)
         return {};
@@ -496,14 +498,15 @@ std::vector<std::uint8_t> encode_frame_commit_batch(const FrameCommitBatch& batc
     Put32(out, batch.correction_first);
     Put32(out, batch.correction_last);
     for (const FrameCommitPayload& commit : batch.commits) {
-        if (commit.epoch == 0U || commit.occupied_mask == 0U || commit.commit_hash == 0U)
+        if (commit.epoch == 0U || commit.occupied_mask == 0U || commit.commit_hash == 0U ||
+            (commit.occupied_mask >> kRetailControllerPlayers))
             return {};
         Put32(out, commit.epoch);
         Put32(out, commit.frame);
         Put16(out, commit.revision);
         out.push_back(commit.occupied_mask);
         out.push_back(commit.predicted_mask);
-        for (const PackedInput input : commit.inputs) {
+        for (const PackedInput input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
             Put16(out, input.buttons);
             out.push_back(static_cast<std::uint8_t>(input.stick_x));
             out.push_back(static_cast<std::uint8_t>(input.stick_y));
@@ -547,7 +550,7 @@ bool decode_frame_commit_batch(std::span<const std::uint8_t> bytes, FrameCommitB
         }
         commit.occupied_mask = bytes[cursor++];
         commit.predicted_mask = bytes[cursor++];
-        for (PackedInput& input : commit.inputs) {
+        for (PackedInput& input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
             if (!Take16(bytes, cursor, input.buttons) || cursor + 2U > bytes.size()) {
                 error = "Frame commit inputs are truncated.";
                 return false;
@@ -563,8 +566,8 @@ bool decode_frame_commit_batch(std::span<const std::uint8_t> bytes, FrameCommitB
             }
         }
         if (!Take64(bytes, cursor, commit.previous_hash) || !Take64(bytes, cursor, commit.commit_hash) ||
-            commit.epoch == 0U || commit.occupied_mask == 0U || (commit.predicted_mask & ~commit.occupied_mask) != 0U ||
-            commit.commit_hash == 0U) {
+            commit.epoch == 0U || commit.occupied_mask == 0U || (commit.occupied_mask >> kRetailControllerPlayers) ||
+            (commit.predicted_mask & ~commit.occupied_mask) != 0U || commit.commit_hash == 0U) {
             error = "Frame commit chain is invalid.";
             return false;
         }

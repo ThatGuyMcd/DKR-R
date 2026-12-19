@@ -1260,8 +1260,10 @@ int DkrMain(int argc, char** argv) {
         // Isolated regression check for a party authority without a controller.
         const auto* observe = std::getenv("DKR_OWNED_CHECK_OBSERVER_HOST");
         const bool observer_host = launch.owned_check_host && observe && std::string_view(observe) == "1";
-        const auto deadline = std::chrono::steady_clock::now() +
-                              std::chrono::seconds(handover_check.enabled() || observer_host ? 180 : 60);
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(std::getenv("DKR_OWNED_CHECK_CHARACTERS_DIR") ? 600
+                                                                    : handover_check.enabled() || observer_host   ? 180
+                                                                                                                  : 60);
         while (std::chrono::steady_clock::now() < deadline && !accepted) {
             dkr::runtime::vehicles::lighting::pump_owned_check();
             dkr::runtime::platform::pump_window_events(nullptr);

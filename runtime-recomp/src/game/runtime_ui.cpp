@@ -10444,7 +10444,8 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         g_online_mod_selected_rom = rom;
     }
     // DKR_OWNED_CHECK_CHARACTERS_DIR: a copy of a prepared character library (a profile's mods/legacy folder).
-    // The host's disposable profile takes it over; a joiner accepts the characters the lobby offers.
+    // Every disposable profile takes it over, which saves each joiner the minutes of preparing the same characters;
+    // with DKR_OWNED_CHECK_CHARACTERS_DOWNLOAD=1 only the host does and joiners get them through the lobby.
     if (const char* characters = std::getenv("DKR_OWNED_CHECK_CHARACTERS_DIR"); characters && *characters) {
         const std::filesystem::path directory = std::filesystem::u8path(characters);
         std::error_code status;
@@ -10452,11 +10453,13 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             error = "DKR_OWNED_CHECK_CHARACTERS_DIR must be an absolute path to an existing directory.";
             return false;
         }
-        if (host) {
-            std::filesystem::copy(directory, g_config_directory / "mods" / "legacy",
-                                  std::filesystem::copy_options::recursive |
-                                      std::filesystem::copy_options::overwrite_existing,
-                                  status);
+        const char* download = std::getenv("DKR_OWNED_CHECK_CHARACTERS_DOWNLOAD");
+        if (host || !download || std::string_view(download) != "1") {
+            // Digest-named folders nest past MAX_PATH; use the library's own long-path form.
+            std::filesystem::copy(
+                dkr::mods::private_storage_path(directory),
+                dkr::mods::private_storage_path(g_config_directory / "mods" / "legacy"),
+                std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, status);
             if (status) {
                 error = "Could not copy the character library: " + status.message();
                 return false;

@@ -65,15 +65,15 @@ void build(std::uint8_t* rdram, std::uint32_t retail) {
 extern "C" uint32_t dkr_probe_eight_sign_texture(uint8_t* rdram, uint32_t model, uint32_t player) {
     if (player < 4 || player >= 4 + kNumberSigns.size() || !guest_pointer(model, 0x80))
         return 0;
+    // Every model shows the retail sign textures, the custom characters checked
+    // so far included. One with another format keeps its own signs, undistorted:
+    // players 5 to 8 then read 1 to 4 on it.
+    const auto textures = static_cast<std::uint32_t>(MEM_W(0, guest(model)));
+    const auto own = guest_pointer(textures, 32) ? static_cast<std::uint32_t>(MEM_W(0, guest(textures))) : 0U;
+    if (!retail_sign(rdram, own))
+        return 0;
     const auto at = DKR_EIGHT_SIGN_TEXTURES + (player - 4) * 4;
-    if (!MEM_W(at, guest(DKR_EIGHT_BLOCK))) {
-        // Models share their sign textures, custom characters included. One
-        // with another format keeps its own signs: 5 to 8 then read 1 to 4.
-        const auto textures = static_cast<std::uint32_t>(MEM_W(0, guest(model)));
-        const auto first = guest_pointer(textures, 32) ? static_cast<std::uint32_t>(MEM_W(0, guest(textures))) : 0U;
-        if (!retail_sign(rdram, first))
-            return 0;
-        build(rdram, first);
-    }
+    if (!MEM_W(at, guest(DKR_EIGHT_BLOCK)))
+        build(rdram, own);
     return static_cast<std::uint32_t>(MEM_W(at, guest(DKR_EIGHT_BLOCK)));
 }

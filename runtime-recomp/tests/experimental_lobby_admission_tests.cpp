@@ -11,7 +11,7 @@ struct Packet {
     std::vector<std::uint8_t> bytes;
 };
 struct Bus {
-    std::array<std::deque<Packet>, 4> received;
+    std::array<std::deque<Packet>, 8> received;
     unsigned sends = 0;
     bool impaired = true;
 };
@@ -37,7 +37,7 @@ struct Route final : SessionTransport {
     }
     DatagramSendStatus send_status(const PeerAddress& a, std::span<const std::uint8_t> b, TransportTrafficClass,
                                    std::string&) override {
-        assert(a.size == 4 && a.storage[3] < 4 && a.storage[3] != owner);
+        assert(a.size == 4 && a.storage[3] < 8 && a.storage[3] != owner);
         ++bus.sends;
         if (bus.impaired && bus.sends % 7 == 0)
             return DatagramSendStatus::WouldBlock;
@@ -74,9 +74,9 @@ void check(unsigned players) {
     std::vector<std::uint8_t> baseline(213713);
     for (std::size_t i = 0; i < baseline.size(); ++i)
         baseline[i] = std::uint8_t(i * 31);
-    std::array<std::unique_ptr<Route>, 4> routes;
-    std::array<std::unique_ptr<LobbyAdmission>, 4> admissions;
-    std::array<unsigned, 4> preparations{};
+    std::array<std::unique_ptr<Route>, 8> routes;
+    std::array<std::unique_ptr<LobbyAdmission>, 8> admissions;
+    std::array<unsigned, 8> preparations{};
     std::string error;
     for (unsigned p = 0; p < players; ++p) {
         routes[p] = std::make_unique<Route>(bus, p);
@@ -198,7 +198,7 @@ void contracts() {
         assert(!x.prepared() && !y.prepared());
         // The client must diagnose a differing Offer just as precisely, and
         // reject it before allocating/calling the checkpoint preparation hook.
-        std::vector<std::uint8_t> offer{'D', 'K', 'X', 'A', 4, 2};
+        std::vector<std::uint8_t> offer{'D', 'K', 'X', 'A', 5, 2};
         const auto record = a.encode();
         offer.insert(offer.end(), record.begin(), record.end());
         offer.resize(6 + 136 + 73);
@@ -210,9 +210,9 @@ void contracts() {
 } // namespace
 int main() {
     contracts();
-    for (unsigned p = 2; p <= 4; ++p)
+    for (unsigned p = 2; p <= 8; ++p)
         check(p);
     mismatch();
     std::cout
-        << "Owned normal-lobby admission: named component mismatches, canonical wire, 2/3/4 owners, impairment, integrity, idempotence and early-input preservation passed.\n";
+        << "Owned normal-lobby admission: named component mismatches, canonical wire, 2 to 8 owners, impairment, integrity, idempotence and early-input preservation passed.\n";
 }

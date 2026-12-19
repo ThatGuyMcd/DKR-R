@@ -35,8 +35,8 @@ struct LinkBus {
     unsigned time = 0, players = 3, serial = 0, held_release = 0, blocked_inputs = 0, release_at = 0, last_start = 0;
     bool startup_fault = true;
     unsigned rtt = 6, jitter = 13, loss_every = 7;
-    std::array<n::PeerAddress, 4> addresses{};
-    std::array<n::secure::Key, 4> keys{};
+    std::array<n::PeerAddress, 8> addresses{};
+    std::array<n::secure::Key, 8> keys{};
     std::deque<Packet> packets;
 };
 struct Link final : n::SessionTransport {
@@ -171,7 +171,7 @@ struct DirectSessionTestAccess {
         if (s.network_worker_.joinable())
             s.network_worker_.join();
     }
-    static void initialize(LinkBus& bus, const std::array<std::unique_ptr<DirectSession>, 4>& sessions) {
+    static void initialize(LinkBus& bus, const std::array<std::unique_ptr<DirectSession>, 8>& sessions) {
         const auto now = std::chrono::steady_clock::now();
         for (unsigned p = 0; p < bus.players; ++p) {
             bus.addresses[p].size = 1;
@@ -203,7 +203,7 @@ struct DirectSessionTestAccess {
         auto& host = *sessions[0];
         std::string error;
         Rules rules;
-        rules.maximum_players = 4;
+        rules.maximum_players = 8;
         rules.synchronization = SynchronizationMode::ExperimentalRollback;
         rules.rollback_window = 20;
         rules.automatic_input_delay = false;
@@ -284,7 +284,7 @@ using FlowRoute = dkr::online_stability::StartupTransport<n::SessionTransport, n
 void trace(unsigned players, bool faults = true) {
     LinkBus bus;
     bus.players = players;
-    std::array<std::unique_ptr<n::DirectSession>, 4> sessions;
+    std::array<std::unique_ptr<n::DirectSession>, 8> sessions;
     if (!faults) {
         bus.startup_fault = false;
         bus.rtt = 150;
@@ -294,15 +294,15 @@ void trace(unsigned players, bool faults = true) {
     for (unsigned p = 0; p < players; ++p)
         sessions[p] = std::make_unique<n::DirectSession>();
     n::DirectSessionTestAccess::initialize(bus, sessions);
-    std::array<World, 4> worlds;
-    std::array<std::unique_ptr<LobbyRoute>, 4> routes;
-    std::array<std::unique_ptr<ex::LobbyAdmission>, 4> admissions;
-    std::array<std::unique_ptr<FlowRoute>, 4> flows;
-    std::array<std::unique_ptr<ex::Session>, 4> games;
-    std::array<std::unique_ptr<ex::Network>, 4> networks;
-    std::array<std::unique_ptr<ex::Pump>, 4> pumps;
-    std::array<bool, 4> loaded{};
-    std::array<unsigned, 4> samples{};
+    std::array<World, 8> worlds;
+    std::array<std::unique_ptr<LobbyRoute>, 8> routes;
+    std::array<std::unique_ptr<ex::LobbyAdmission>, 8> admissions;
+    std::array<std::unique_ptr<FlowRoute>, 8> flows;
+    std::array<std::unique_ptr<ex::Session>, 8> games;
+    std::array<std::unique_ptr<ex::Network>, 8> networks;
+    std::array<std::unique_ptr<ex::Pump>, 8> pumps;
+    std::array<bool, 8> loaded{};
+    std::array<unsigned, 8> samples{};
     std::string error;
     ex::AdmissionContract contract;
     contract.engine[0] = 1;
@@ -389,7 +389,7 @@ void trace(unsigned players, bool faults = true) {
 }
 } // namespace
 int main() try {
-    for (unsigned players = 2; players <= 4; ++players) {
+    for (unsigned players : {2U, 3U, 4U, 8U}) {
         trace(players);
         trace(players, false);
     }

@@ -74,8 +74,8 @@ void CharacterRoster::commit(std::span<const std::uint8_t> native, unsigned huma
 void CharacterRoster::assign_ai(std::span<std::uint8_t> native, unsigned humans, unsigned racers,
                                 std::span<const std::uint8_t> unlocked,
                                 const std::function<unsigned(unsigned)>& random) {
-    if (!humans || humans > humans_.size() || racers < humans || racers > 8 || native.size() < racers || unlocked.empty() ||
-        unlocked.size() > 10)
+    if (!humans || humans > humans_.size() || racers < humans || racers > 8 || native.size() < racers ||
+        unlocked.empty() || unlocked.size() > 10)
         throw Error("Invalid race AI topology/pool.");
     struct Candidate {
         std::uint8_t base;

@@ -121,8 +121,9 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
 // per 60 frames: "[check][autopilot] frame=.. stick=.. checkpoint=.. valid=..".
 // Self-test character select. DKR_OWNED_CHECK_PICK holds this peer's cursor moves
 // (l, r, u, d and L, R for the shoulder buttons); DKR_OWNED_CHECK_CONFIRM_AT the
-// first menu frame it presses A, or "never". Empty when neither is set.
-std::optional<PackedInput> check_character_select_input(std::uint32_t age);
+// first menu frame it presses A, or "never". A racer still refused after three presses (someone else took the
+// character) steps sideways, odd and even ports in opposite directions. Empty when neither is set.
+std::optional<PackedInput> check_character_select_input(std::uint32_t age, unsigned port);
 
 using AutopilotView = std::array<AutopilotObservation, 8>;
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame);

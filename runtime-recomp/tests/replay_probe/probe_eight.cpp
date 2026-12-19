@@ -179,9 +179,6 @@ extern "C" void DKR_EIGHT_NAME(racer_init)(uint8_t* rdram, uint32_t object, uint
         return;
     const auto player = static_cast<std::int16_t>(MEM_H(0x0E, guest(entry)));
     const auto data = racer_data(rdram, object);
-    if (data && player >= 0 && player < static_cast<std::int16_t>(MEM_W(0, block(kHumans))))
-        std::fprintf(stderr, "[rollback][race-setup] player=%d character=%u\n", player + 1,
-                     unsigned(MEM_BU(3, guest(data))));
     if (data && player >= static_cast<std::int16_t>(kRetailPlayers) &&
         player < static_cast<std::int16_t>(MEM_W(0, block(kHumans))))
         MEM_H(0, guest(data)) = player;
@@ -742,10 +739,32 @@ extern "C" void DKR_EIGHT_NAME(allocation_failed)(uint32_t pool, uint32_t size) 
                      world_load.objects);
     }
 }
+// Diagnostics only: who races as whom, once per race.
+static void report_racers(std::uint8_t* rdram) {
+    static std::uint32_t reported = 0;
+    const auto race = active(rdram) ? static_cast<std::uint32_t>(MEM_W(0, block(kRaces))) : 0U;
+    if (!race || race == reported)
+        return;
+    const auto ports = symbol_word(rdram, guest_symbols().racers_by_port);
+    if (!guest_pointer(ports, kHumanRacers * 4))
+        return;
+    reported = race;
+    char line[160];
+    int used = 0;
+    for (unsigned p = 0; p < static_cast<std::uint32_t>(MEM_W(0, block(kHumans))); ++p) {
+        const auto object = symbol_word(rdram, ports + p * 4);
+        const auto data = racer_data(rdram, object);
+        if (data && used >= 0 && used < int(sizeof(line)))
+            used += std::snprintf(line + used, sizeof(line) - used, " p%u=%u/model%u", p + 1,
+                                  unsigned(MEM_BU(3, guest(data))), unsigned(MEM_HU(0x2C, guest(object))));
+    }
+    std::fprintf(stderr, "[rollback][race-setup] characters%s\n", used ? line : " none");
+}
 extern "C" void DKR_EIGHT_NAME(render_begin)(uint8_t* rdram, recomp_context* ctx) {
     namespace performance = dkr::runtime::netplay::experimental::performance;
     if (pass.nested)
         return;
+    report_racers(rdram);
     pass.timing = performance::enabled();
     if (pass.timing) {
         pass.started = std::chrono::steady_clock::now();

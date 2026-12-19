@@ -304,7 +304,7 @@ AutopilotMode parse_autopilot_mode(const char* input, const char* skill) {
     return sk == "expert" ? AutopilotMode::Expert : AutopilotMode::Cpu;
 }
 
-std::optional<PackedInput> check_character_select_input(std::uint32_t age) {
+std::optional<PackedInput> check_character_select_input(std::uint32_t age, unsigned port) {
     static const char* const moves = std::getenv("DKR_OWNED_CHECK_PICK");
     static const char* const confirm = std::getenv("DKR_OWNED_CHECK_CONFIRM_AT");
     if (!moves && !confirm)
@@ -335,6 +335,9 @@ std::optional<PackedInput> check_character_select_input(std::uint32_t age) {
     if (confirm && std::string_view(confirm) == "never")
         return PackedInput{};
     const auto from = std::max(end, confirm ? static_cast<std::uint32_t>(std::strtoul(confirm, nullptr, 10)) : 0U);
+    // The menu ignores the stick of a confirmed racer, so this needs no look at the guest.
+    if (age >= from + 90 && age % 30 < 4)
+        return PackedInput{0, static_cast<std::int8_t>(port % 2 ? -75 : 75), 0};
     return age >= from && age % 30 == 20 ? PackedInput{0x8000, 0, 0} : PackedInput{};
 }
 

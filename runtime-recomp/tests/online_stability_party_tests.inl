@@ -102,7 +102,7 @@ void replaceable_report_backpressure() {
     auto progress = [&](unsigned frame, unsigned generation = 1) {
         Write body;
         body.n(generation).at({91, frame});
-        for (unsigned i = 0; i < 4; ++i)
+        for (unsigned i = 0; i < 8; ++i)
             body.n(frame, 4);
         Write packet;
         packet.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(Msg::Progress), 1).n(1234).n(frame + 1).data(body.b);
@@ -128,7 +128,7 @@ void replaceable_report_backpressure() {
         check(link.enqueue({2, LinkKind::Runtime, Lane::Realtime, receipt(frame)}),
               "monotonic receipts do not fill the application queue");
     }
-    check(link.outgoing[2].size() == 2 && link.outgoing_bytes == 107,
+    check(link.outgoing[2].size() == 2 && link.outgoing_bytes == 123,
           "backpressure retains one latest report of each kind");
     check(link.outgoing[2][0].bytes == progress(999) && link.outgoing[2][1].bytes == receipt(999),
           "the retained reports contain the newest progress and acknowledgement");
