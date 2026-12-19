@@ -38,7 +38,7 @@ Controllers, Linux and display
 - Switch Pro and Joy-Con face buttons now follow the printed Nintendo letters across SDL2 and SDL3. N64 and GameCube mappings keep their existing behaviour.
 - Resizing the window updates the HUD even when the overlay is closed. The macOS source also refreshes controller input and focus after wake.
 - On Linux, Automatic graphics can choose CPU Only before starting the renderer when Vulkan reports only software devices.
-- Startup logs distinguish waiting for other racers from a lost connection and record retries, cancellations and rejected controller input. Repeated ROM cache messages are quieter. Linux crash reports include the signal code, thread name and executable offsets to help narrow down faults.
+- Startup logs distinguish waiting for other racers from a lost connection and record retries, cancellations and rejected controller input. Repeated ROM cache messages are quieter. Linux crash reports include the signal code, thread name and executable offsets to help narrow down faults. If the system lacks the usual stack-reading call, the reporter can still check a small part of its own stack for possible callers without logging raw stack data.
 
 What we tested
 

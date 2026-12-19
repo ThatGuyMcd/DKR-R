@@ -13,6 +13,7 @@
 #include <dbghelp.h>
 #elif defined(__linux__) && !defined(__ANDROID__)
 #include "signal_safe_text.hpp"
+#include <cerrno>
 #include <fcntl.h>
 #include <link.h>
 #include <signal.h>
@@ -298,7 +299,20 @@ void possible_callers(std::uintptr_t sp) {
     if (!sp || sp % alignof(std::uintptr_t) || sp > UINTPTR_MAX - sizeof words)
         return;
     iovec local{words, sizeof words}, remote{reinterpret_cast<void*>(sp), sizeof words};
-    const auto bytes = syscall(SYS_process_vm_readv, getpid(), &local, 1UL, &remote, 1UL, 0UL);
+    auto bytes = syscall(SYS_process_vm_readv, getpid(), &local, 1UL, &remote, 1UL, 0UL);
+    if (bytes < 0 && errno == ENOSYS) {
+        // Linux user-mode emulators may lack process_vm_readv. A private,
+        // nonblocking pipe still lets the kernel validate the interrupted SP.
+        // Never retry a denied or invalid read, or dereference the SP here.
+        int channel[2];
+        if (pipe2(channel, O_NONBLOCK | O_CLOEXEC) != 0)
+            return;
+        const auto copied = write(channel[1], remote.iov_base, sizeof words);
+        if (copied > 0)
+            bytes = read(channel[0], words, static_cast<std::size_t>(copied));
+        close(channel[1]);
+        close(channel[0]);
+    }
     if (bytes <= 0)
         return;
     unsigned emitted = 0;
