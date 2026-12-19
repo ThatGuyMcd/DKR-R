@@ -5,6 +5,7 @@
 #include "probe_eight.h"
 #include "probe_audio.h"
 #include "online_stability/ram_mirror.hpp"
+#include "online_stability/written_image.hpp"
 #include "eight_humans/policy.hpp"
 #include "eight_humans_symbols.hpp"
 #include "recomp.h"
@@ -157,6 +158,10 @@ extern "C" void DKR_EIGHT_NAME(setup)(uint8_t* rdram, recomp_context* ctx) {
     const auto header = static_cast<std::uint32_t>(MEM_W(0, guest(s.level_header)));
     const int race_type = guest_pointer(header, 0x4D) ? static_cast<int>(MEM_BU(0x4C, guest(header))) : -1;
     const auto player_count = static_cast<std::int32_t>(ctx->r6);
+    if (MEM_W(0, guest(s.game_mode)) == kGameModeInGame)
+        dkr_probe_modes_level(rdram, race_type);
+    // Only races seat everyone. A minigame keeps the retail four players and
+    // racers 5 to 8 watch it (netplay/minigame_seats.hpp).
     if (MEM_W(0, guest(s.game_mode)) != kGameModeInGame || race_type != kRaceTypeDefault ||
         MEM_BU(0, guest(s.time_trial)) != 0 || player_count < 0 ||
         player_count >= static_cast<std::int32_t>(kRetailPlayers))
@@ -291,6 +296,9 @@ struct LocalPass {
     std::vector<std::uint32_t> local_pages;     // Pages the local pass (or the S0 restore) wrote.
     std::vector<std::uint32_t> presented_dirty; // Presented pages we changed beyond the RAM copy.
     std::size_t page = 0;
+    // Follows `presented`: every page written into it is reported here, so the
+    // published copy and the decoder's copy move only the pages that changed.
+    dkr::online_stability::WrittenImage composed;
     std::vector<std::uint8_t> draw0, draw1, drawl, sim0, sim1;
     dkr_probe_audio_guard guards0[8]{}, guards1[8]{};
     bool reported = false;
@@ -298,6 +306,10 @@ struct LocalPass {
     unsigned port = 4;
     std::uint64_t passes = 0, skipped = 0;
     std::array<double, 8> cost{}; // Breakdown under DKR_ROLLBACK_PROFILE (ms, summed over passes).
+    // This tick's pass under DKR_ROLLBACK_PROFILE (ns): canonical render,
+    // own-view render, and every snapshot, restore and native copy around them.
+    std::array<std::uint64_t, 3> part{};
+    bool ran = false;
     std::chrono::steady_clock::time_point mark{};
 };
 LocalPass pass;
@@ -361,8 +373,11 @@ void restore_snapshot(std::uint8_t* rdram, const std::vector<std::uint8_t>& buff
 }
 void lap(unsigned slot) {
     const auto now = std::chrono::steady_clock::now();
-    if (pass.timing)
+    if (pass.timing) {
         pass.cost[slot] += std::chrono::duration<double, std::milli>(now - pass.mark).count();
+        const unsigned part = slot == 2 ? 0U : slot == 4 ? 1U : 2U; // Canonical, own view, copies.
+        pass.part[part] += std::uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(now - pass.mark).count());
+    }
     pass.mark = now;
 }
 
@@ -512,16 +527,15 @@ void hud_as_single_player(std::uint8_t* rdram, unsigned port) {
     // picks 1P paths by it (large race timer font, banana/lap layout).
     MEM_B(0, guest(s.active_players)) = 1;
 }
-// Racers 5 to 8 have no gPlayerHud or gFogData entry in the guest, and nothing
+// Racers 5 to 8 have no gPlayerHud entry in the guest, and nothing
 // in the simulation needs one. Their HUD animation state is presentation only:
 // it lives here, starts from the 1P tables when a race begins, follows the
 // frames this peer presents and never enters a checkpoint.
 struct BankedHud {
-    static constexpr std::uint32_t kElements = 59, kElementBytes = 0x20, kFogBytes = 0x38;
+    static constexpr std::uint32_t kElements = 59, kElementBytes = 0x20;
     std::uint32_t race = 0;
     unsigned port = 0;
     std::array<std::uint32_t, kElements * kElementBytes / 4> elements{};
-    std::array<std::uint32_t, kFogBytes / 4> fog{};
 };
 BankedHud banked_hud;
 void load_banked_hud(std::uint8_t* rdram, unsigned port) {
@@ -536,16 +550,11 @@ void load_banked_hud(std::uint8_t* rdram, unsigned port) {
         banked_hud.port = port;
         for (std::uint32_t w = 0; w < banked_hud.elements.size(); ++w)
             banked_hud.elements[w] = static_cast<std::uint32_t>(MEM_W(w * 4, guest(s.hud_base)));
-        for (std::uint32_t w = 0; w < banked_hud.fog.size(); ++w)
-            banked_hud.fog[w] = static_cast<std::uint32_t>(MEM_W(w * 4, guest(s.fog)));
     }
     for (std::uint32_t w = 0; w < banked_hud.elements.size(); ++w)
         MEM_W(w * 4, guest(hud)) = static_cast<std::int32_t>(banked_hud.elements[w]);
-    // The level's fog as it was when the race began: fog zones only ever
-    // change the four retail entries (tracks.c obj_loop_fogchanger).
-    for (std::uint32_t w = 0; w < banked_hud.fog.size(); ++w)
-        MEM_W(w * 4, guest(s.fog)) = static_cast<std::int32_t>(banked_hud.fog[w]);
-    MEM_W(0, guest(s.hud_players)) = 0; // ONE_PLAYER
+    dkr_probe_eight_show_fog(rdram, port); // Checkpointed, follows the fog zones (probe_extras.cpp).
+    MEM_W(0, guest(s.hud_players)) = 0;    // ONE_PLAYER
     MEM_B(0, guest(s.active_players)) = 1;
 }
 void store_banked_hud(std::uint8_t* rdram) {
@@ -631,9 +640,16 @@ extern "C" void dkr_probe_local_pass_bind(void* source) {
 }
 extern "C" void dkr_probe_local_pass_reset(void) {
     pass.ready = false;
+    // A pass that stopped on a fault never reached its own end.
+    pass.nested = false;
+    dkr::runtime::online_presentation::drawing_port.store(dkr::runtime::online_presentation::kNoPass,
+                                                          std::memory_order_relaxed);
 }
 extern "C" int dkr_probe_local_pass_ready(void) {
     return pass.ready ? 1 : 0;
+}
+extern "C" int dkr_probe_local_pass_viewer(void) {
+    return pass.nested ? static_cast<int>(pass.port) : -1;
 }
 // Before the driver's draw capture: observations of the presented frame are
 // the local pass's (render entry state + local render) followed by whatever
@@ -656,18 +672,41 @@ extern "C" int dkr_probe_local_pass_compose_events(void) {
 extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t bytes) {
     if (!pass.ready || bytes < kRamBytes)
         return nullptr;
+    dkr::runtime::netplay::experimental::performance::Scope timing(Stage::OwnViewCompose);
     auto* out = [&] {
         auto* live = const_cast<std::uint8_t*>(ram);
         if (pass.page && incremental(live)) {
             // The presented buffer follows guest RAM incrementally; first undo
             // what the previous composition changed on top of it.
+            const auto before = pass.presented_stamp;
+            const bool kept = pass.presented.size() == bytes;
             snapshot(live, pass.presented, pass.presented_stamp, bytes);
-            for (const auto i : pass.presented_dirty)
+            // Report every page written here to pass.composed. The copy above
+            // moved only the pages written since `before` exactly when the
+            // source answered with a newer stamp of the same source and length
+            // (tracked_ram.hpp copy_changed, compared_ram.hpp mirror); in any
+            // other case the whole buffer counts as written.
+            const auto& after = pass.presented_stamp;
+            const auto written = pass.source->versions();
+            const bool followed = pass.composed.attach({pass.presented.data(), bytes}, pass.page);
+            const auto pages = pass.composed.versions().size();
+            if (followed && kept && before.source && before.generation && before.source == after.source &&
+                before.length == bytes && after.length == bytes && before.generation < after.generation &&
+                written.size() >= pages) {
+                for (std::size_t i = 0; i < pages; ++i)
+                    if (written[i] > before.generation)
+                        pass.composed.wrote(i);
+            } else
+                pass.composed.wrote_all();
+            for (const auto i : pass.presented_dirty) {
                 std::memcpy(pass.presented.data() + std::size_t(i) * pass.page, ram + std::size_t(i) * pass.page,
                             pass.page);
+                pass.composed.wrote(i);
+            }
         } else {
             pass.presented.assign(ram, ram + bytes);
             pass.presented_stamp = {};
+            pass.composed.detach();
         }
         pass.presented_dirty.clear();
         return pass.presented.data();
@@ -735,7 +774,23 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
         }
         divider = 0;
     }
+    // Everything composed on top of the RAM copy, for the copies that follow.
+    for (const auto i : pass.presented_dirty)
+        pass.composed.wrote(i);
     return out;
+}
+// The image dkr_probe_local_pass_image just returned, as a source whose copies
+// can follow it page by page (a dkr::online_stability::RamSource*), or null
+// when it has to be copied whole. DKR_OWN_VIEW_FULL_COPY=1 always copies whole
+// (diagnostics: the cost before incremental publication).
+extern "C" void* dkr_probe_local_pass_source(void) {
+    static const bool whole = [] {
+        const char* flag = std::getenv("DKR_OWN_VIEW_FULL_COPY");
+        return flag && flag[0] == '1' && !flag[1];
+    }();
+    if (whole || !pass.ready || !pass.composed.tracked() || pass.composed.memory().data() != pass.presented.data())
+        return nullptr;
+    return static_cast<dkr::online_stability::RamSource*>(&pass.composed);
 }
 
 // guest-hooks "owned-allocation-failure-report" (diagnostics only).
@@ -774,8 +829,10 @@ extern "C" void DKR_EIGHT_NAME(render_begin)(uint8_t* rdram, recomp_context* ctx
         return;
     report_racers(rdram);
     pass.timing = performance::enabled();
+    pass.ran = false;
     if (pass.timing) {
         pass.started = std::chrono::steady_clock::now();
+        pass.part = {};
         sample_world_load(rdram);
     }
     pass.port = dkr::runtime::online_presentation::local_port.load(std::memory_order_relaxed);
@@ -813,6 +870,7 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
         return;
     if (pass.armed) {
         pass.armed = false;
+        pass.ran = true;
         lap(2); // canonical render
         read_cursors(rdram, pass.canonical);
         pass.canonical_draws = dkr_probe_draw_now();
@@ -849,6 +907,7 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
         }
         if (fits) {
             pass.nested = true;
+            dkr::runtime::online_presentation::drawing_port.store(pass.port, std::memory_order_relaxed);
             render(rdram, local.get());
             // The shared HUD (minimap and race-wide text) as a 1P race draws
             // it; the rest of the tick's multiplayer copy is left out of the
@@ -871,6 +930,8 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
                 timer_digit = digit >= 0 && digit < 10 ? digit : std::int8_t(0);
             }
             pass.nested = false;
+            dkr::runtime::online_presentation::drawing_port.store(dkr::runtime::online_presentation::kNoPass,
+                                                                  std::memory_order_relaxed);
             read_cursors(rdram, pass.local);
             fits = guest_pointer(pass.local[0], 8);
             if (fits) {
@@ -920,7 +981,13 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
     if (!pass.timing)
         return;
     pass.timing = false;
-    performance::record(Stage::RenderPass, std::uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                                             std::chrono::steady_clock::now() - pass.started)
-                                                             .count()));
+    const auto whole = std::uint64_t(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - pass.started).count());
+    performance::record(Stage::RenderPass, whole);
+    // A tick without the own-view pass is the canonical render alone.
+    performance::record(Stage::CanonicalRender, pass.ran ? pass.part[0] : whole);
+    if (pass.ran) {
+        performance::record(Stage::OwnViewRender, pass.part[1]);
+        performance::record(Stage::OwnViewCopies, pass.part[2]);
+    }
 }

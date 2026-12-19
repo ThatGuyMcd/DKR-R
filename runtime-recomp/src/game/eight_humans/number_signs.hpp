@@ -4,6 +4,7 @@
 // One row of text is one row of the sign, top first; digits index the palette.
 #pragma once
 #include <array>
+#include <cstddef>
 #include <cstdint>
 namespace dkr::runtime::eight_humans {
 struct SignPixels {
@@ -68,4 +69,49 @@ inline constexpr std::array<SignPixels, 4> kNumberSigns{{
       "eeeeeeeeecaa96666669acfeeeeeeeee", "eeeeeeeeeedfcbbaabbcfdeeeeeeeeee", "eeeeeeeeeeeeedffffdeeeeeeeeeeeee",
       "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}},
 }};
+
+constexpr unsigned sign_digit(char c) {
+    return c <= '9' ? unsigned(c - '0') : unsigned(c - 'a') + 10U;
+}
+inline constexpr unsigned kSignSide = 32;
+// Texel (x, y) of sign 5 + `sign` as the guest stores it, bottom row first.
+constexpr std::uint16_t sign_texel(std::size_t sign, std::size_t x, std::size_t y) {
+    const auto& source = kNumberSigns[sign];
+    return source.palette[sign_digit(source.rows[kSignSide - 1 - y][x])];
+}
+
+// Models address a sign in texels of their own texture, so a sign of another
+// size needs other coordinates, and its format is irrelevant: the header and
+// load commands that replace it bring their own. The tile's shift scales the
+// coordinates to these 32x32 pixels, which then serve every model.
+// Returns 0 to 3 for a side of 8, 16, 32 or 64 texels, the largest that fits:
+// on an odd size the number is smaller, never cut off. -1: no room for one.
+inline constexpr int kSignScales = 4;
+constexpr int sign_scale(unsigned side) {
+    return side < 8 ? -1 : side < 16 ? 0 : side < 32 ? 1 : side < 64 ? 2 : 3;
+}
+inline constexpr std::array<std::uint32_t, kSignScales> kSignTileShift{14, 15, 0, 1}; // x4, x2, x1, x1/2
+
+// gDPLoadTextureBlock(RGBA, 16 bit, 32x32, clamped), as material_init writes it
+// for a retail sign when both scales are 2. `pixels` is a physical address.
+inline constexpr std::size_t kSignCommands = 7;
+constexpr std::array<std::uint32_t, kSignCommands * 2> sign_loader(std::uint32_t pixels, int across, int down) {
+    const std::uint32_t tile = 2U << 18 | 2U << 8 | kSignTileShift[std::size_t(down)] << 10 | // G_TX_CLAMP
+                               kSignTileShift[std::size_t(across)];
+    constexpr std::uint32_t last = (kSignSide - 1) << 2;
+    return {0xFD100000U,
+            pixels, // SetTextureImage
+            0xF5100000U,
+            7U << 24 | tile, // SetTile, load
+            0xE6000000U,
+            0U, // LoadSync
+            0xF3000000U,
+            7U << 24 | (kSignSide * kSignSide - 1) << 12 | 0x100U, // LoadBlock
+            0xE7000000U,
+            0U, // PipeSync
+            0xF5100000U | (kSignSide * 2 / 8) << 9,
+            tile, // SetTile, render
+            0xF2000000U,
+            last << 12 | last}; // SetTileSize
+}
 } // namespace dkr::runtime::eight_humans

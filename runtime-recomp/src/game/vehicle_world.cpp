@@ -1,5 +1,7 @@
 #include "vehicle_world.hpp"
 #include "guest_call_context.hpp"
+#include "netplay/eight_racer_block.h"
+#include "online_presentation/local_pass.hpp"
 #include "vehicle_symbols.hpp"
 #include "legacy_character_menu.hpp"
 #include "vehicle_lighting/capture.hpp"
@@ -57,6 +59,38 @@ void marker(Memory& g, const Symbols& s, unsigned kind, unsigned value) {
     g.set(dl, 0xb0ca0000U | kind);
     g.set(dl + 4, value);
     g.set(s.object_display_list, dl + 8);
+}
+// The picker's view of one player: the retail menu arrays for players 1 to 4,
+// the eight-racer block for players 5 to 8 (probe_select.cpp, probe_extras.cpp).
+constexpr unsigned RetailPlayers = 4;
+// The open track setup belongs to 5 to 8 racers. The memory span reaches the
+// block only in such a world (runtime_legacy_mods.cpp).
+bool wide_setup(std::span<const std::uint8_t> ram) {
+    return ram.size() >= DKR_EIGHT_BLOCK - 0x80000000U + DKR_EIGHT_BYTES && dkr_eight_setup_players(ram.data()) != 0;
+}
+// How many of them race on this course, or 0 for the retail four (a minigame).
+unsigned wide_players(std::span<const std::uint8_t> ram) {
+    return wide_setup(ram) ? std::min(dkr_eight_word(ram.data(), DKR_EIGHT_PICKER_PLAYERS), 8U) : 0U;
+}
+unsigned menu_vehicle(const Memory& g, const Symbols& s, unsigned player) {
+    return g.get(player < RetailPlayers ? s.vehicles + player
+                                        : DKR_EIGHT_BLOCK + DKR_EIGHT_SETUP_VEHICLE + player - RetailPlayers,
+                 1);
+}
+unsigned menu_buttons(const Memory& g, const Symbols& s, unsigned player) {
+    return g.get(player < RetailPlayers ? s.buttons + player * 4
+                                        : DKR_EIGHT_BLOCK + DKR_EIGHT_PICKER_BUTTONS + (player - RetailPlayers) * 4);
+}
+int menu_stick_x(const Memory& g, const Symbols& s, unsigned player) {
+    return player < RetailPlayers
+               ? std::int16_t(g.get(s.stick_x + player * 2, 2))
+               : std::int32_t(g.get(DKR_EIGHT_BLOCK + DKR_EIGHT_PICKER_STICK_X + (player - RetailPlayers) * 4));
+}
+// While the picker is open the track setup screen leaves the buttons of
+// players 5 to 8 alone.
+void hold_setup(std::span<std::uint8_t> ram, bool open) {
+    if (wide_setup(ram))
+        dkr_eight_set_word(ram.data(), DKR_EIGHT_PICKER, open ? 1U : 0U);
 }
 gpr pointer(std::uint32_t p) {
     return static_cast<gpr>(static_cast<std::int32_t>(p));
@@ -170,6 +204,7 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
     if (event == 100) {
         in_tracks_ = true;
         picker_ = false;
+        hold_setup(ram, false);
         option_pending_ = false;
         before_ = -2;
         committed_ = {};
@@ -185,6 +220,7 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
     }
     if (event == 104) {
         picker_ = false;
+        hold_setup(ram, false);
         before_ = -2;
         if (scratch_ || !portraits_.empty())
             release(ram, ctx, f);
@@ -205,16 +241,17 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
     if (event == 102) {
         const auto after = int(std::int32_t(g.get(s.stage)));
         if (!picker_ && before_ == 0 && after > 0 && g.get(s.delay) == 0 && in_tracks_) {
-            players_ = g.get(s.players);
-            if (!players_ || players_ > 4)
+            const auto wide = wide_players(ram);
+            players_ = wide ? wide : g.get(s.players);
+            if (!players_ || players_ > (wide ? MaxPlayers : RetailPlayers))
                 bad("invalid number of players.");
             bool any = false;
-            for (unsigned p = 0; p < 4; ++p) {
+            for (unsigned p = 0; p < MaxPlayers; ++p) {
                 const auto* profile = p < players_ ? resources_->driver(header(p)) : nullptr;
-                active_[p] = p < players_ && g.get(s.vehicles + p, 1) == 0 && profile && profile->compatible();
+                active_[p] = p < players_ && menu_vehicle(g, s, p) == 0 && profile && profile->compatible();
                 if (p < players_)
                     std::fprintf(stderr, "[custom-vehicles][picker] player=%u type=%u character=%s status=%s%s%s\n",
-                                 p + 1, g.get(s.vehicles + p, 1), profile ? profile->name.c_str() : "unresolved",
+                                 p + 1, menu_vehicle(g, s, p), profile ? profile->name.c_str() : "unresolved",
                                  active_[p] ? "available" : "not-offered",
                                  profile && !profile->compatible() ? " reason=" : "",
                                  profile && !profile->compatible() ? profile->issue.c_str() : "");
@@ -227,6 +264,7 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
             if (any) {
                 next_ = after;
                 picker_ = true;
+                hold_setup(ram, true);
             }
         }
         before_ = -2;
@@ -247,7 +285,7 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
     bool moved = false, confirm = false;
     for (unsigned p = 0; p < players_; ++p)
         if (active_[p]) {
-            const auto buttons = g.get(s.buttons + p * 4);
+            const auto buttons = menu_buttons(g, s, p);
             if (buttons & 0x4000U) {
                 if (ready_[p]) {
                     ready_[p] = false;
@@ -255,16 +293,19 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
                     return true;
                 }
                 picker_ = false;
+                hold_setup(ram, false);
                 g.set(s.stage, 0);
                 g.set(s.ready, 0);
-                for (unsigned i = 0; i < 4; ++i)
+                for (unsigned i = 0; i < RetailPlayers; ++i)
                     g.set(s.confirmed + i, 0, 1);
+                if (players_ > RetailPlayers)
+                    g.set(DKR_EIGHT_BLOCK + DKR_EIGHT_SETUP_CONFIRM, 0);
                 sound(0x15c);
                 return true;
             }
             if (ready_[p])
                 continue;
-            const int axis = std::int16_t(g.get(s.stick_x + p * 2, 2));
+            const int axis = menu_stick_x(g, s, p);
             const int direction = (axis > 0 || buttons & 0x0100U) ? 1 : (axis < 0 || buttons & 0x0200U) ? -1 : 0;
             if (direction) {
                 const unsigned n = unsigned(resources_->library.packages.size() + 1);
@@ -283,9 +324,14 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
     for (unsigned p = 0; p < players_; ++p)
         done &= ready_[p];
     if (done) {
-        for (unsigned p = 0; p < 4; ++p)
+        for (unsigned p = 0; p < MaxPlayers; ++p)
             committed_[p] = active_[p] ? selected_[p] : 0;
+        std::string cars;
+        for (unsigned p = 0; p < players_; ++p)
+            cars += " p" + std::to_string(p + 1) + "=" + std::to_string(committed_[p]);
+        std::fprintf(stderr, "[custom-vehicles][picker] confirmed, 0 is the stock vehicle:%s\n", cars.c_str());
         picker_ = false;
+        hold_setup(ram, false);
         g.set(s.stage, unsigned(next_));
     }
     return true; // Confirm is consumed here, not by the following native option.
@@ -368,8 +414,9 @@ void World::race(std::span<std::uint8_t> ram, const recomp_context& ctx, unsigne
 }
 unsigned World::slot(std::span<std::uint8_t> ram, std::uint32_t object, std::uint32_t racer) const {
     Memory g(ram);
-    const auto player = g.get(racer, 2);
-    if (player < 8) // Online players 5 to 8 race stock cars.
+    // The own-view pass draws its racer as player 1 (online_presentation/local_pass.hpp).
+    const auto player = online_presentation::simulated_player(g.get(racer, 2));
+    if (player < MaxPlayers)
         return !race_racers_ || player < race_humans_ ? player : 8;
     const auto index = g.get(racer + 2, 1);
     if (player != 0xffffU || index >= race_racers_ || index < race_humans_ || cpu_objects_[index] != object)
@@ -381,7 +428,7 @@ unsigned World::choice(unsigned index) const {
         return 0;
     if (index >= race_humans_ && index < race_racers_)
         return cpu_choices_[index];
-    return index < 4 ? committed_[index] : 0;
+    return committed_[index];
 }
 std::uint32_t World::render_begin(std::span<std::uint8_t> ram, std::uint32_t object) {
     Memory g(ram);
@@ -534,7 +581,7 @@ void World::advance_wheels(std::span<std::uint8_t> ram, std::uint32_t object, fl
 }
 Bytes World::checkpoint() const {
     CheckpointWriter out;
-    out.u32(5);
+    out.u32(6); // 6: eight players choose.
     out.text(resources_->identity);
     out.flag(rev80_);
     out.flag(in_tracks_);
@@ -558,7 +605,7 @@ Bytes World::checkpoint() const {
     out.u32(unsigned(portraits_.size()));
     for (auto p : portraits_)
         out.u32(p);
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < MaxPlayers; ++i) {
         out.u32(selected_[i]);
         out.u32(committed_[i]);
         out.flag(active_[i]);
@@ -568,7 +615,7 @@ Bytes World::checkpoint() const {
 }
 std::shared_ptr<World> World::stage_checkpoint(View bytes) const {
     CheckpointReader in(bytes);
-    if (in.u32() != 5 || in.text() != resources_->identity || in.flag() != rev80_)
+    if (in.u32() != 6 || in.text() != resources_->identity || in.flag() != rev80_)
         bad("checkpoint uses a different car catalogue.");
     auto out = std::make_shared<World>(resources_, rev80_);
     out->in_tracks_ = in.flag();
@@ -597,7 +644,7 @@ std::shared_ptr<World> World::stage_checkpoint(View bytes) const {
     }
     out->before_ = int(in.bounded(6)) - 2;
     out->next_ = int(in.bounded(3));
-    out->players_ = in.bounded(4);
+    out->players_ = in.bounded(MaxPlayers);
     out->scratch_ = in.u32();
     const auto count = in.bounded(unsigned(resources_->portraits.size() * 2));
     if ((!out->scratch_ && count) ||
@@ -610,7 +657,7 @@ std::shared_ptr<World> World::stage_checkpoint(View bytes) const {
             bad("invalid portrait checkpoint.");
         out->portraits_.push_back(p);
     }
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < MaxPlayers; ++i) {
         out->selected_[i] = in.bounded(unsigned(resources_->library.packages.size()));
         out->committed_[i] = in.bounded(unsigned(resources_->library.packages.size()));
         out->active_[i] = in.flag();
@@ -625,8 +672,8 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
                  RecompiledEntrypoint text_width) {
     if (!picker_)
         return;
-    if (!scratch_ || portraits_.size() != resources_->portraits.size() * 2 || !players_ || players_ > 4 || !frame ||
-        !text_width)
+    if (!scratch_ || portraits_.size() != resources_->portraits.size() * 2 || !players_ ||
+        players_ > (wide_players(ram) ? MaxPlayers : RetailPlayers) || !frame || !text_width)
         bad("vehicle picker lost its prepared native menu resources.");
     Calls c(ram, ctx);
     Memory g(ram);
@@ -702,13 +749,20 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
     // track title, real records and balloons. No full-screen panel or guessed
     // duplicate title is drawn here; only its lower choice widgets change.
     const bool compact = players_ >= 3;
-    const float scale = compact ? .70F : 1.F, centre_y = 173.F, span = 64.F * scale;
-    const float column = 320.F / float(players_);
+    // Five to eight players take two rows of four: one line for player and
+    // position, a smaller portrait without its wooden frame, and the name.
+    const bool rows = players_ > RetailPlayers;
+    const float scale = rows ? .5F : compact ? .70F : 1.F, span = 64.F * scale;
+    const float column = rows ? 80.F : 320.F / float(players_);
     for (unsigned p = 0; p < players_; ++p) {
-        const float centre = column * (float(p) + .5F);
+        const unsigned down = rows ? p / 4 * 62 : 0;
+        const float centre = column * (float(rows ? p % 4 : p) + .5F);
+        const float centre_y = rows ? 128.F + float(down) : 173.F;
+        const unsigned status_y = rows ? 108 + down : 135, name_y = rows ? 150 + down : 211;
+        const std::string status_tag = rows ? "P" + std::to_string(p + 1) + "  " : "";
         const unsigned tag = players_ == 1 ? 4 : p;
         const float tag_scale = compact ? .82F : 1.F;
-        if (!image(g.get(s.player_images + tag * 4), centre - 26.F * tag_scale, 104.F, tag_scale))
+        if (!rows && !image(g.get(s.player_images + tag * 4), centre - 26.F * tag_scale, 104.F, tag_scale))
             text(players_ == 1 ? "VEHICLE" : "PLAYER " + std::to_string(p + 1), unsigned(centre), 115, 0);
         const auto selected = active_[p] ? selected_[p] : 0;
         if (selected) {
@@ -723,13 +777,14 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
             g.set(scratch_ + 20, 0);
             image(scratch_, centre - span * .5F, centre_y - span * .5F, scale);
         } else {
-            const auto vehicle = std::min(g.get(s.vehicles + p, 1), 2U);
+            const auto vehicle = std::min(menu_vehicle(g, s, p), 2U);
             image(g.get(s.race_images + vehicle * 12), centre - span * .5F, centre_y - span * .5F, scale);
         }
-        wooden_frame(centre, centre_y, scale);
+        if (!rows)
+            wooden_frame(centre, centre_y, scale);
         if (active_[p] && !ready_[p]) {
-            const float arrow_scale = compact ? .48F : .7F;
-            const float offset = compact ? 34.F : 49.F;
+            const float arrow_scale = rows ? .4F : compact ? .48F : .7F;
+            const float offset = rows ? 27.F : compact ? 34.F : 49.F;
             // texrect_draw_scaled chooses OPA when primitive alpha is 255,
             // ignoring these icons' transparent texels. Alpha 254 selects
             // its native XLU path without changing any shared texture or
@@ -741,13 +796,14 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
                 text("<", unsigned(centre - offset), unsigned(centre_y), 0);
             if (!image(g.get(s.arrows + 4), centre + offset, centre_y, arrow_scale, ArrowColour))
                 text(">", unsigned(centre + offset), unsigned(centre_y), 0);
-            text(std::to_string(selected + 1) + " / " + std::to_string(resources_->library.packages.size() + 1),
-                 unsigned(centre), 135, 1);
+            text(status_tag + std::to_string(selected + 1) + " / " +
+                     std::to_string(resources_->library.packages.size() + 1),
+                 unsigned(centre), status_y, 1);
         } else
-            text("READY", unsigned(centre), 135, 1, 0xa0ff80ffU);
+            text(status_tag + "READY", unsigned(centre), status_y, 1, 0xa0ff80ffU);
         std::string name = selected ? resources_->library.packages.at(selected - 1)->name : "Vanilla";
         if (!active_[p]) {
-            const auto type = g.get(s.vehicles + p, 1);
+            const auto type = menu_vehicle(g, s, p);
             if (type == 1)
                 name = "Hovercraft";
             else if (type == 2)
@@ -759,9 +815,10 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
             font = 1;
         // Measure actual native glyph widths, not a fixed character count.
         // Names wrap below the frame instead of stretching a menu card.
+        const unsigned lines = rows ? 2 : 3;
         unsigned line = 0;
         std::size_t first = 0;
-        while (first < name.size() && line < 3) {
+        while (first < name.size() && line < lines) {
             while (first < name.size() && name[first] == ' ')
                 ++first;
             if (first == name.size())
@@ -775,12 +832,12 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
                     end = space;
             }
             auto part = name.substr(first, end - first);
-            if (line == 2 && end < name.size()) {
+            if (line + 1 == lines && end < name.size()) {
                 while (!part.empty() && width(part + "...", font) > maximum)
                     part.pop_back();
                 part += "...";
             }
-            text(part, unsigned(centre), 211 + line * (font == 0 ? 12 : 8), font);
+            text(part, unsigned(centre), name_y + line * (font == 0 ? 12 : 8), font);
             first = end;
             ++line;
         }

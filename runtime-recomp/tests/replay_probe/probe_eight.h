@@ -17,6 +17,9 @@
      +0x060 ...            character select (eight_racer_block.h)
      +0x100 cameras[4]     0x8C each: follow (0x44), cutscene (0x44), u32 zoom
      +0x330 ...            number signs of character select (eight_racer_block.h)
+     +0x2600 ...           results (eight_racer_block.h, probe_rankings.cpp)
+     +0x3000 ...           minigames (eight_racer_block.h, probe_modes.cpp)
+     +0x5000 ...           rumble, fog, vehicle picker (eight_racer_block.h, probe_extras.cpp)
    Only worlds with more than 4 racers construct the block. In 2-4 racer worlds
    it stays zero and is never written, so their guest RAM and hashes are the
    same as in builds without eight-racer support, and every hook returns at
@@ -37,6 +40,8 @@
 #define dkr_probe_eight_select_enter dkr_experimental_v77_eight_select_enter
 #define dkr_probe_eight_select_frame dkr_experimental_v77_eight_select_frame
 #define dkr_probe_eight_sign_texture dkr_experimental_v77_eight_sign_texture
+#define dkr_probe_modes_level dkr_experimental_v77_modes_level
+#define dkr_probe_modes_check_end dkr_experimental_v77_modes_check_end
 #define dkr_probe_draw_sidecar_bytes dkr_experimental_v77_draw_sidecar_bytes
 #define dkr_probe_draw_sidecar_save dkr_experimental_v77_draw_sidecar_save
 #define dkr_probe_draw_sidecar_load dkr_experimental_v77_draw_sidecar_load
@@ -52,9 +57,12 @@
 #define dkr_probe_local_pass_reset dkr_experimental_v77_local_pass_reset
 #define dkr_probe_local_pass_bind dkr_experimental_v77_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v77_local_pass_ready
+#define dkr_probe_local_pass_viewer dkr_experimental_v77_local_pass_viewer
 #define dkr_probe_local_pass_compose_events dkr_experimental_v77_local_pass_compose_events
 #define dkr_probe_local_pass_image dkr_experimental_v77_local_pass_image
+#define dkr_probe_local_pass_source dkr_experimental_v77_local_pass_source
 #define dkr_probe_hud_general_range dkr_experimental_v77_hud_general_range
+#define dkr_probe_eight_show_fog dkr_experimental_v77_eight_show_fog
 #else
 #define dkr_probe_eight_construct dkr_experimental_v80_eight_construct
 #define dkr_probe_eight_valid dkr_experimental_v80_eight_valid
@@ -62,6 +70,8 @@
 #define dkr_probe_eight_select_enter dkr_experimental_v80_eight_select_enter
 #define dkr_probe_eight_select_frame dkr_experimental_v80_eight_select_frame
 #define dkr_probe_eight_sign_texture dkr_experimental_v80_eight_sign_texture
+#define dkr_probe_modes_level dkr_experimental_v80_modes_level
+#define dkr_probe_modes_check_end dkr_experimental_v80_modes_check_end
 #define dkr_probe_draw_sidecar_bytes dkr_experimental_v80_draw_sidecar_bytes
 #define dkr_probe_draw_sidecar_save dkr_experimental_v80_draw_sidecar_save
 #define dkr_probe_draw_sidecar_load dkr_experimental_v80_draw_sidecar_load
@@ -77,9 +87,12 @@
 #define dkr_probe_local_pass_reset dkr_experimental_v80_local_pass_reset
 #define dkr_probe_local_pass_bind dkr_experimental_v80_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v80_local_pass_ready
+#define dkr_probe_local_pass_viewer dkr_experimental_v80_local_pass_viewer
 #define dkr_probe_local_pass_compose_events dkr_experimental_v80_local_pass_compose_events
 #define dkr_probe_local_pass_image dkr_experimental_v80_local_pass_image
+#define dkr_probe_local_pass_source dkr_experimental_v80_local_pass_source
 #define dkr_probe_hud_general_range dkr_experimental_v80_hud_general_range
+#define dkr_probe_eight_show_fog dkr_experimental_v80_eight_show_fog
 #endif
 
 #ifdef __cplusplus
@@ -103,9 +116,16 @@ void dkr_probe_eight_pads(uint8_t* ram, const struct dkr_probe_eight_pad pads[8]
    retail roster was seeded. Frame: right after the retail menu input. */
 void dkr_probe_eight_select_enter(uint8_t* ram);
 void dkr_probe_eight_select_frame(uint8_t* ram);
-/* Guest TextureHeader of number sign 5..8 (player 4..7), built from the four
-   retail signs of a model the first time one is shown (probe_signs.cpp). */
+/* Guest TextureHeader of number sign 5..8 (player 4..7) that fits the size of
+   the model's own sign, whatever its format; 0 if it has none (probe_signs.cpp). */
 uint32_t dkr_probe_eight_sign_texture(uint8_t* ram, uint32_t model, uint32_t player);
+/* Own-view pass only: the fog of player 5 to 8 (index 4 to 7) becomes the first
+   viewport's (probe_extras.cpp). */
+void dkr_probe_eight_show_fog(uint8_t* ram, unsigned player);
+/* A level is set up to be played, with its race type (probe_modes.cpp). */
+void dkr_probe_modes_level(uint8_t* ram, int race_type);
+/* Self-test only (DKR_OWNED_CHECK_MINIGAME_END): before a minigame tick. */
+void dkr_probe_modes_check_end(uint8_t* ram);
 
 /* Native sidecars for the local presentation pass (probe_native.c,
    probe_presentation.c). Draw: observation buffers and scopes. Sim: the
@@ -134,8 +154,13 @@ void dkr_probe_draw_append(const struct dkr_owned_draw_event* events, unsigned c
 void dkr_probe_local_pass_bind(void* source);
 void dkr_probe_local_pass_reset(void);
 int dkr_probe_local_pass_ready(void);
+/* Port whose own view is being rendered right now, -1 outside that render. */
+int dkr_probe_local_pass_viewer(void);
 int dkr_probe_local_pass_compose_events(void);
 const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t bytes);
+/* That image as a dkr::online_stability::RamSource* whose copies follow it page
+   by page, or null when it must be copied whole. */
+void* dkr_probe_local_pass_source(void);
 /* hud_render_general's display-list range this tick (begin, end), 0 when absent. */
 void dkr_probe_hud_general_range(uint32_t out[2]);
 #ifdef __cplusplus

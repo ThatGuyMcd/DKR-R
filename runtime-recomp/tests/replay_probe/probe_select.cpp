@@ -11,11 +11,11 @@
 // cycles through the players on it, as retail does for shared characters.
 #include "probe_eight.h"
 #include "eight_humans/policy.hpp"
+#include "eight_humans/race_extras.hpp"
 #include "eight_humans_symbols.hpp"
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
 #include "recomp.h"
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -104,23 +104,13 @@ void end_select(std::uint8_t* rdram) {
     for (std::uint32_t at = 0; at < DKR_EIGHT_SIGN_ROWS * 8; at += 4)
         MEM_W(DKR_EIGHT_SIGNS + at, block(0)) = 0;
 }
-// update_controller_sticks for one axis: a pulse on entering the direction and
-// a repeat after 15 frames held.
+// menu_stick_pulse on two bytes of the block.
 int stick_pulse(std::uint8_t* rdram, std::uint32_t value_at, std::uint32_t delay_at, int raw) {
-    constexpr int zone = 35, deadzone = 8, range = 70, repeat = 15;
-    int now = raw > -deadzone && raw < deadzone ? 0 : raw > 0 ? raw - deadzone : raw + deadzone;
-    now = std::clamp(now, -range, range);
-    const int before = static_cast<std::int8_t>(MEM_B(value_at, block(0)));
-    int delay = static_cast<std::int8_t>(MEM_B(delay_at, block(0))), pulse = 0;
-    if (now < -zone && before >= -zone)
-        pulse = -1, delay = 0;
-    if (now > zone && before <= zone)
-        pulse = 1, delay = 0;
-    delay = now < -zone || now > zone ? delay + 1 : 0;
-    if (delay > repeat)
-        now = delay = 0;
-    MEM_B(value_at, block(0)) = static_cast<std::int8_t>(now);
-    MEM_B(delay_at, block(0)) = static_cast<std::int8_t>(delay);
+    auto value = static_cast<std::int8_t>(MEM_B(value_at, block(0)));
+    auto delay = static_cast<std::int8_t>(MEM_B(delay_at, block(0)));
+    const int pulse = menu_stick_pulse(value, delay, raw);
+    MEM_B(value_at, block(0)) = value;
+    MEM_B(delay_at, block(0)) = delay;
     return pulse;
 }
 } // namespace
@@ -141,6 +131,7 @@ extern "C" void dkr_probe_eight_select_enter(uint8_t* rdram) {
         MEM_H(DKR_EIGHT_SELECT_IDENTITY + p * 2, block(0)) = static_cast<std::int16_t>(p);
         MEM_B(DKR_EIGHT_SELECT_ACTIVE + p, block(0)) = p < humans;
     }
+    MEM_W(DKR_EIGHT_GRID_KEPT, block(0)) = 0; // A new set of races starts from its own grid.
     MEM_W(DKR_EIGHT_SELECT, block(0)) = 1;
     publish(rdram, humans);
 }
@@ -460,6 +451,8 @@ extern "C" void DKR_SELECT_NAME(setup_input)(uint8_t* rdram, recomp_context* ctx
     const auto& s = guest_symbols();
     if (!humans || MEM_W(0, guest(s.menu_delay)) != 0 || MEM_W(0, guest(s.track_cursor_x)) >= 4)
         return; // Moving in or out, or a cup or challenge, which have no vehicle choice.
+    if (MEM_W(DKR_EIGHT_PICKER, block(0)) == 1)
+        return; // The custom-vehicle picker has the buttons (vehicle_world.cpp).
     const auto stage = MEM_W(0, guest(s.menu_stage));
     if (stage < 0)
         return;

@@ -140,7 +140,7 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
             std::vector<std::string> names;
             std::vector<unsigned> ports;
             int selected = 0;
-            for (unsigned p = 0; p < 4; ++p)
+            for (unsigned p = 0; p < lobby_party::RacingPorts; ++p)
                 if (const auto* m = OlPartyMember(g_ol_party.link.party.controls[p].member)) {
                     if (p == g_ol_party.link.target)
                         selected = int(ports.size());

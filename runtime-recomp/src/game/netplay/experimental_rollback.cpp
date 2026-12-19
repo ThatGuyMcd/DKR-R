@@ -17,10 +17,42 @@
 #include <cstdio>
 #include <exception>
 #include <limits>
+// After every other header: its macros must not reach them.
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 namespace dkr::runtime::netplay::experimental {
 
 namespace {
+// CPU time of the calling thread, 0 when the platform has no such clock.
+// Profiling only (DKR_ROLLBACK_PROFILE): never read by the simulation.
+std::uint64_t thread_cpu_nanoseconds() noexcept {
+#ifdef _WIN32
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user))
+        return 0;
+    const auto ticks = [](const FILETIME& time) {
+        return (std::uint64_t(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+    };
+    return (ticks(kernel) + ticks(user)) * 100U;
+#elif defined(CLOCK_THREAD_CPUTIME_ID)
+    timespec now{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0)
+        return 0;
+    return std::uint64_t(now.tv_sec) * 1000000000ULL + std::uint64_t(now.tv_nsec);
+#else
+    return 0;
+#endif
+}
 std::atomic<std::uint32_t> g_check_state_every{0U};
 std::atomic<bool> g_check_verify_forced{false};
 std::atomic<std::uint32_t> g_check_corrupt_state_at{0U};
@@ -559,12 +591,19 @@ Step Driver::step(bool allow_advance) {
         bool tick_ok;
         {
             performance::Scope timing(performance::Stage::Tick);
-            // Only the newest frame is ever shown; replays never pay for the
-            // local presentation pass (online_presentation/local_pass.hpp).
-            dkr::runtime::online_presentation::presentation_tick.store(!replay, std::memory_order_relaxed);
+            const auto cpu_before = performance::enabled() ? thread_cpu_nanoseconds() : 0U;
+            // Only a frame that can be shown pays for the local presentation
+            // pass (online_presentation/local_pass.hpp): a new frame, and the
+            // last frame of a correction, which is published in place of the
+            // picture it corrects. Replays before it are never shown.
+            const bool shown = !replay || statistics_.next_frame + 1U == replay_goal_;
+            dkr::runtime::online_presentation::presentation_tick.store(shown, std::memory_order_relaxed);
             tick_ok = simulation_.development_command(configuration_.epoch, frame.number, frame.used_command, detail) &&
                       simulation_.tick(frame.number, frame.used, frame.output, detail);
             dkr::runtime::online_presentation::presentation_tick.store(false, std::memory_order_relaxed);
+            if (cpu_before)
+                if (const auto cpu_after = thread_cpu_nanoseconds(); cpu_after >= cpu_before)
+                    performance::record(performance::Stage::TickCpu, cpu_after - cpu_before);
         }
         if (!tick_ok) {
             // The adapter may already have modified its reversible world.

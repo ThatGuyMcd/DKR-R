@@ -319,8 +319,15 @@ for are made distinct. The block counts admitted races.
 
 View. With 5 or more racers the local pass always runs (no split screen). Racers 5 to 8 have banked cameras in the
 block, which the pass copies and never writes: the block is above the 8 MiB the pass snapshots. Their HUD animation
-state and fog live outside the guest, presentation only, and restart with each race. Known gap: their fog is the
-level's fog at race start, because retail fog zones only change the four retail entries.
+state lives outside the guest, presentation only, and restarts with each race.
+
+Rumble, fog zones and custom vehicles of racers 5 to 8 (`tests/replay_probe/probe_extras.cpp`,
+`eight_humans/race_extras.hpp`, hooks `owned-eight-rumble-*`, `owned-eight-fog-*`, `owned-eight-vehicle-picker`;
+written 2026-12-19, not run yet). Retail keeps rumble and fog in arrays of four, so the block has rows for racers 5 to
+8 that follow the same rules inside the guest tick. The own view shows its racer's fog row. Motor commands join the
+confirmed journal with channels 4 to 7. The custom-vehicle picker (`vehicle_world.cpp`, checkpoint schema 6) asks
+everyone who races; its input for racers 5 to 8 comes from the block. No network message changes: choices are made from
+the players' inputs, and the car files were already transferred to every member.
 
 Fixed on the way: the race timer's last digit stayed 0 online for racers 1 to 4. Retail advances it each time the
 timer is drawn; the multiplayer pass never draws the timer and the local pass is undone, so it never advanced. The
@@ -332,9 +339,11 @@ Files: `netplay/eight_racer_block.h` (block layout), `tests/replay_probe/probe_s
 `eight_humans/number_signs.hpp`, hooks `owned-eight-select-*`. The retail screen stays. Its arrays hold four players, so
 the checkpointed block holds eight-wide copies, and players 1 to 4 are mirrored back.
 
-- Signs 5 to 8 are guest textures built in the block from a retail 32x32 RGBA16 sign. A model with another sign format
-  keeps its own signs, so players 5 to 8 would show 1 to 4 there. None of the 23 characters prepared on the test PC is
-  affected (all use textures 532 to 535).
+- Signs 5 to 8 are guest textures in the block: the pixels once, and a header with load commands for each sign size. They
+  do not depend on the format of the model's own signs. The importer (`validate_stage`) only admits characters whose
+  four signs match retail in id, size, format and pixels. The 24 prepared on the test PC all do; 7 of them store the
+  signs with two frames. The 16 rows that map models to players now drop the one unused longest, because browsing more
+  characters than that could leave players 5 to 8 with 1 to 4 (found by reading the code, not seen in game).
 - Cursors may share a character until someone confirms it: a fresh save has exactly eight characters, so nobody could
   move otherwise. A confirmed character is refused with the horn. Retail is stricter (a cursor cannot even enter an
   occupied character), so with 2 to 4 players two racers never confirm the same one either. The Double Vision code

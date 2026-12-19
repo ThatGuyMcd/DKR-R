@@ -14,13 +14,13 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 1;
 // the 127-checkpoint pool moved guest allocations, so each value became
 // sha256("<v1.0.15 value>|checkpoints-127-v1"), and v1.0.16 to v1.0.19 shipped
 // that. Full detail and eight racers changed the simulation, so each value is now
-// sha256("<that value>|full-detail-v2|eight-racers-v1").
+// sha256("<that value>|full-detail-v2|eight-racers-v2").
 // docs/contracts/ONLINE_IDENTITY.md records them and where they came from. They change only by a deliberate
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "57d81f42daf3e5a12596e7be5d24afbb7c41728dde4a592196fe2eff0be99bb9"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "9ee3eb6d126d1918f706114cb55ad3e978f0a141fde2979b259ba39176320511"
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

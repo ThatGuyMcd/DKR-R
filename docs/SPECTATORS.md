@@ -1,7 +1,7 @@
 # Spectators and taking turns
 
 Enable **Spectator-capable lobby** in Host settings before creating a room.
-There are up to four racing controller ports and eight spectator places.
+There are up to eight racing controller ports and eight spectator places.
 Adventure still supports two racers. Guests choose **Racer** or **Watch Race**
 before joining; the host's disabled spectator setting cannot be overridden.
 
@@ -28,6 +28,12 @@ enabled late-spectator flag. The join uses the committed descriptor and a
 confirmed checkpoint, then catches up. A late racing-role request stays closed.
 A slow spectator is outside racing input/scene agreements and can request a
 fresh checkpoint rather than holding racers indefinitely.
+
+With five to eight racers in the lobby, racers 5 and up watch each minigame in
+the same views and with the same controls. They stay racers: they keep their
+port, character and results, get no placing for that minigame, and race in the
+next event. Their place in the lobby is still needed, so one of them leaving
+ends the match like any other racer leaving.
 
 ## Buffered playback and full lobbies
 

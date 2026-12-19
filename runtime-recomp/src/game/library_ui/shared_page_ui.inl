@@ -91,6 +91,8 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
         DrawAboutPage(width, true);
     if ((!g_launcher_layout_root.empty() || g_surface_probe) && g_surface_scroll_bottom)
         ImGui::SetScrollY(ImGui::GetScrollMaxY());
+    if (g_surface_lobby) // Walks down the page, eight seconds a step.
+        ImGui::SetScrollY(float(int(PaddockClock() / 8.0) % 5) * ImGui::GetWindowHeight() * 0.6F);
     LibrarySurfaceProbe(live, page, width, ImGui::GetCursorPosY() - top);
     g_launcher_rom = previous;
     const bool save_workspace = page == kPageSaveManager && (g_saves_page.scope == 0 || g_saves_page.scope == 2);

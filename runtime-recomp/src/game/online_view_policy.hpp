@@ -33,6 +33,9 @@ struct Plan {
     unsigned owner = 4, layout = 0;
     Labels labels = Labels::Off;
     unsigned label_size = 100;
+    // The frame is already one full-screen view of `owner` (the local
+    // presentation pass): racer labels only, no split-screen cropping.
+    bool own_view = false;
 };
 inline Plan plan(const Session& session, std::span<const dkr_owned_draw_event> events) {
     Plan p;
@@ -66,6 +69,36 @@ inline Plan plan(const Session& session, std::span<const dkr_owned_draw_event> e
     p.owner = session.owner;
     p.layout = layout;
     p.focus = requested_layout.load(std::memory_order_relaxed) == Layout::MyRacer;
+    p.labels = requested_labels.load(std::memory_order_relaxed);
+    p.label_size = std::clamp(requested_label_size.load(std::memory_order_relaxed), 75U, 150U);
+    return p;
+}
+// Racer labels of a local presentation pass frame. The viewer comes from the
+// frame itself, not from the session: a spectator can change target while an
+// older picture is still being shown.
+inline Plan own_view_plan(const Session& session, std::span<const dkr_owned_draw_event> events) {
+    if (!session.valid())
+        return {};
+    unsigned views = 0, viewer = 0, seen = 0;
+    for (const auto& e : events) {
+        if (e.kind == DKR_OWNED_ONLINE_VIEW) {
+            // One in-race viewport, no menu, cutscene or framed results.
+            if (!dkr_owned_draw_event_valid(&e) || e.token || e.parameters[0] || e.parameters[1] || e.parameters[3] ||
+                views++)
+                return {};
+        } else if (e.kind == DKR_OWNED_ONLINE_RACER) {
+            if (!dkr_owned_draw_event_valid(&e) || !e.parameters[6] || (viewer && viewer != e.parameters[6]) ||
+                (seen & (1U << e.parameters[0])))
+                return {};
+            viewer = e.parameters[6];
+            seen |= 1U << e.parameters[0];
+        }
+    }
+    if (views != 1 || !viewer || viewer > session.players)
+        return {};
+    Plan p;
+    p.eligible = p.own_view = true;
+    p.owner = viewer - 1;
     p.labels = requested_labels.load(std::memory_order_relaxed);
     p.label_size = std::clamp(requested_label_size.load(std::memory_order_relaxed), 75U, 150U);
     return p;

@@ -51,6 +51,12 @@ typedef struct dkr_owned_draw_event {
     uint32_t parameters[16];
 } dkr_owned_draw_event;
 
+/* Port of the racer at gRacersByPort[index] during the own-view render, which
+   exchanged the viewer's entry with player 1's (face_local_racer). */
+static inline unsigned dkr_own_view_port(unsigned index, unsigned viewer) {
+    return index == 0 ? viewer : index == viewer ? 0 : index;
+}
+
 static inline int dkr_owned_draw_event_valid(const dkr_owned_draw_event* e) {
     if (e->kind < DKR_OWNED_BACKGROUND_BEGIN || e->kind > DKR_OWNED_CAMERA_WORLD_END || e->address < 0x80000000U ||
         e->address > 0x807FFFD8U)
@@ -159,9 +165,15 @@ static inline int dkr_owned_draw_event_valid(const dkr_owned_draw_event* e) {
                 return 0;
             break;
         case DKR_OWNED_ONLINE_RACER:
-            if (e->token > 3 || e->parameters[0] > 3 || e->parameters[1] < 1 || e->parameters[1] > 8)
+            /* parameters[0] is the racer's port. Split screen: the token is the
+               view and parameters[6] is 0. Own view (local presentation pass):
+               one view, parameters[6] is the viewer's port + 1, and the viewer's
+               own racer is never observed. */
+            if (e->token > 3 || e->parameters[0] > 7 || e->parameters[1] < 1 || e->parameters[1] > 8 ||
+                e->parameters[6] > 8 ||
+                (e->parameters[6] ? e->token || e->parameters[0] + 1 == e->parameters[6] : e->parameters[0] > 3))
                 return 0;
-            used = 6;
+            used = 7;
             break;
         case DKR_OWNED_ONLINE_HUD_WIDGET_BEGIN:
             if (e->token > 3 || e->parameters[2] > 59)

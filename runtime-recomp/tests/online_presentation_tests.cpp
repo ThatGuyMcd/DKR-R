@@ -5,6 +5,66 @@
 #include <cassert>
 #include <iostream>
 #include <thread>
+#include <vector>
+
+namespace {
+// Racer labels of a local presentation pass frame (one full-screen view),
+// observed as probe_presentation.c does: the guest's racer list by port, with
+// the viewer's entry and player 1's exchanged.
+void own_view_labels() {
+    namespace ov = dkr::runtime::online_view;
+    for (unsigned players = 2; players <= 8; ++players)
+        for (unsigned viewer = 0; viewer < players; ++viewer) {
+            std::vector<dkr_owned_draw_event> events(1);
+            events[0].kind = DKR_OWNED_ONLINE_VIEW;
+            events[0].address = 0x80200000;
+            events[0].parameters[4] = std::min(players, 4U);
+            unsigned seen = 0;
+            for (unsigned index = 1; index < players; ++index) {
+                dkr_owned_draw_event e{};
+                e.kind = DKR_OWNED_ONLINE_RACER;
+                e.address = 0x80201000;
+                e.parameters[0] = dkr_own_view_port(index, viewer);
+                e.parameters[1] = index;
+                e.parameters[6] = viewer + 1;
+                assert(dkr_owned_draw_event_valid(&e));
+                seen |= 1U << e.parameters[0];
+                events.push_back(e);
+            }
+            // Every racer once, under its own port, and never the viewer.
+            assert(dkr_own_view_port(0, viewer) == viewer && seen == (((1U << players) - 1) & ~(1U << viewer)));
+            ov::Session session;
+            session.players = players;
+            session.owner = (viewer + 1) % players; // A spectator already looking elsewhere.
+            auto plan = ov::own_view_plan(session, events);
+            assert(plan.eligible && plan.own_view && !plan.focus && plan.owner == viewer);
+            assert(!ov::plan(session, events).eligible);
+            const auto refused = [&](auto change) {
+                auto rows = events;
+                change(rows);
+                return !ov::own_view_plan(session, rows).eligible;
+            };
+            assert(refused([](auto& r) { r.push_back(r.back()); }));            // Two labels for one racer.
+            assert(refused([](auto& r) { r.push_back(r.front()); }));           // A second view.
+            assert(refused([](auto& r) { r.erase(r.begin()); }));               // No view.
+            assert(refused([](auto& r) { r.resize(1); }));                      // No other racer.
+            assert(refused([](auto& r) { r.front().parameters[0] = 1; }));      // Split screen.
+            assert(refused([](auto& r) { r.front().parameters[1] = 1; }));      // Menu.
+            assert(refused([](auto& r) { r.front().parameters[3] = 1; }));      // Cutscene or results.
+            assert(refused([](auto& r) { r.back().parameters[6] = 0; }));       // Not an own-view frame.
+            assert(refused([&](auto& r) { r.back().parameters[0] = viewer; })); // The viewer itself.
+        }
+    dkr_owned_draw_event split{};
+    split.kind = DKR_OWNED_ONLINE_RACER;
+    split.address = 0x80201000;
+    split.token = 3;
+    split.parameters[0] = 3;
+    split.parameters[1] = 8;
+    assert(dkr_owned_draw_event_valid(&split));
+    split.parameters[0] = 4; // The split screen has four ports.
+    assert(!dkr_owned_draw_event_valid(&split));
+}
+} // namespace
 
 int main() {
     namespace p = dkr::online_presentation;
@@ -71,6 +131,7 @@ int main() {
             events[2].token = 0;
             assert(view_eligibility(0, players, rows).reason == ViewReason::Duplicate);
         }
+    own_view_labels();
     std::uint32_t first = 0;
     {
         p::ResourceScope scope(91);

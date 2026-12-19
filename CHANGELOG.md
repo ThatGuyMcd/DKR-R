@@ -1,5 +1,15 @@
 # DKR-R changelog
 
+## Unreleased
+
+This version cannot play online with v1.0.21 or earlier.
+
+- Race with up to eight players in player-hosted lobbies. With five or more, everyone sees their own racer full screen, with the single-player HUD and minimap.
+- All eight players pick a character, modded ones included, and a vehicle. The game waits until everyone has confirmed. Rankings list every player.
+- Minigames keep four players. Players 5 to 8 watch that one and race again after it.
+- Added **Full detail**, a host rule that gives every racer the single-player models, scenery, draw distance and chase camera.
+- **My racer fullscreen** now shows the other racers' names, uses the single-player HUD and copies far less memory per frame.
+
 ## 1.0.21
 
 [Release notes](docs/releases/1.0.21/RELEASE-NOTES.txt) · [Joining an official race](docs/PUBLIC_LOBBIES.md#starting-an-official-race)

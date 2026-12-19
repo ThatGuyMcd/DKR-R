@@ -1060,10 +1060,10 @@ int DkrMain(int argc, char** argv) {
     }
     if (owned_check && (rollback_bootstrap || rom_path.empty() || !config_directory.is_absolute() ||
                         std::filesystem::exists(config_directory) || !launch.owned_check_invite.is_absolute() ||
-                        timeout_seconds < 20 || timeout_seconds > 180)) {
+                        timeout_seconds < 20 || timeout_seconds > 600)) {
         std::fprintf(
             stderr,
-            "[rollback][check] Requires a ROM, NEW absolute profile, absolute invitation file, and a 20-180 second timeout.\n");
+            "[rollback][check] Requires a ROM, NEW absolute profile, absolute invitation file, and a 20-600 second timeout.\n");
         return 2;
     }
     if (rollback_bootstrap) {

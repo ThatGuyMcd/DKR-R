@@ -16,6 +16,7 @@ constexpr std::array<int, 44> kLauncherLayoutPages{0,  6,  6,  6,  6,  6,  10, 1
                                                    10, 10, 10, 10, 10, 10, 10, 10, 3, 3, 3, 3,  6,  6, 6,
                                                    4,  4,  4,  4,  5,  5,  5,  5,  5, 1, 7, 10, 10, 10};
 bool g_surface_scroll_bottom = false;
+bool g_surface_lobby = false; // DKR_OWNED_CHECK_UI_SURFACES=lobby: keep the overlay on the Lobby page.
 #include "control_check.inl"
 #include "startup_check.inl"
 #include "handoff_check.inl"
@@ -203,8 +204,12 @@ void LibrarySurfaceProbe(bool live, int page, float width, float height) {
     g_overlay_focus_requested = true;
 }
 void LibraryNavigationCheckInit() {
-    if (const char* value = std::getenv("DKR_OWNED_CHECK_UI_SURFACES"); value && std::string_view(value) == "1") {
+    if (const char* value = std::getenv("DKR_OWNED_CHECK_UI_SURFACES");
+        value && (std::string_view(value) == "1" || std::string_view(value) == "lobby")) {
         g_surface_probe = g_library_navigation_check = true;
+        g_surface_lobby = std::string_view(value) == "lobby";
+        if (g_surface_lobby)
+            g_online_guide_acknowledged_version = kOnlineGuideVersion; // Disposable profile: the guide would cover it.
         g_store_overlay_test = true;
         g_store_overlay_test_after = std::chrono::steady_clock::now() + std::chrono::seconds(20);
     }
@@ -293,7 +298,10 @@ void LibraryNavigationCheckRendered(bool game) {
 void LibraryNavigationCheckOverlayRoute() {
     int page = g_overlay_page.load();
     LibraryRedirectTextures(page);
-    if (g_surface_probe) {
+    if (g_surface_lobby) {
+        page = kPageOnlineMp;
+        g_online_page.section = OlSection::Lobby;
+    } else if (g_surface_probe) {
         if (g_overlay_layout_step < int(kLauncherLayoutPages.size()))
             LibrarySelectCheckView(g_overlay_layout_step, page);
     } else

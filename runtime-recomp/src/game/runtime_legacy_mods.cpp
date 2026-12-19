@@ -142,6 +142,12 @@ const GamePayload* guest_payload() {
 std::size_t guest_memory_size() {
     return private_world ? 8U * 1024 * 1024 : recomp::mem_size;
 }
+// The vehicle picker of a 5 to 8 racer online world also reads what players 5
+// to 8 chose and pressed, in that world's own block above retail RAM.
+std::size_t vehicle_menu_memory_size(const std::uint8_t* rdram) {
+    return private_world && dkr_eight_setup_players(rdram) ? DKR_EIGHT_BLOCK - 0x80000000U + DKR_EIGHT_BYTES
+                                                           : guest_memory_size();
+}
 bool owns_level(std::int32_t level) {
     const auto& world = current_world();
     if (!world.private_owner && !world.frozen_online)
@@ -1283,10 +1289,11 @@ extern "C" int dkr_legacy_track_menu(std::uint8_t* rdram, recomp_context* ctx, u
             if (!calls)
                 throw dkr::mods::Error("Custom vehicles have no admitted native menu callbacks.");
             const auto result =
-                cars->menu({rdram, legacy::guest_memory_size()}, *ctx, event, *calls, [&](unsigned player) {
+                cars->menu({rdram, legacy::vehicle_menu_memory_size(rdram)}, *ctx, event, *calls, [&](unsigned player) {
                     if (const auto state = legacy::characters.load()) {
                         std::lock_guard lock(state->mutex);
-                        if (const auto entry = state->roster.entry(player))
+                        // The menus' own scenes seat four; players 5 to 8 keep what they confirmed.
+                        if (const auto entry = player < 4 ? state->roster.entry(player) : state->roster.human(player))
                             return entry->headers[0];
                     }
                     dkr::mods::CharacterMenuFields addresses;
@@ -1752,7 +1759,7 @@ int ModWorld::dispatch(const char* operation, std::uint8_t* ram, recomp_context*
             const auto callbacks = owned_vehicle_draw_callbacks;
             if (!state_->private_owner || !state_->vehicles || !callbacks.frame || !callbacks.text_width)
                 throw mods::Error("Owned vehicle menu has no private drawing binding.");
-            state_->vehicles->draw({ram, guest_memory_size()}, *ctx, state_->calls, callbacks.frame,
+            state_->vehicles->draw({ram, vehicle_menu_memory_size(ram)}, *ctx, state_->calls, callbacks.frame,
                                    callbacks.text_width);
             result = 1;
             static std::atomic<unsigned> reports{0};

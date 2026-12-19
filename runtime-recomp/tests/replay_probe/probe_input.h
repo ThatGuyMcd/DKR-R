@@ -1,5 +1,11 @@
 #pragma once
 #include "probe_component.h"
+/* Per-revision name: both linked owned engines keep their own motor journal. */
+#if DKR_PROBE_REVISION == 77
+#define dkr_probe_motor_emit dkr_experimental_v77_motor_emit
+#else
+#define dkr_probe_motor_emit dkr_experimental_v80_motor_emit
+#endif
 #ifdef __cplusplus
 #include <span>
 bool dkr_probe_retail_input_check(std::span<const uint8_t> fixture);
@@ -30,6 +36,9 @@ void dkr_probe_input_sample_complete(void);
 /* Called only inside a C trampoline; returns 0 for every unowned import. */
 int dkr_probe_input_service(const char* name, uint8_t* rdram, struct recomp_context* ctx);
 unsigned dkr_probe_motor_events(dkr_probe_motor_event out[128]);
+/* Motor command of racer 5 to 8 (channel 4 to 7), which has no N64 controller
+   port, inside the retail input phase (probe_extras.cpp). */
+void dkr_probe_motor_emit(unsigned channel, int enabled);
 #ifdef __cplusplus
 }
 #endif

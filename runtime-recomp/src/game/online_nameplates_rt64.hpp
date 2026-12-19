@@ -17,6 +17,9 @@ class Nameplates final {
     Nameplates();
     ~Nameplates();
     void prepare(const Session&, const Plan&, std::span<std::uint8_t>, std::uint32_t scene) noexcept;
+    // A local presentation pass frame: up to seven other racers, one view.
+    void prepare_own_view(const Session&, const Plan&, std::span<const dkr_owned_draw_event>, std::span<std::uint8_t>,
+                          std::uint32_t scene) noexcept;
     void prepare_ghost(std::string_view, bool outline, std::span<std::uint8_t>, std::uint32_t scene) noexcept;
     void begin_view(unsigned view);
     void draw(RT64::State&, const dkr_owned_draw_event&, const hlslpp::float4x4& camera, IdentitySelector);
