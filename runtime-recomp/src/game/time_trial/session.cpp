@@ -1741,7 +1741,7 @@ extern "C" int dkr_time_trial_frame_begin(std::uint8_t* rdram, unsigned revision
 }
 
 extern "C" int dkr_owned_mixer_only() {
-    return dkr::lobby_stability::local_bootstrap_mixer.load();
+    return dkr::lobby_stability::owned_mixer_only();
 }
 
 extern "C" int dkr_theatre_audio_begin() {

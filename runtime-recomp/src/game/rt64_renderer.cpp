@@ -59,6 +59,7 @@
 #include "runtime_ui.hpp"
 #if defined(_WIN32) || defined(__linux__)
 #include "plume_vulkan.h"
+#include "linux_cpu_adapter.hpp"
 #endif
 #if defined(_WIN32)
 #include <Unknwn.h>
@@ -571,6 +572,13 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                 : launch_api == GraphicsApi::GpuAssisted ? Mode::GpuAssisted
                                                          : Mode::Hardware;
     auto api = launch_api;
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (!probe && launch_api == GraphicsApi::Auto && !time_trial::exporting_video() &&
+        software_renderer::only_cpu_vulkan_devices()) {
+        mode = Mode::CpuOnly;
+        std::fprintf(stderr, "[boot][graphics] Vulkan reports only CPU adapters, selecting CPU Only before setup\n");
+    }
+#endif
     auto config = ultramodern::renderer::get_graphics_config();
     const auto apply_presentation_profile = [&] {
         if (mode != Mode::Hardware)
@@ -679,7 +687,8 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
 #endif
 #if defined(__linux__) && !defined(__ANDROID__)
     const bool automatic_cpu_fallback = launch_api == GraphicsApi::Auto && !time_trial::exporting_video();
-    if (!probe && automatic_cpu_fallback && setup_result == ultramodern::renderer::SetupResult::Success &&
+    if (!probe && mode == Mode::Hardware && automatic_cpu_fallback &&
+        setup_result == ultramodern::renderer::SetupResult::Success &&
         application_->device->getDescription().type == RenderDeviceType::CPU) {
         application_->end();
         setup_result = ultramodern::renderer::SetupResult::GraphicsDeviceNotFound;

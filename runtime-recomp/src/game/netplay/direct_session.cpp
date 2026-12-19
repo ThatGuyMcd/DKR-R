@@ -2383,7 +2383,10 @@ void DirectSession::send_loaded_locked() {
 void DirectSession::fail_runtime_start(std::string reason) {
     std::scoped_lock lock(mutex_);
     if (dkr::runtime::spectators::party_enabled(this)) {
+        // Failure before a simulation worker starts has no worker to report
+        // its return. Retire the local launch together with the Stop request.
         dkr::runtime::spectators::party_stop(this, std::move(reason));
+        dkr::runtime::spectators::party_returned(this, {});
         return;
     }
     fail_locked(std::move(reason));
@@ -5489,7 +5492,7 @@ bool DirectSession::send_to(const PeerAddress& address, protocol::MessageType ty
 }
 
 bool DirectSession::send_with_key(const PeerAddress& address, const secure::Key& key, protocol::MessageType type,
-                                  std::span<const std::uint8_t> payload, std::uint32_t frame) {
+                                  std::span<const std::uint8_t> payload, std::uint32_t frame, std::uint32_t version) {
     // Coalesce only identical, still-unsent idempotent requests. Once a packet
     // leaves the application queue a retry must get a fresh authenticated
     // sequence/nonce and remain eligible for transmission.
@@ -5526,7 +5529,7 @@ bool DirectSession::send_with_key(const PeerAddress& address, const secure::Key&
     std::uint64_t& sequence = outbound_sequence(address, key);
     protocol::Datagram datagram{{type, match_id_, sequence, frame},
                                 std::vector<std::uint8_t>(payload.begin(), payload.end())};
-    const auto plain = protocol::encode(datagram, transport_->maximum_plaintext_datagram_bytes());
+    const auto plain = protocol::encode(datagram, transport_->maximum_plaintext_datagram_bytes(), version);
     if (plain.empty())
         return false;
     const std::uint64_t packet_sequence = sequence++;
@@ -6170,6 +6173,7 @@ void DirectSession::pump_locked() {
                         if (retire_party_member(member->id, "transport closed"))
                             continue;
                 } else if (departed == host_address_) {
+                    log_locked("[lobby-start] event=host-route-closed running=%u\n", unsigned(party->running));
                     fail_locked("The host disconnected. The lobby has closed.");
                     return;
                 }
@@ -6298,6 +6302,15 @@ void DirectSession::pump_locked() {
             opened_sender != packet_sender)
             continue;
         protocol::Datagram packet{};
+        // A host or official coordinator with another protocol refuses the join in datagrams this build cannot
+        // read. The key proves who answered, so report that now instead of timing out.
+        if (const auto version = protocol::foreign_join_answer(plain);
+            version && !is_host_ && packet_sender == host_sender_id_ && admission_pending(state_)) {
+            fail_locked("DKR-R builds do not match. The host uses network protocol " + std::to_string(version) +
+                        " and this copy uses " + std::to_string(kProtocolVersion) +
+                        ". Install the same release on every device.");
+            return;
+        }
         if (!protocol::decode(plain, packet, error, transport_->maximum_plaintext_datagram_bytes()) ||
             packet.header.sequence != packet_sequence)
             continue;
@@ -6342,6 +6355,7 @@ void DirectSession::pump_locked() {
                 if (is_host_)
                     retire_party_member(packet_sender, "disconnect notice");
                 else if (packet_sender == host_sender_id_ && source == host_address_) {
+                    log_locked("[lobby-start] event=host-disconnect-notice running=%u\n", unsigned(party->running));
                     fail_locked("The host disconnected. The lobby has closed.");
                     return;
                 }
@@ -6743,7 +6757,9 @@ void DirectSession::pump_locked() {
                             gate->phase = dkr::runtime::party_start::Phase::Cancelled;
                         }
                         reset_launch_transaction_locked();
-                        party->stopping = true;
+                        // Stop can arrive after local retirement. Only an
+                        // outstanding launch has a worker left to retire.
+                        party->stopping = party->launch.has_value();
                         party->running = false;
                         party->status.assign(message.body.begin(), message.body.end());
                         launch_descriptor_.reset();
@@ -6796,7 +6812,7 @@ void DirectSession::pump_locked() {
             };
             auto stop = [&](std::string reason) {
                 party->running = false;
-                party->stopping = true;
+                party->stopping = party->launch.has_value();
                 party->ready.clear();
                 party->status = std::move(reason);
                 launch_descriptor_.reset();
@@ -6834,7 +6850,10 @@ void DirectSession::pump_locked() {
                         silent_members.push_back(peer.id);
                 for (auto id : silent_members)
                     retire_party_member(id, "authenticated traffic silent for 10 seconds");
-                if (party->returned) {
+                // A fast failure can post Stop and Returned in the same pump.
+                // Send Stop first. An earlier save refresh would correctly be
+                // rejected by peers still holding the committed launch.
+                if (party->returned && !party->stop_requested) {
                     if (party->seed.size() == 512) {
                         session_save_ = party->seed;
                         manifest_.session_save_hash =
@@ -7168,6 +7187,14 @@ void DirectSession::pump_locked() {
                         stop("Stopped watching.");
                 }
                 if (party->returned) {
+                    // Ignore retransmitted commits while our Stop is in
+                    // flight. A new launch requires its own descriptor.
+                    if (party->launch) {
+                        auto gate = dkr::runtime::party_start::gate(this);
+                        gate->retired = launch_descriptor_hash(*party->launch);
+                        gate->launch.reset();
+                        gate->phase = dkr::runtime::party_start::Phase::Cancelled;
+                    }
                     queue(party->authority, watch::LinkKind::Returned, {});
                     party->returned = false;
                     party->launch.reset();
@@ -7742,8 +7769,11 @@ void DirectSession::handle_join_request(const PeerAddress& source, std::span<con
     }
     const std::string incompatibility = admission_incompatibility(hello.manifest);
     if (!incompatibility.empty()) {
+        // A build with another protocol drops our datagrams unread and would only time out. Answer in its
+        // version, so it can show the reason. HelloAck is the same in protocols 52 and 53.
         send_with_key(source, peer_key, protocol::MessageType::HelloAck,
-                      protocol::encode_hello_ack({false, 0U, incompatibility, {}, manifest_}));
+                      protocol::encode_hello_ack({false, 0U, incompatibility, {}, manifest_}), 0U,
+                      hello.manifest.protocol_version);
         return;
     }
     // Remembered so the launch hash can tell a lobby that spans architectures

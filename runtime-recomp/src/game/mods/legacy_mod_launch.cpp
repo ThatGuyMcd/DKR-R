@@ -1,6 +1,7 @@
 #include "session_content/policy.hpp"
 #include "../shared_saves.hpp"
 #include "legacy_mod_launch.hpp"
+#include <cstdio>
 #include "personal_adventure_paths.hpp"
 #include "vehicle_binding.hpp"
 #include "legacy_track_catalog.hpp"
@@ -261,6 +262,8 @@ bool ModLaunch::start(std::filesystem::path config, std::filesystem::path rom, b
                 state_.busy = false;
             } catch (const std::exception& error) {
                 std::lock_guard lock(mutex_);
+                std::fprintf(stderr, "[mods][launch] mode=%s stage=%s outcome=%s\n", online ? "online" : "offline",
+                             state_.stage.c_str(), stop.stop_requested() ? "cancelled" : "failed");
                 state_.busy = false;
                 state_.error = error.what();
             } catch (...) {

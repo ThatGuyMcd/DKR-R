@@ -2335,6 +2335,67 @@ void Service::logout() {
         }
     });
 }
+Json Service::sync_catalogue(std::stop_token stop) {
+    return impl_->paged("/v1/catalogue", "items", stop);
+}
+
+std::vector<std::uint8_t> Service::sync_release(std::string id, std::string digest, std::uint64_t size,
+                                                std::stop_token stop,
+                                                const std::function<void(std::size_t)>& received) {
+    if (!identifier(id) || !hash_string(digest) || size == 0 || size > dkr::mods::MaxStaged)
+        throw Error("Invalid Library release.");
+    const auto info = impl_->get("/v1/launcher/releases/" + id, stop);
+    const auto url = text(info, "url", 2048);
+    if (!trusted_url(url) || text(info, "sha256", 64) != digest || !info.contains("bytes") ||
+        !info["bytes"].is_number_unsigned() || info["bytes"].get<std::uint64_t>() != size)
+        throw Error("Library release changed. Refresh the Library and retry.");
+    Request request{url};
+    request.limit = size;
+    request.timeout = 30000;
+    // The buffered HTTP response is capped at thumbnail size. Stream the verified
+    // release into a single buffer bounded by the catalogue's exact byte count.
+    dkr::mods::Bytes bytes;
+    bytes.reserve(size);
+    // Retry an interrupted GET once. Only append an exact partial response.
+    // A server ignoring Range may restart at zero, never concatenate releases.
+    for (int attempt = 0; attempt < 2 && !stop.stop_requested(); ++attempt) {
+        request.offset = bytes.size();
+        const auto range =
+            "bytes " + std::to_string(request.offset) + "-" + std::to_string(size - 1) + "/" + std::to_string(size);
+        bool first = true;
+        try {
+            const auto response = http(request, stop, [&](const char* data, std::size_t count, const Response& head) {
+                if (first) {
+                    if (head.status == 200)
+                        bytes.clear();
+                    else if (!request.offset || head.status != 206 || head.range != range ||
+                             (!request.etag.empty() && head.etag != request.etag))
+                        throw Error("Invalid partial Library response.");
+                    request.etag = head.etag;
+                    first = false;
+                }
+                if (stop.stop_requested() || count > size - bytes.size())
+                    throw Error("Library download stopped or exceeded its expected size.");
+                bytes.insert(bytes.end(), data, data + count);
+                if (received)
+                    received(count);
+            });
+            if (response.status != 200 && response.status != 206)
+                throw Error("Library download unavailable.");
+            if (bytes.size() == size)
+                break;
+        } catch (const TransportFailure&) {
+            if (attempt || stop.stop_requested() || bytes.size() == size)
+                throw;
+        }
+    }
+    if (bytes.size() != size || stop.stop_requested())
+        throw Error("Library download incomplete.");
+    if (dkr::mods::sha256(bytes) != digest)
+        throw Error("Library archive checksum mismatch.");
+    return bytes;
+}
+
 void Service::download(const Json& item, const Json& release, std::string intent, std::string instance) {
     if (!hash_string(text(release, "sha256", 64)) && staff(view()->user)) {
         verify_release(item, release, true);

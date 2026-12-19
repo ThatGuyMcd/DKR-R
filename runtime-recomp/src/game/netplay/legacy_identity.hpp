@@ -11,14 +11,16 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 1;
 }
 // Online identity: the owned rollback contracts peers compare before they
 // admit each other. v1.0.15 shipped e5c8df41... (v77) and a9a0d18f... (v80);
-// the 127-checkpoint pool moved guest allocations, so each value is now
-// sha256("<v1.0.15 value>|checkpoints-127-v1"). docs/contracts/ONLINE_IDENTITY.md
-// records them and where they came from. They change only by a deliberate
+// the 127-checkpoint pool moved guest allocations, so each value became
+// sha256("<v1.0.15 value>|checkpoints-127-v1"), and v1.0.16 to v1.0.19 shipped
+// that. Full detail and eight racers changed the simulation, so each value is now
+// sha256("<that value>|full-detail-v2|eight-racers-v1").
+// docs/contracts/ONLINE_IDENTITY.md records them and where they came from. They change only by a deliberate
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "5e4546d1209d785da50787207228884e02a47a6a8aad06838c3df1243dd321d4"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "a52b30e2761b60e7526296858cf858478244b1d6308b63174c9e5310f1d9d57b"
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "57d81f42daf3e5a12596e7be5d24afbb7c41728dde4a592196fe2eff0be99bb9"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "9ee3eb6d126d1918f706114cb55ad3e978f0a141fde2979b259ba39176320511"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

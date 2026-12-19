@@ -30,9 +30,14 @@
 #define DKR_EIGHT_SIGN_ROWS 16U
 #define DKR_EIGHT_SELECT_IDENTITY 0x3B0U /* u16[8] chosen character: 0x100 + custom index, or the table index */
 #define DKR_EIGHT_SIGN_TEXTURES 0x3C0U   /* u32[4] TextureHeader of number signs 5..8, 0 until built */
-#define DKR_EIGHT_SELECT_TEXT 0x3D0U     /* char[16] "5/8 CONFIRMED" */
+#define DKR_EIGHT_SELECT_TEXT 0x3D0U     /* char[24] "5 OF 8 CONFIRMED" */
 #define DKR_EIGHT_SIGN_SLOT 0x3F8U       /* u32 texture slot swapped by the mesh being drawn */
 #define DKR_EIGHT_SIGN_DATA 0x400U       /* their headers, pixels and load commands */
+/* Track setup. Players 1 to 4 stay in the retail arrays; 5 to 8 choose here. */
+#define DKR_EIGHT_SETUP 0x7F00U         /* u32 1 while the choices below are for the next race */
+#define DKR_EIGHT_SETUP_VEHICLE 0x7F04U /* s8[4] players 5..8 */
+#define DKR_EIGHT_SETUP_CONFIRM 0x7F08U /* s8[4] players 5..8 */
+#define DKR_EIGHT_SETUP_TEXT 0x7F10U    /* char[32] */
 
 static inline uint32_t dkr_eight_word(const uint8_t* ram, uint32_t offset) {
     uint32_t value; /* Guest words are stored in host order. */

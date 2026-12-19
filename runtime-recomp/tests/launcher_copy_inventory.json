@@ -1860,7 +1860,7 @@
       "id": "COPY-266",
       "file": "runtime_online_mods_ui.inl",
       "previous": "The host controls this session's active mods. Download and verify these files before joining?",
-      "approved": "Download these mods from the host to join?",
+      "approved": "Check installed files and fetch missing versions from the Mod Library?",
       "verification": "literal"
     },
     {

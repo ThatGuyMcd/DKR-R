@@ -52,6 +52,8 @@ def write(path, text):
 class SourcePackageTests(unittest.TestCase):
     def test_new_custom_backgrounds_and_authored_shaders_are_included(self):
         selected = [
+            Path("NETWORK_COMPATIBILITY"),
+            Path("runtime-recomp/cmake/NetworkCompatibility.cmake"),
             Path("assets/ui/CustomTrackBackgrounds/custom-row-1.png"),
             Path("assets/ui/CustomTrackBackgrounds/rt64.json"),
             Path("runtime-recomp/src/water/LavaLightingCS.hlsl"),

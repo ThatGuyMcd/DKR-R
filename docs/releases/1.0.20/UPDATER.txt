@@ -1,0 +1,10 @@
+DKR-R v1.0.20 updater assets
+
+Use Version1.0.20 at the exact source commit in the signed manifest.
+Upload DKR-R-update.json and DKR-R-update.sig alongside the Windows x64 ZIP
+and Linux x86_64 and aarch64 AppImages. Steam Deck uses an identical copy
+of the Linux x86_64 AppImage and shares its update entry.
+
+Verify the Ed25519 signature and package hashes against the final downloads
+before publishing. Preserve filenames and bytes. See docs/UPDATES.md and
+docs/RELEASING.md for qualification and recovery.

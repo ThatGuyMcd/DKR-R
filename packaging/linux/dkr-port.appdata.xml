@@ -16,6 +16,14 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-18" type="stable">
+      <description>
+        <p>Fix an audio crash at match start, start the Rollback renderer once and recover from failed lobby starts.</p>
+        <p>Verify local mods before downloading missing releases from the Mod Library. Prepare custom arenas in player-hosted lobbies.</p>
+        <p>Finish active imports before closing and recover interrupted track replacements. Let offline Magic Codes read mixed race and arena lists.</p>
+        <p>Choose CPU Only earlier on Linux systems with only software Vulkan devices. Match Switch Pro and Joy-Con bindings to the printed buttons.</p>
+      </description>
+    </release>
     <release version="1.0.19" date="2026-12-17" type="stable">
       <description>
         <p>Join official lobbies, sync friends and reuse verified mods when joining a host.</p>

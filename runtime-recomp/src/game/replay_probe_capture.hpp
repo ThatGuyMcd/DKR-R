@@ -12,6 +12,8 @@ void dkr_private_replay_capture(std::uint8_t* rdram, recomp_context* context);
 // No production environment-variable bypass or live-thread restore.
 bool dkr_experimental_bootstrap_arm(const std::filesystem::path& output, std::string& error);
 bool dkr_experimental_bootstrap_completed();
+// Diagnostic only. Only a joined runtime can transfer the captured state.
+const char* dkr_experimental_bootstrap_stage();
 // Same-process cold-boot ownership handoff. No map selection, scripted menu
 // input, child/file/configuration rewrite, or capture before workers retire.
 bool dkr_experimental_bootstrap_arm_memory(std::uint8_t players, bool host, std::uint64_t match_id,

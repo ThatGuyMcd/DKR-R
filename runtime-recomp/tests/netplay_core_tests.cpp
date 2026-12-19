@@ -1162,11 +1162,14 @@ int main() {
     Rules unsupported_rules{};
     unsupported_rules.maximum_players = 5U;
     assert(!valid_rules(unsupported_rules));
+    auto wide_rules = rollback_policy::default_rules();
+    wide_rules.maximum_players = 9U;
+    assert(!valid_rules(wide_rules));
     LaunchDescriptor unsupported_launch = launch;
-    unsupported_launch.player_count = 5U;
-    unsupported_launch.occupied_mask = 0x1FU;
+    unsupported_launch.player_count = 9U;
+    unsupported_launch.occupied_mask = 0xFFU;
     assert(!valid_launch_descriptor(unsupported_launch));
-    for (std::uint8_t players = 2U; players <= 4U; ++players) {
+    for (std::uint8_t players = 2U; players <= kSupportedOnlinePlayers; ++players) {
         auto supported = launch;
         supported.player_count = players;
         supported.occupied_mask = (1U << players) - 1U;
@@ -1188,16 +1191,6 @@ int main() {
     assert(round_trip_commits.commits[0].inputs == commits.commits[0].inputs);
     commits.commits[0].occupied_mask = 0x1FU;
     assert(protocol::encode_frame_commit_batch(commits).empty());
-    // Five to eight racers exist only under Experimental rollback.
-    if (rollback_policy::supported(SynchronizationMode::ExperimentalRollback))
-        for (std::uint8_t players = 5U; players <= 9U; ++players) {
-            auto wide = rollback_policy::default_rules();
-            wide.synchronization = SynchronizationMode::ExperimentalRollback;
-            wide.maximum_players = players;
-            assert(valid_rules(wide) == (players <= kMaximumPlayers));
-            wide.synchronization = SynchronizationMode::Rollback;
-            assert(!valid_rules(wide));
-        }
 
     protocol::RollbackPayload rollback_payload{};
     rollback_payload.scene_epoch = 7U;

@@ -9,6 +9,7 @@
 #include "online_mod_cache_policy.hpp"
 #include "magic_code_game_world.hpp"
 #include <algorithm>
+#include <ranges>
 #include <set>
 #include <chrono>
 #ifdef _WIN32
@@ -38,6 +39,18 @@ std::string resource_cache_key;
 std::shared_ptr<const RuntimeResources> resource_cache;
 std::weak_ptr<const RuntimeResources> live_resource_cache;
 std::uint64_t retained_bytes = 0;
+// These handles share the cache's existing immutable song data. They let a
+// character-only change discard the old world without decoding the same tracks.
+struct Recording {
+    dkr::runtime::custom_tracks::MusicCodec codec;
+    resident_music::Prepared prepared;
+};
+using Recordings = std::map<std::string, Recording>;
+Recordings cached_recordings;
+bool same_courses(const Manifest& a, const Manifest& b) {
+    const auto authored = [](const Content& c) { return c.kind == Kind::TrackLab; };
+    return std::ranges::equal(a.content | std::views::filter(authored), b.content | std::views::filter(authored));
+}
 std::uint64_t retention_budget() {
 #ifdef _WIN32
     MEMORYSTATUSEX memory{};
@@ -97,10 +110,13 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
     auto bytes = read_file(rom, MaxImage);
     canonicalize_rom(bytes);
     const auto key = out->profile_->digest + ":" + sha256(bytes) + ":selected-music-v1:" + std::string(version);
+    Recordings previous;
     {
         std::lock_guard lock(resource_cache_mutex);
-        if (resource_cache && retained_bytes > retention_budget())
+        if (resource_cache && retained_bytes > retention_budget()) {
             resource_cache.reset();
+            cached_recordings.clear();
+        }
         if (auto reusable = live_resource_cache.lock(); reusable && resource_cache_key == key) {
             cancelled(stop);
             std::fprintf(stderr, "[online-mods][runtime] immutable-cache-hit=1 elapsed-ms=%lld\n",
@@ -109,7 +125,9 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                                                     .count()));
             return reusable;
         }
-        // Do not keep an unrelated collection while preparing a new one.
+        if (resource_cache && same_courses(resource_cache->profile_->manifest, out->profile_->manifest))
+            previous.swap(cached_recordings);
+        cached_recordings.clear();
         resource_cache.reset();
         live_resource_cache.reset();
         resource_cache_key.clear();
@@ -217,7 +235,8 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
     auto music = std::make_shared<MusicLibrary>();
     std::size_t music_encoded_bytes = 0;
     std::size_t music_retained_bytes = 0;
-    std::map<std::string, resident_music::Prepared> decoded;
+    Recordings decoded;
+    unsigned reused_recordings = 0;
     std::string music_identity;
     for (const auto& course : out->authored_->courses) {
         const auto track =
@@ -240,18 +259,25 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                     throw Error("Encoded custom music exceeds the 128 MiB session limit.");
                 const auto encoded_size = input.size();
                 resident_music::Prepared prepared;
-                try {
-                    prepared = resident_music::prepare(std::move(input), song.info, stop,
-                                                       resident_music::MaxRetainedPcm - music_retained_bytes);
-                } catch (const std::exception& e) {
-                    throw Error("Music for \"" + track->name + "\" cannot be prepared: " + e.what());
+                const auto prior = previous.find(song.info.sha256);
+                const auto remaining = resident_music::MaxRetainedPcm - music_retained_bytes;
+                if (prior != previous.end() && prior->second.codec == song.info.codec &&
+                    prior->second.prepared.retained_bytes <= remaining) {
+                    prepared = std::move(prior->second.prepared);
+                    ++reused_recordings;
+                } else {
+                    try {
+                        prepared = resident_music::prepare(std::move(input), song.info, stop, remaining);
+                    } catch (const std::exception& e) {
+                        throw Error("Music for \"" + track->name + "\" cannot be prepared: " + e.what());
+                    }
                 }
                 music_encoded_bytes += encoded_size;
                 music_retained_bytes += prepared.retained_bytes;
                 music_identity += "\n" + song.info.sha256 + ":" + prepared.pcm_sha256;
-                found = decoded.emplace(song.info.sha256, std::move(prepared)).first;
+                found = decoded.emplace(song.info.sha256, Recording{song.info.codec, std::move(prepared)}).first;
             }
-            song.pcm = found->second.metadata;
+            song.pcm = found->second.prepared.metadata;
             const auto& shape = *song.pcm;
             if (!shape.frames || shape.frames != song.info.frames || shape.sample_rate != song.info.sample_rate ||
                 song.info.loop_start >= shape.frames ||
@@ -268,6 +294,7 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
         music->emplace(course.level_id, std::move(song));
     }
     out->music_ = std::move(music);
+    std::fprintf(stderr, "[online-mods][music] reused-recordings=%u total=%zu\n", reused_recordings, decoded.size());
 
     for (unsigned i = 0; i < Data.size(); ++i)
         for (unsigned j = 0; j < out->authored_->additions[i].size(); ++j)
@@ -353,8 +380,13 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
         resource_cache_key = key;
         live_resource_cache = out;
         retained_bytes = cache_bytes;
-        if (cache_bytes <= budget)
+        if (cache_bytes <= budget) {
             resource_cache = out;
+            cached_recordings = std::move(decoded);
+        } else {
+            resource_cache.reset();
+            cached_recordings.clear();
+        }
     }
     std::fprintf(
         stderr,

@@ -189,13 +189,69 @@ match = "timetrial_ghost_staff(rdram, ctx);"
 replace = '''{ extern int dkr_practice_ghost_marker(int);
     if (dkr_practice_ghost_marker(1)) timetrial_ghost_staff(rdram, ctx); else ctx->r2 = 0; }'''
 
-# An official lobby has no host checkpoint to replace the guest startup
-# state. The owned engine already clocks its mixer synchronously.
+# A Rollback host supplies the initial checkpoint to every racer. The owned
+# engine clocks its mixer synchronously after that handoff.
 [[hook]]
 id = "owned-audio-start"
 function = "audioStartThread"
 payloads = ["funcs"]
 entry = "extern int dkr_owned_mixer_only(void); if (dkr_owned_mixer_only()) return;"
+
+# A control event can precede the first note on a physical voice. The three
+# control branches in alEnvmixerPull then request a subframe even though the
+# envelope is stopped. alLoadNew sets first=1 and memin=0, but the table word
+# may still hold bytes from the initial ROM DMA. Leave the command cursor
+# unchanged for that silent interval. Process the event and advance its time
+# normally. Active voices and the final playing-only pull always run as usual.
+[[hook]]
+id = "unstarted-voice-subframe"
+function = "alEnvmixerPull"
+payloads = ["funcs", "owned"]
+entry = '''gpr dkr_decoder = 0;
+    if (MEM_W(0x3C, ctx->r4) && !MEM_W(0x48, ctx->r4)) {
+        const gpr resampler = MEM_W(0, ctx->r4);
+        if (resampler) dkr_decoder = MEM_W(0, resampler);
+    }'''
+[hook.vars.77]
+pull = "static_3_800CAC5C"
+[hook.vars.80]
+pull = "static_3_800CB1BC"
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_6;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_6;'''
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_12;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_12;'''
+[[hook.edits]]
+match = '''{pull}(rdram, ctx);
+        goto after_15;'''
+replace = '''if (dkr_decoder && ctx->r7 && !MEM_W(0x48, ctx->r4) &&
+        MEM_W(0x40, dkr_decoder) == 1 && !MEM_W(0x44, dkr_decoder))
+        ctx->r2 = MEM_W(0x14, ctx->r29);
+    else
+        {pull}(rdram, ctx);
+    goto after_15;'''
+
+# AL_FILTER_RESET expects a never-assigned table to be null. Use that path
+# without clearing the audio heap or changing a valid voice's playback state.
+[[hook]]
+id = "unstarted-voice-reset"
+function = "alLoadParam"
+payloads = ["funcs", "owned"]
+entry = '''if (ctx->r5 == 4 && MEM_W(0x40, ctx->r4) == 1 && !MEM_W(0x44, ctx->r4))
+        MEM_W(0x28, ctx->r4) = 0;'''
 
 # The game parks before its first main loop. Its private scheduler and
 # retrace inbox are unused from that point on. A wall-clock retrace during
@@ -512,6 +568,11 @@ payloads = ["owned"]
 entry = '''    int vehicle_picker=0;
     { recomp_context vc=*ctx; extern int dkr_legacy_track_menu(uint8_t*,recomp_context*,unsigned,const uint32_t*,unsigned);
       vehicle_picker=dkr_legacy_track_menu(rdram,&vc,103U,0,0U); }
+    /* Five or more racers: every player's vehicle in one list (probe_select.cpp). */
+    extern int dkr_experimental_v{revision}_eight_select_setup_wide(uint8_t*);
+    extern void dkr_experimental_v{revision}_eight_select_setup_draw(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*));
+    const int eight_setup = !vehicle_picker && dkr_experimental_v{revision}_eight_select_setup_wide(rdram);
+    vehicle_picker |= eight_setup;
 '''
 [hook.vars.77]
 branch = "// 0x800915AC: beq         $t5, $at, L_80091F08\n    if (ctx->r13 == ctx->r1) {"
@@ -529,6 +590,10 @@ replace = "{picked}"
 [[hook.edits]]
 match = "L_{lower}:"
 replace = '''L_{lower}:
+    if(eight_setup) {
+        dkr_experimental_v{revision}_eight_select_setup_draw(rdram, ctx, set_text_font, set_text_colour, draw_text, leveltable_vehicle_usable);
+        goto L_{finish};
+    }
     if(vehicle_picker) {
         recomp_context vc=*ctx;
         uint64_t vehicle_draw_result=0;
@@ -804,7 +869,7 @@ returns = "{ extern void dkr_experimental_v{revision}_eight_racer_init(uint8_t*,
 id = "owned-eight-selected-vehicle"
 function = "get_player_selected_vehicle"
 payloads = ["owned"]
-entry = "{ extern void dkr_experimental_v{revision}_eight_vehicle(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_vehicle(rdram, ctx); }"
+entry = "{ extern int dkr_experimental_v{revision}_eight_vehicle(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_eight_vehicle(rdram, ctx)) return; }"
 
 [[hook]]
 id = "owned-eight-input-held"
@@ -911,7 +976,7 @@ entry = "{ extern int dkr_experimental_v{revision}_eight_select_join(uint8_t*); 
 id = "owned-eight-select-input"
 function = "charselect_input"
 payloads = ["owned"]
-entry = "{ extern int dkr_experimental_v{revision}_eight_select_input(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_eight_select_input(rdram, ctx, sound_play, sndp_stop)) return; }"
+entry = "{ extern int dkr_experimental_v{revision}_eight_select_input(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_eight_select_input(rdram, ctx, sound_play, sndp_stop, get_filtered_cheats)) return; }"
 
 [[hook]]
 id = "owned-eight-select-pick"
@@ -943,6 +1008,28 @@ id = "owned-eight-select-status"
 function = "charselect_status"
 payloads = ["owned"]
 returns = "{ extern void dkr_experimental_v{revision}_eight_select_status(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_select_status(rdram, ctx); }"
+
+# Track setup: players 5 to 8 choose and confirm a vehicle in the block, and the
+# retail screen waits for them (probe_select.cpp).
+[[hook]]
+id = "owned-eight-setup-enter"
+function = "trackmenu_assets"
+payloads = ["owned"]
+entry = "const unsigned eight_assets = (unsigned)ctx->r4;"
+returns = "if (eight_assets == 1U) { extern void dkr_experimental_v{revision}_eight_select_setup_enter(uint8_t*); dkr_experimental_v{revision}_eight_select_setup_enter(rdram); }"
+
+[[hook]]
+id = "owned-eight-setup-input"
+function = "func_80092188"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_select_setup_input(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); dkr_experimental_v{revision}_eight_select_setup_input(rdram, ctx, sound_play, leveltable_vehicle_usable); }"
+
+# A cup gives every racer the track's own vehicle, round by round.
+[[hook]]
+id = "owned-eight-setup-cup"
+function = "menu_trophy_race_round_init"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_eight_select_setup_forget(uint8_t*); dkr_experimental_v{revision}_eight_select_setup_forget(rdram); }"
 
 [[hook]]
 id = "owned-eight-select-signs"

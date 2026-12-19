@@ -331,6 +331,12 @@ struct dkr::runtime::sdl3_input::Client::Impl {
             // A stale helper may use a shorter wire format. Reject its header
             // before waiting for its body or interpreting any controller data.
             if (!valid_header(packet.header, PacketType::State, sizeof(packet), token)) {
+                std::fprintf(stderr,
+                             "[input] state header rejected magic-ok=%d version=%u type=%u size=%u expected=%zu "
+                             "session-ok=%d\n",
+                             int(packet.header.magic == kMagic), unsigned(packet.header.version),
+                             unsigned(packet.header.type), unsigned(packet.header.size), sizeof(packet),
+                             int(packet.header.token == token));
                 set_failed("The SDL3 input host sent an incompatible state packet header; using SDL2 fallback.");
                 return;
             }

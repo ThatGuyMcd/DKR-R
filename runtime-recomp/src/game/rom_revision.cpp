@@ -185,7 +185,12 @@ Identity inspect(const std::filesystem::path& path) {
     Identity identity{};
     const FileStamp stamp = ReadStamp(path);
     if (const auto cached = FindCachedIdentity(path, stamp)) {
-        dkr::runtime::startup_performance::report("rom-inspect-cache-hit", inspection_started_at);
+        // Launcher passes can inspect the same identity every frame.
+        static thread_local bool reported_hit = false;
+        if (!reported_hit) {
+            reported_hit = true;
+            dkr::runtime::startup_performance::report("rom-inspect-cache-hit", inspection_started_at);
+        }
         return *cached;
     }
     std::ifstream input(path, std::ios::binary);

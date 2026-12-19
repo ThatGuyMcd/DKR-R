@@ -1,9 +1,29 @@
 # Online identity
 
+## Releasing a compatible update
+
+Change `VERSION` for a new package. Keep the root `NETWORK_COMPATIBILITY`
+at `1.0.20` while releases can play together. CMake reads this one-line
+`major.minor.patch` value for public room listings, invitations and the
+release component of the peer fingerprint. Package labels and build numbers
+remain independent. Neither a package version nor a CMake cache override
+changes the network release.
+
+For an incompatible release, coordinate the new pin with the directory,
+official coordinators and web launcher. Drain the previous official grids
+before switching them. Check a compatible join and a mismatched rejection
+on both US revisions. Update the pinned test in
+`runtime-recomp/tests/online_identity_tests.py` and run
+`python scripts/check.py --suite guard,tooling`. The pin does not replace
+protocol, game, mod, patch or owned-engine checks.
+
+## Owned rollback contracts
+
 Before two players' engines run a rollback match, they compare the owned
 rollback contract of the ROM revision they share. If the contracts differ,
 the lobby refuses the peer. The contracts were changed on purpose after
-v1.0.15, so a build from this tree refuses v1.0.15 and earlier peers.
+v1.0.19, so a build from this tree refuses v1.0.19 and earlier peers, and v1.0.20
+builds made before the change.
 
 The official-lobby protocol has a separate version check
 (`OfficialRollbackVersion` in `legacy_identity.hpp`). It covers agreement
@@ -12,8 +32,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `5e4546d1209d785da50787207228884e02a47a6a8aad06838c3df1243dd321d4` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `a52b30e2761b60e7526296858cf858478244b1d6308b63174c9e5310f1d9d57b` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `57d81f42daf3e5a12596e7be5d24afbb7c41728dde4a592196fe2eff0be99bb9` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `9ee3eb6d126d1918f706114cb55ad3e978f0a141fde2979b259ba39176320511` |
 
 ## Where they live
 
@@ -32,7 +52,26 @@ The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 
 ## Provenance
 
-The contracts are `sha256("<v1.0.15 contract>|checkpoints-127-v1")` for each
+The contracts are `sha256("<previous contract>|full-detail-v2|eight-racers-v1")`
+for each revision. Both changes alter what peers simulate:
+
+- `full-detail-v2` is the host rule "Full detail" (rule flag bit 16, launch
+  policy bit 1). When it is on, every peer simulates with the single-player
+  racer detail, draw distance and object set, and with the single-player chase
+  camera distance, height and angle. When it is off the simulation is as before.
+- `eight-racers-v1` is online races with 5 to 8 racers: the checkpointed
+  eight-racer guest block, eight human racers in a race, character select for
+  eight, and the wire layouts of protocol 53 (lobby roster, owner inputs,
+  admission, party and input-delay messages).
+
+The change was approved by both owners on 2026-12-18, as reported by
+leite-matheus. `OfficialRollbackVersion` stays 1: the official rooms' own
+protocol did not change here. The previous contracts were
+`5e4546d1209d785da50787207228884e02a47a6a8aad06838c3df1243dd321d4` (v77) and
+`a52b30e2761b60e7526296858cf858478244b1d6308b63174c9e5310f1d9d57b` (v80).
+See the [design note](../notes/2026-12-18-online-8p-phases-d-e-plan.md).
+
+Those were `sha256("<v1.0.15 contract>|checkpoints-127-v1")` for each
 revision. The checkpoint pool grew from 60 to 127 entries
 (`instructionPatches` in both recomp policies), which moves every guest
 allocation after it, so a build with it and a build without it simulate

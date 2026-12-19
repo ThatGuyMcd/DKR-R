@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "La lobby esegue codice che modifica gioco e memoria. Entra solo se ti fidi di host e autori.",
     "help.online_dev_warning": "LOBBY DI SVILUPPO - L'host può modificare il gioco con strumenti. Progressi temporanei.",
     "help.online_match_rom": "Usa ROM e codici dell'host e riconnetti. La ROM deve già essere in libreria; le ROM non si scaricano.",
-    "help.online_download_confirm": "Scaricare queste mod dall'host per entrare?",
+    "help.online_download_confirm": "Verificare i file installati e scaricare le versioni mancanti dalla libreria delle mod?",
     "help.online_leave_install": "Esci dalla lobby prima di installare.",
     "help.online_leave_offline": "Uscire e giocare offline? Se sei host chiudi per tutti. Progressi online separati.",
     "help.online_departure": "Lasciare il posto termina la partita secondo le normali regole di uscita.",

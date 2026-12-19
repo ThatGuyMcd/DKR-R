@@ -261,7 +261,11 @@ std::vector<Course> installed_catalogue(const std::filesystem::path& rom, const 
             };
             return key(a) < key(b);
         });
-    return catalogue(*stock, roots, dkr::runtime::custom_tracks::prepare_tracks(std::move(tracks), tables), defaults);
+    // Inventory includes challenges and preserves level IDs. make() marks
+    // only races eligible for cups. Online admission has its own policy.
+    namespace lab = dkr::runtime::custom_tracks;
+    return catalogue(*stock, roots, lab::prepare_tracks(std::move(tracks), tables, lab::Preparation::Catalogue),
+                     defaults);
 }
 Json publication(const std::vector<Definition>& cups, std::string_view selected, const std::vector<Course>& courses,
                  std::uint64_t seed) {

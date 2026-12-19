@@ -1,9 +1,25 @@
 # Troubleshooting DKR-R
 
+## A lobby waits after everyone selects Ready to Race
+
+Check whether the host reports a racer still loading. A first join can take
+longer while DKR-R verifies mods and prepares the game. Use **Cancel** to
+return to the lobby and try again. If you need to reconnect, use the same
+release and US ROM revision as the host. Check **Copy Join Diagnostics** for
+failed files or a lost connection. Remove personal paths and codes before
+sharing a report.
+
+## A track disappeared after an interrupted update
+
+Let the launcher scan your installed tracks again. When the live folder is
+missing, DKR-R can restore a valid previous installation. If the track is
+still missing, reimport the complete ZIP with its .dkrmap folder and all
+referenced files. Leave partial and backup folders untouched during recovery.
+
 ## Rice texture pack import stops while converting
 
-On Windows, update to v1.0.19 and retry the import from the original pack.
-This version fixes a write failure when a folder in the output path contains
+On Windows, update to v1.0.19 or later and retry the original pack.
+These versions fix a write failure when a folder in the output path contains
 non-ASCII characters. If it still fails, check free space and write access
 to the profile folder. Use **Copy details** to report the failing texture.
 Redact personal folder names before sharing the report.

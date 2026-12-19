@@ -1,4 +1,11 @@
 #include "time_trial/session.hpp"
+#include "runtime_hud_layout.hpp"
+#if defined(__APPLE__) && !defined(DKR_IOS)
+#include <atomic>
+extern "C" bool dkr_macos_app_is_active(void);
+extern "C" bool dkr_macos_take_input_recovery(void);
+static std::atomic<bool> mac_app_active{false};
+#endif
 #include "controller_feedback/service.hpp"
 #include "library_ui/surface_policy.hpp"
 #include "look_behind/policy.hpp"
@@ -1284,6 +1291,7 @@ bool dkr::runtime::platform::initialise() {
     // literals retain source compatibility with the bundled Windows SDL while
     // allowing newer Linux/SteamOS SDL builds to expose the built-in Deck pad.
     SDL_SetHint("SDL_JOYSTICK_HIDAPI", "1");
+    SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
     SDL_SetHint("SDL_JOYSTICK_HIDAPI_STEAMDECK", "1");
     // SDL may continue sampling connected game controllers while the native
     // window is unfocused. DKR-R still gates those samples independently for
@@ -1324,6 +1332,7 @@ bool dkr::runtime::platform::initialise() {
 void dkr::runtime::platform::shutdown() {
     dkr::feedback::service().shutdown();
 #if DKR_RUNTIME_HAS_RT64
+    dkr::runtime::ui::shutdown_dialog_jobs();
     dkr::runtime::ui::shutdown_online_mods();
     CancelSdl3InputProbe();
     g_sdl3_input_client.stop();
@@ -1621,6 +1630,29 @@ void* dkr::runtime::platform::prepare_window_for_launcher(bool retire_game_surfa
 }
 
 void dkr::runtime::platform::pump_window_events(void*) {
+    // Publish from SDL's event thread, including while overlays are hidden.
+    if (g_window != nullptr) {
+        int width = 0, height = 0;
+        SDL_GetWindowSize(g_window, &width, &height);
+        dkr::runtime::hud::set_viewport_extent(width, height);
+    }
+#if defined(__APPLE__) && !defined(DKR_IOS)
+    mac_app_active.store(dkr_macos_app_is_active(), std::memory_order_release);
+    if (dkr_macos_take_input_recovery()) {
+        std::scoped_lock lock(g_platform_mutex);
+        g_controller_inventory_dirty.store(true, std::memory_order_relaxed);
+        if (g_active_input_backend.load(std::memory_order_acquire) == InputBackend::SDL3Native) {
+            RefreshSdl3Controllers();
+        } else {
+            for (auto& record : g_controller_devices)
+                CloseControllerRecord(record);
+            g_controller_devices.clear();
+            g_controllers.fill(nullptr);
+            g_gyro_controllers.fill(nullptr);
+            RefreshControllers(true);
+        }
+    }
+#endif
     if (startup_cover && (startup_cover_ready.load(std::memory_order_acquire) ||
                           std::chrono::steady_clock::now() >= startup_cover_timeout))
         close_startup_cover();
@@ -2378,7 +2410,12 @@ void dkr::runtime::platform::poll_input() {
 
     const bool blocked = dkr::runtime::ui::overlay_visible() || dkr::runtime::camera::editor_open.load() ||
                          dkr::chat::captures_game_input();
-    const bool window_focused = g_window != nullptr && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) != 0U;
+    const Uint32 window_flags = g_window ? SDL_GetWindowFlags(g_window) : 0;
+    bool window_focused = (window_flags & SDL_WINDOW_INPUT_FOCUS) != 0U;
+#if defined(__APPLE__) && !defined(DKR_IOS)
+    if (g_window && !(window_flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)))
+        window_focused |= mac_app_active.load(std::memory_order_acquire);
+#endif
     const bool online_routing = g_online_input_routing.load(std::memory_order_acquire);
     const int configured_keyboard_player = dkr::runtime::input::keyboard_player();
     const std::size_t online_profile =

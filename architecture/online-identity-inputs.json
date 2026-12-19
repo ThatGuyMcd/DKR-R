@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "cfc1d8e0d92cb35be1c6b2282a451a315aa6a097006ecd3efa8a377c9cae1a96",
+  "identity": "93c85be7a3cb7e9d8cdabce2598d7b2a9e19fce7731fc0712ca76cea418f0bbb",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "4dbc2f33196a06719b04673b0508ba8965941e3b39bc893088d28bb47117ca28",
-      "reason": "Full detail host rule extended (1P object set: NO_MULTIPLAYER objects kept in track/boss races; 1P chase-camera values for every port via owned-full-detail-camera-* hooks) plus diagnostics-only world-load/allocation reports. With the rule off every hook returns unchanged (2/4-peer hashes identical, object counts as before); with it on, released builds refuse the session (start policy byte > 1, native policy bits > 1), and the unreleased rule semantics are listed under TODO(identity) as full-detail-v2."
+      "sha256": "68d3007d9db8ff43969fdebc11084b15f9e6b592823959862f6fe82cb850413f",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -196,12 +196,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_epoch.cpp": {
-      "sha256": "09746eb29a448551bb0e11add43e89fe3b4c98ae2ec151c99e2306aac3224d99",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "a5f6ab0ff62d389e9feebbec669ca936dfbf2b1a2dcf56a869b3c9b6c5dd0008",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_epoch.hpp": {
-      "sha256": "b7a27bd2f58de94426d1a2606edaf8de966f8477c7b2d235edbf2acd4b09bfd1",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "886af9238102f7a970fdaa21e185b5c22bfc916c84d0c91e4f2eeaae4fc7fc7e",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_guest_memory.h": {
       "sha256": "220a8bc6ded1ee071cac40c62704a2c48fc1735b3d73c2127f81ee35bb25eea6",
@@ -220,12 +220,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_lobby_admission.cpp": {
-      "sha256": "edfab6ff205f5197577003a41fc582e63970cff61f135e67b2e8e39dd7f87ed0",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "d2b9f8b902bbb76f96243f71f7cf2be9f0a4d0698e1c80bfe591df0a78f6bb97",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_lobby_admission.hpp": {
-      "sha256": "b7aefa33684c133c54a843a7687844f91d44b8d7450b839544d05f4fa19acc24",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "68e9eeea082cb06c80123f3182fe6534dd5fe898f613718499a95cb14a866bbd",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_magic_codes.cpp": {
       "sha256": "08c266a82d163b38b920e640e77a5a7eab32a30f2603d87f894b917995b40fa2",
@@ -236,24 +236,24 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_network.cpp": {
-      "sha256": "c4878043f3318ce48031a47e6a1f641135d917d71387b1ce20f533b1c5dfa191",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "0af9f928ec6a11c6eeede2d3f8e40b1d912d3a16a899c3c64879391bcdea6271",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_network.hpp": {
-      "sha256": "c69ec0d1b714f14a10a51fdd8c56483556e1ee616ca225158ce171796b6c312d",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "e8dd7dc0bd7daa4c74957e06b4586eecb28b579f83b2362ec4337a3e9b8161f3",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_owned_registry.cpp": {
       "sha256": "5a31f41e2547a6dd9cc96baf5baf8c10804937d4241e967cf6401a8a105aed72",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_owner_inputs.cpp": {
-      "sha256": "e29ee01e4a21e82449368a9ed4a4534296d8124e6181f9f46f814c73d8523985",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "9442ec60bfbb12cccf4a2048b3b2032aaaadd5283652eb1aaf3b350f27c01942",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_owner_inputs.hpp": {
-      "sha256": "d190904dc4c24a8285ed6dfd24216021c61eb7367c3c39b077cc822260fde264",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "cb5d7e8bf3354192f500e8d9b553690b5d0f330fa10f96f4ba7f9e461be7c508",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_pak.cpp": {
       "sha256": "ccbc21da8252f0baa1a11d374372f207ad557205e75afa3478775cf1ed205453",
@@ -269,7 +269,7 @@
     },
     "runtime-recomp/src/game/netplay/experimental_performance.hpp": {
       "sha256": "6a152edf1e5e7a1835853f3eec4fd241551781d23950019234a7d8ce238c19c8",
-      "reason": "Owned eight-racer hooks and block: inert and never written in 2-4 racer worlds (only constructed for more than 4 racers, which no launch admits yet); render-pass timing is diagnostics only"
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_present_gate.cpp": {
       "sha256": "11fff06bd17bc8069274e090de7f6a005972bd5c909f09d75b121e8c109f98bf",
@@ -309,19 +309,19 @@
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
       "sha256": "826354baa474f679517a542606e24ced2343e71c73b00be06e8a7b75b775329b",
-      "reason": "Local presentation pass (phase E step 3): an extra full-screen render on presented ticks only, after which guest RAM and every touched native are restored byte for byte; 2- and 4-peer self-tests with different local views show identical state hashes, so simulation and checkpoints match builds without it"
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
-      "sha256": "01eab0501396bceaa41f4ad51e283888cec9aa5a1115151ac1ae23bc87cd9fbc",
-      "reason": "After verifying the full retained image, use the original allocation and tracked writes to restore every changed page. No wire, input or canonical state changes."
+      "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "15edf87da506a68b14548caf7fc966fa68744295cbec96d10073625d17bd7b47",
-      "reason": "Local presentation pass (phase E step 3): an extra full-screen render on presented ticks only, after which guest RAM and every touched native are restored byte for byte; 2- and 4-peer self-tests with different local views show identical state hashes, so simulation and checkpoints match builds without it"
+      "sha256": "28d756fd4044c9903df1f5e9bf6d2c390facb35b84e960d5d2edf7d9d2a3ee06",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
-      "sha256": "e2bd584098e45af7e67b6198f650d18a204d3b57be6bbe3214639e3abe73598c",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "9fecfc0ea1bd29d807a295b34289d66f7e54c52902f7d387778c69059f6d46e2",
+      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime_admission.hpp": {
       "sha256": "6e2e1b60086bebaccdb50089ea5dce8c40b572fab6912b2562acc7e81211f527",
@@ -344,28 +344,28 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_timeline.hpp": {
-      "sha256": "f481dcb0f20a8197a0a3ff1ee4603a316b7aef7e7714671636696500531d4030",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "d07f283475dbfc0faf5808c78dffc5c2500c625b4b1f6783587f9d9e32c64136",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_build_identity.hpp": {
       "sha256": "63320727ba97c5174b0da31dbebeaa40ee084bc51050dc219e5a5ffd019b4388",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.cpp": {
-      "sha256": "c33674d198abea238b73a642aa83830f4b8443a7cf98c5d4b0a816762a96c480",
-      "reason": "Full detail host rule: off keeps every wire byte, descriptor hash, checkpoint layout and owned-engine branch of earlier builds; on is refused by builds without it (start policy byte > 1, native policy bits > 1)"
+      "sha256": "944d8e216f5a19a94761197475d058dce922b49e08968d0d4d223d0f4a1b651b",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.hpp": {
-      "sha256": "6e72cde8b55c350e268860040cb8ef33becb76a6f83ba1798bcc8491b8a8af68",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "a5e1db505df426e2b1e9b039f3386abf678fb64b9052361299a92802d3f36e42",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.cpp": {
-      "sha256": "38ee7153e51092a21e6acaf7931562a4d5d52aba855e9f346c9841e732b1c31c",
-      "reason": "Full detail host rule: off keeps every wire byte, descriptor hash, checkpoint layout and owned-engine branch of earlier builds; on is refused by builds without it (start policy byte > 1, native policy bits > 1)"
+      "sha256": "b006eba428debbb244e71b1b9bfc3e1cc118f42ef8c4d480fc31b73d7a3d8df8",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "f6056d677280265a98b874b5348ff0348347746a7761f3e06f8bbcdb8be2af93",
-      "reason": "Full detail host rule: off keeps every wire byte, descriptor hash, checkpoint layout and owned-engine branch of earlier builds; on is refused by builds without it (start policy byte > 1, native policy bits > 1)"
+      "sha256": "4315389bebe14e8ab478afba4a837b4eebb990a4b30b440848ab9bc09155aa0f",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -384,12 +384,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "70bedfdeda12e8443bc2bd92d34da559967d1d409c649049cf982ec0a6d7d820",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer. The final layout pass is token-identical to the reviewed source."
+      "sha256": "a98710e1073532ebfcc6666441688b6c60637c9b237566f987b40d7d6bcff9b5",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
-      "sha256": "3b7e493d697fc2a5835da9a991be748260c763b2c07be8fbefd22a7d6504c2fb",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "e4549718d210425325bfec7d9dc7ebd88d410f89d58013a52537a33fd23ad335",
+      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
       "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",
@@ -452,8 +452,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/symbols/eight_humans_symbols.toml": {
-      "sha256": "f7b0dd197387091ea3d1b65f99d912d092c12abee8adc1a36abd4a0969f27c88",
-      "reason": "Step 3b (local presentation pass: 1P HUD rebuild incl. gNumActivePlayers, other-slot heaps, TrackedRam incremental snapshots) only changes what a peer presents; guest RAM returns byte for byte to the canonical end. Verified: a mixed session (peer 0 My racer local pass, peer 1 split screen) 94/94 identical state hashes; 2 and 4 peers My racer, Full detail on/off, all identical."
+      "sha256": "896755ebc4b9437fd2965d93bc570fdbb7320c44214bfdc5e4e102dae70195e8",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/symbols/enhancements_symbols.toml": {
       "sha256": "1288f1dd49ae5f5bbf966fa8fcba69f67bc8edfb8e1cd28cd5e7db52eec473ea",
@@ -529,7 +529,7 @@
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
       "sha256": "6f27a37c515cd05e0da0abcfb97775406c3d39e7c116bb66caff815b81ea5cdb",
-      "reason": "Full detail host rule: off keeps every wire byte, descriptor hash, checkpoint layout and owned-engine branch of earlier builds; on is refused by builds without it (start policy byte > 1, native policy bits > 1)"
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -561,7 +561,7 @@
     },
     "runtime-recomp/tests/replay_probe/probe_bridge.h": {
       "sha256": "ab45b16d86bab980e426fd1ade9e5f6755bd6c9296d0d1a8e9c63d16655dc88f",
-      "reason": "Full detail host rule extended (1P object set: NO_MULTIPLAYER objects kept in track/boss races; 1P chase-camera values for every port via owned-full-detail-camera-* hooks) plus diagnostics-only world-load/allocation reports. With the rule off every hook returns unchanged (2/4-peer hashes identical, object counts as before); with it on, released builds refuse the session (start policy byte > 1, native policy bits > 1), and the unreleased rule semantics are listed under TODO(identity) as full-detail-v2."
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_component.c": {
       "sha256": "022cc844ac8a5879168e82dd79035c98ebe2203eadabf4268cff0559c58979c3",
@@ -572,8 +572,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "6a11f9af447e58c916f33a49d2649b03a5a212c30beba638b45fca6041168534",
-      "reason": "Step 3b (local presentation pass: 1P HUD rebuild incl. gNumActivePlayers, other-slot heaps, TrackedRam incremental snapshots) only changes what a peer presents; guest RAM returns byte for byte to the canonical end. Verified: a mixed session (peer 0 My racer local pass, peer 1 split screen) 94/94 identical state hashes; 2 and 4 peers My racer, Full detail on/off, all identical."
+      "sha256": "4bcd8f51f938d714031ee13600a0b483df5c372843514b33a58930d7a72c7075",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -588,12 +588,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "baf59fc8b0ae41c626b29b5587541bc5c253b624011f10b956b0d0ad9b2cc58f",
-      "reason": "Full detail host rule extended (1P object set: NO_MULTIPLAYER objects kept in track/boss races; 1P chase-camera values for every port via owned-full-detail-camera-* hooks) plus diagnostics-only world-load/allocation reports. With the rule off every hook returns unchanged (2/4-peer hashes identical, object counts as before); with it on, released builds refuse the session (start policy byte > 1, native policy bits > 1), and the unreleased rule semantics are listed under TODO(identity) as full-detail-v2."
+      "sha256": "f0d1765b35f25a04c09641bd84efc81f106ffbebbdf20a76ecd8148e6ec6a3fa",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "3ab12b7ddb4803f3528d9c591cf5e61d50beff4939ad8c05854db40c44618c30",
-      "reason": "Step 3b (local presentation pass: 1P HUD rebuild incl. gNumActivePlayers, other-slot heaps, TrackedRam incremental snapshots) only changes what a peer presents; guest RAM returns byte for byte to the canonical end. Verified: a mixed session (peer 0 My racer local pass, peer 1 split screen) 94/94 identical state hashes; 2 and 4 peers My racer, Full detail on/off, all identical."
+      "sha256": "844b0ae1a742b7b3f2752f01309ef47372ba88d0394ed57d18cd34562160f78f",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_input.c": {
       "sha256": "40eef7c9fdd82da5e1247711b9cca1ef38852176681b5e3addb819eca1d7ced7",
@@ -636,8 +636,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "9e68d1ab5dd0a22a14af4db8822dda38c7eaef67b80a634acd48ba9da63d94b7",
-      "reason": "Full detail host rule extended (1P object set: NO_MULTIPLAYER objects kept in track/boss races; 1P chase-camera values for every port via owned-full-detail-camera-* hooks) plus diagnostics-only world-load/allocation reports. With the rule off every hook returns unchanged (2/4-peer hashes identical, object counts as before); with it on, released builds refuse the session (start policy byte > 1, native policy bits > 1), and the unreleased rule semantics are listed under TODO(identity) as full-detail-v2."
+      "sha256": "f87e6e299896ed6b0b81b70ef6b5c97c5ffe8234aadd060f2deee96f1214e459",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -673,11 +673,11 @@
     },
     "runtime-recomp/tests/replay_probe/probe_policies.cpp": {
       "sha256": "02b881619f7979c8c76aa7da520bc595a550315ef8397bbf5ae7a07e423553bd",
-      "reason": "Full detail host rule extended (1P object set: NO_MULTIPLAYER objects kept in track/boss races; 1P chase-camera values for every port via owned-full-detail-camera-* hooks) plus diagnostics-only world-load/allocation reports. With the rule off every hook returns unchanged (2/4-peer hashes identical, object counts as before); with it on, released builds refuse the session (start policy byte > 1, native policy bits > 1), and the unreleased rule semantics are listed under TODO(identity) as full-detail-v2."
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
       "sha256": "883060216b7760498f29d620ef2ac06dbfc3cba39eeea1a933543058f0bf76ee",
-      "reason": "clang-format only (X-macro lists wrapped in clang-format off/on); no behaviour change."
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
@@ -695,9 +695,17 @@
       "sha256": "fec7087ca191944522d48dd72e5822ffe5c9209c1f532a856944d4dd0436d3f9",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/tests/replay_probe/probe_select.cpp": {
+      "sha256": "f6647ae33e48be1e9b2b6c9be36c665cd963f4ac73bda4c3467a79647c127b10",
+      "reason": "online identity changed to 93c85be7a3cb"
+    },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
       "sha256": "31e3ee096f4ea16f5189298852854aa2ae1f77d4e48393ee3062aa9cd48f4639",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/tests/replay_probe/probe_signs.cpp": {
+      "sha256": "26fde8b3f98c6d7eeee64c09f39c8563c491ab9f2798c12348b462b1c104e835",
+      "reason": "online identity changed to 93c85be7a3cb"
     },
     "scripts/audio_queue_policy.py": {
       "sha256": "9f0594b0493d953280510389249fb9eb528f195fe51c55368f7d8d662b6a4733",

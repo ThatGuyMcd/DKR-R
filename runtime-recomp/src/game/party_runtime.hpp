@@ -4,6 +4,7 @@
 #include "owned_game.hpp"
 #include "online_stability/party_pacing.hpp"
 #include "online_stability/peer_clock.hpp"
+#include "online_stability/start_progress.hpp"
 #include <functional>
 
 namespace dkr::runtime::spectators {
@@ -28,6 +29,7 @@ class PartyRuntime final {
     std::uint32_t confirmed() const;
     net::experimental::Statistics statistics() const;
     std::string status() const;
+    dkr::online_stability::StartProgress start_progress() const;
     bool replay_ready() const;
     dkr::online_stability::Pause pause_reason() const;
 

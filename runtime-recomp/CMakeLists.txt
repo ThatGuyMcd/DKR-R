@@ -12,6 +12,9 @@ endif()
 if(DKR_RELEASE_VERSION STREQUAL "")
     set(DKR_RELEASE_VERSION "development")
 endif()
+include(cmake/NetworkCompatibility.cmake)
+dkr_read_network_compatibility("${CMAKE_CURRENT_LIST_DIR}/../NETWORK_COMPATIBILITY")
+
 string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" DKR_RELEASE_VERSION_NUMERIC "${DKR_RELEASE_VERSION}")
 if(DKR_RELEASE_VERSION_NUMERIC STREQUAL "")
     set(DKR_RELEASE_VERSION_NUMERIC "1.0.4")
@@ -1587,8 +1590,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             DKR_LEGACY_QUALIFICATION=$<BOOL:${DKR_LEGACY_QUALIFICATION}>
             DKR_RUNTIME_HAS_SDL3_INPUT_HOST=$<BOOL:${DKR_RUNTIME_BUILD_SDL3_INPUT_HOST}>
             DKR_RELEASE_VERSION="${DKR_RELEASE_VERSION}"
-            # Peers see the configured release version, not the VERSION file's.
-            DKR_NETWORK_RELEASE_VERSION="${DKR_RELEASE_VERSION}"
+            DKR_NETWORK_RELEASE_VERSION="${DKR_NETWORK_RELEASE_VERSION}"
             DKR_PATCH_POLICY_SHA256="${DKR_PATCH_POLICY_SHA256}"
             NOMINMAX
     )
@@ -3737,6 +3739,10 @@ if(BUILD_TESTING)
     add_executable(DKRSchedulerEventPolicyTests tests/scheduler_event_policy_tests.cpp)
     target_include_directories(DKRSchedulerEventPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRSchedulerEventPolicy COMMAND DKRSchedulerEventPolicyTests)
+
+    add_executable(DKRControllerFaceEtiquetteTests tests/controller_face_etiquette_tests.cpp)
+    target_include_directories(DKRControllerFaceEtiquetteTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
+    add_test(NAME DKRControllerFaceEtiquette COMMAND DKRControllerFaceEtiquetteTests)
 
     add_executable(DKRControllerAssignmentPolicyTests tests/controller_assignment_policy_tests.cpp)
     target_include_directories(DKRControllerAssignmentPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")

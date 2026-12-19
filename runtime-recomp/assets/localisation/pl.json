@@ -1277,7 +1277,7 @@
     "help.online_code_warning": "Lobby uruchamia kod zmieniający grę i pamięć. Dołącz tylko, jeśli ufasz gospodarzowi i autorom.",
     "help.online_dev_warning": "LOBBY DEWELOPERSKIE - Gospodarz może zmieniać grę narzędziami. Postępy tymczasowe.",
     "help.online_match_rom": "Dopasuj ROM i kody gospodarza, potem połącz ponownie. ROM musi już być w bibliotece; ROM-y nie są pobierane.",
-    "help.online_download_confirm": "Pobrać te mody od gospodarza, aby dołączyć?",
+    "help.online_download_confirm": "Sprawdzić zainstalowane pliki i pobrać brakujące wersje z biblioteki modów?",
     "help.online_leave_install": "Opuść lobby online przed instalacją.",
     "help.online_leave_offline": "Opuścić lobby i grać offline? Gospodarz zamyka je wszystkim. Postępy online osobno.",
     "help.online_departure": "Odejście z miejsca kończy mecz według zwykłych reguł opuszczania.",

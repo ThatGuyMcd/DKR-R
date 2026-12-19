@@ -120,6 +120,7 @@ def source_files() -> list[pathlib.Path]:
         pathlib.PurePosixPath("runtime-recomp/tests/generated_mip_sampling.hlsl"),
         pathlib.PurePosixPath("RELEASE-VALIDATION.md"),
         pathlib.PurePosixPath("VERSION"),
+        pathlib.PurePosixPath("NETWORK_COMPATIBILITY"),
         pathlib.PurePosixPath("runtime-recomp/dkr.us.v80.recomp-policy.json"),
         pathlib.PurePosixPath("runtime-recomp/legacy-mods.v77.recomp-fragment.json"),
         pathlib.PurePosixPath("runtime-recomp/legacy-mods.v80.recomp-fragment.json"),

@@ -11,6 +11,8 @@
 // DKR_OWNED_CHECK_SKILL=cpu|expert (default cpu) picks how the driver races:
 // cpu follows the game's CPU racers (items, reverse when stuck), expert adds
 // what a strong human does (see AutopilotSkill).
+// DKR_OWNED_CHECK_ARENA=1 drives the party battle self-test through combat
+// and selects Try Again on the multiplayer Results menu.
 //
 // Test-only: it only ever produces the value a local controller would have
 // supplied, which is then sent to peers like any real input.
@@ -71,6 +73,10 @@ struct AutopilotObservation {
     // front of the racer and within a few hundred units.
     bool has_zipper = false, has_balloon = false;
     CheckpointPoint zipper, balloon;
+    // Battles lack a checkpoint spline. Keep valid false and report a
+    // readable racer and nearest surviving opponent separately.
+    bool arena_racer = false, has_opponent = false;
+    CheckpointPoint opponent;
 };
 
 enum class AutopilotSkill { Cpu, Expert };
@@ -124,21 +130,29 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
 // first menu frame it presses A, or "never". A racer still refused after three presses (someone else took the
 // character) steps sideways, odd and even ports in opposite directions. Empty when neither is set.
 std::optional<PackedInput> check_character_select_input(std::uint32_t age, unsigned port);
+// The same for the track setup screen: DKR_OWNED_CHECK_VEHICLE (u, d) and DKR_OWNED_CHECK_VEHICLE_AT.
+// Vehicles only change on a cleared track; see DKR_OWNED_CHECK_CLEARED.
+std::optional<PackedInput> check_track_setup_input(std::uint32_t age);
 
 using AutopilotView = std::array<AutopilotObservation, 8>;
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame);
 
+bool check_arena_enabled();
+PackedInput check_arena_input(const AutopilotObservation& obs, unsigned port, std::uint32_t age);
+PackedInput check_arena_rematch_input(bool owner, std::uint32_t age);
+
 // Reads every port's racer from guest RAM (the owned game's byte-swapped
 // image). Entries that are not a readable, racing racer have valid == false.
-AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision);
+AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                             bool allow_arena = check_arena_enabled());
 
 // One port's racer (gRacersByPort[port], port < AutopilotMaximumPorts). It
 // counts only while its Object_Racer::playerIndex is 0..max_player_index, so a
 // CPU racer (-1) or a finished one is invalid. capture_autopilot_observations
-// is this for ports 0..3 with max_player_index 3; the offline eight-human
-// prototype (eight_humans/runtime.cpp) asks for ports 0..7 with 7.
+// is this for every port of the view.
 inline constexpr unsigned AutopilotMaximumPorts = 8;
 AutopilotObservation capture_autopilot_observation(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
-                                                   unsigned port, unsigned max_player_index);
+                                                   unsigned port, unsigned max_player_index,
+                                                   bool allow_arena = check_arena_enabled());
 
 } // namespace dkr::runtime::netplay::experimental

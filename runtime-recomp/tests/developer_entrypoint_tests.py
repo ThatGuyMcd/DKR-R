@@ -86,6 +86,7 @@ class DeveloperEntrypointTests(unittest.TestCase):
         shutil.copy2(ROOT / "scripts/Package-macOS-Build-Kit.sh", self.root / "scripts/Package-macOS-Build-Kit.sh")
         for name in (
             "VERSION",
+            "NETWORK_COMPATIBILITY",
             "dependencies.lock.json",
             "docs/BUILDING.md",
             "LICENSE.md",
@@ -103,7 +104,10 @@ class DeveloperEntrypointTests(unittest.TestCase):
         for name in ("assets", "patches", "runtime-recomp", "tests/fixtures/pattern-guard"):
             (self.root / name).mkdir(parents=True)
         self.executable(self.bin / "rsync", "exit 0")
-        self.executable(self.bin / "tar", 'echo partial > "$4"; exit "${DKR_TEST_EXIT:-9}"')
+        self.executable(
+            self.bin / "tar",
+            'test -f "$2/$5/NETWORK_COMPATIBILITY" || exit 8; echo partial > "$4"; exit "${DKR_TEST_EXIT:-9}"',
+        )
         self.env.update(DKR_RELEASE_VERSION="1.0.5", DKR_MAC_KIT_STAGE_ROOT=str(self.root / "stage"))
         output = self.root / "dist/DKR-R-1.0.5-macOS-Build-Kit.tar.gz"
         result = self.invoke("scripts/Package-macOS-Build-Kit.sh")

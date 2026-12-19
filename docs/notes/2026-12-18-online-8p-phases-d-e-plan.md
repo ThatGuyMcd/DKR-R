@@ -169,8 +169,8 @@ list overwrites it. Any skipping therefore needs one of:
 2. Keep the hash, but have the shim reproduce the exact bytes. That means running the emission, so nothing is
    saved.
 
-Option 1 is the only way to get the speed-up. The owners approved it on 2026-12-18; it is the next step, and it
-ships together with step 4 as one compatibility break.
+Option 1 is the only way to get the speed-up. Only one owner approved it, on 2026-12-18. It was then parked: it is
+not implemented, and the identity change below does not cover it.
 
 A further finding for that work: the display-list cursors and the render pointer globals (`gCurrDisplayList`,
 `gGameCurrMatrix`, `gGameCurrVertexList`, `gGameCurrTriList`, `gTrackDL` and similar) live outside the heaps and
@@ -326,15 +326,32 @@ Fixed on the way: the race timer's last digit stayed 0 online for racers 1 to 4.
 timer is drawn; the multiplayer pass never draws the timer and the local pass is undone, so it never advanced. The
 pass now carries the digit. This was our bug (step 3), not retail or netplay behaviour.
 
-## TODO(identity): the one deliberate identity edit (not made here)
+### Step 4, stage 3: character select for eight (done)
 
-`runtime-recomp/src/game/netplay/legacy_identity.hpp` is untouched on purpose. Before any of this ships, both owners
-approve one edit there that covers every semantic below. Proposed edit:
+Files: `netplay/eight_racer_block.h` (block layout), `tests/replay_probe/probe_select.cpp`, `probe_signs.cpp`,
+`eight_humans/number_signs.hpp`, hooks `owned-eight-select-*`. The retail screen stays. Its arrays hold four players, so
+the checkpointed block holds eight-wide copies, and players 1 to 4 are mirrored back.
 
-- `DKR_LEGACY_OWNED_BUILD_ID_V77` / `_V80`: each becomes
-  `sha256("<current value>|full-detail-v2|presentation-heaps-unhashed-v1|eight-racers-v1")`, recorded in
-  `docs/contracts/ONLINE_IDENTITY.md` like the `checkpoints-127-v1` step.
-- `OfficialRollbackVersion`: 1 -> 2, if official rooms are to carry Full detail or 8 racers.
+- Signs 5 to 8 are guest textures built in the block from a retail 32x32 RGBA16 sign. A model with another sign format
+  keeps its own signs, so players 5 to 8 would show 1 to 4 there. None of the 23 characters prepared on the test PC is
+  affected (all use textures 532 to 535).
+- Cursors may share a character until someone confirms it: a fresh save has exactly eight characters, so nobody could
+  move otherwise. A confirmed character is refused with the horn. Retail is stricter (a cursor cannot even enter an
+  occupied character), so with 2 to 4 players two racers never confirm the same one either. The Double Vision code
+  lifts the rule in both cases.
+- "N OF 8 CONFIRMED" shows until everyone has confirmed. Nobody is timed out: as with 2 to 4 players, the screen waits,
+  and B only takes a confirmation back.
+- A racer who drops out: after 10 seconds without traffic the host ends the match and everyone returns to the lobby.
+- Modded characters work for players 5 to 8 (character menu, stage signs, roster, checkpoint schema 3).
+
+## Identity edit (applied)
+
+Approved by both owners on 2026-12-18, as reported by leite-matheus, and applied on top of the v1.0.20 preparation:
+
+- `DKR_LEGACY_OWNED_BUILD_ID_V77` / `_V80` are `sha256("<previous value>|full-detail-v2|eight-racers-v1")`. The values
+  and what each suffix covers are in `docs/contracts/ONLINE_IDENTITY.md`. The engine salts did not change.
+- `kProtocolVersion` is 53.
+- `OfficialRollbackVersion` stays 1. Whether official rooms carry Full detail or 8 racers is not settled.
 
 What the suffixes stand for:
 - `full-detail-v2`: the host rule "Full detail" (Rules::full_detail, rule flag bit 16, launch policy bit) and
@@ -342,9 +359,15 @@ What the suffixes stand for:
   object draw distance, the 1P object set (no object freed for the NO_MULTIPLAYER header flag in track and boss
   races), and the 1P chase-camera distance, height and angle for every port (`update_camera_car`, `_hovercraft`,
   `_plane`, `_loop`). With the rule off, simulation is as before.
-- `presentation-heaps-unhashed-v1` (step 2): display-list, matrix, vertex and triangle heaps of both frame slots and
-  the render cursor globals are left out of the state hash, and replayed ticks emit no display lists.
 - `eight-racers-v1` (step 4): 5..8 racers, widened wire layouts, protocol v53.
+
+TODO(identity): step 2, if it is ever built, needs its own suffix and both owners' approval
+(`presentation-heaps-unhashed-v1`: display-list, matrix, vertex and triangle heaps of both frame slots and the render
+cursor globals left out of the state hash, no display lists from replayed ticks).
+
+A build with another protocol is refused with a reason on both sides. The host answers a join in the joiner's protocol
+version, and a client recognises a refusal sent in another version (`foreign_join_answer`). Before this, each side
+dropped the other's datagrams unread and the joiner timed out after 20 seconds.
 
 ## Order of work
 

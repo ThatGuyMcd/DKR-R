@@ -1762,6 +1762,34 @@ int main() {
         assert(mismatched_client.view().state == ConnectionState::Failed);
         assert(mismatched_client.view().status.find("validated save") != std::string::npos);
     }
+    // Builds from before the eight-racer identity. Each must end in a stated
+    // reason, not a timeout: one with protocol 52 (v1.0.20 and earlier), which
+    // cannot read our datagrams, an early protocol 53 build of another release,
+    // and one that differs only in the owned rollback contract.
+    for (unsigned older = 0; older < 3; ++older) {
+        DirectSession new_host;
+        DirectSession old_client;
+        auto old_manifest = manifest();
+        if (older == 0)
+            old_manifest.protocol_version = 52U;
+        else if (older == 1)
+            old_manifest.release_version = "0.0.1";
+        else
+            old_manifest.owned_engine_hash = std::string(64, 'b');
+        configure_online_session(new_host);
+        configure_online_session(old_client, old_manifest);
+        std::string error;
+        assert(new_host.host(0U, test_host_address(), "New Build", ConnectionMethod::Lan, "Host",
+                             rollback_policy::default_rules(), error));
+        assert(old_client.join(new_host.view().invite, "Old", error));
+        pump_pair_until(new_host, old_client, "older build refusal",
+                        [&] { return old_client.view().state == ConnectionState::Failed; });
+        const auto status = old_client.view().status;
+        std::cout << "Older build " << older << " refused: " << status << '\n';
+        assert(status.find("builds do not match") != std::string::npos);
+        assert((status.find("network protocol 52") != std::string::npos) == (older == 0));
+        assert(new_host.view().pending_joins.empty());
+    }
     {
         DirectSession guarded_host;
         DirectSession rejected_client;
@@ -1868,7 +1896,7 @@ int main() {
         pump_pair(checkpoint_host, checkpoint_client, 50);
         assert(checkpoint_host.view().connection_test_result_generation == 0U);
     }
-    if constexpr (kSupportedOnlinePlayers == 4U) {
+    if constexpr (kSupportedOnlinePlayers >= 4U) {
         const auto check_multi_racer = []<std::size_t PlayerCount>() {
             // Four active racers must cross the same lobby, track-baseline and
             // authored-input contracts. Earlier coverage only exercised Player 1

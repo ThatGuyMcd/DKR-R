@@ -503,7 +503,11 @@ struct PreflightResultPayload {
     bool queues_drained = false;
 };
 
-std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes = kMaximumDatagramBytes);
+// version is for one case only: telling a build with another protocol why it was refused.
+std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes = kMaximumDatagramBytes,
+                                 std::uint32_t version = kProtocolVersion);
+// The protocol of a join answer from another DKR-R protocol version, which decode() refuses. 0 otherwise.
+std::uint32_t foreign_join_answer(std::span<const std::uint8_t> bytes);
 bool decode(std::span<const std::uint8_t> bytes, Datagram& datagram, std::string& error,
             std::size_t maximum_datagram_bytes = kMaximumDatagramBytes);
 std::vector<std::uint8_t> encode_input_batch(const InputBatch& batch);

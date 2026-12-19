@@ -4,6 +4,9 @@ each edit kind, the exactly-once rule, revision values, and the real spec."""
 
 import importlib.util
 from pathlib import Path
+import shutil
+from string import Template
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -265,7 +268,103 @@ class GuestHookTests(unittest.TestCase):
         self.assertEqual((self.guest / "funcs_1.c").read_text(encoding="utf-8"), GUEST)
 
 
+# Synthetic filter chain and command list. The original pull is a counting
+# stub, so the test can detect both a spurious read and a lost playback call.
+VOICE = Template("""
+#include <stdint.h>
+#define RECOMP_FUNC
+typedef int32_t gpr;
+typedef struct { gpr r2, r4, r5, r7, r29; } recomp_context;
+static gpr words[160], pulls, resumed;
+#define MEM_W(offset, base) words[((base) + (offset)) / 4]
+enum { ENV = 64, RESAMPLE = 160, DECODER = 256, STACK = 352, CURSOR = 432, TABLE = 512, STALE = 12345 };
+
+static void $pull(uint8_t* rdram, recomp_context* ctx) {
+    ++pulls;
+    ctx->r2 = MEM_W(0x14, ctx->r29) + (ctx->r7 ? 8 : 0);
+}
+RECOMP_FUNC void alEnvmixerPull(uint8_t* rdram, recomp_context* ctx) {
+    switch (ctx->r5) {
+$branches
+    }
+}
+RECOMP_FUNC void alLoadParam(uint8_t* rdram, recomp_context* ctx) {
+    ctx->r2 = MEM_W(0x28, ctx->r4);
+}
+
+static int check(int branch, int playing, int first, int memin, int table, int samples, int expected_pulls) {
+    recomp_context ctx = {-1, ENV, branch, samples, STACK};
+    MEM_W(0, ENV) = RESAMPLE;
+    MEM_W(0, RESAMPLE) = DECODER;
+    MEM_W(0x3C, ENV) = 1;
+    MEM_W(0x48, ENV) = playing;
+    MEM_W(0x28, DECODER) = table;
+    MEM_W(0x40, DECODER) = first;
+    MEM_W(0x44, DECODER) = memin;
+    MEM_W(0x14, STACK) = CURSOR;
+    pulls = resumed = 0;
+    alEnvmixerPull(0, &ctx);
+    return pulls == expected_pulls && resumed == branch && ctx.r2 == CURSOR + (samples ? 8 * expected_pulls : 0)
+        && MEM_W(0x28, DECODER) == table;
+}
+static int parameter(int op, int first, int memin, int table, int expected) {
+    recomp_context ctx = {-1, DECODER, op, 0, STACK};
+    MEM_W(0x28, DECODER) = table;
+    MEM_W(0x40, DECODER) = first;
+    MEM_W(0x44, DECODER) = memin;
+    alLoadParam(0, &ctx);
+    return ctx.r2 == expected && MEM_W(0x28, DECODER) == expected
+        && MEM_W(0x40, DECODER) == first && MEM_W(0x44, DECODER) == memin;
+}
+int main(void) {
+    const int branches[] = {6, 12, 15};
+    for (int i = 0; i < 3; ++i) {
+        int site = branches[i];
+        if (!check(site, 0, 1, 0, STALE, 48, 0)) return 1;
+        if (!check(site, 0, 1, 0, 0, 48, 0)) return 2;
+        if (!check(site, 1, 1, 0, TABLE, 48, 1)) return 3;
+        if (!check(site, 0, 1, 24, TABLE, 48, 1)) return 4;
+        if (!check(site, 0, 0, 0, TABLE, 48, 1)) return 5;
+        if (!check(site, 0, 1, 0, STALE, 0, 1)) return 6;
+    }
+    if (!check(18, 1, 0, 24, TABLE, 48, 1)) return 7;
+
+    if (!parameter(4, 1, 24, TABLE, TABLE)) return 8;
+    if (!parameter(5, 1, 0, STALE, STALE)) return 9;
+    if (!parameter(4, 1, 0, STALE, 0)) return 10;
+    if (!parameter(4, 1, 0, 0, 0)) return 11;
+    if (!parameter(4, 0, 0, TABLE, TABLE)) return 12;
+    return 0;
+}
+""")
+
+
 class RepositorySpecTests(unittest.TestCase):
+    def test_unstarted_voice_controls(self):
+        compiler = shutil.which("clang") or shutil.which("cc") or shutil.which("gcc")
+        if not compiler:
+            self.skipTest("needs a C compiler for the synthetic voice controls")
+        spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
+        ids = {"unstarted-voice-subframe", "unstarted-voice-reset"}
+        for revision, pull in (("77", "static_3_800CAC5C"), ("80", "static_3_800CB1BC")):
+            branches = "\n".join(
+                f"    case {site}: {pull}(rdram, ctx);\n        goto after_{site};\n"
+                f"    after_{site}: resumed = {site}; return;"
+                for site in (6, 12, 15, 18)
+            )
+            fixture = VOICE.substitute(pull=pull, branches=branches)
+            for payload in ("funcs", "owned"):
+                with self.subTest(revision=revision, payload=payload), tempfile.TemporaryDirectory() as tmp:
+                    hooks = [h for h in guest_hooks.load(spec, revision, payload) if h.id in ids]
+                    self.assertEqual({h.id for h in hooks}, ids)
+                    out, problems = guest_hooks.apply(write(Path(tmp), {"voice.c": fixture}), hooks)
+                    self.assertEqual(problems, [])
+                    source = Path(tmp) / "checked.c"
+                    source.write_text(out["voice.c"], encoding="utf-8")
+                    exe = Path(tmp) / ("voice.exe" if sys.platform == "win32" else "voice")
+                    subprocess.run([compiler, "-std=c11", str(source), "-o", str(exe)], cwd=tmp, check=True, timeout=30)
+                    subprocess.run([str(exe)], cwd=tmp, check=True, timeout=10)
+
     def test_spec_loads_for_every_payload_and_revision(self):
         spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
         for revision in guest_hooks.REVISIONS:

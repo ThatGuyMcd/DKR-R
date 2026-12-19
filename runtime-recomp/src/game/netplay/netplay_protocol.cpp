@@ -145,7 +145,7 @@ bool decode_mod_offer(std::span<const std::uint8_t> bytes, ModOfferPayload& payl
     return true;
 }
 
-std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes) {
+std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes, std::uint32_t version) {
     if (maximum_datagram_bytes < 32U || maximum_datagram_bytes > kMaximumQuickJoinDatagramBytes ||
         datagram.payload.size() + 32U > maximum_datagram_bytes ||
         datagram.payload.size() > std::numeric_limits<std::uint16_t>::max()) {
@@ -154,7 +154,7 @@ std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_d
     std::vector<std::uint8_t> out;
     out.reserve(32U + datagram.payload.size());
     Put32(out, kMagic);
-    Put32(out, kProtocolVersion);
+    Put32(out, version);
     out.push_back(static_cast<std::uint8_t>(datagram.header.type));
     out.push_back(0U);
     Put16(out, static_cast<std::uint16_t>(datagram.payload.size()));
@@ -163,6 +163,16 @@ std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_d
     Put32(out, datagram.header.frame);
     out.insert(out.end(), datagram.payload.begin(), datagram.payload.end());
     return out;
+}
+
+std::uint32_t foreign_join_answer(std::span<const std::uint8_t> bytes) {
+    std::size_t cursor = 0U;
+    std::uint32_t magic = 0U;
+    std::uint32_t version = 0U;
+    if (bytes.size() < 32U || !Take32(bytes, cursor, magic) || !Take32(bytes, cursor, version) || magic != kMagic ||
+        version == kProtocolVersion || bytes[cursor] != static_cast<std::uint8_t>(MessageType::HelloAck))
+        return 0U;
+    return version;
 }
 
 bool decode(std::span<const std::uint8_t> bytes, Datagram& datagram, std::string& error,

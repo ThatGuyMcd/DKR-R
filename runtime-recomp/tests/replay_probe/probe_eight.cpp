@@ -185,11 +185,19 @@ extern "C" void DKR_EIGHT_NAME(racer_init)(uint8_t* rdram, uint32_t object, uint
 }
 
 // get_player_selected_vehicle entry (a0 = player).
-extern "C" void DKR_EIGHT_NAME(vehicle)(uint8_t* rdram, recomp_context* ctx) {
+extern "C" int DKR_EIGHT_NAME(vehicle)(uint8_t* rdram, recomp_context* ctx) {
     if (!active(rdram))
-        return;
+        return 0;
+    // Players 5 to 8 chose on the track setup screen; in a cup, which has no
+    // choice, they drive what player 1 does: the track's own vehicle.
+    const auto player = static_cast<std::uint32_t>(ctx->r4);
+    if (player >= kRetailPlayers && player < kHumanRacers && MEM_W(DKR_EIGHT_SETUP, block(0)) == 1) {
+        ctx->r2 = MEM_B(DKR_EIGHT_SETUP_VEHICLE + player - kRetailPlayers, block(0));
+        return 1;
+    }
     ctx->r4 = static_cast<gpr>(selected_vehicle_player(static_cast<unsigned>(static_cast<std::int32_t>(ctx->r4)),
                                                        static_cast<unsigned>(MEM_W(0, block(kMenu)))));
+    return 0;
 }
 
 // input_* entry (a0 = player): players 5..8 read the block's pads. Returns 1

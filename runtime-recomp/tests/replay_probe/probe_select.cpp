@@ -37,6 +37,8 @@ constexpr std::uint32_t kVoiceSelect = 0x087, kVoiceDeselected = 0x093; // SOUND
 constexpr std::uint32_t kMoved = 0x0EC, kRefused = 0x15C;               // SOUND_MENU_PICK3, SOUND_HORN_DRUMSTICK
 constexpr std::uint32_t kRow = 14, kVoice = 12;                         // CharacterSelectData
 constexpr unsigned kTableRows = 10;
+constexpr std::uint32_t kSamePlayerCode = 1U << 22; // DOUBLEVISION: retail lets players share a character.
+constexpr std::uint32_t kPad = 0x020;               // probe_eight.h pads[8]
 
 const symbols::Symbols& guest_symbols() {
     return symbols::for_revision(DKR_PROBE_REVISION == 80);
@@ -159,7 +161,7 @@ extern "C" void dkr_probe_eight_select_frame(uint8_t* rdram) {
             x = MEM_H(p * 2, guest(s.menu_stick_x));
             y = MEM_H(p * 2, guest(s.menu_stick_y));
         } else {
-            const auto pad = 0x020U + p * 8; // probe_eight.h pads[8]
+            const auto pad = kPad + p * 8;
             const std::uint32_t held = MEM_HU(pad, block(0)), previous = MEM_HU(pad + 2, block(0));
             const auto state = DKR_EIGHT_SELECT_REPEAT + (p - kRetailPlayers) * 4;
             buttons = held & ~previous;
@@ -189,12 +191,16 @@ extern "C" int DKR_SELECT_NAME(join)(uint8_t* rdram) {
 }
 
 // charselect_input entry: move, confirm and undo for every player.
-extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, GuestFunction sound, GuestFunction stop) {
+extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, GuestFunction sound, GuestFunction stop,
+                                      GuestFunction cheats) {
     const unsigned humans = choosing(rdram);
     if (!humans)
         return 0;
     const auto& s = guest_symbols();
     const recomp_context saved = *ctx;
+    dkr::runtime::GuestCallContext codes(saved);
+    cheats(rdram, codes.get());
+    const bool shared = (static_cast<std::uint32_t>(codes->r2) & kSamePlayerCode) != 0;
     for (unsigned p = 0; p < humans; ++p) {
         const auto buttons = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_SELECT_BUTTONS + p * 4, block(0)));
         const int x = MEM_H(DKR_EIGHT_SELECT_STICK_X + p * 2, block(0));
@@ -208,7 +214,7 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
         }
         if (buttons & (kA | kStart)) {
             bool taken = false;
-            for (unsigned other = 0; other < humans; ++other)
+            for (unsigned other = 0; other < humans && !shared; ++other)
                 taken |= other != p && status(rdram, other) && identity(rdram, other) == identity(rdram, p);
             if (taken) {
                 play(rdram, saved, sound, kRefused, 0);
@@ -378,4 +384,203 @@ extern "C" void DKR_SELECT_NAME(sign_end)(uint8_t* rdram, uint32_t original) {
     const auto slot = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_SIGN_SLOT, block(0)));
     MEM_W(0, guest(slot)) = static_cast<std::int32_t>(original);
     MEM_W(DKR_EIGHT_SIGN_SLOT, block(0)) = 0;
+}
+
+// Track setup for 5 to 8 racers. The retail code keeps players 1 to 4, their
+// confirmations and the stages; players 5 to 8 follow the same rules from the
+// block: up or down picks a vehicle the track allows, only once the save has
+// cleared the track, A confirms and B takes that back. Retail moves on when its
+// ready count equals its four players, so the count is kept off that value
+// until everyone has confirmed.
+namespace {
+constexpr std::int32_t kWaiting = 0x100;
+unsigned setup_racers(std::uint8_t* rdram) {
+    const auto humans = dkr_eight_word(rdram, DKR_EIGHT_HUMANS);
+    return dkr_eight_word(rdram, 0) == DKR_EIGHT_MAGIC && dkr_eight_word(rdram, DKR_EIGHT_SETUP) == 1 &&
+                   humans > kRetailPlayers && humans <= kHumanRacers
+               ? humans
+               : 0U;
+}
+int setup_vehicle(std::uint8_t* rdram, unsigned p) {
+    return p < kRetailPlayers ? static_cast<std::int8_t>(MEM_B(p, guest(guest_symbols().selected_vehicles)))
+                              : static_cast<std::int8_t>(MEM_B(DKR_EIGHT_SETUP_VEHICLE + p - kRetailPlayers, block(0)));
+}
+bool setup_confirmed(std::uint8_t* rdram, unsigned p) {
+    return (p < kRetailPlayers ? MEM_B(p, guest(guest_symbols().vehicle_confirm))
+                               : MEM_B(DKR_EIGHT_SETUP_CONFIRM + p - kRetailPlayers, block(0))) != 0;
+}
+unsigned setup_count(std::uint8_t* rdram, unsigned humans) {
+    unsigned ready = 0;
+    for (unsigned p = 0; p < humans; ++p)
+        ready += setup_confirmed(rdram, p);
+    return ready;
+}
+// Vehicles the previewed track offers to this many players, as trackmenu_setup_render.
+unsigned setup_allowed(std::uint8_t* rdram, const recomp_context& ctx, GuestFunction usable) {
+    const auto track = MEM_W(0, guest(guest_symbols().preview_track));
+    dkr::runtime::GuestCallContext call(ctx);
+    call->r4 = track;
+    usable(rdram, call.get());
+    auto allowed = static_cast<unsigned>(call->r2) & 7U;
+#if DKR_PROBE_REVISION == 80
+    if (track == 15) // Spaceport Alpha: no hovercraft with two or more players.
+        allowed &= ~2U;
+    if (track == 28) // Frosty Village: no plane.
+        allowed &= ~4U;
+#endif
+    return allowed;
+}
+bool setup_cleared(std::uint8_t* rdram) {
+    const auto settings = static_cast<std::uint32_t>(MEM_W(0, guest(guest_symbols().settings)));
+    const auto flags = static_cast<std::uint32_t>(MEM_W(4, guest(settings))); // Settings.courseFlagsPtr
+    const auto track = MEM_W(0, guest(guest_symbols().preview_track));
+    return (MEM_W(track * 4, guest(flags)) & 2) != 0; // RACE_CLEARED
+}
+} // namespace
+
+// trackmenu_assets(TRACKMENU_TYPE_FREE) returns: the setup screen opened with
+// the track's default vehicle for players 1 to 4.
+extern "C" void DKR_SELECT_NAME(setup_enter)(uint8_t* rdram) {
+    const auto humans = dkr_eight_word(rdram, DKR_EIGHT_HUMANS);
+    if (dkr_eight_word(rdram, 0) != DKR_EIGHT_MAGIC || humans <= kRetailPlayers || humans > kHumanRacers)
+        return;
+    MEM_W(DKR_EIGHT_SETUP, block(0)) = 1;
+    for (unsigned i = 0; i < kHumanRacers - kRetailPlayers; ++i) {
+        MEM_B(DKR_EIGHT_SETUP_VEHICLE + i, block(0)) = MEM_B(0, guest(guest_symbols().selected_vehicles));
+        MEM_B(DKR_EIGHT_SETUP_CONFIRM + i, block(0)) = 0;
+    }
+}
+extern "C" void DKR_SELECT_NAME(setup_forget)(uint8_t* rdram) {
+    if (setup_racers(rdram))
+        MEM_W(DKR_EIGHT_SETUP, block(0)) = 0;
+}
+
+// func_80092188 (track setup input) entry.
+extern "C" void DKR_SELECT_NAME(setup_input)(uint8_t* rdram, recomp_context* ctx, GuestFunction sound,
+                                             GuestFunction usable) {
+    const unsigned humans = setup_racers(rdram);
+    const auto& s = guest_symbols();
+    if (!humans || MEM_W(0, guest(s.menu_delay)) != 0 || MEM_W(0, guest(s.track_cursor_x)) >= 4)
+        return; // Moving in or out, or a cup or challenge, which have no vehicle choice.
+    const auto stage = MEM_W(0, guest(s.menu_stage));
+    if (stage < 0)
+        return;
+    constexpr std::uint32_t kPicked = 0x0EB, kConfirmed = 0x0EF,
+                            kBack = 0x241; // SOUND_MENU_PICK2, _SELECT2, _MENU_BACK3
+    const recomp_context saved = *ctx;
+    const bool ignored = MEM_W(0, guest(s.menu_ignore_input)) != 0;
+    const bool cleared = setup_cleared(rdram);
+    const auto allowed = setup_allowed(rdram, saved, usable);
+    bool moved = false, confirmed = false, back = false;
+    for (unsigned p = kRetailPlayers; p < humans; ++p) {
+        const auto i = p - kRetailPlayers, pad = kPad + p * 8, state = DKR_EIGHT_SELECT_REPEAT + i * 4;
+        const auto held = static_cast<std::uint32_t>(MEM_HU(pad, block(0)));
+        auto buttons = held & ~static_cast<std::uint32_t>(MEM_HU(pad + 2, block(0)));
+        int y = stick_pulse(rdram, state + 1, state + 3, static_cast<std::int8_t>(MEM_B(pad + 5, block(0))));
+        if (ignored)
+            buttons = 0, y = 0;
+        const bool ready = setup_confirmed(rdram, p);
+        if (buttons & kB) {
+            if (ready)
+                MEM_B(DKR_EIGHT_SETUP_CONFIRM + i, block(0)) = 0, back = true;
+        } else if (buttons & (kA | kStart)) {
+            if (!ready)
+                MEM_B(DKR_EIGHT_SETUP_CONFIRM + i, block(0)) = 1, confirmed = true;
+            else if (stage >= 2) // Everyone is ready: anyone's press starts, as with players 1 to 4.
+                MEM_W(16, guest(s.menu_buttons)) = MEM_W(16, guest(s.menu_buttons)) | static_cast<std::int32_t>(kA);
+        } else if (y && !ready && cleared) {
+            int next = setup_vehicle(rdram, p);
+            do
+                next += y > 0 ? -1 : 1;
+            while (next >= 0 && next < 3 && !(allowed & (1U << next)));
+            if (next >= 0 && next < 3)
+                MEM_B(DKR_EIGHT_SETUP_VEHICLE + i, block(0)) = static_cast<std::int8_t>(next), moved = true;
+        }
+    }
+    if (back || confirmed || moved)
+        play(rdram, saved, sound, back ? kBack : confirmed ? kConfirmed : kPicked, 0);
+    const unsigned ready = setup_count(rdram, humans), retail = setup_count(rdram, kRetailPlayers);
+    const bool waiting = ready - retail < humans - kRetailPlayers;
+    if (waiting && stage > 0) // Player 5 to 8 took the confirmation back.
+        MEM_W(0, guest(s.menu_stage)) = 0;
+    // With nobody ready, retail's own count of 0 lets B leave the screen.
+    MEM_W(0, guest(s.ready_player_count)) = static_cast<std::int32_t>(retail) + (waiting && ready   ? kWaiting
+                                                                                 : !retail && ready ? kWaiting
+                                                                                                    : 0);
+}
+
+// trackmenu_setup_render: draw all players in place of the four columns.
+extern "C" int DKR_SELECT_NAME(setup_wide)(uint8_t* rdram) {
+    const auto& s = guest_symbols();
+    return setup_racers(rdram) && MEM_W(0, guest(s.track_cursor_x)) < 4 && MEM_W(0, guest(s.menu_stage)) >= 0;
+}
+extern "C" void DKR_SELECT_NAME(setup_draw)(uint8_t* rdram, recomp_context* ctx, GuestFunction font,
+                                            GuestFunction colour, GuestFunction draw, GuestFunction usable) {
+    const unsigned humans = setup_racers(rdram);
+    const auto& s = guest_symbols();
+    const auto delay = MEM_W(0, guest(s.menu_delay));
+    if (!humans || delay < -22 || delay > 30)
+        return;
+    const recomp_context saved = *ctx;
+    const gpr stack = saved.r29 - 0x40;
+    const auto opacity = MEM_W(0, guest(s.menu_opacity));
+    const auto allowed = setup_allowed(rdram, saved, usable);
+    const unsigned ready = setup_count(rdram, humans);
+    const auto set_font = [&](unsigned id) {
+        dkr::runtime::GuestCallContext call(saved);
+        call->r29 = stack;
+        call->r4 = id;
+        font(rdram, call.get());
+    };
+    const auto set_colour = [&](unsigned red, unsigned green, unsigned blue, unsigned blend) {
+        dkr::runtime::GuestCallContext call(saved);
+        call->r29 = stack;
+        call->r4 = red;
+        call->r5 = green;
+        call->r6 = blue;
+        call->r7 = blend;
+        MEM_W(0x10, stack) = opacity;
+        colour(rdram, call.get());
+    };
+    const auto text = [&](int x, int y, const char* value) {
+        char bytes[32]{};
+        std::snprintf(bytes, sizeof(bytes), "%s", value);
+        for (unsigned i = 0; i < sizeof(bytes); ++i)
+            MEM_B(DKR_EIGHT_SETUP_TEXT + i, block(0)) = bytes[i];
+        dkr::runtime::GuestCallContext call(saved);
+        call->r29 = stack;
+        call->r4 = guest(s.menu_display_list);
+        call->r5 = x;
+        call->r6 = y;
+        call->r7 = block(DKR_EIGHT_SETUP_TEXT);
+        MEM_W(0x10, stack) = 12; // ALIGN_MIDDLE_CENTER
+        draw(rdram, call.get());
+    };
+    static const char* const vehicles[]{"CAR", "HOVER", "PLANE"};
+    char line[32];
+    set_font(0); // ASSET_FONTS_FUNFONT
+    for (unsigned p = 0; p < humans; ++p) {
+        const int x = p < 4 ? 90 : 230, y = 112 + static_cast<int>(p % 4) * 14;
+        const bool confirmed = setup_confirmed(rdram, p);
+        const int vehicle = setup_vehicle(rdram, p);
+        if (confirmed)
+            set_colour(96, 255, 96, 96);
+        else
+            set_colour(255, 255, 255, 0);
+        std::snprintf(line, sizeof(line), "PLAYER %u - %s", p + 1,
+                      vehicle >= 0 && vehicle < 3 ? vehicles[vehicle] : vehicles[0]);
+        text(x, y, line);
+    }
+    if (ready == humans) {
+        set_font(2); // ASSET_FONTS_BIGFONT
+        set_colour(255, 255, 255, 0);
+        text(160, 182, "OK?");
+        return;
+    }
+    set_colour(255, 255, 255, 0);
+    if (ready) {
+        std::snprintf(line, sizeof(line), "%u OF %u CONFIRMED", ready, humans);
+        text(160, 176, line);
+    } else if (setup_cleared(rdram) && (allowed & (allowed - 1)))
+        text(160, 176, "UP OR DOWN TO CHANGE VEHICLE");
 }
