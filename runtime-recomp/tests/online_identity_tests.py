@@ -36,7 +36,7 @@ class OnlineIdentityTests(unittest.TestCase):
         self.assertIn('dkr_read_network_compatibility("${CMAKE_CURRENT_LIST_DIR}/../NETWORK_COMPATIBILITY")', cmake)
         self.assertIn('DKR_RELEASE_VERSION="${DKR_RELEASE_VERSION}"', cmake)
         self.assertIn('DKR_NETWORK_RELEASE_VERSION="${DKR_NETWORK_RELEASE_VERSION}"', cmake)
-        self.assertEqual((ROOT / "NETWORK_COMPATIBILITY").read_text(encoding="ascii").strip(), "1.0.20")
+        self.assertEqual((ROOT / "NETWORK_COMPATIBILITY").read_text(encoding="ascii").strip(), "1.0.22")
 
     def network_release(self, pin):
         with tempfile.TemporaryDirectory() as scratch:
@@ -49,7 +49,7 @@ class OnlineIdentityTests(unittest.TestCase):
                 encoding="utf-8",
             )
             return subprocess.run(
-                ["cmake", "-DDKR_RELEASE_VERSION=1.0.21-rc2", "-DDKR_NETWORK_RELEASE_VERSION=9.9.9", "-P", str(script)],
+                ["cmake", "-DDKR_RELEASE_VERSION=1.0.23-rc2", "-DDKR_NETWORK_RELEASE_VERSION=9.9.9", "-P", str(script)],
                 capture_output=True,
                 text=True,
             )
@@ -58,7 +58,7 @@ class OnlineIdentityTests(unittest.TestCase):
     def test_future_package_and_stale_cache_do_not_change_network_release(self):
         done = self.network_release(ROOT / "NETWORK_COMPATIBILITY")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("package=1.0.21-rc2 network=1.0.20", done.stderr)
+        self.assertIn("package=1.0.23-rc2 network=1.0.22", done.stderr)
 
     @unittest.skipUnless(shutil.which("cmake"), "needs cmake")
     def test_network_release_requires_a_single_numeric_version(self):

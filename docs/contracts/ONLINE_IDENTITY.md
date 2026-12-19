@@ -3,11 +3,17 @@
 ## Releasing a compatible update
 
 Change `VERSION` for a new package. Keep the root `NETWORK_COMPATIBILITY`
-at `1.0.20` while releases can play together. CMake reads this one-line
+at `1.0.22` while releases can play together. CMake reads this one-line
 `major.minor.patch` value for public room listings, invitations and the
 release component of the peer fingerprint. Package labels and build numbers
 remain independent. Neither a package version nor a CMake cache override
 changes the network release.
+
+The pin moved from `1.0.20` to `1.0.22` with online races for up to eight racers.
+Protocol 53 and the `eight-racers-v2` contracts below refuse v1.0.21 and earlier,
+so the two sides now show each other's rooms as needing a different network
+build. Don't release from this tree until the directory, official coordinators
+and web launcher have moved to `1.0.22`.
 
 For an incompatible release, coordinate the new pin with the directory,
 official coordinators and web launcher. Drain the previous official grids
