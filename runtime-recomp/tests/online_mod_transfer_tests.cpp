@@ -306,7 +306,9 @@ int main() {
         inbox.clear();
         check(!inbox.bytes());
         const TemporaryDirectory fixture("online-cache-check");
-        const auto cache = private_storage_path(fixture.path());
+        // macOS can put TMPDIR under the /var symlink. Resolve only the test
+        // root so the storage checks still see links created inside the cache.
+        const auto cache = private_storage_path(std::filesystem::canonical(fixture.path()));
         std::filesystem::create_directory(cache / "partials");
         std::filesystem::create_directory(cache / "payloads");
         // Cross multiple durable batches, then verify the actual published bytes.
