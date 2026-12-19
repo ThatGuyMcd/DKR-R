@@ -226,7 +226,11 @@ int main() {
     {
         // The per-architecture hash is frozen: same-version peers built before
         // contracts must keep agreeing with it.
-        assert(manifest_hash(Manifest()) == 0xB2DD0BA0FA4A6277ULL);
+        // Protocol 53 (eight racers) is a deliberate break: it alone moves the hash.
+        auto previous = Manifest();
+        previous.protocol_version = 52U;
+        assert(manifest_hash(previous) == 0xB2DD0BA0FA4A6277ULL);
+        assert(manifest_hash(Manifest()) == 0x53ACB28817D6CA54ULL);
 
         CompatibilityManifest host = Manifest();
         host.floating_point_mode = floating_point_contract(true, "x86_64");
@@ -1002,7 +1006,7 @@ int main() {
     assert(decoded_online_save_ready.player_slot == 1U);
     assert(decoded_online_save_ready.generation == 9U);
     assert(decoded_online_save_ready.hash == 0x1020304050607080ULL);
-    assert(protocol::encode_online_save_ready({4U, 9U, 1U}).empty());
+    assert(protocol::encode_online_save_ready({8U, 9U, 1U}).empty());
     assert(protocol::encode_online_save_ready({1U, 0U, 1U}).empty());
     assert(protocol::encode_online_save_ready({1U, 9U, 0U}).empty());
     const protocol::OnlineSaveStatusPayload online_status{7U, 9U, 0x1020304050607080ULL, 15U};
@@ -1011,11 +1015,8 @@ int main() {
     assert(protocol::decode_online_save_status(status_bytes, decoded_status, error));
     assert(decoded_status.room_generation == 7U && decoded_status.save_generation == 9U &&
            decoded_status.save_hash == online_status.save_hash && decoded_status.verified_mask == 15U);
-    for (const auto invalid : {protocol::OnlineSaveStatusPayload{0U, 9U, 1U, 1U},
-                               {7U, 0U, 1U, 1U},
-                               {7U, 9U, 0U, 1U},
-                               {7U, 9U, 1U, 16U},
-                               {7U, 9U, 1U, 2U}})
+    for (const auto invalid :
+         {protocol::OnlineSaveStatusPayload{0U, 9U, 1U, 1U}, {7U, 0U, 1U, 1U}, {7U, 9U, 0U, 1U}, {7U, 9U, 1U, 2U}})
         assert(protocol::encode_online_save_status(invalid).empty());
     assert(!protocol::decode_online_save_status(std::span(status_bytes).first(20), decoded_status, error));
     auto trailing_status = status_bytes;
@@ -1033,8 +1034,8 @@ int main() {
     state_payload.input_delay_frames = 3U;
     state_payload.players[0] = {true, true, false, 0U, "Host"};
     state_payload.players[1] = {true, false, false, 1U, "Client"};
-    state_payload.players[2].slot = 2U;
-    state_payload.players[3].slot = 3U;
+    for (std::size_t slot = 2U; slot < state_payload.players.size(); ++slot)
+        state_payload.players[slot].slot = static_cast<std::uint8_t>(slot);
     protocol::LobbyStatePayload decoded_state{};
     {
         // Superseded: a lockstep lobby state no longer decodes. It must stay gone.
@@ -1053,6 +1054,17 @@ int main() {
     assert(decoded_state.rules.rollback_window == rollback_policy::prediction_window);
     assert(decoded_state.input_delay_frames == 3U);
     assert(decoded_state.players[1].display_name == "Client");
+    assert(!decoded_state.rules.full_detail);
+    {
+        auto detailed_state = state_payload;
+        detailed_state.rules.synchronization = SynchronizationMode::ExperimentalRollback;
+        detailed_state.rules.full_detail = true;
+        protocol::LobbyStatePayload detailed_decoded{};
+        if (rollback_policy::supported(SynchronizationMode::ExperimentalRollback)) {
+            assert(protocol::decode_lobby_state(protocol::encode_lobby_state(detailed_state), detailed_decoded, error));
+            assert(detailed_decoded.rules.full_detail && detailed_decoded.rules == detailed_state.rules);
+        }
+    }
     protocol::StateHashPayload state_hash{3U, 2U, 0x1122334455667788ULL, 1U, 2U, 3U};
     state_hash.racer_count = 2U;
     state_hash.racer_hashes[0] = 0x0102030405060708ULL;
@@ -1070,7 +1082,7 @@ int main() {
     assert(decoded_loaded.bootstrap_hash == loaded.bootstrap_hash);
     assert(decoded_loaded.online_save_generation == loaded.online_save_generation);
     assert(decoded_loaded.online_save_hash == loaded.online_save_hash);
-    assert(protocol::encode_loaded({4U, loaded.bootstrap_hash, 9U, 1U}).empty());
+    assert(protocol::encode_loaded({8U, loaded.bootstrap_hash, 9U, 1U}).empty());
     assert(protocol::encode_loaded({0U, 0U, 9U, 1U}).empty());
     assert(protocol::encode_loaded({0U, loaded.bootstrap_hash, 0U, 1U}).empty());
     assert(protocol::encode_loaded({0U, loaded.bootstrap_hash, 9U, 0U}).empty());
@@ -1103,6 +1115,34 @@ int main() {
     assert(protocol::decode_start(encoded_start, decoded_start, error));
     assert(decoded_start.descriptor == launch);
     assert(decoded_start.descriptor_hash == start.descriptor_hash);
+    {
+        // Full detail shares the development byte (offset 31). Off keeps the
+        // bytes and hash of earlier builds; on sets bit 1, which builds that
+        // predate it refuse ("Invalid development-lobby flag.").
+        constexpr std::size_t policy_offset = 1U + 8U + 8U + 8U + 6U;
+        assert(encoded_start.size() == 40U && encoded_start[policy_offset] == 0U);
+        LaunchDescriptor development = launch;
+        development.synchronization = SynchronizationMode::ExperimentalRollback;
+        development.development = true;
+        assert(launch_policy_byte(development) == 1U);
+        const auto development_start = protocol::encode_start({0U, development, launch_descriptor_hash(development)});
+        assert(development_start[policy_offset] == 1U);
+        LaunchDescriptor detailed = development;
+        detailed.full_detail = true;
+        assert(valid_launch_descriptor(detailed));
+        assert(launch_descriptor_hash(detailed) != launch_descriptor_hash(development));
+        auto detailed_start = protocol::encode_start({0U, detailed, launch_descriptor_hash(detailed)});
+        assert(detailed_start[policy_offset] == 3U);
+        protocol::StartPayload detailed_decoded{};
+        assert(protocol::decode_start(detailed_start, detailed_decoded, error));
+        assert(detailed_decoded.descriptor == detailed && detailed_decoded.descriptor.full_detail);
+        detailed_start[policy_offset] = 4U;
+        assert(!protocol::decode_start(detailed_start, detailed_decoded, error));
+        LaunchDescriptor rollback_detail = launch;
+        rollback_detail.full_detail = true;
+        rollback_detail.synchronization = SynchronizationMode::Rollback;
+        assert(!valid_launch_descriptor(rollback_detail));
+    }
     LaunchDescriptor sparse = launch;
     sparse.occupied_mask = 0x01U;
     assert(!valid_launch_descriptor(sparse));
@@ -1122,11 +1162,14 @@ int main() {
     Rules unsupported_rules{};
     unsupported_rules.maximum_players = 5U;
     assert(!valid_rules(unsupported_rules));
+    auto wide_rules = rollback_policy::default_rules();
+    wide_rules.maximum_players = 9U;
+    assert(!valid_rules(wide_rules));
     LaunchDescriptor unsupported_launch = launch;
-    unsupported_launch.player_count = 5U;
-    unsupported_launch.occupied_mask = 0x1FU;
+    unsupported_launch.player_count = 9U;
+    unsupported_launch.occupied_mask = 0xFFU;
     assert(!valid_launch_descriptor(unsupported_launch));
-    for (std::uint8_t players = 2U; players <= 4U; ++players) {
+    for (std::uint8_t players = 2U; players <= kSupportedOnlinePlayers; ++players) {
         auto supported = launch;
         supported.player_count = players;
         supported.occupied_mask = (1U << players) - 1U;
@@ -1135,6 +1178,19 @@ int main() {
         rules.maximum_players = players;
         assert(valid_rules(rules));
     }
+    // Frame commits belong to the modes that stop at four racers: four inputs on the wire, no fifth owner.
+    protocol::FrameCommitBatch commits{};
+    commits.commits.resize(1U);
+    commits.commits[0].epoch = commits.commits[0].commit_hash = 1U;
+    commits.commits[0].occupied_mask = 0x0FU;
+    commits.commits[0].inputs[3].buttons = 0x8000U;
+    protocol::FrameCommitBatch round_trip_commits{};
+    const auto commit_bytes = protocol::encode_frame_commit_batch(commits);
+    assert(commit_bytes.size() == 14U + 56U);
+    assert(protocol::decode_frame_commit_batch(commit_bytes, round_trip_commits, error));
+    assert(round_trip_commits.commits[0].inputs == commits.commits[0].inputs);
+    commits.commits[0].occupied_mask = 0x1FU;
+    assert(protocol::encode_frame_commit_batch(commits).empty());
 
     protocol::RollbackPayload rollback_payload{};
     rollback_payload.scene_epoch = 7U;
@@ -1206,7 +1262,7 @@ int main() {
     const auto correction = timeline.set_remote(1U, 2U, {4U, 20, 0});
     assert(correction && *correction == 2U);
     assert(timeline.slot_confirmed(1U, 2U));
-    assert(!timeline.slot_confirmed(4U, 2U));
+    assert(!timeline.slot_confirmed(8U, 2U));
 
     std::array<std::uint8_t, 16> state{};
     for (std::uint8_t i = 0; i < state.size(); ++i)

@@ -24,6 +24,7 @@
 #include "updates/update_service.hpp"
 #include "updates/update_process.hpp"
 #include "runtime_netplay.hpp"
+#include "eight_humans/runtime.hpp"
 #include "software_pacing.hpp"
 #include "rollback_check.hpp"
 #include "runtime_support.hpp"
@@ -474,6 +475,8 @@ struct LaunchOptions {
     std::filesystem::path ghost_replay;
     std::filesystem::path ghost_export;
     bool legacy_adventure_scenery = false;
+    // Developer prototype, off by default (eight_humans/policy.hpp).
+    dkr::runtime::eight_humans::Mode eight_humans = dkr::runtime::eight_humans::Mode::Off;
     std::string time_trial_track;
     std::filesystem::path time_trial_map;
     dkr::runtime::time_trial::Adventure adventure = dkr::runtime::time_trial::Adventure::None;
@@ -532,14 +535,24 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
             const char* value = require_value("--self-test-owned-players");
             if (!value)
                 return false;
-            if (value[0] < '2' || value[0] > '4' || value[1]) {
-                error = "Owned check requires 2, 3 or 4 players.";
+            if (value[0] < '2' || value[0] > '8' || value[1]) {
+                error = "Owned check requires 2 to 8 players.";
                 return false;
             }
             options.owned_check_players = unsigned(value[0] - '0');
 #endif
         } else if (argument == "--verify-adventure-legacy-scenery") {
             options.legacy_adventure_scenery = true;
+        } else if (argument == "--experimental-eight-humans") {
+            const char* value = require_value("--experimental-eight-humans");
+            if (!value)
+                return false;
+            const auto mode = dkr::runtime::eight_humans::parse_mode(value);
+            if (!mode) {
+                error = "--experimental-eight-humans requires off, scripted or all.";
+                return false;
+            }
+            options.eight_humans = *mode;
         } else if (argument == "--adventure-category") {
             const char* value = require_value("--adventure-category");
             if (!value)
@@ -1001,6 +1014,7 @@ int DkrMain(int argc, char** argv) {
         dkr::library_ui::invites::forward(config_directory, argv[2]))
         return 0;
     const unsigned timeout_seconds = launch.timeout_seconds;
+    dkr::runtime::eight_humans::configure(launch.eight_humans);
     namespace time_trial = dkr::runtime::time_trial;
     if (launch.adventure != time_trial::Adventure::None && launch.time_trial != time_trial::Mode::Record) {
         std::fprintf(stderr, "[adventure] --adventure-category requires --record-time-trial.\n");
@@ -1277,8 +1291,10 @@ int DkrMain(int argc, char** argv) {
         // Isolated regression check for a party authority without a controller.
         const auto* observe = std::getenv("DKR_OWNED_CHECK_OBSERVER_HOST");
         const bool observer_host = launch.owned_check_host && observe && std::string_view(observe) == "1";
-        const auto deadline = std::chrono::steady_clock::now() +
-                              std::chrono::seconds(handover_check.enabled() || observer_host ? 180 : 60);
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(std::getenv("DKR_OWNED_CHECK_CHARACTERS_DIR") ? 600
+                                                                    : handover_check.enabled() || observer_host   ? 180
+                                                                                                                  : 60);
         while (std::chrono::steady_clock::now() < deadline && !accepted) {
             dkr::runtime::vehicles::lighting::pump_owned_check();
             dkr::runtime::platform::pump_window_events(nullptr);

@@ -65,7 +65,7 @@ std::vector<std::uint32_t> pointers(CheckpointReader& in, unsigned limit, bool o
 } // namespace
 Bytes CharacterRoster::checkpoint() const {
     CheckpointWriter out;
-    out.u32(2);
+    out.u32(3); // 3: eight humans.
     identities(out, *assets_);
     for (const auto& id : requested_)
         out.text(id, 64);
@@ -75,12 +75,13 @@ Bytes CharacterRoster::checkpoint() const {
         out.text(id, 64);
     for (bool value : ai_)
         out.flag(value);
+    out.u32(scene_humans_);
     out.flag(allow_duplicates_);
     return std::move(out).finish();
 }
 CharacterRoster CharacterRoster::stage_checkpoint(View bytes) const {
     CheckpointReader in(bytes);
-    schema(in, 2);
+    schema(in, 3);
     identities(in, *assets_);
     auto next = *this;
     for (auto& id : next.requested_)
@@ -91,13 +92,14 @@ CharacterRoster CharacterRoster::stage_checkpoint(View bytes) const {
         id = character(in, *assets_);
     for (auto& value : next.ai_)
         value = in.flag();
+    next.scene_humans_ = in.bounded(8);
     next.allow_duplicates_ = in.flag();
     in.end();
     return next;
 }
 Bytes CharacterMenuAdapter::checkpoint() const {
     CheckpointWriter out;
-    out.u32(2);
+    out.u32(3); // 3: eight players.
     identities(out, *assets_);
     const auto put = [&](auto value) {
         out.flag(value.has_value());
@@ -116,7 +118,7 @@ Bytes CharacterMenuAdapter::checkpoint() const {
 }
 CharacterMenuAdapter CharacterMenuAdapter::stage_checkpoint(View bytes) const {
     CheckpointReader in(bytes);
-    schema(in, 2);
+    schema(in, 3);
     identities(in, *assets_);
     auto next = *this;
     const auto get = [&]() -> std::optional<std::size_t> {
@@ -128,7 +130,7 @@ CharacterMenuAdapter CharacterMenuAdapter::stage_checkpoint(View bytes) const {
         value = get();
     for (auto& value : next.displayed_)
         value = get();
-    next.owner_ = in.bounded(3);
+    next.owner_ = in.bounded(CharacterMenuPlayers - 1);
     next.duplicates_ = in.flag();
     next.drumstick_ = in.flag();
     next.tt_ = in.flag();

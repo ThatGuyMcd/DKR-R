@@ -20,7 +20,7 @@ using Bytes = std::vector<std::uint8_t>;
 using Clock = std::chrono::steady_clock;
 namespace secure = dkr::runtime::netplay::secure;
 inline constexpr std::size_t MaxWire = 14912, MaxInner = 14444, MaxRoutes = 16, MaxSignal = 24000;
-inline constexpr std::size_t MaxLobbyMembers = 12;
+inline constexpr std::size_t MaxLobbyMembers = 16;
 struct Member {
     Id id = 0;
     std::string name, address;

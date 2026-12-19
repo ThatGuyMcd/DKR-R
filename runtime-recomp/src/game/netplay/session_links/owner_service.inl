@@ -229,7 +229,7 @@ void DirectSession::service_session_links_locked(dkr::runtime::spectators::Party
                     results.pop_front();
                 return true;
             });
-            if (pending.size() >= 12)
+            if (pending.size() >= 16)
                 return;
             const auto token =
                 std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count());

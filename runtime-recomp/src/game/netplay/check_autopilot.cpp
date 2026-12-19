@@ -349,6 +349,68 @@ AutopilotMode parse_autopilot_mode(const char* input, const char* skill) {
     return sk == "expert" ? AutopilotMode::Expert : AutopilotMode::Cpu;
 }
 
+namespace {
+constexpr std::uint32_t kCheckStep = 12;
+// The cursor move of one path letter, held for 4 frames of every 12.
+PackedInput check_path_input(std::string_view path, std::uint32_t age) {
+    if (age % kCheckStep >= 4)
+        return {}; // Back to neutral, so the next move is a new one.
+    switch (path[age / kCheckStep]) {
+    case 'l':
+        return {0, -75, 0};
+    case 'r':
+        return {0, 75, 0};
+    case 'u':
+        return {0, 0, 75};
+    case 'd':
+        return {0, 0, -75};
+    case 'L':
+        return {0x0020, 0, 0};
+    case 'R':
+        return {0x0010, 0, 0};
+    default:
+        return {};
+    }
+}
+std::uint32_t check_number(const char* text, std::uint32_t otherwise) {
+    return text ? static_cast<std::uint32_t>(std::strtoul(text, nullptr, 10)) : otherwise;
+}
+} // namespace
+
+std::optional<PackedInput> check_character_select_input(std::uint32_t age, unsigned port) {
+    static const char* const moves = std::getenv("DKR_OWNED_CHECK_PICK");
+    static const char* const confirm = std::getenv("DKR_OWNED_CHECK_CONFIRM_AT");
+    if (!moves && !confirm)
+        return std::nullopt;
+    constexpr std::uint32_t first = 30;
+    const std::string_view path = moves ? moves : "";
+    const auto end = first + kCheckStep * static_cast<std::uint32_t>(path.size());
+    if (age >= first && age < end)
+        return check_path_input(path, age - first);
+    if (confirm && std::string_view(confirm) == "never")
+        return PackedInput{};
+    const auto from = std::max(end, check_number(confirm, 0));
+    // The menu ignores the stick of a confirmed racer, so this needs no look at the guest.
+    if (age >= from + 90 && age % 30 < 4)
+        return PackedInput{0, static_cast<std::int8_t>(port % 2 ? -75 : 75), 0};
+    return age >= from && age % 30 == 20 ? PackedInput{0x8000, 0, 0} : PackedInput{};
+}
+
+std::optional<PackedInput> check_track_setup_input(std::uint32_t age) {
+    static const char* const moves = std::getenv("DKR_OWNED_CHECK_VEHICLE");
+    static const char* const confirm = std::getenv("DKR_OWNED_CHECK_VEHICLE_AT");
+    constexpr std::uint32_t first = 130; // The first A, at age 50, opened the setup screen.
+    if ((!moves && !confirm) || age < 60)
+        return std::nullopt;
+    const std::string_view path = moves ? moves : "";
+    const auto end = first + kCheckStep * static_cast<std::uint32_t>(path.size());
+    if (age >= first && age < end)
+        return check_path_input(path, age - first);
+    if (confirm && std::string_view(confirm) == "never")
+        return PackedInput{};
+    return age >= std::max(end, check_number(confirm, 0)) && age % 30 == 20 ? PackedInput{0x8000, 0, 0} : PackedInput{};
+}
+
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame) {
     thread_local AutopilotState state;
     thread_local bool have_last = false;
@@ -569,11 +631,11 @@ void read_extras(const GuestRam& g, const Symbols& a, AutopilotObservation& obs,
 //                    Object x_rotation 0x02. Globals: gRaceStartTimer, gNumRacers, gObjPtrList/gObjectCount,
 //                    gAssetsMisc* (balloon table).
 //   CheckpointNode:  x/y/z 0x10/0x14/0x18 (f32), altRouteID 0x3A (s8); sizeof 0x3C
-AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
-                                             bool allow_arena) {
-    AutopilotView view{};
-    if (revision != 77 && revision != 80)
-        return view;
+AutopilotObservation capture_autopilot_observation(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                                   unsigned port, unsigned max_player_index, bool allow_arena) {
+    AutopilotObservation obs{};
+    if ((revision != 77 && revision != 80) || port >= AutopilotMaximumPorts)
+        return obs;
     constexpr std::uint32_t NodeSize = 0x3C;
     const auto& a = revision == 80 ? check_autopilot_symbols::symbols80 : check_autopilot_symbols::symbols77;
     const GuestRam g(ram, bytes);
@@ -581,16 +643,15 @@ AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_
     const auto nodes = g.get(a.checkpoints);
     const auto racers = g.get(a.racers_by_port);
     const bool arena = allow_arena && count < 4;
-    if ((!arena && (count < 4 || count > 127 || !g.range(nodes, count * NodeSize))) || !g.range(racers, 16))
-        return view;
-    for (unsigned port = 0; port < view.size(); ++port) {
+    if ((!arena && (count < 4 || count > 127 || !g.range(nodes, count * NodeSize))) || !g.range(racers, (port + 1) * 4))
+        return obs;
+    {
         const auto object = g.get(racers + port * 4);
         if (!g.range(object, 0x68) || g.get(object + 0x48, 2) != 1)
-            continue;
+            return obs;
         const auto data = g.get(object + 0x64);
-        if (!g.range(data, 0x1D8) || g.get(data, 2) > 3)
-            continue;
-        auto& obs = view[port];
+        if (!g.range(data, 0x1D8) || g.get(data, 2) > max_player_index)
+            return obs;
         obs.checkpoints = std::int32_t(count);
         obs.vehicle = std::uint8_t(g.get(data + 0x1D6, 1));
         obs.position = {g.real(object + 0x0C), g.real(object + 0x10), g.real(object + 0x14)};
@@ -600,7 +661,7 @@ AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_
                 obs.arena_racer = true;
                 read_extras(g, a, obs, port, racers, object, data, count);
             }
-            continue;
+            return obs;
         }
         obs.next_checkpoint = std::int8_t(g.get(data + 0x192, 1));
         obs.checkpoint_distance = g.real(data + 0xA8);
@@ -624,6 +685,14 @@ AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_
         if (ok)
             read_extras(g, a, obs, port, racers, object, data, count);
     }
+    return obs;
+}
+
+AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                             bool allow_arena) {
+    AutopilotView view{};
+    for (unsigned port = 0; port < view.size(); ++port)
+        view[port] = capture_autopilot_observation(ram, bytes, revision, port, port < 4 ? 3 : 7, allow_arena);
     return view;
 }
 } // namespace dkr::runtime::netplay::experimental

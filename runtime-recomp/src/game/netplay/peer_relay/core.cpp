@@ -623,7 +623,7 @@ bool Engine::handle(Id source, std::span<const std::uint8_t> bytes, Clock::time_
             std::set<unsigned> slots;
             for (auto& row : rows) {
                 row.slot = unsigned(r.n(1));
-                if (row.slot != 255 && (row.slot >= 4 || !slots.insert(row.slot).second))
+                if (row.slot != 255 && (row.slot >= 8 || !slots.insert(row.slot).second))
                     return false;
             }
         }
@@ -1252,7 +1252,7 @@ std::string lobby_card_peer(const View& v, std::string_view peer, bool host, boo
         return std::to_string(v.host);
     if (local && v.local)
         return std::to_string(v.local);
-    if (slot < 4 && v.lobby_generation == generation)
+    if (slot < 8 && v.lobby_generation == generation)
         for (const auto& row : v.lobby)
             if (row.slot == slot)
                 return std::to_string(row.endpoint);

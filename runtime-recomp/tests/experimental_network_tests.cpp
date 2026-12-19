@@ -21,7 +21,7 @@ using namespace dkr::runtime::netplay::experimental;
 namespace {
 // Transport/simulation MODEL, not a native DKR world or a WAN qualification.
 struct World final : SceneSimulation {
-    std::array<std::uint64_t, 8> state{};
+    std::array<std::uint64_t, 2 + kMaximumPlayers> state{};
     std::vector<std::array<std::uint64_t, 3>> committed;
     unsigned ticks = 0, prepares = 0, boundary_frame = 24;
     bool presentation_pending = false;
@@ -48,7 +48,7 @@ struct World final : SceneSimulation {
     bool tick(std::uint32_t frame, const FrameInputs& input, TickOutput& out, std::string&) override {
         assert(state[0] == frame);
         ++ticks;
-        for (unsigned owner = 0; owner < 4; ++owner)
+        for (unsigned owner = 0; owner < kMaximumPlayers; ++owner)
             state[2 + owner] +=
                 std::uint64_t(input[owner].buttons) * 17 + std::uint64_t(int(input[owner].stick_x) + 80);
         ++state[0];
@@ -340,14 +340,14 @@ void presentation_drain_keeps_network_live() {
         << "Presentation drain MODEL: 1000 bounded pump returns, encrypted input/ACK service stays live, no RAM/effect/sample mutation, exact corrected state.\n";
 }
 void distributed(unsigned players, unsigned delay, unsigned input_delay) {
-    assert(players >= 2 && players <= 4);
+    assert(players >= 2 && players <= 8);
     Bus bus;
     bus.delay = delay;
-    std::array<std::unique_ptr<World>, 4> worlds;
-    std::array<std::unique_ptr<Session>, 4> sessions;
-    std::array<std::unique_ptr<Transport>, 4> transports;
-    std::array<std::unique_ptr<Network>, 4> networks;
-    std::array<secure::Key, 4> keys{};
+    std::array<std::unique_ptr<World>, 8> worlds;
+    std::array<std::unique_ptr<Session>, 8> sessions;
+    std::array<std::unique_ptr<Transport>, 8> transports;
+    std::array<std::unique_ptr<Network>, 8> networks;
+    std::array<secure::Key, 8> keys{};
     const auto incarnation = secure::generate_key();
     for (unsigned p = 1; p < players; ++p)
         keys[p] = secure::generate_key();
@@ -375,7 +375,8 @@ void distributed(unsigned players, unsigned delay, unsigned input_delay) {
             const auto before = world.ticks, attempts = transport.attempts, receives = transport.receives;
             assert(networks[p]->service(Network::Clock::time_point{} + std::chrono::milliseconds(bus.time * 20)));
             assert(world.ticks == before && transport.attempts - attempts <= 32 && transport.receives - receives <= 32);
-            assert(networks[p]->statistics().pending_packets <= 40);
+            // One slot per lane and route: three shared lanes and two for each racer.
+            assert(networks[p]->statistics().pending_packets <= (players - 1) * (3 + players * 2));
             if (session.epoch() < 80) {
                 finished = false;
                 if (session.needs_local_input())
@@ -404,7 +405,7 @@ void distributed(unsigned players, unsigned delay, unsigned input_delay) {
             FrameInputs inputs{};
             // Unoccupied owners stay neutral, including stick x zero (+80).
             if (frame >= input_delay)
-                for (unsigned p = 0; p < players && p < 4; ++p)
+                for (unsigned p = 0; p < players; ++p)
                     inputs[p] = sample(frame, p);
             TickOutput out;
             assert(reference.tick(frame, inputs, out, error));
@@ -517,12 +518,12 @@ void cadence_and_freshness() {
 }
 void real_udp(unsigned players) {
     const auto incarnation = secure::generate_key();
-    std::array<secure::Key, 4> keys{};
-    std::array<PeerAddress, 4> addresses{};
-    std::array<std::unique_ptr<World>, 4> worlds;
-    std::array<std::unique_ptr<Session>, 4> sessions;
-    std::array<std::unique_ptr<SessionTransport>, 4> transports;
-    std::array<std::unique_ptr<Network>, 4> networks;
+    std::array<secure::Key, 8> keys{};
+    std::array<PeerAddress, 8> addresses{};
+    std::array<std::unique_ptr<World>, 8> worlds;
+    std::array<std::unique_ptr<Session>, 8> sessions;
+    std::array<std::unique_ptr<SessionTransport>, 8> transports;
+    std::array<std::unique_ptr<Network>, 8> networks;
     std::string error;
     for (unsigned p = 0; p < players; ++p) {
         if (p)
@@ -569,7 +570,7 @@ void real_udp(unsigned players) {
         for (unsigned frame = 0; frame < 24; ++frame) {
             FrameInputs inputs{};
             if (frame)
-                for (unsigned p = 0; p < players && p < 4; ++p)
+                for (unsigned p = 0; p < players; ++p)
                     inputs[p] = sample(frame, p);
             TickOutput out;
             assert(reference.tick(frame, inputs, out, error));
@@ -795,11 +796,11 @@ int main() {
     owner_pump();
     presentation_drain_keeps_network_live();
     cadence_and_freshness();
-    for (unsigned players : {2, 3, 4})
+    for (unsigned players : {2, 3, 4, 8})
         for (unsigned delay : {0, 12, 30})
             for (unsigned input_delay : {0, 3})
                 distributed(players, delay, input_delay);
-    for (unsigned players : {2, 3, 4})
+    for (unsigned players : {2, 3, 4, 8})
         real_udp(players);
     std::cout << "Experimental network bounds, nonce isolation and model replay checks passed.\n";
 #endif

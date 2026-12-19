@@ -97,7 +97,7 @@ std::uint32_t character_stat(const CharacterRoster& roster, std::span<std::uint8
     // Human controller and AI participant identities must not alias. Ghosts,
     // boss racers and other objects keep the native lookup even with a donor
     // ID matching an enabled mod elsewhere in this scene.
-    if ((player < 4 && roster.ai(slot)) || (player == 0xffff && !roster.ai(slot)) || character->base_character != donor)
+    if ((player < 8 && roster.ai(slot)) || (player == 0xffff && !roster.ai(slot)) || character->base_character != donor)
         return native_bits;
     if (!(character->behaviour.stat_mask & (1U << stat)))
         return native_bits;
@@ -136,7 +136,7 @@ void dispatch_character_ai_event(CharacterRoster& roster, CharacterAiState& stat
         throw Error("AI setup guest range overflow.");
     const auto humans = g.read(sp + 0x144), racers = g.read(std::uint32_t(ctx.r6)), type = g.read(sp + 0x68),
                mode = g.read(sp + 0x138);
-    if (!humans || humans > 4 || racers < humans || racers > 8)
+    if (!humans || humans > 8 || racers < humans || racers > 8)
         throw Error("AI setup topology is out of range.");
     roster.scene_humans(humans);
     state = {};
@@ -182,9 +182,9 @@ void dispatch_character_event(CharacterRoster& roster, std::span<std::uint8_t> g
         roster.clear_active();
     else if (event == 1) {
         const auto count = static_cast<std::uint32_t>(ctx.r4);
-        if (count > 4 || roster_address > 0xffffffffU - 4)
+        if (count > 8 || roster_address > 0xffffffffU - 8)
             throw Error("Character commit has an invalid native player count/range.");
-        std::array<std::uint8_t, 4> ids{};
+        std::array<std::uint8_t, 8> ids{};
         for (unsigned i = 0; i < count; ++i)
             ids[i] = read(roster_address + i, 1);
         roster.commit(ids, count);
@@ -199,9 +199,10 @@ void dispatch_character_event(CharacterRoster& roster, std::span<std::uint8_t> g
         if (entry > 0xffffffffU - 16 || (read(entry + 1, 1) & 0x7f) != 16)
             return;
         auto player = read(entry + 0xe, 2);
-        if (player < 4 && roster.ai(player))
+        const unsigned humans = std::max(4U, roster.humans());
+        if (player < humans && roster.ai(player))
             return; // An AI index is not a human controller.
-        if (player >= 4) {
+        if (player >= humans) {
             // AI sentinel 4 is not racer #4. Only the checked primary race
             // spawn call can supply its actual participant index.
             if (player != 4 || !ai_spawn || ai_spawn->first != entry)

@@ -145,7 +145,7 @@ bool decode_mod_offer(std::span<const std::uint8_t> bytes, ModOfferPayload& payl
     return true;
 }
 
-std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes) {
+std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_datagram_bytes, std::uint32_t version) {
     if (maximum_datagram_bytes < 32U || maximum_datagram_bytes > kMaximumQuickJoinDatagramBytes ||
         datagram.payload.size() + 32U > maximum_datagram_bytes ||
         datagram.payload.size() > std::numeric_limits<std::uint16_t>::max()) {
@@ -154,7 +154,7 @@ std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_d
     std::vector<std::uint8_t> out;
     out.reserve(32U + datagram.payload.size());
     Put32(out, kMagic);
-    Put32(out, kProtocolVersion);
+    Put32(out, version);
     out.push_back(static_cast<std::uint8_t>(datagram.header.type));
     out.push_back(0U);
     Put16(out, static_cast<std::uint16_t>(datagram.payload.size()));
@@ -163,6 +163,16 @@ std::vector<std::uint8_t> encode(const Datagram& datagram, std::size_t maximum_d
     Put32(out, datagram.header.frame);
     out.insert(out.end(), datagram.payload.begin(), datagram.payload.end());
     return out;
+}
+
+std::uint32_t foreign_join_answer(std::span<const std::uint8_t> bytes) {
+    std::size_t cursor = 0U;
+    std::uint32_t magic = 0U;
+    std::uint32_t version = 0U;
+    if (bytes.size() < 32U || !Take32(bytes, cursor, magic) || !Take32(bytes, cursor, version) || magic != kMagic ||
+        version == kProtocolVersion || bytes[cursor] != static_cast<std::uint8_t>(MessageType::HelloAck))
+        return 0U;
+    return version;
 }
 
 bool decode(std::span<const std::uint8_t> bytes, Datagram& datagram, std::string& error,
@@ -471,7 +481,7 @@ std::uint64_t frame_commit_hash(std::uint64_t match_id, const FrameCommitPayload
     add(commit.revision, 2U);
     add(commit.occupied_mask, 1U);
     add(commit.predicted_mask, 1U);
-    for (const PackedInput input : commit.inputs) {
+    for (const PackedInput input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
         add(input.buttons, 2U);
         add(static_cast<std::uint8_t>(input.stick_x), 1U);
         add(static_cast<std::uint8_t>(input.stick_y), 1U);
@@ -483,6 +493,8 @@ std::uint64_t frame_commit_hash(std::uint64_t match_id, const FrameCommitPayload
     return hash != 0U ? hash : 1U;
 }
 
+// Frame commits belong to the modes that stop at four racers (supported_players), so they carry four inputs.
+// Experimental rollback sends owner inputs instead.
 std::vector<std::uint8_t> encode_frame_commit_batch(const FrameCommitBatch& batch) {
     if (batch.commits.empty() || batch.commits.size() > 16U)
         return {};
@@ -496,14 +508,15 @@ std::vector<std::uint8_t> encode_frame_commit_batch(const FrameCommitBatch& batc
     Put32(out, batch.correction_first);
     Put32(out, batch.correction_last);
     for (const FrameCommitPayload& commit : batch.commits) {
-        if (commit.epoch == 0U || commit.occupied_mask == 0U || commit.commit_hash == 0U)
+        if (commit.epoch == 0U || commit.occupied_mask == 0U || commit.commit_hash == 0U ||
+            (commit.occupied_mask >> kRetailControllerPlayers))
             return {};
         Put32(out, commit.epoch);
         Put32(out, commit.frame);
         Put16(out, commit.revision);
         out.push_back(commit.occupied_mask);
         out.push_back(commit.predicted_mask);
-        for (const PackedInput input : commit.inputs) {
+        for (const PackedInput input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
             Put16(out, input.buttons);
             out.push_back(static_cast<std::uint8_t>(input.stick_x));
             out.push_back(static_cast<std::uint8_t>(input.stick_y));
@@ -547,7 +560,7 @@ bool decode_frame_commit_batch(std::span<const std::uint8_t> bytes, FrameCommitB
         }
         commit.occupied_mask = bytes[cursor++];
         commit.predicted_mask = bytes[cursor++];
-        for (PackedInput& input : commit.inputs) {
+        for (PackedInput& input : std::span(commit.inputs).first<kRetailControllerPlayers>()) {
             if (!Take16(bytes, cursor, input.buttons) || cursor + 2U > bytes.size()) {
                 error = "Frame commit inputs are truncated.";
                 return false;
@@ -563,8 +576,8 @@ bool decode_frame_commit_batch(std::span<const std::uint8_t> bytes, FrameCommitB
             }
         }
         if (!Take64(bytes, cursor, commit.previous_hash) || !Take64(bytes, cursor, commit.commit_hash) ||
-            commit.epoch == 0U || commit.occupied_mask == 0U || (commit.predicted_mask & ~commit.occupied_mask) != 0U ||
-            commit.commit_hash == 0U) {
+            commit.epoch == 0U || commit.occupied_mask == 0U || (commit.occupied_mask >> kRetailControllerPlayers) ||
+            (commit.predicted_mask & ~commit.occupied_mask) != 0U || commit.commit_hash == 0U) {
             error = "Frame commit chain is invalid.";
             return false;
         }
@@ -937,6 +950,8 @@ std::vector<std::uint8_t> encode_lobby_state(const LobbyStatePayload& payload) {
     rule_flags |= payload.rules.relay_only ? 2U : 0U;
     rule_flags |= payload.rules.record_replay ? 4U : 0U;
     rule_flags |= payload.rules.development ? 8U : 0U;
+    // Builds without full detail reject bit 16 as invalid lobby rules.
+    rule_flags |= payload.rules.full_detail ? 16U : 0U;
     out.push_back(rule_flags);
     out.push_back(payload.rules.manual_input_delay);
     out.push_back(payload.rules.rollback_window);
@@ -996,7 +1011,7 @@ bool decode_lobby_state(std::span<const std::uint8_t> bytes, LobbyStatePayload& 
         return false;
     }
     if (visibility > static_cast<std::uint8_t>(Visibility::Lan) ||
-        host_control > static_cast<std::uint8_t>(HostControlPolicy::EveryAssignedPort) || (rule_flags & ~15U) != 0U ||
+        host_control > static_cast<std::uint8_t>(HostControlPolicy::EveryAssignedPort) || (rule_flags & ~31U) != 0U ||
         !valid_synchronization_mode(static_cast<SynchronizationMode>(synchronization)) ||
         payload.input_delay_frames > 9U || countdown_active > 1U || payload.countdown_remaining_ms > 5000U) {
         error = "Lobby rules are invalid.";
@@ -1008,6 +1023,7 @@ bool decode_lobby_state(std::span<const std::uint8_t> bytes, LobbyStatePayload& 
     payload.rules.relay_only = (rule_flags & 2U) != 0U;
     payload.rules.record_replay = (rule_flags & 4U) != 0U;
     payload.rules.development = (rule_flags & 8U) != 0U;
+    payload.rules.full_detail = (rule_flags & 16U) != 0U;
     payload.rules.synchronization = static_cast<SynchronizationMode>(synchronization);
     payload.countdown_active = countdown_active != 0U;
     if (!dkr::runtime::netplay::rollback_policy::supported(payload.rules.synchronization)) {
@@ -1170,7 +1186,7 @@ std::vector<std::uint8_t> encode_start(const StartPayload& payload) {
     out.push_back(payload.descriptor.rollback_window);
     out.push_back(static_cast<std::uint8_t>(payload.descriptor.synchronization));
     out.push_back(static_cast<std::uint8_t>(payload.descriptor.host_control));
-    out.push_back(payload.descriptor.development ? 1U : 0U);
+    out.push_back(launch_policy_byte(payload.descriptor));
     Put64(out, payload.descriptor_hash);
     return out;
 }
@@ -1207,11 +1223,12 @@ bool decode_start(std::span<const std::uint8_t> bytes, StartPayload& payload, st
         return false;
     }
     payload.descriptor.host_control = static_cast<HostControlPolicy>(bytes[cursor++]);
-    if (bytes[cursor] > 1) {
+    if (bytes[cursor] > (kLaunchPolicyDevelopment | kLaunchPolicyFullDetail)) {
         error = "Invalid development-lobby flag.";
         return false;
     }
-    payload.descriptor.development = bytes[cursor++] != 0;
+    payload.descriptor.development = (bytes[cursor] & kLaunchPolicyDevelopment) != 0;
+    payload.descriptor.full_detail = (bytes[cursor++] & kLaunchPolicyFullDetail) != 0;
     if (!Take64(bytes, cursor, payload.descriptor_hash) || cursor != bytes.size() ||
         !valid_launch_descriptor(payload.descriptor) ||
         payload.descriptor_hash != launch_descriptor_hash(payload.descriptor)) {

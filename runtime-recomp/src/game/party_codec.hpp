@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace dkr::runtime::spectators::wire {
-inline constexpr unsigned Version = 3;
+inline constexpr unsigned Version = 4;
 inline constexpr std::size_t MaximumPacket = 12000, MaximumChunk = 11264;
 inline constexpr unsigned ControllerSampleBytes = 12 + 1 + 8 + 7;
 enum class Kind : std::uint8_t {

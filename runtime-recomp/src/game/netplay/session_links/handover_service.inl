@@ -83,8 +83,8 @@ auto parse_transfer = [&](bool install) -> bool {
     if (own_architecture == architectures.end() || own_architecture->second != manifest_.architecture)
         return false;
     if (!r.done() || pub.size() != 32 || cap.size() != 32 || inventory_hash.size() != 32 || seed.size() != 512 ||
-        (!paks.empty() && paks.size() != 131072) || records.size() > 20 + 8192 * 76 || maximum < 1 || maximum > 4 ||
-        spectators > 1)
+        (!paks.empty() && paks.size() != 131072) || records.size() > 20 + 8192 * 76 || maximum < 1 ||
+        maximum > watch::RacingPorts || spectators > 1)
         return false;
     watch::PartySnapshot prepared;
     protocol::LobbyStatePayload room;

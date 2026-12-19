@@ -9,7 +9,8 @@
                                        r.automatic_input_delay,
                                        r.record_replay,
                                        party->enabled && party->allow_spectators,
-                                       r.development};
+                                       r.development,
+                                       r.full_detail};
     };
     stability::HostSettingsContext context;
     context.spectator_capable = party->enabled;

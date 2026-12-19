@@ -19,7 +19,7 @@ const AllocatedCharacter* CharacterRoster::entry(unsigned slot) const {
     return &assets_->characters[found->second];
 }
 void CharacterRoster::request(unsigned slot, const std::string& id) {
-    if (slot >= 4)
+    if (slot >= requested_.size())
         throw Error("Character selection refers to an invalid player slot.");
     if (!id.empty() &&
         std::none_of(assets_->characters.begin(), assets_->characters.end(), [&](const auto& c) { return c.id == id; }))
@@ -30,6 +30,7 @@ void CharacterRoster::clear_active() {
     humans_ = {};
     active_ = {};
     ai_ = {};
+    scene_humans_ = 0;
     allow_duplicates_ = false;
 }
 void CharacterRoster::clear_ai() {
@@ -38,16 +39,17 @@ void CharacterRoster::clear_ai() {
     std::copy(humans_.begin(), humans_.end(), active_.begin());
 }
 void CharacterRoster::scene_humans(unsigned count) {
-    if (count > 4)
+    if (count > humans_.size())
         throw Error("Invalid scene human roster.");
     active_ = {};
     ai_ = {};
     std::copy_n(humans_.begin(), count, active_.begin());
+    scene_humans_ = count;
 }
 void CharacterRoster::commit(std::span<const std::uint8_t> native, unsigned human_count) {
-    if (human_count > 4 || native.size() < human_count)
+    if (human_count > humans_.size() || native.size() < human_count)
         throw Error("Invalid native human roster.");
-    std::array<std::string, 4> next{};
+    std::array<std::string, 8> next{};
     std::set<std::string> used;
     for (unsigned i = 0; i < human_count; ++i) {
         if (native[i] >= 10)
@@ -72,8 +74,8 @@ void CharacterRoster::commit(std::span<const std::uint8_t> native, unsigned huma
 void CharacterRoster::assign_ai(std::span<std::uint8_t> native, unsigned humans, unsigned racers,
                                 std::span<const std::uint8_t> unlocked,
                                 const std::function<unsigned(unsigned)>& random) {
-    if (!humans || humans > 4 || racers < humans || racers > 8 || native.size() < racers || unlocked.empty() ||
-        unlocked.size() > 10)
+    if (!humans || humans > humans_.size() || racers < humans || racers > 8 || native.size() < racers ||
+        unlocked.empty() || unlocked.size() > 10)
         throw Error("Invalid race AI topology/pool.");
     struct Candidate {
         std::uint8_t base;

@@ -18,6 +18,7 @@
 // supplied, which is then sent to peers like any real input.
 #include "analog_driving/packed_input.hpp"
 #include <array>
+#include <optional>
 #include <cstdint>
 
 namespace dkr::runtime::netplay::experimental {
@@ -124,7 +125,16 @@ PackedInput check_autopilot_drive(const AutopilotObservation& obs, std::uint32_t
 // this process drives, the frame. Keeps its own AutopilotState (thread local),
 // returns the same answer if asked twice for one frame, and logs about once
 // per 60 frames: "[check][autopilot] frame=.. stick=.. checkpoint=.. valid=..".
-using AutopilotView = std::array<AutopilotObservation, 4>;
+// Self-test character select. DKR_OWNED_CHECK_PICK holds this peer's cursor moves
+// (l, r, u, d and L, R for the shoulder buttons); DKR_OWNED_CHECK_CONFIRM_AT the
+// first menu frame it presses A, or "never". A racer still refused after three presses (someone else took the
+// character) steps sideways, odd and even ports in opposite directions. Empty when neither is set.
+std::optional<PackedInput> check_character_select_input(std::uint32_t age, unsigned port);
+// The same for the track setup screen: DKR_OWNED_CHECK_VEHICLE (u, d) and DKR_OWNED_CHECK_VEHICLE_AT.
+// Vehicles only change on a cleared track; see DKR_OWNED_CHECK_CLEARED.
+std::optional<PackedInput> check_track_setup_input(std::uint32_t age);
+
+using AutopilotView = std::array<AutopilotObservation, 8>;
 PackedInput check_autopilot_input(const AutopilotView& view, unsigned port, std::uint32_t frame);
 
 bool check_arena_enabled();
@@ -135,5 +145,14 @@ PackedInput check_arena_rematch_input(bool owner, std::uint32_t age);
 // image). Entries that are not a readable, racing racer have valid == false.
 AutopilotView capture_autopilot_observations(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
                                              bool allow_arena = check_arena_enabled());
+
+// One port's racer (gRacersByPort[port], port < AutopilotMaximumPorts). It
+// counts only while its Object_Racer::playerIndex is 0..max_player_index, so a
+// CPU racer (-1) or a finished one is invalid. capture_autopilot_observations
+// is this for every port of the view.
+inline constexpr unsigned AutopilotMaximumPorts = 8;
+AutopilotObservation capture_autopilot_observation(const std::uint8_t* ram, std::size_t bytes, unsigned revision,
+                                                   unsigned port, unsigned max_player_index,
+                                                   bool allow_arena = check_arena_enabled());
 
 } // namespace dkr::runtime::netplay::experimental

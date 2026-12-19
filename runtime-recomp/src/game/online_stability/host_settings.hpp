@@ -6,7 +6,7 @@
 namespace dkr::online_stability {
 struct HostSettings {
     unsigned menu_control = 0, maximum_players = 4, prediction_window = 14, input_delay = 1;
-    bool automatic_delay = true, record_replay = true, spectators = true, development = false;
+    bool automatic_delay = true, record_replay = true, spectators = true, development = false, full_detail = false;
     bool operator==(const HostSettings&) const = default;
 };
 struct HostSettingsContext {
@@ -23,7 +23,7 @@ struct HostSettingsPlan {
 };
 inline HostSettingsPlan plan_host_settings(HostSettings current, HostSettings desired, HostSettingsContext context) {
     HostSettingsPlan result{current, {}, {}};
-    if (desired.menu_control > 2 || desired.maximum_players < 2 || desired.maximum_players > 4 ||
+    if (desired.menu_control > 2 || desired.maximum_players < 2 || desired.maximum_players > 8 ||
         desired.prediction_window < 2 || desired.prediction_window > 20 || desired.input_delay > 9)
         result.error = "Choose a supported player count, prediction window and input delay.";
     else if (context.transition)
@@ -33,6 +33,8 @@ inline HostSettingsPlan plan_host_settings(HostSettings current, HostSettings de
     else if (desired.development != current.development)
         result.error =
             "Create a new lobby to change development mode. Existing save ownership and player consent are preserved.";
+    else if (desired.full_detail != current.full_detail)
+        result.error = "Create a new lobby to change Full detail.";
     else if (!context.spectator_capable && desired.spectators != current.spectators)
         result.error = "Create a new spectator-capable lobby to enable spectators.";
     if (!result)

@@ -13,7 +13,7 @@ struct CharacterAiState {
 void dispatch_character_ai_event(CharacterRoster&, CharacterAiState&, std::span<std::uint8_t>, const recomp_context&,
                                  unsigned event, std::span<const std::uint8_t> unlocked, OriginalPiHandler random);
 inline unsigned character_presentation_slot(unsigned player, unsigned racer_index) {
-    return player < 4 ? player : (player == 0xffff && racer_index < 8 ? racer_index : 8);
+    return player < 8 ? player : (player == 0xffff && racer_index < 8 ? racer_index : 8);
 }
 // The caller serializes its logical roster. No allocator, renderer, network,
 // disk I/O, mutex or guest scheduler callback is used by this adapter.

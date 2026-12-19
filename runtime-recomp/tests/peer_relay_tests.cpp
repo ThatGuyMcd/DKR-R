@@ -546,7 +546,7 @@ void policy_tests() {
         invalid.back() = 1;
         check(!observer.control(1, invalid, t + 2s), "duplicate racing slots cannot replace the display mapping");
         invalid = mapped;
-        invalid.back() = 4;
+        invalid.back() = 8;
         check(!observer.control(1, invalid, t + 2s), "out-of-range racing slots are rejected");
         invalid = mapped;
         invalid.pop_back();

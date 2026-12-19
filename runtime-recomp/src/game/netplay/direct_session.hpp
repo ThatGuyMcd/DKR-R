@@ -634,7 +634,8 @@ class DirectSession final {
     bool send_to(const PeerAddress& address, protocol::MessageType type, std::span<const std::uint8_t> payload,
                  std::uint32_t frame = 0U);
     bool send_with_key(const PeerAddress& address, const secure::Key& key, protocol::MessageType type,
-                       std::span<const std::uint8_t> payload, std::uint32_t frame = 0U);
+                       std::span<const std::uint8_t> payload, std::uint32_t frame = 0U,
+                       std::uint32_t version = kProtocolVersion);
     bool send_join_request();
     void broadcast(protocol::MessageType type, std::span<const std::uint8_t> payload, std::uint32_t frame = 0U);
     void pump_locked();

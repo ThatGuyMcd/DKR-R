@@ -114,7 +114,7 @@ void CharacterMenuRenderer::draw_hint(std::span<std::uint8_t> memory, const Char
             continue;
         unsigned owners = 0;
         bool ready = false;
-        for (unsigned p = 0; p < 4; ++p)
+        for (unsigned p = 0; p < view.active.size(); ++p)
             if (view.active[p] && view.custom[p] == view.displayed[slot]) {
                 ++owners;
                 ready |= view.ready[p];

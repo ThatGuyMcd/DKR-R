@@ -17,10 +17,15 @@ inline std::atomic<Layout> requested_layout{Layout::SplitScreen};
 inline std::atomic<Labels> requested_labels{Labels::NameAndPosition};
 inline std::atomic<unsigned> requested_label_size{100};
 struct Session {
-    std::array<std::string, 4> names;
-    unsigned owner = 4, players = 0;
+    std::array<std::string, 8> names;
+    unsigned owner = 8, players = 0;
     bool valid() const {
-        return players >= 2 && players <= 4 && owner < players;
+        return players >= 2 && players <= 8 && owner < players;
+    }
+    // The guest has four viewports. With 5 to 8 racers every peer draws its own
+    // racer full screen (the local presentation pass); there is no split screen.
+    bool own_view_only() const {
+        return players > 4;
     }
 };
 struct Plan {

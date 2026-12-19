@@ -19,7 +19,7 @@ struct NetworkConfiguration {
     // not inferred from a frame/scene counter or reused on a reconnect.
     std::uint64_t match_id = 0, local_sender_id = 0;
     secure::Key incarnation{};
-    std::array<PeerBinding, 4> peers{};
+    std::array<PeerBinding, kMaximumPlayers> peers{};
 };
 struct NetworkStatistics {
     std::uint64_t received = 0, rejected = 0, duplicate = 0, sent = 0, backpressure = 0, send_errors = 0,
@@ -63,7 +63,7 @@ class Network final {
         Clock::time_point sent_at{}, attempted_at{}, queued_at{};
         bool sent = false, attempted = false;
     };
-    static constexpr unsigned kLanes = 3 + 4 * 2;
+    static constexpr unsigned kLanes = 3 + kMaximumPlayers * 2;
     bool fail(std::string message);
     bool queue(unsigned peer, unsigned lane, unsigned kind, std::vector<std::uint8_t> payload,
                TransportTrafficClass traffic, Clock::time_point now);
@@ -71,10 +71,10 @@ class Network final {
     Session& session_;
     SessionTransport& transport_;
     NetworkConfiguration configuration_{};
-    std::array<secure::Key, 4> keys_{};
-    std::array<std::uint64_t, 4> sequences_{};
-    std::array<ReceiveSequenceWindow, 4> replay_{};
-    std::array<std::array<Pending, kLanes>, 4> pending_{};
+    std::array<secure::Key, kMaximumPlayers> keys_{};
+    std::array<std::uint64_t, kMaximumPlayers> sequences_{};
+    std::array<ReceiveSequenceWindow, kMaximumPlayers> replay_{};
+    std::array<std::array<Pending, kLanes>, kMaximumPlayers> pending_{};
     NetworkStatistics statistics_{};
     std::uint64_t epoch_ = 0;
     unsigned next_route_ = 0, next_lane_ = 0;

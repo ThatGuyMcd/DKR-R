@@ -17,6 +17,9 @@ void install(legacy::ModWorld&, std::uint8_t*);
 #include "dkr_save_codec.hpp"
 #include "probe_component.h"
 #include "probe_audio.h"
+#include "probe_eight.h"
+#include "online_presentation/local_pass.hpp"
+#include "eight_humans/policy.hpp"
 #include "probe_input.h"
 #include "probe_pak.h"
 #include "probe_magic.h"
@@ -124,7 +127,11 @@ class Component final : public SceneSimulation {
         if (authored_cpu_)
             assert(run_private(start_owned_video, ram_.data(), ram_.size(), &context_, 10000).completed);
         native_ = dkr_probe_native_capture();
-        native_.restore_multiplayer_music = boot.normal_boot && boot.restore_multiplayer_music;
+        native_.restore_multiplayer_music =
+            (boot.normal_boot && boot.restore_multiplayer_music ? DKR_PROBE_POLICY_MULTIPLAYER_MUSIC : 0U) |
+            (boot.normal_boot && boot.full_detail ? DKR_PROBE_POLICY_FULL_DETAIL : 0U);
+        if (native_.restore_multiplayer_music & DKR_PROBE_POLICY_FULL_DETAIL)
+            std::fprintf(stderr, "[rollback][full-detail] host rule admitted with the owned world\n");
         if (DKR_PROBE_HAS_FULL_SCENES && input_phases_) {
             std::uint32_t a[7], count = 0;
             dkr_probe_roster_addresses(a);
@@ -135,16 +142,28 @@ class Component final : public SceneSimulation {
                 std::memcpy(&mode, ram_.data() + (DKR_PROBE_REVISION == 77 ? 0x1234EC : 0x123A6C), 4);
                 std::memcpy(&model, ram_.data() + (DKR_PROBE_REVISION == 77 ? 0xDC918 : 0xDCE88), 4);
                 std::memcpy(&header, ram_.data() + (DKR_PROBE_REVISION == 77 ? 0xDC91C : 0xDCE8C), 4);
-                if (mode != -1 || model || header || boot.players < 2 || boot.players > 4 ||
+                if (mode != -1 || model || header || boot.players < 2 ||
+                    boot.players > dkr::runtime::eight_humans::kHumanRacers ||
                     unsigned(boot.host_control) > unsigned(HostControlPolicy::EveryAssignedPort))
                     throw std::runtime_error(
                         "Owned normal boot requires the untouched retail INTRO and accepted lobby roster.");
                 count = boot.players;
                 native_.initial_world_vacant = 1;
+                // Eight-racer state (probe_eight.h) rolls back with the world.
+                // 2-4 racer worlds never write it, so their guest RAM stays
+                // byte-identical to builds without eight-racer support.
+                if (boot.players > dkr::runtime::eight_humans::kRetailPlayers) {
+                    if (!dkr_probe_eight_construct(ram_.data(), boot.players))
+                        throw std::runtime_error("The owned eight-racer guest block is not free.");
+                    eight_humans_ = boot.players;
+                }
             }
-            if (count < 1 || count > 4)
+            if (count < 1 || count > (eight_humans_ ? eight_humans_ : 4U))
                 throw std::runtime_error("Owned construction has an invalid controller roster.");
-            owner_mask_ = native_.owner_mask = (1U << count) - 1;
+            // The guest has four controller ports. Racers 5 to 8 feed the
+            // checkpointed eight-racer block instead (dkr_probe_eight_pads).
+            racer_mask_ = (1U << count) - 1;
+            owner_mask_ = native_.owner_mask = racer_mask_ & 15U;
             host_control_ = native_.host_control = unsigned(boot.host_control);
             native_.assigned_ports_released = boot.normal_boot ? 0U : 1U;
         }
@@ -370,7 +389,7 @@ class Component final : public SceneSimulation {
             menu_tick_active() && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
             (!native_.assigned_ports_released ||
              (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
-        return std::uint8_t(host_only ? (1U << menu_owner_port_) : owner_mask_ ? owner_mask_ : 15);
+        return std::uint8_t(host_only ? (1U << menu_owner_port_) : racer_mask_ ? racer_mask_ : 15);
     }
     RestoreStep prepare_tick(std::uint64_t epoch, std::uint32_t frame, bool agreed, std::string& error) override {
 #if DKR_PROBE_HAS_MOD_SERVICES
@@ -575,6 +594,8 @@ class Component final : public SceneSimulation {
         // Validate ALL native participants before mutating guest RAM/registers.
         if (!valid_native(value))
             return false;
+        if (eight_humans_ && !dkr_probe_eight_valid(input.data() + state_.memory_offset(), eight_humans_))
+            return false;
         ComponentAudio audio{};
         if (audio_phases_) {
             std::memcpy(&audio, input.data() + state_.snapshot_size() + sizeof(native_), sizeof(audio));
@@ -692,8 +713,10 @@ class Component final : public SceneSimulation {
     }
     bool tick(std::uint32_t frame, const FrameInputs& inputs, TickOutput& output, std::string& error) override {
         display_capture_ = {};
-        std::array<dkr::runtime::driving::Pedals, 4> driving_inputs{};
-        for (unsigned p = 0; p < 4; ++p)
+        dkr_probe_local_pass_reset();
+        dkr_probe_local_pass_bind(memory_.get());
+        std::array<dkr::runtime::driving::Pedals, dkr::runtime::driving::Players> driving_inputs{};
+        for (unsigned p = 0; p < driving_inputs.size(); ++p)
             driving_inputs[p] = {inputs[p].accelerator, inputs[p].brake, inputs[p].driving_flags};
         dkr::runtime::driving::InputScope driving_scope(driving_inputs);
         dkr_probe_boss_diagnostic_tick(current_epoch_, frame);
@@ -718,6 +741,16 @@ class Component final : public SceneSimulation {
             const auto routed =
                 dkr::runtime::netplay::links::menu_control::input(inputs, menu_owner_port_, p, host_only, owner_mask_);
             pads[p] = {routed.buttons, routed.stick_x, routed.stick_y};
+        }
+        if (eight_humans_) {
+            const bool host_only =
+                menu_tick && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
+                (!native_.assigned_ports_released ||
+                 (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
+            std::array<dkr_probe_eight_pad, dkr::runtime::eight_humans::kHumanRacers> extra{};
+            for (unsigned p = 4; p < eight_humans_ && !host_only; ++p)
+                extra[p] = {inputs[p].buttons, inputs[p].stick_x, inputs[p].stick_y};
+            dkr_probe_eight_pads(ram_.data(), extra.data());
         }
         dkr_probe_component_inputs(pads.data());
         dkr_probe_native_restore(native_);
@@ -765,7 +798,11 @@ class Component final : public SceneSimulation {
                                      : mode_phases_  ? dkr_probe_mode_component_tick
                                      : water_phases_ ? dkr_probe_water_component_tick
                                                      : dkr_probe_component_tick,
-                                     ram_.data(), ram_.size(), &context_, menu_tick ? 40000000 : 5000000);
+                                     ram_.data(), ram_.size(), &context_,
+                                     menu_tick ? 40000000
+                                     // The local presentation pass renders the scene a second time.
+                                     : dkr::runtime::online_presentation::presentation_tick.load() ? 12000000
+                                                                                                   : 5000000);
         }
         dkr_probe_menu_tick_configure(0);
         native_ = dkr_probe_native_capture();
@@ -829,6 +866,9 @@ class Component final : public SceneSimulation {
                       << " t8=" << context_.r24 << std::dec << '\n';
             return false;
         }
+        // A local presentation pass replaces the world observations with its own.
+        if (dkr_probe_local_pass_ready())
+            (void)dkr_probe_local_pass_compose_events();
         // Query the complete bounded transaction first. Growing to all 8192
         // records every tick needlessly zeroed ~608 KiB even for small scenes.
         const auto observed_count = dkr_probe_draw_capture(nullptr, 0);
@@ -1315,10 +1355,19 @@ class Component final : public SceneSimulation {
         // used as a render source. Never reuse its stamp across a rewind.
         if (epoch != display_epoch_ || frame + 1 != display_next_ || audio_.next_frame != display_next_)
             display_capture_ = {};
-        const bool published = box.publish(epoch,
-                                           {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
-                                            native_.video_depthbuffer, native_.video_black},
-                                           ram_, draw_events_, local_scene, memory_.get(), display_capture_);
+        // The local presentation pass's image, if this frame has one, is a
+        // separate buffer: copy it whole, never through the RAM mirror stamp.
+        const auto* local_image = dkr_probe_local_pass_image(ram_.data(), ram_.size());
+        const bool published =
+            local_image
+                ? box.publish(epoch,
+                              {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
+                               native_.video_depthbuffer, native_.video_black},
+                              std::span<const std::uint8_t>(local_image, ram_.size()), draw_events_, local_scene)
+                : box.publish(epoch,
+                              {frame, word(base + slot * 4), word(base + 8), native_.video_framebuffer,
+                               native_.video_depthbuffer, native_.video_black},
+                              ram_, draw_events_, local_scene, memory_.get(), display_capture_);
         if (published)
             published_preview_loads_ = native_.preview_loads;
         else {
@@ -1335,7 +1384,7 @@ class Component final : public SceneSimulation {
         return native_.pending_scene_site;
     }
     unsigned owner_count_for_test() const {
-        return std::popcount(owner_mask_);
+        return std::popcount(racer_mask_);
     }
     OwnedSceneView scene_view() const {
         const auto word = [&](unsigned offset) {
@@ -1806,7 +1855,7 @@ class Component final : public SceneSimulation {
     bool valid_native(const dkr_probe_native_state& value) const {
         if (value.owner_mask != owner_mask_ || value.host_control != host_control_ ||
             value.assigned_ports_released > 1 || value.initial_world_vacant > 1 || value.postrace_contracted > 1 ||
-            value.postrace_pending > 1 || value.restore_multiplayer_music > 1 ||
+            value.postrace_pending > 1 || (value.restore_multiplayer_music & ~DKR_PROBE_POLICY_ALL) ||
             (!DKR_PROBE_HAS_FULL_SCENES && value.restore_multiplayer_music) ||
             !dkr_probe_character_animation_valid(value.character_animation_active, value.character_animation_phase) ||
             (!DKR_PROBE_HAS_FULL_SCENES && (value.character_animation_active || value.preview_loads)) ||
@@ -1987,7 +2036,8 @@ class Component final : public SceneSimulation {
     std::uint32_t display_next_ = 0;
     std::span<std::uint8_t> ram_;
     dkr_probe_native_state native_{};
-    std::uint32_t owner_mask_ = 0;
+    std::uint32_t owner_mask_ = 0, racer_mask_ = 0;
+    unsigned eight_humans_ = 0; // Racers in a normal boot; 0 when the block is not constructed.
     std::uint32_t host_control_ = 0;
     unsigned menu_owner_port_ = dkr::runtime::netplay::links::menu_control::creating_port();
     std::vector<std::vector<std::uint8_t>> commits_;

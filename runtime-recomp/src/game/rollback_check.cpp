@@ -44,8 +44,8 @@ struct State {
     std::array<std::array<bool, MaxSamples + 1>, 2> client_seen{};
     Clock::time_point client_hello{}, receipt_at{}, report_expected_at{};
     std::vector<Row> report_rows;
-    std::array<std::vector<std::uint8_t>, 12> report_parts{};
-    std::array<Row, 12> received_rows{};
+    std::array<std::vector<std::uint8_t>, 16> report_parts{};
+    std::array<Row, 16> received_rows{};
     unsigned report_cursor = 0;
 };
 struct CheckRegistry {
@@ -278,8 +278,9 @@ bool request(const void* key, const Context& c, std::string& error) {
         error = "A Rollback connection check is already running.";
         return false;
     }
-    if (c.members.size() > 12 || !c.local_member || !c.host_member || !report_member(c, c.local_member) ||
-        !report_member(c, c.host_member) || c.members.size() != c.peers.size() + 1) {
+    if (c.members.size() > MaximumReportRows || !c.local_member || !c.host_member ||
+        !report_member(c, c.local_member) || !report_member(c, c.host_member) ||
+        c.members.size() != c.peers.size() + 1) {
         error = "Waiting for the complete lobby roster. Try again in a moment.";
         return false;
     }
@@ -493,8 +494,8 @@ void receive(const void* key, const Context& c, Id sender, Type type, std::span<
     if (sender != c.host_id)
         return; // Only the admitted authenticated host can ask.
     if (kind == Hello) {
-        if (get(b, 20, 4) > 10000 || c.members.empty() || c.members.size() > 12 || !report_member(c, c.local_member) ||
-            !report_member(c, c.host_member))
+        if (get(b, 20, 4) > 10000 || c.members.empty() || c.members.size() > MaximumReportRows ||
+            !report_member(c, c.local_member) || !report_member(c, c.host_member))
             return;
         if (b[16] != c.window || b[18] != unsigned(c.automatic) || (!c.automatic && b[17] != c.delay))
             return;

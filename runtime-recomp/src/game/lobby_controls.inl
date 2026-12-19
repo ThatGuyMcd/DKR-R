@@ -55,7 +55,7 @@ bool OlPartySwap(unsigned port, lobby_party::MemberId outgoing, lobby_party::Mem
     bool valid = false;
     {
         std::scoped_lock lock(link->mutex);
-        valid = link->enabled && link->room_id == g_ol_party.room && port < 4 &&
+        valid = link->enabled && link->room_id == g_ol_party.room && port < lobby_party::RacingPorts &&
                 link->party.snapshot().generation == g_ol_party.link.party.generation &&
                 link->party.snapshot().controls[port].member == outgoing && !link->party.snapshot().handover;
         if (valid) {
@@ -170,7 +170,7 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
             OlParagraph("PLAYER SWAP REQUESTS", 17.F, kOlAmber, inner, true);
             for (const auto& [port, incoming] : g_ol_party.link.swaps) {
                 const auto* m = OlPartyMember(incoming);
-                if (!m || port >= 4)
+                if (!m || port >= lobby_party::RacingPorts)
                     continue;
                 const auto outgoing = g_ol_party.link.party.controls[port].member;
                 PaddockGap(10.F);

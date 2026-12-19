@@ -719,6 +719,8 @@ bool g_online_automatic_delay = dkr::runtime::netplay::rollback_policy::automati
 int g_online_manual_delay = dkr::runtime::netplay::rollback_policy::input_delay;
 bool g_online_record_replay = dkr::runtime::netplay::rollback_policy::record_replay;
 bool g_online_development = dkr::runtime::netplay::rollback_policy::development;
+// Host "Full detail" rule for the next lobby (Rules::full_detail), off by default.
+bool g_online_full_detail = false;
 int g_sdk2_tools_key = SDL_SCANCODE_F2;
 bool g_sdk2_key_capture = false, g_sdk2_tools_chord = true;
 std::map<SDL_JoystickID, unsigned> g_sdk2_chord_held;
@@ -1888,6 +1890,7 @@ void SaveSettings() {
         output << "sdk2_tools_key=" << g_sdk2_tools_key << '\n';
         output << "sdk2_tools_chord=" << (g_sdk2_tools_chord ? 1 : 0) << '\n';
         output << "online_development=" << (g_online_development ? 1 : 0) << '\n';
+        output << "online_full_detail=" << (g_online_full_detail ? 1 : 0) << '\n';
         output << "online_record_replay=" << (g_online_record_replay ? 1 : 0) << '\n';
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
@@ -2109,6 +2112,10 @@ void LoadSettings() {
         }
         if (key == "online_development") {
             g_online_development = value == "1";
+            continue;
+        }
+        if (key == "online_full_detail") {
+            g_online_full_detail = value == "1";
             continue;
         }
         if (key == "online_local_view") {
@@ -2375,8 +2382,9 @@ void LoadSettings() {
             } else if (key == "online_host_control") {
                 g_online_host_control = number >= 0 && number <= 2 ? number : 0;
             } else if (key == "online_maximum_players") {
-                g_online_maximum_players =
-                    number >= 2 && number <= 4 ? number : dkr::runtime::netplay::rollback_policy::maximum_players;
+                g_online_maximum_players = number >= 2 && number <= int(dkr::runtime::netplay::kSupportedOnlinePlayers)
+                                               ? number
+                                               : dkr::runtime::netplay::rollback_policy::maximum_players;
             } else if (key == "online_synchronization") {
                 g_online_synchronization = std::clamp(number, 0, 1);
                 has_legacy_backend_setting = true;
@@ -10424,6 +10432,10 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     }
     // Self-test hooks for the live cross-architecture state check.
     {
+        // DKR_OWNED_CHECK_MY_RACER=1: show this peer's own racer full screen
+        // (the local presentation pass) instead of the split screen.
+        if (const char* mine = std::getenv("DKR_OWNED_CHECK_MY_RACER"); mine && mine[0] == '1' && !mine[1])
+            dkr::runtime::online_view::requested_layout = dkr::runtime::online_view::Layout::MyRacer;
         const char* verify = std::getenv("DKR_OWNED_CHECK_VERIFY");
         dkr::runtime::netplay::experimental::set_check_verify_forced(verify && std::string_view(verify) == "1");
         unsigned corrupt = 0;
@@ -10459,6 +10471,37 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             return false;
         g_owned_check_mods = true;
         // Mod preparation checks the lobby against the Game Pak this run was started with.
+        g_online_mod_selected_rom = rom;
+    }
+    // DKR_OWNED_CHECK_CHARACTERS_DIR: a copy of a prepared character library (a profile's mods/legacy folder).
+    // Every disposable profile takes it over, which saves each joiner the minutes of preparing the same characters;
+    // with DKR_OWNED_CHECK_CHARACTERS_DOWNLOAD=1 only the host does and joiners get them through the lobby.
+    if (const char* characters = std::getenv("DKR_OWNED_CHECK_CHARACTERS_DIR"); characters && *characters) {
+        const std::filesystem::path directory = std::filesystem::u8path(characters);
+        std::error_code status;
+        if (!directory.is_absolute() || !std::filesystem::is_directory(directory, status)) {
+            error = "DKR_OWNED_CHECK_CHARACTERS_DIR must be an absolute path to an existing directory.";
+            return false;
+        }
+        const char* download = std::getenv("DKR_OWNED_CHECK_CHARACTERS_DOWNLOAD");
+        if (host || !download || std::string_view(download) != "1") {
+            // Digest-named folders nest past MAX_PATH; use the library's own long-path form.
+            std::filesystem::copy(
+                dkr::mods::private_storage_path(directory),
+                dkr::mods::private_storage_path(g_config_directory / "mods" / "legacy"),
+                std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, status);
+            if (status) {
+                error = "Could not copy the character library: " + status.message();
+                return false;
+            }
+            g_legacy_imports.refresh();
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+            while (g_legacy_imports.snapshot().busy && std::chrono::steady_clock::now() < deadline) {
+                g_legacy_imports.tick();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        }
+        g_owned_check_mods = true;
         g_online_mod_selected_rom = rom;
     }
     if (const char* tracks = std::getenv("DKR_OWNED_CHECK_TRACKS_DIR"); tracks && *tracks) {
@@ -10518,7 +10561,7 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         std::fprintf(stderr, "[online][isolated-check] all-route-delivery-ms=%u; disposable-profile only\n", delay);
     }
     auto& online = netplay::session();
-    if (!identity.supported() || players < 2 || players > 4 ||
+    if (!identity.supported() || players < 2 || players > netplay::kSupportedOnlinePlayers ||
         !online.enable_owned_backend(netplay::experimental::runtime_available(identity.revision))) {
         error = "Invalid isolated owned online check.";
         return false;
@@ -10633,7 +10676,21 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     request.rules.automatic_input_delay = g_online_automatic_delay;
     request.rules.manual_input_delay = std::uint8_t(g_online_manual_delay);
     request.rules.rollback_window = std::uint8_t(g_online_rollback_window);
+    // DKR_OWNED_CHECK_FULL_DETAIL=1: the self-test host creates a Full detail lobby.
+    if (const char* full = std::getenv("DKR_OWNED_CHECK_FULL_DETAIL"); full && full[0] == '1' && !full[1])
+        request.rules.full_detail = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
+    // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby
+    // copies it, so Track Select offers each vehicle a track allows.
+    if (const char* cleared = std::getenv("DKR_OWNED_CHECK_CLEARED"); cleared && std::string_view(cleared) == "1") {
+        saves::codec::SaveImage image;
+        if (!saves::codec::decode(saves::codec::blank_bytes(), image, &error))
+            return false;
+        image.slots[0].course_status.fill(2);
+        if (!saves::commit_adventure(image, error))
+            return false;
+        request.save_mode = saves::OnlineSaveSeedMode::CopySinglePlayer;
+    }
     request.room = g_online_room_name;
     request.name = netplay::check_names::choose();
     std::fprintf(stderr, "[check][name] %s\n", request.name.c_str());

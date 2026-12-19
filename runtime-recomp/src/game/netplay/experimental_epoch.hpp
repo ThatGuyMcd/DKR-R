@@ -1,4 +1,5 @@
 #pragma once
+#include "netplay_types.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -30,7 +31,7 @@ class EpochGate final {
   public:
     bool begin(std::uint64_t epoch, std::uint8_t players, std::uint8_t local, std::uint64_t schema);
     bool confirm_boundary(std::uint32_t confirmed_end, std::uint64_t boundary_hash);
-    // Host only, after all four/three/two boundary votes match its own.
+    // Host only, after every racer's boundary vote matches its own.
     bool propose(std::uint64_t next_epoch, std::uint64_t scene_hash);
     bool can_prepare_scene() const;
     bool mark_prepared(std::uint64_t canonical_baseline_hash);
@@ -59,9 +60,9 @@ class EpochGate final {
     void try_release();
     EpochMessage boundary_{};
     std::optional<EpochMessage> proposal_;
-    std::array<std::optional<EpochMessage>, 4> votes_{};
-    std::array<std::uint64_t, 4> baselines_{};
-    std::array<bool, 4> acknowledged_{};
+    std::array<std::optional<EpochMessage>, kMaximumPlayers> votes_{};
+    std::array<std::uint64_t, kMaximumPlayers> baselines_{};
+    std::array<bool, kMaximumPlayers> acknowledged_{};
     std::optional<EpochMessage> previous_;
     std::uint8_t local_ = 0;
     bool confirmed_ = false, prepared_ = false, release_available_ = false, released_ = false, failed_ = false;

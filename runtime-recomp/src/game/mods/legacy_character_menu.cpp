@@ -4,12 +4,20 @@
 
 namespace dkr::mods {
 using F = CharacterMenuField;
-CharacterMenuMemory::CharacterMenuMemory(std::span<std::uint8_t> memory, const CharacterMenuFields& fields)
-    : memory_(memory), fields_(fields) {
+CharacterMenuMemory::CharacterMenuMemory(std::span<std::uint8_t> memory, const CharacterMenuFields& fields,
+                                         unsigned players)
+    : memory_(memory), fields_(fields), players_(players) {
     if (memory.size() % 4)
         throw Error("Character menu RDRAM is truncated.");
-    constexpr std::array<unsigned, static_cast<unsigned>(F::Count)> sizes{4, 4, 8, 8,  20, 10, 10, 4, 4,
-                                                                          4, 4, 4, 56, 32, 16, 4,  4, 4};
+    if (players < 1 || players > CharacterMenuPlayers)
+        throw Error("Invalid character menu player count.");
+    std::array<unsigned, static_cast<unsigned>(F::Count)> sizes{4, 4, 8, 8,  20, 10, 10, 4, 4,
+                                                                4, 4, 4, 56, 32, 16, 4,  4, 4};
+    if (players > 4) {
+        sizes[unsigned(F::Active)] = sizes[unsigned(F::Status)] = players;
+        sizes[unsigned(F::Buttons)] = sizes[unsigned(F::SoundHandles)] = 4 * players;
+        sizes[unsigned(F::StickX)] = sizes[unsigned(F::StickY)] = 2 * players;
+    }
     for (unsigned i = 0; i < fields.size(); ++i)
         check(fields[i], sizes[i]);
 }
@@ -108,9 +116,11 @@ std::vector<unsigned> CharacterMenuAdapter::input(CharacterMenuMemory& g, bool d
         g.set(F::NativeIndices, placeholder, p, 1);
     };
     auto taken = [&](unsigned p, unsigned logical) {
-        if (duplicates)
+        // Eight players may share a cursor; only a confirmation takes a
+        // character (probe_select.cpp), or a full stock screen would lock.
+        if (duplicates || g.players() > 4)
             return false;
-        for (unsigned i = 0; i < 4; ++i)
+        for (unsigned i = 0; i < g.players(); ++i)
             if (i != p && g.get(F::Active, i, 1)) {
                 const auto selected = custom_[i] ? stock_count + slot_for(*custom_[i]) : g.get(F::NativeIndices, i, 1);
                 if (selected == logical)
@@ -118,7 +128,7 @@ std::vector<unsigned> CharacterMenuAdapter::input(CharacterMenuMemory& g, bool d
             }
         return false;
     };
-    for (unsigned p = 0; p < 4; ++p) {
+    for (unsigned p = 0; p < g.players(); ++p) {
         if (!g.get(F::Active, p, 1)) {
             custom_[p].reset();
             continue;
@@ -126,7 +136,7 @@ std::vector<unsigned> CharacterMenuAdapter::input(CharacterMenuMemory& g, bool d
         const auto buttons = g.get(F::Buttons, 4 * p), status = g.get(F::Status, p, 1);
         const auto x = static_cast<std::int16_t>(g.get(F::StickX, 2 * p, 2)),
                    y = static_cast<std::int16_t>(g.get(F::StickY, 2 * p, 2));
-        if (status > 2 || g.get(F::Ready) > 4 || g.get(F::Players) > 4)
+        if (status > 2 || g.get(F::Ready) > g.players() || g.get(F::Players) > g.players())
             throw Error("Invalid native character ready state.");
         // Native confirmation/cancellation remains authoritative. L/R cycles
         // only an unconfirmed custom identity, never a global roster page.
@@ -140,7 +150,7 @@ std::vector<unsigned> CharacterMenuAdapter::input(CharacterMenuMemory& g, bool d
             // A shared DOUBLEVISION cursor cannot replace its actor without
             // silently changing the other player's identity. Keep it pinned.
             bool shared = false;
-            for (unsigned q = 0; q < 4; ++q)
+            for (unsigned q = 0; q < g.players(); ++q)
                 if (q != p && g.get(F::Active, q, 1) && custom_[q] == old_id)
                     shared = true;
             for (std::size_t step = 1; step < entries().size(); ++step) {
@@ -219,11 +229,12 @@ std::vector<unsigned> CharacterMenuAdapter::input(CharacterMenuMemory& g, bool d
 CharacterMenuView CharacterMenuAdapter::view(const CharacterMenuMemory& g) const {
     CharacterMenuView v;
     v.owner = owner_;
+    v.wide = g.players() > 4;
     v.custom = custom_;
     v.displayed = displayed_;
     const auto delay = static_cast<std::int32_t>(g.get(F::Delay));
     v.visible = delay > -23 && delay < 23;
-    for (unsigned p = 0; p < 4; ++p) {
+    for (unsigned p = 0; p < g.players(); ++p) {
         v.active[p] = g.get(F::Active, p, 1) != 0;
         v.ready[p] = g.get(F::Status, p, 1) != 0;
         v.native[p] = g.get(F::NativeIndices, p, 1);
@@ -236,11 +247,11 @@ CharacterMenuView CharacterMenuAdapter::view(const CharacterMenuMemory& g) const
 }
 void CharacterMenuAdapter::commit(CharacterMenuMemory& g, CharacterRoster& roster, unsigned humans) {
     unsigned count = 0;
-    std::array<std::string, 4> selected{};
-    std::array<unsigned, 4> ids{};
-    for (unsigned p = 0; p < 4; ++p)
+    std::array<std::string, CharacterMenuPlayers> selected{};
+    std::array<unsigned, CharacterMenuPlayers> ids{};
+    for (unsigned p = 0; p < g.players(); ++p)
         if (g.get(F::Active, p, 1)) {
-            if (count >= 4 || !g.get(F::Status, p, 1))
+            if (count >= g.players() || !g.get(F::Status, p, 1))
                 throw Error("Custom character launch contains an unready player.");
             ids[count] = g.get(F::NativeIDs, count, 1);
             if (custom_[p]) {
@@ -255,7 +266,7 @@ void CharacterMenuAdapter::commit(CharacterMenuMemory& g, CharacterRoster& roste
     if (!humans || humans != count)
         throw Error("Logical character roster disagrees with native controller ownership.");
     roster.set_duplicate_policy(duplicates_);
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < CharacterMenuPlayers; ++i)
         roster.request(i, selected[i]);
     for (unsigned i = 0; i < count; ++i)
         g.set(F::NativeIDs, ids[i], i, 1);

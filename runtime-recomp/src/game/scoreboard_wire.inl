@@ -1,7 +1,7 @@
 // Included inside the diagnostic's anonymous namespace. A report contains at
-// most 12 fixed-size rows. Names and roles come from the authenticated roster,
+// most 16 fixed-size rows. Names and roles come from the authenticated roster,
 // never arbitrary report strings. No game input, guest state or save is exposed.
-constexpr unsigned MaximumReportRows = 12, ReportPacketsPerPulse = 12;
+constexpr unsigned MaximumReportRows = 16, ReportPacketsPerPulse = 16;
 const Peer* report_member(const Context& c, Id id) {
     for (const auto& p : c.members)
         if (p.id == id)

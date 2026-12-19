@@ -667,8 +667,11 @@ INPUT_NATIVE_HASH = {
     "runtime-recomp/src/game/mods/legacy_behaviour.cpp": "b0e68e722dc9c421e9c1acbc9d27352e047ead6cedcb6a792cd1978eed811ac8",
     "runtime-recomp/src/game/mods/legacy_behaviour.hpp": "b5263d08404731789e779f7acbf627bf0c2f0d3eff49aebb6d32f28080c64614",
     # Nov 15: texture animation and AI RNG calls use GuestCallContext (they already repaired f_odd by hand).
-    "runtime-recomp/src/game/mods/legacy_runtime_character.cpp": "2958ed50acec5864f7fb5d0a65445175b504a28ccf495d4e611a5d1a6ce09ec7",
-    "runtime-recomp/src/game/mods/legacy_character_roster.cpp": "cba46e095827e67e733377a75712af87b5b82bb0970df6db970ddeda61ee060c",
+    # Dec 18: human bounds 4 -> 8 for online races of 5 to 8. Same guest reads plus up to four more IDs of
+    # the same native roster array; no new store, call or hook, and no change with four or fewer humans.
+    "runtime-recomp/src/game/mods/legacy_runtime_character.cpp": "4172b2e9ea4452d13cc7385e78a5c530f2de3f663fab4298c7ba1ced6b8714c7",
+    # Dec 18: eight human slots and the scene's human count. Host-side identities only, no guest access.
+    "runtime-recomp/src/game/mods/legacy_character_roster.cpp": "de54556df9bd26d831ac84b5ac72cff4abaac5c1745f2dd9836203f1be1c7241",
     # Pure immutable namespace capacities; stock limits retained. Guards stop
     # before cache stores/null racer writes and cannot mutate replay state.
     "runtime-recomp/src/game/mods/legacy_asset_capacity.hpp": "2f4f811c821e490f4d989defc54b2974384b5785f96902275aebf48b3eacdf5c",
@@ -767,13 +770,19 @@ REVIEWED_MAIN_MERGE_HASH = {
     # Nov 8: event 2 derives selected-actor label anchors and calls three
     # read-only font/camera accessors through the same private payload. The
     # reviewed diff leaves input, Pak, rumble and checkpoint ownership intact.
-    "runtime-recomp/src/game/mods/legacy_guest_checkpoint.cpp": "92db808732d530ad8e70c93bad1e14f3e4396e486d71d758a75cf0f3f9d6af50",
+    # Dec 18: roster and character menu sidecars are schema 3: eight players and the scene's human count,
+    # all bounded on restore. Pointer-free as before.
+    "runtime-recomp/src/game/mods/legacy_guest_checkpoint.cpp": "e4e99700cc6cbe448fee1531ed9a593883368671e55fcba669912ebceb1927de",
     # Notify the save indicator after a verified Pak write through the same writer.
     "runtime-recomp/src/game/virtual_pak.cpp": "be26cef7546a50968c6aceaed17efb0bc7f46e85cb5b36fc0643d72ab3f2b5bb",
     # Enable the existing presentation RNG scope during offline replay recording or playback.
-    "runtime-recomp/src/game/runtime_netplay.cpp": "d17df3cda2c7684f34458028313c8ada1c820e367cf345d885a0f219f1106e82",
+    # Dec 18: eight peer handles start at -1 (kMaximumPlayers is 8). Input, Pak and rumble code is unchanged.
+    "runtime-recomp/src/game/runtime_netplay.cpp": "86af9d0414e00bca6882e61ed74655accf2db2634789ea075b763055b28c452f",
     # Suppress achievement polling during offline ghost preparation; keep guest dispatch intact.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "24688d062b87720e995c6418f6545711d385559b3aa4251663ed758238b5c221",
+    # Dec 18: with 5 to 8 online racers the character menu reads its player arrays from the checkpointed eight-racer
+    # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
+    # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "4bb623d98e77d46a0237bbc368ad00caa5edc6caa005c3489ab1effff479c991",
 }
 
 

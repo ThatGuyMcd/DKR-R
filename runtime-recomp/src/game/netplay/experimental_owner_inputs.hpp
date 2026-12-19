@@ -13,7 +13,8 @@ namespace dkr::runtime::netplay::experimental {
 // every published owner sample is final. Transport encryption/authentication
 // belongs to SecureChannel; this codec is its bounded plaintext payload only.
 inline constexpr unsigned kOwnerInputBatch = 8;
-inline constexpr unsigned kOwnerInputMaximumBytes = 53 + 71 * kOwnerInputBatch;
+inline constexpr unsigned kOwnerInputHeaderBytes = 21 + 8 * unsigned(kMaximumPlayers);
+inline constexpr unsigned kOwnerInputMaximumBytes = kOwnerInputHeaderBytes + 71 * kOwnerInputBatch;
 // Largest sealed Network datagram: 28-byte header + 16-byte MAC + 6-byte prefix
 // + one maximal owner-input batch. Launch must carry up to this much across
 // the admission handoff; a smaller cap silently drops multi-input batches.
@@ -21,10 +22,10 @@ inline constexpr std::size_t kNetworkMaximumWireBytes = 44 + 6 + kOwnerInputMaxi
 struct OwnerInputPacket {
     std::uint64_t epoch = 0;
     std::uint32_t first_frame = 0;
-    std::array<std::uint32_t, 4> received_next{};
+    std::array<std::uint32_t, kMaximumPlayers> received_next{};
     // Selective actual-input receipts relative to received_next, never
     // predictions or simulation ACKs. Bit zero names the first missing frame.
-    std::array<std::uint32_t, 4> received_bits{};
+    std::array<std::uint32_t, kMaximumPlayers> received_bits{};
     std::array<PackedInput, kOwnerInputBatch> inputs{};
     std::array<dkr::sdk2::Command, kOwnerInputBatch> commands{};
     std::uint8_t players = 0;
@@ -78,13 +79,13 @@ class OwnerInputHistory final {
     bool within_window(std::uint8_t owner, std::uint32_t frame) const;
     bool may_replace(std::uint8_t owner, std::uint32_t frame) const;
     void insert(std::uint8_t owner, std::uint32_t frame, PackedInput input, dkr::sdk2::Command command = {});
-    std::array<std::array<Sample, kHistory>, 4> samples_{};
-    std::array<std::uint32_t, 4> next_{};
-    std::array<std::uint32_t, 4> newest_next_{};
-    std::array<std::uint32_t, 4> received_bits_{};
-    std::array<std::array<std::uint32_t, 4>, 4> ack_next_{}; // peer, owner
-    std::array<std::array<std::uint32_t, 4>, 4> ack_bits_{};
-    std::array<std::array<std::uint32_t, 4>, 4> sent_next_{};
+    std::array<std::array<Sample, kHistory>, kMaximumPlayers> samples_{};
+    std::array<std::uint32_t, kMaximumPlayers> next_{};
+    std::array<std::uint32_t, kMaximumPlayers> newest_next_{};
+    std::array<std::uint32_t, kMaximumPlayers> received_bits_{};
+    std::array<std::array<std::uint32_t, kMaximumPlayers>, kMaximumPlayers> ack_next_{}; // peer, owner
+    std::array<std::array<std::uint32_t, kMaximumPlayers>, kMaximumPlayers> ack_bits_{};
+    std::array<std::array<std::uint32_t, kMaximumPlayers>, kMaximumPlayers> sent_next_{};
     std::uint64_t epoch_ = 0;
     std::uint32_t cursor_ = 0;
     std::uint8_t players_ = 0, local_ = 0;

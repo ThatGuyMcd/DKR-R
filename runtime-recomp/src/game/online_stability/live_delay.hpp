@@ -9,7 +9,7 @@
 #include <set>
 
 namespace dkr::online_stability {
-inline constexpr unsigned MaximumDelay = 9;
+inline constexpr unsigned MaximumDelay = 9, MaximumOwners = 8;
 struct Input {
     std::uint16_t buttons = 0;
     std::int8_t x = 0, y = 0;
@@ -60,8 +60,8 @@ struct DelayMessage {
     bool enabled = false;
     unsigned blocked_ms = 0, arrival_age_ms = 0;
     Member target = 0;
-    unsigned owner = 255;
-    std::array<unsigned, 4> owner_late{}, owner_samples{}, owner_waits{};
+    unsigned owner = 255; // Racing port, or 255 for a watcher.
+    std::array<unsigned, MaximumOwners> owner_late{}, owner_samples{}, owner_waits{};
     unsigned work_us = 0, replay_us = 0, interval_us = 0;
     bool operator==(const DelayMessage&) const = default;
 };
@@ -154,7 +154,8 @@ class LiveDelay final {
     void record_report(Member source, const DelayMessage&, Clock::time_point now);
     void apply(unsigned delay, Clock::time_point now);
     std::shared_ptr<Control> control_;
-    unsigned fixed_ = 0, current_ = 0, window_ = 0, fill_ = 0, late_ = 0, waits_ = 0, samples_ = 0, local_owner_ = 4;
+    unsigned fixed_ = 0, current_ = 0, window_ = 0, fill_ = 0, late_ = 0, waits_ = 0, samples_ = 0,
+             local_owner_ = MaximumOwners;
     std::uint64_t room_ = 0, epoch_ = 0, controls_ = 0, serial_ = 0, retired_ = 0, report_serial_ = 0;
     std::uint32_t frame_ = 0, waiting_frame_ = UINT32_MAX;
     std::uint32_t clock_frontier_ = 0;
@@ -162,17 +163,17 @@ class LiveDelay final {
     Clock::time_point report_at_{}, hello_at_{}, decision_at_{}, sample_at_{}, moved_at_{};
     Clock::time_point pulse_at_{}, arrival_at_{}, wait_started_{}, applied_at_{};
     Clock::time_point diagnostic_at_{};
-    std::array<Clock::time_point, 4> owner_arrivals_{};
+    std::array<Clock::time_point, MaximumOwners> owner_arrivals_{};
     std::chrono::nanoseconds blocked_time_{};
-    std::array<std::chrono::nanoseconds, 4> owner_blocked_{};
+    std::array<std::chrono::nanoseconds, MaximumOwners> owner_blocked_{};
     std::uint8_t waiting_owners_ = 0;
     std::chrono::nanoseconds wait_time_{};
     bool was_waiting_ = false;
     std::map<Member, Clock::time_point> capable_;
     std::map<Member, Report> reports_;
     InputQueue inputs_;
-    std::array<unsigned, 4> owner_late_{}, owner_samples_{}, owner_waits_{};
-    std::array<std::array<unsigned, 49>, 4> arrival_histogram_{};
+    std::array<unsigned, MaximumOwners> owner_late_{}, owner_samples_{}, owner_waits_{};
+    std::array<std::array<unsigned, 49>, MaximumOwners> arrival_histogram_{};
     std::uint64_t work_us_ = 0, replay_us_ = 0, traced_serial_ = 0;
     Clock::time_point measured_at_{};
     std::map<Member, DelayPolicy> policies_;

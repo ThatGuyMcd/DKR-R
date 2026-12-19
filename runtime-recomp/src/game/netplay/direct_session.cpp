@@ -1440,7 +1440,7 @@ bool DirectSession::approve_join_locked(std::uint64_t request_id, std::string& e
         }
         std::optional<std::uint8_t> port;
         if (!kind->second) {
-            for (unsigned i = 0; i < std::min<unsigned>(4, room_view_.rules.maximum_players); ++i)
+            for (unsigned i = 0; i < std::min<unsigned>(kMaximumPlayers, room_view_.rules.maximum_players); ++i)
                 if (!party->party.snapshot().controls[i].member) {
                     port = std::uint8_t(i);
                     break;
@@ -1867,7 +1867,7 @@ dkr::runtime::rollback_check::Context DirectSession::rollback_context_locked() {
             p.member = p.id;
     } else {
         c.roster = room.generation;
-        c.local_member = local_slot_ < 4 ? std::uint64_t(local_slot_) + 1 : 0;
+        c.local_member = local_slot_ < kMaximumPlayers ? std::uint64_t(local_slot_) + 1 : 0;
         c.host_member = 1;
         for (unsigned i = 0; i < room.players.size(); ++i)
             if (room.players[i].occupied)
@@ -5492,7 +5492,7 @@ bool DirectSession::send_to(const PeerAddress& address, protocol::MessageType ty
 }
 
 bool DirectSession::send_with_key(const PeerAddress& address, const secure::Key& key, protocol::MessageType type,
-                                  std::span<const std::uint8_t> payload, std::uint32_t frame) {
+                                  std::span<const std::uint8_t> payload, std::uint32_t frame, std::uint32_t version) {
     // Coalesce only identical, still-unsent idempotent requests. Once a packet
     // leaves the application queue a retry must get a fresh authenticated
     // sequence/nonce and remain eligible for transmission.
@@ -5529,7 +5529,7 @@ bool DirectSession::send_with_key(const PeerAddress& address, const secure::Key&
     std::uint64_t& sequence = outbound_sequence(address, key);
     protocol::Datagram datagram{{type, match_id_, sequence, frame},
                                 std::vector<std::uint8_t>(payload.begin(), payload.end())};
-    const auto plain = protocol::encode(datagram, transport_->maximum_plaintext_datagram_bytes());
+    const auto plain = protocol::encode(datagram, transport_->maximum_plaintext_datagram_bytes(), version);
     if (plain.empty())
         return false;
     const std::uint64_t packet_sequence = sequence++;
@@ -6302,6 +6302,15 @@ void DirectSession::pump_locked() {
             opened_sender != packet_sender)
             continue;
         protocol::Datagram packet{};
+        // A host or official coordinator with another protocol refuses the join in datagrams this build cannot
+        // read. The key proves who answered, so report that now instead of timing out.
+        if (const auto version = protocol::foreign_join_answer(plain);
+            version && !is_host_ && packet_sender == host_sender_id_ && admission_pending(state_)) {
+            fail_locked("DKR-R builds do not match. The host uses network protocol " + std::to_string(version) +
+                        " and this copy uses " + std::to_string(kProtocolVersion) +
+                        ". Install the same release on every device.");
+            return;
+        }
         if (!protocol::decode(plain, packet, error, transport_->maximum_plaintext_datagram_bytes()) ||
             packet.header.sequence != packet_sequence)
             continue;
@@ -6957,6 +6966,7 @@ void DirectSession::pump_locked() {
                             launch.synchronization = SynchronizationMode::ExperimentalRollback;
                             launch.host_control = room_view_.rules.host_control;
                             launch.development = room_view_.rules.development;
+                            launch.full_detail = room_view_.rules.full_detail;
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {
                                 const auto retired = gate->retired;
@@ -7759,8 +7769,11 @@ void DirectSession::handle_join_request(const PeerAddress& source, std::span<con
     }
     const std::string incompatibility = admission_incompatibility(hello.manifest);
     if (!incompatibility.empty()) {
+        // A build with another protocol drops our datagrams unread and would only time out. Answer in its
+        // version, so it can show the reason. HelloAck is the same in protocols 52 and 53.
         send_with_key(source, peer_key, protocol::MessageType::HelloAck,
-                      protocol::encode_hello_ack({false, 0U, incompatibility, {}, manifest_}));
+                      protocol::encode_hello_ack({false, 0U, incompatibility, {}, manifest_}), 0U,
+                      hello.manifest.protocol_version);
         return;
     }
     // Remembered so the launch hash can tell a lobby that spans architectures
@@ -10406,6 +10419,7 @@ LaunchDescriptor DirectSession::make_launch_descriptor() const {
         synchronization_has_prediction_window(room.rules.synchronization) ? room.rules.rollback_window : 0U;
     descriptor.host_control = room.rules.host_control;
     descriptor.development = room.rules.development;
+    descriptor.full_detail = room.rules.full_detail;
     for (std::size_t slot = 0; slot < room.players.size(); ++slot) {
         if (!room.players[slot].occupied)
             continue;

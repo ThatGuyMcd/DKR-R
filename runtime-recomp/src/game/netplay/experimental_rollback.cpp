@@ -4,6 +4,7 @@
 #include "experimental_rollback.hpp"
 #include "experimental_checkpoint_hash.hpp"
 #include "experimental_performance.hpp"
+#include "online_presentation/local_pass.hpp"
 
 #include <algorithm>
 #include <array>
@@ -558,8 +559,12 @@ Step Driver::step(bool allow_advance) {
         bool tick_ok;
         {
             performance::Scope timing(performance::Stage::Tick);
+            // Only the newest frame is ever shown; replays never pay for the
+            // local presentation pass (online_presentation/local_pass.hpp).
+            dkr::runtime::online_presentation::presentation_tick.store(!replay, std::memory_order_relaxed);
             tick_ok = simulation_.development_command(configuration_.epoch, frame.number, frame.used_command, detail) &&
                       simulation_.tick(frame.number, frame.used, frame.output, detail);
+            dkr::runtime::online_presentation::presentation_tick.store(false, std::memory_order_relaxed);
         }
         if (!tick_ok) {
             // The adapter may already have modified its reversible world.

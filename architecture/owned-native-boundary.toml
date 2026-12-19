@@ -283,7 +283,7 @@ digests = {}
 
 [[file]]
 path = "runtime-recomp/src/game/runtime_legacy_mods.cpp"
-stores = {course_budget = 1, dkr_legacy_character_menu = 1, dkr_legacy_memory_service = 3}
+stores = {course_budget = 1, dkr_legacy_character_menu = 2, dkr_legacy_memory_service = 3}
 guest_calls = ["asset_allocate", "asset_copy", "asset_release", "filtered_cheats", "get_settings", "menu_background", "menu_background_cover", "menu_colour", "menu_font", "menu_material_set", "menu_projection", "menu_render_reset", "menu_sound_play", "menu_text", "menu_text_width", "menu_texture_draw", "menu_texture_free", "menu_texture_load", "menu_view_matrix", "sound_bank_play", "sound_bank_relocate", "sound_parameter", "sound_spatial_point", "stage_camera", "stage_free", "stage_music_fraction", "stage_particles", "stage_spawn", "unlock_drumstick", "unlock_tt"]
 hooks = ["dkr_achievements_observe", "dkr_legacy_asset_api", "dkr_legacy_asset_cache_capacity", "dkr_legacy_asset_cache_guard", "dkr_legacy_character_ai_event", "dkr_legacy_character_cinematic_id", "dkr_legacy_character_cinematic_portrait", "dkr_legacy_character_event", "dkr_legacy_character_hud_bind", "dkr_legacy_character_hud_lookup", "dkr_legacy_character_hud_unbind", "dkr_legacy_character_menu", "dkr_legacy_character_play_sound", "dkr_legacy_character_portrait_lookup", "dkr_legacy_character_race_sound", "dkr_legacy_course_component", "dkr_legacy_heap_capacity", "dkr_legacy_memory_service", "dkr_legacy_model_safety", "dkr_legacy_pi_start_dma", "dkr_legacy_racer_spawn_failed", "dkr_legacy_racer_stat", "dkr_legacy_scene_begin", "dkr_legacy_texture_animation", "dkr_legacy_track_menu", "dkr_vehicle_menu_draw"]
 hooks_named_in_probe = ["dkr_legacy_asset_api", "dkr_legacy_asset_cache_capacity", "dkr_legacy_asset_cache_guard", "dkr_legacy_character_cinematic_id", "dkr_legacy_character_cinematic_portrait", "dkr_legacy_character_event", "dkr_legacy_character_hud_bind", "dkr_legacy_character_hud_lookup", "dkr_legacy_character_hud_unbind", "dkr_legacy_character_play_sound", "dkr_legacy_character_portrait_lookup", "dkr_legacy_character_race_sound", "dkr_legacy_course_component", "dkr_legacy_memory_service", "dkr_legacy_model_safety", "dkr_legacy_pi_start_dma", "dkr_legacy_racer_stat", "dkr_legacy_scene_begin"]
@@ -344,3 +344,4 @@ guest_calls = []
 hooks = []
 hooks_named_in_probe = []
 digests = {}
+

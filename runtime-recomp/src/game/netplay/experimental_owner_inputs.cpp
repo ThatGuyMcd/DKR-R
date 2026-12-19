@@ -5,12 +5,16 @@
 
 namespace dkr::runtime::netplay::experimental {
 namespace {
-constexpr unsigned kHeader = 53;
+// Codec version 5: magic, players, owner, count, epoch, first frame, one
+// cursor and one receipt map per possible racer, command mask.
+constexpr unsigned kHeader = kOwnerInputHeaderBytes, kCommandMask = kHeader - 1;
+constexpr std::uint8_t kVersion = 5;
 bool valid(const OwnerInputPacket& p) {
-    if (!p.epoch || p.players < 2 || p.players > 4 || p.owner >= p.players || p.count > kOwnerInputBatch ||
-        (!p.count && p.first_frame) || std::uint64_t(p.first_frame) + p.count > UINT32_MAX)
+    if (!p.epoch || p.players < 2 || p.players > kMaximumPlayers || p.owner >= p.players ||
+        p.count > kOwnerInputBatch || (!p.count && p.first_frame) ||
+        std::uint64_t(p.first_frame) + p.count > UINT32_MAX)
         return false;
-    for (unsigned owner = p.players; owner < 4; ++owner)
+    for (unsigned owner = p.players; owner < kMaximumPlayers; ++owner)
         if (p.received_next[owner] || p.received_bits[owner])
             return false;
     for (unsigned owner = 0; owner < p.players; ++owner) {
@@ -42,7 +46,7 @@ std::uint64_t get(std::span<const std::uint8_t> bytes, unsigned at, unsigned wid
 std::vector<std::uint8_t> encode_owner_inputs(const OwnerInputPacket& p) {
     if (!valid(p))
         return {};
-    std::vector<std::uint8_t> result{'D', 'K', 'R', 'X', 4, p.players, p.owner, p.count};
+    std::vector<std::uint8_t> result{'D', 'K', 'R', 'X', kVersion, p.players, p.owner, p.count};
     result.reserve(kOwnerInputMaximumBytes);
     put(result, p.epoch, 8);
     put(result, p.first_frame, 4);
@@ -70,8 +74,8 @@ std::vector<std::uint8_t> encode_owner_inputs(const OwnerInputPacket& p) {
 }
 std::optional<OwnerInputPacket> decode_owner_inputs(std::span<const std::uint8_t> bytes) {
     if (bytes.size() < kHeader || bytes[0] != 'D' || bytes[1] != 'K' || bytes[2] != 'R' || bytes[3] != 'X' ||
-        bytes[4] != 4 || bytes[7] > kOwnerInputBatch || bytes.size() > kOwnerInputMaximumBytes ||
-        (bytes[52] >> bytes[7]))
+        bytes[4] != kVersion || bytes[7] > kOwnerInputBatch || bytes.size() > kOwnerInputMaximumBytes ||
+        (bytes[kCommandMask] >> bytes[7]))
         return {};
     OwnerInputPacket p;
     p.players = bytes[5];
@@ -79,10 +83,10 @@ std::optional<OwnerInputPacket> decode_owner_inputs(std::span<const std::uint8_t
     p.count = bytes[7];
     p.epoch = get(bytes, 8, 8);
     p.first_frame = std::uint32_t(get(bytes, 16, 4));
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < kMaximumPlayers; ++i)
         p.received_next[i] = std::uint32_t(get(bytes, 20 + i * 4, 4));
-    for (unsigned i = 0; i < 4; ++i)
-        p.received_bits[i] = std::uint32_t(get(bytes, 36 + i * 4, 4));
+    for (unsigned i = 0; i < kMaximumPlayers; ++i)
+        p.received_bits[i] = std::uint32_t(get(bytes, 20 + unsigned(kMaximumPlayers) * 4 + i * 4, 4));
     unsigned cursor = kHeader;
     for (unsigned i = 0; i < p.count; ++i) {
         if (bytes.size() - cursor < 7)
@@ -94,7 +98,7 @@ std::optional<OwnerInputPacket> decode_owner_inputs(std::span<const std::uint8_t
                        bytes[cursor + 5],
                        bytes[cursor + 6]};
         cursor += 7;
-        if (bytes[52] & (1U << i)) {
+        if (bytes[kCommandMask] & (1U << i)) {
             if (bytes.size() - cursor < 64)
                 return {};
             for (auto& word : p.commands[i].words) {
@@ -108,7 +112,7 @@ std::optional<OwnerInputPacket> decode_owner_inputs(std::span<const std::uint8_t
     return valid(p) ? std::optional(p) : std::nullopt;
 }
 bool OwnerInputHistory::begin(std::uint64_t epoch, std::uint8_t players, std::uint8_t local) {
-    if (!epoch || epoch <= epoch_ || players < 2 || players > 4 || local >= players)
+    if (!epoch || epoch <= epoch_ || players < 2 || players > kMaximumPlayers || local >= players)
         return false;
     samples_ = {};
     next_ = {};

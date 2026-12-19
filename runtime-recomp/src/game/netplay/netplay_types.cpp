@@ -11,11 +11,13 @@ namespace dkr::runtime::netplay {
 bool valid_launch_descriptor(const LaunchDescriptor& descriptor) {
     if (!dkr::runtime::netplay::rollback_policy::supported(descriptor.synchronization) || descriptor.match_id == 0U ||
         descriptor.lobby_generation == 0U || descriptor.compatibility_hash == 0U || descriptor.player_count < 2U ||
-        descriptor.player_count > kSupportedOnlinePlayers || descriptor.input_delay_frames > kMaximumInputDelayFrames ||
-        descriptor.rollback_window > 20U || !valid_synchronization_mode(descriptor.synchronization) ||
+        descriptor.player_count > supported_players(descriptor.synchronization) ||
+        descriptor.input_delay_frames > kMaximumInputDelayFrames || descriptor.rollback_window > 20U ||
+        !valid_synchronization_mode(descriptor.synchronization) ||
         (synchronization_has_prediction_window(descriptor.synchronization) && descriptor.rollback_window < 2U) ||
         (descriptor.synchronization == SynchronizationMode::Lockstep && descriptor.rollback_window != 0U) ||
         (descriptor.development && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
+        (descriptor.full_detail && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
         descriptor.host_control > HostControlPolicy::EveryAssignedPort || (descriptor.occupied_mask & 1U) == 0U) {
         return false;
     }
@@ -40,7 +42,8 @@ std::uint64_t launch_descriptor_hash(const LaunchDescriptor& descriptor) {
     append(descriptor.rollback_window, 1U);
     append(static_cast<std::uint8_t>(descriptor.synchronization), 1U);
     append(static_cast<std::uint8_t>(descriptor.host_control), 1U);
-    append(descriptor.development, 1U);
+    // One byte for both create-time policies: Off hashes exactly as before.
+    append(launch_policy_byte(descriptor), 1U);
     return stable_hash(bytes);
 }
 namespace {
@@ -85,7 +88,8 @@ bool valid_rules(const Rules& rules) {
     if (!dkr::runtime::netplay::rollback_policy::supported(rules.synchronization))
         return false;
     return (!rules.development || rules.synchronization == SynchronizationMode::ExperimentalRollback) &&
-           rules.maximum_players >= 2U && rules.maximum_players <= kSupportedOnlinePlayers &&
+           (!rules.full_detail || rules.synchronization == SynchronizationMode::ExperimentalRollback) &&
+           rules.maximum_players >= 2U && rules.maximum_players <= supported_players(rules.synchronization) &&
            rules.manual_input_delay <= kMaximumInputDelayFrames && valid_synchronization_mode(rules.synchronization) &&
            ((synchronization_has_prediction_window(rules.synchronization) && rules.rollback_window >= 2U &&
              rules.rollback_window <= 20U) ||

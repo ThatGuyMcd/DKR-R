@@ -9,6 +9,7 @@
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "imgui/imstb_truetype.h"
+#include <algorithm>
 #include <cmath>
 #include <bit>
 #include <cstring>
@@ -142,13 +143,14 @@ void Nameplates::prepare(const Session& session, const Plan& plan, std::span<std
     if (!plan.eligible || plan.labels == Labels::Off || decoder.size() < kLabelTextureEnd)
         return;
     try {
-        if (!p.built || p.names != session.names) {
+        // Labels exist only on the split screen, which has at most four racers.
+        if (!p.built || !std::equal(p.names.begin(), p.names.end(), session.names.begin())) {
             p.built = false;
             p.ghost_name.clear();
             p.ghost_outline = {};
             p.outline = false;
             p.pixels.clear();
-            p.names = session.names;
+            std::copy_n(session.names.begin(), p.names.size(), p.names.begin());
             stbtt_fontinfo font{};
             if (!stbtt_InitFont(&font, reinterpret_cast<const unsigned char*>(dkr_selawik_semibold_font), 0))
                 return;

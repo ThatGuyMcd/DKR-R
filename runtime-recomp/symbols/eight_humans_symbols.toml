@@ -1,0 +1,63 @@
+# Guest addresses the offline eight-human race prototype reads and writes
+# (eight_humans/runtime.cpp).
+schema = 1
+header = "eight_humans_symbols.hpp"
+table = "sdk"
+hex = "upper"
+symbols = [
+  "gCameras",
+  "gCameraZoomLevels",
+  "gRacersByPort",
+  "gNumRacers",
+  "gSettingsPtr",
+  "gGameMode",
+  "gIsInTracksMode",
+  "gTimeTrialEnabled",
+  "gCurrentLevelHeader2",
+  "gPlayerSelectVehicle",
+  "gRaceFinishTriggered",
+  "gScenePlayerViewports",
+  "gCutsceneCameraActive",
+  "gFogData",
+  "gThread3Stack",
+  "gPlayerHud",
+  "gHUDNumPlayers",
+  "gHudElementBase",
+  "gHudPresets2P",
+  "gHudPresets4P",
+  "gAssetHudElementIds",
+  "gSPTaskNum",
+  "gDisplayLists",
+  "gMatrixHeap",
+  "gVertexHeap",
+  "gTriangleHeap",
+  "gNumActivePlayers",
+  "gActivePlayersArray",
+  "gCharselectStatus",
+  "gPlayersCharacterArray",
+  "gMenuButtons",
+  "gMenuStickX",
+  "gMenuStickY",
+  "gNumberOfActivePlayers",
+  "gNumberOfReadyPlayers",
+  "gMenuDelay",
+  "gIgnorePlayerInputTime",
+  "gCurrCharacterSelectData",
+  "gCharacterIdSlots",
+  "gMenuCurrentCharacter",
+  "sMenuCurrDisplayList",
+  "gMenuStage",
+  "gPlayerSelectConfirm",
+  "gTrackIdForPreview",
+  "gTrackSelectCursorX",
+  "sMenuGuiOpacity",
+]
+template = '''#pragma once
+#include <cstdint>
+namespace dkr::runtime::eight_humans::symbols {
+struct Symbols {std::uint32_t cameras;std::uint32_t zoom_levels;std::uint32_t racers_by_port;std::uint32_t racer_count;std::uint32_t settings;std::uint32_t game_mode;std::uint32_t tracks_mode;std::uint32_t time_trial;std::uint32_t level_header;std::uint32_t selected_vehicles;std::uint32_t race_finish_triggered;std::uint32_t scene_viewports;std::uint32_t cutscene_camera;std::uint32_t fog;std::uint32_t game_stack;std::uint32_t player_hud;std::uint32_t hud_players;std::uint32_t hud_base;std::uint32_t hud_presets_2p;std::uint32_t hud_presets_4p;std::uint32_t hud_asset_ids;std::uint32_t task_number;std::uint32_t display_lists;std::uint32_t matrix_heap;std::uint32_t vertex_heap;std::uint32_t triangle_heap;std::uint32_t active_players;std::uint32_t select_active;std::uint32_t select_status;std::uint32_t select_characters;std::uint32_t menu_buttons;std::uint32_t menu_stick_x;std::uint32_t menu_stick_y;std::uint32_t active_player_count;std::uint32_t ready_player_count;std::uint32_t menu_delay;std::uint32_t menu_ignore_input;std::uint32_t select_table;std::uint32_t character_slots;std::uint32_t menu_current_character;std::uint32_t menu_display_list;std::uint32_t menu_stage;std::uint32_t vehicle_confirm;std::uint32_t preview_track;std::uint32_t track_cursor_x;std::uint32_t menu_opacity;};
+inline constexpr Symbols symbols77{@ALL:77@};
+inline constexpr Symbols symbols80{@ALL:80@};
+inline constexpr const Symbols& for_revision(bool us_v80) { return us_v80 ? symbols80 : symbols77; }
+}
+'''

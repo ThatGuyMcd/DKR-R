@@ -205,7 +205,7 @@ class WatchingWorld final : public ObserverWorld {
     }
     bool tick_and_commit(const ConfirmedFrame& f, std::string& e) override {
         net::FrameInputs inputs{};
-        for (unsigned i = 0; i < 4; ++i)
+        for (unsigned i = 0; i < RacingPorts; ++i)
             inputs[i] = packed(f.inputs[i]);
         ex::TickOutput output;
         if (!w_.development_command(f.cursor.epoch, f.cursor.frame, command(f.command), e) ||
@@ -259,8 +259,8 @@ struct PartyRuntime::Impl {
         Clock::time_point expires;
     };
     std::optional<NeutralVote> vote;
-    std::array<bool, 4> neutral{};
-    std::array<std::uint32_t, 4> neutral_next{};
+    std::array<bool, RacingPorts> neutral{};
+    std::array<std::uint32_t, RacingPorts> neutral_next{};
     std::uint64_t match = 0, controls = 1, serial = 0, transfer_serial = 0, active_transfer = 0;
     Party roster;
     Cursor cursor{91, 0};
@@ -307,9 +307,9 @@ struct PartyRuntime::Impl {
     std::map<std::pair<std::uint64_t, std::uint32_t>, ConfirmedFrame> buffered;
     std::map<std::pair<std::uint32_t, unsigned>, std::pair<PortInput, dkr::sdk2::Command>> inputs;
     std::map<std::uint32_t, wire::ControllerSample> local_history;
-    std::array<std::uint32_t, 4> received_next{};
-    std::array<std::uint32_t, 4> newest_live{};
-    std::array<bool, 4> have_live{};
+    std::array<std::uint32_t, RacingPorts> received_next{};
+    std::array<std::uint32_t, RacingPorts> newest_live{};
+    std::array<bool, RacingPorts> have_live{};
     std::uint32_t host_received = 0;
     std::uint64_t accepted_inputs = 0;
     Clock::time_point observed_now{};
@@ -1436,7 +1436,7 @@ struct PartyRuntime::Impl {
         case Msg::Progress: {
             const auto generation = r.n();
             const auto at = r.at();
-            std::array<std::uint32_t, 4> have{};
+            std::array<std::uint32_t, RacingPorts> have{};
             for (auto& n : have)
                 n = std::uint32_t(r.n(4));
             r.end();
@@ -2192,10 +2192,11 @@ struct PartyRuntime::Impl {
             }
             last_step = step;
             pacing.reason(dkr::online_stability::pause_reason(step, advance, driver->missing_input_mask(), port()));
-            delay_network_wait = advance &&
-                                 (step == ex::Step::PredictionLimit || step == ex::Step::WaitingForConfirmedInput ||
-                                  step == ex::Step::WaitingForLocalInput) &&
-                                 bool(driver->missing_input_mask() & std::uint8_t(~(port() < 4 ? (1U << port()) : 0U)));
+            delay_network_wait =
+                advance &&
+                (step == ex::Step::PredictionLimit || step == ex::Step::WaitingForConfirmedInput ||
+                 step == ex::Step::WaitingForLocalInput) &&
+                bool(driver->missing_input_mask() & std::uint8_t(~(port() < RacingPorts ? (1U << port()) : 0U)));
             if (step == ex::Step::Failed)
                 throw std::runtime_error(driver->error());
             state_check_pulse(now);
@@ -2327,7 +2328,8 @@ struct PartyRuntime::Impl {
             std::erase_if(input_times, [&](const auto& item) { return item.first.first < std::min(trim, local_trim); });
             std::erase_if(repair_times,
                           [&](const auto& item) { return std::get<2>(item.first) < std::min(trim, local_trim); });
-            if (local_history.size() > 128 || inputs.size() > 4 * 160 || repair_times.size() > 4 * 4 * 160)
+            if (local_history.size() > 128 || inputs.size() > RacingPorts * 160 ||
+                repair_times.size() > RacingPorts * RacingPorts * 160)
                 throw std::runtime_error("Racing receipt history exceeded its bounded window.");
             if (now >= performance_at) {
                 performance_at = now + std::chrono::seconds(5);

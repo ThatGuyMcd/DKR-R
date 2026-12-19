@@ -21,14 +21,14 @@ class InputTrace final {
         std::uint64_t peer = 0;
         unsigned kind = 0;
     };
-    std::array<Owner, 4> owners_{};
+    std::array<Owner, 8> owners_{};
     std::array<Event, 64> events_{};
     std::array<std::uint64_t, 12> ack_{};
     static constexpr std::array<unsigned, 12> limits_{10,  25,  50,   100,  150,  250,
                                                       400, 700, 1200, 2000, 4000, UINT32_MAX};
     Clock::time_point start_{}, report_{};
     std::uint64_t epoch_ = 0, serial_ = 0;
-    unsigned local_ = 4, last_frame_ = 0;
+    unsigned local_ = 8, last_frame_ = 0;
 
   public:
     void reset(std::uint64_t epoch, unsigned local, Clock::time_point now, unsigned frame = 0) {
@@ -39,7 +39,7 @@ class InputTrace final {
         last_frame_ = frame;
     }
     void event(unsigned owner, std::uint64_t peer, unsigned kind, std::uint32_t frame, Clock::time_point now) {
-        if (owner >= 4)
+        if (owner >= 8)
             return;
         const auto ms = now >= start_ ? std::chrono::duration_cast<std::chrono::milliseconds>(now - start_).count() : 0;
         events_[serial_++ % events_.size()] = {frame, std::uint32_t(std::min<std::int64_t>(UINT32_MAX, ms)), owner,
@@ -59,9 +59,9 @@ class InputTrace final {
             ++n;
         ++ack_[n];
     }
-    void pulse(std::uint32_t frame, std::uint32_t confirmed, const std::array<std::uint32_t, 4>& have,
+    void pulse(std::uint32_t frame, std::uint32_t confirmed, const std::array<std::uint32_t, 8>& have,
                std::uint8_t missing, Clock::time_point now) {
-        for (unsigned o = 0; o < 4; ++o) {
+        for (unsigned o = 0; o < 8; ++o) {
             auto& row = owners_[o];
             if (!(missing & (1U << o)) || o == local_) {
                 row.gap = UINT32_MAX;
@@ -93,7 +93,7 @@ class InputTrace final {
             frame >= last_frame_ ? (frame - last_frame_) / seconds : 0., p95, static_cast<unsigned long long>(total));
         report_ = now;
         last_frame_ = frame;
-        for (unsigned o = 0; o < 4; ++o) {
+        for (unsigned o = 0; o < 8; ++o) {
             const auto& row = owners_[o];
             const auto age = row.since.time_since_epoch().count()
                                  ? std::chrono::duration_cast<std::chrono::milliseconds>(now - row.since).count()

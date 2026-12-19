@@ -10,7 +10,7 @@ class CreationPort final {
 
   public:
     explicit CreationPort(unsigned port) : previous_(construction_port) {
-        construction_port = port < 4 ? port : 0;
+        construction_port = port < 8 ? port : 0; // Any racer may own the host-only menu pad.
     }
     ~CreationPort() {
         construction_port = previous_;
@@ -24,7 +24,7 @@ inline unsigned creating_port() {
 template <class Inputs>
 auto input(const Inputs& values, unsigned authority, unsigned guest_port, bool host_only, unsigned assigned) {
     using Value = std::remove_cvref_t<decltype(values[0])>;
-    if (authority >= 4 || guest_port >= 4)
+    if (authority >= values.size() || guest_port >= 4)
         return Value{};
     if (host_only)
         return guest_port == 0 ? values[authority] : Value{};

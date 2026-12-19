@@ -147,7 +147,7 @@ struct RollbackCoordinator {
     std::unique_ptr<RollbackStateStore> states;
     std::vector<std::uint8_t> capture;
     std::vector<std::uint8_t> restore;
-    std::array<int, kMaximumPlayers> handles{-1, -1, -1, -1};
+    std::array<int, kMaximumPlayers> handles{-1, -1, -1, -1, -1, -1, -1, -1};
     int local_handle = -1;
     std::uint32_t rollback_count = 0U;
     std::uint32_t replayed_frames = 0U;

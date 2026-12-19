@@ -25,9 +25,10 @@ void codec_tests() {
     // header and 64 bytes of SDK2 command words to each input that has one.
     // Only Player 1 (owner 0) may author commands.
     // v1.0.15 (analogue driving): DKRX v4 follows each input's four bytes
-    // with its accelerator, brake and driving flags.
+    // with its accelerator, brake and driving flags. DKRX v5 carries an
+    // acknowledgement pair for each of eight owners.
     const auto bytes = encode_owner_inputs(p);
-    assert(bytes.size() == 53U + 7U * kOwnerInputBatch && bytes[4] == 4U && bytes[8] == 0xF0 && bytes[15] == 0x12);
+    assert(bytes.size() == 85U + 7U * kOwnerInputBatch && bytes[4] == 5U && bytes[8] == 0xF0 && bytes[15] == 0x12);
     const auto decoded = decode_owner_inputs(bytes);
     assert(decoded && decoded->epoch == p.epoch && decoded->inputs == p.inputs &&
            decoded->received_next == p.received_next);
@@ -58,7 +59,7 @@ void codec_tests() {
     p.count = 0;
     p.first_frame = 0;
     p.commands = {};
-    assert(encode_owner_inputs(p).size() == 53);
+    assert(encode_owner_inputs(p).size() == 85);
     p.received_next[2] = 1;
     assert(encode_owner_inputs(p).empty());
     p.received_next = {};
@@ -69,7 +70,7 @@ void codec_tests() {
 void immutability_and_admission() {
     OwnerInputHistory host, client;
     assert(host.begin(1, 2, 0) && client.begin(1, 2, 1));
-    assert(!host.begin(1, 2, 0) && !host.begin(0, 2, 0) && !host.begin(2, 5, 0));
+    assert(!host.begin(1, 2, 0) && !host.begin(0, 2, 0) && !host.begin(2, 9, 0));
     assert(host.publish(1, sample(0, 1)) == OwnerInputResult::Rejected);
     assert(host.publish(0, sample(0, 0)) == OwnerInputResult::Accepted);
     assert(host.publish(0, sample(0, 0)) == OwnerInputResult::Duplicate);
@@ -148,7 +149,7 @@ void retention_backpressure() {
     assert(!history.set_simulation_cursor(1000));
 }
 void star_network(unsigned players, unsigned delay) {
-    std::array<OwnerInputHistory, 4> peers;
+    std::array<OwnerInputHistory, 8> peers;
     for (unsigned p = 0; p < players; ++p)
         assert(peers[p].begin(7, players, p));
     struct Envelope {
@@ -265,7 +266,7 @@ int main() {
     immutability_and_admission();
     atomic_ack_and_holes();
     retention_backpressure();
-    for (unsigned players : {2, 3, 4})
+    for (unsigned players : {2, 3, 4, 8})
         for (unsigned delay : {0, 2, 6, 12})
             star_network(players, delay);
     std::cout << "Experimental owner-input checks passed; not live netplay admission.\n";

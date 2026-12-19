@@ -1428,6 +1428,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         src/game/texture_dump.cpp
         src/game/achievements.cpp
         src/game/achievement_catalogue.cpp
+        src/game/eight_humans/runtime.cpp
         src/game/party_runtime.cpp
         src/game/invite_handoff.cpp
         src/game/store_vehicle_adapter.cpp
@@ -3496,6 +3497,11 @@ if(BUILD_TESTING)
     add_executable(DKRCountdownTonePolicyTests tests/countdown_tone_policy_tests.cpp)
     target_include_directories(DKRCountdownTonePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRCountdownTonePolicy COMMAND DKRCountdownTonePolicyTests)
+
+    add_executable(DKREightHumansPolicyTests tests/eight_humans_policy_tests.cpp)
+    target_compile_features(DKREightHumansPolicyTests PRIVATE cxx_std_20)
+    target_include_directories(DKREightHumansPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
+    add_test(NAME DKREightHumansPolicy COMMAND DKREightHumansPolicyTests)
 
     add_executable(DKRRendererSnapshotTests tests/renderer_snapshot_tests.cpp src/game/renderer_snapshot.cpp)
     target_include_directories(DKRRendererSnapshotTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
