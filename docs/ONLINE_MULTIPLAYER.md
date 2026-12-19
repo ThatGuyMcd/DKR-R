@@ -1,4 +1,4 @@
-# DKR-R Online — v1.0.20
+# DKR-R Online — v1.0.21
 
 Open **DKR-R Online** in the existing launcher. Public/Friends browsing,
 Private/Public hosting, Discord sign-in and a total online count sit alongside
@@ -7,9 +7,10 @@ explains discovery and player activity on the portal.
 
 Races and minigames support up to four racing ports; Adventure supports two
 racers. A spectator-capable lobby can also have eight spectators. Everyone
-needs a matching complete v1.0.20 package, supported original ROM revision,
-admitted gameplay rules and verified session mods. Keep `assets` and private
-workers with the installation.
+needs a complete installation, the same supported ROM revision, compatible
+gameplay rules and verified session mods. Starting with v1.0.20, compatible
+releases can share a network version even when package numbers differ.
+Keep `assets` and private workers with the installation.
 
 ## Official or player-hosted?
 

@@ -316,8 +316,8 @@
       "reason": "After verifying the full retained image, use the original allocation and tracked writes to restore every changed page. No wire, input or canonical state changes."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "a0b488ea9e10792e9ab4a1c44ba94e67a2f66d6d38d77f83ba879ad07ed7dba3",
-      "reason": "Readiness UI uses optional DPR type 28. Older peers ignore it. Go, checkpoint proof, synchronization and input transport are unchanged. Arena controller inputs are opt-in self-test only."
+      "sha256": "816dbff54bb4f1c4de0d8e1a8f79c8e2af6b34c512d9627d852cfa14ce46baa2",
+      "reason": "Party guests start with the existing stock music flag used by Web and Accurate. Player hosts still send the authoritative checkpoint. No wire format, guest layout or simulation rule changes."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "9fecfc0ea1bd29d807a295b34289d66f7e54c52902f7d387778c69059f6d46e2",

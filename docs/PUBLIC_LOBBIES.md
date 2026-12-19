@@ -31,6 +31,18 @@ permissions. It contains a remembered sign-in credential, so keep that profile
 private. Turning remembering off removes the saved sign-in. After upgrading a
 session-only installation, sign out and sign in once to save this device.
 
+## Disconnected after the countdown
+
+On desktop v1.0.20, the **Multiplayer music** option can change the starting
+game state even in a two-player race. The official host compares every
+player's state before releasing the first frame. If they disagree, the room
+closes and players may see “The host disconnected.”
+
+Before rejoining, have each desktop v1.0.20 player using Modern turn off
+**Sound → Multiplayer music**. Players using Accurate already match the Web
+Launcher. Reload browser tabs opened before the 1.0.20 update. Everyone
+still needs the same supported US ROM revision.
+
 ## Public and private rooms
 
 **Public** shows advertised public rooms from the shared worldwide service.

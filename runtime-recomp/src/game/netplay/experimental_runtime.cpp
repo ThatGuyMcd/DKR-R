@@ -624,14 +624,15 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             const auto revision =
                 lobby.view().room.manifest.revision == Revision::UsV80 ? rom::Revision::UsV80 : rom::Revision::UsV77;
             dkr::runtime::netplay::links::menu_control::CreationPort menu_controls(menu_owner_port);
+            const bool boot_music = enhancements::party_boot_multiplayer_music(
+                initial.host, enhancements::presentation_profile(), enhancements::multiplayer_race_music_requested());
             world = make_owned_game_for_revision(
                 revision, bootstrap, bytes, epoch, shared.mailbox,
                 [&](ConfirmedAudio a, std::string& e) { return shared.audio.push(a.rate, a.pcm, e); }, message, false,
                 std::uint32_t(lobby.view().room.manifest.magic_codes_hash), seed,
-                OwnedBootOptions{true, launch.player_count, launch.host_control,
-                                 enhancements::multiplayer_race_music_enabled(), mods, std::move(mod_bootstrap),
-                                 mods ? mods->code() : nullptr, std::move(code_bootstrap), launch.match_id,
-                                 launch.development});
+                OwnedBootOptions{true, launch.player_count, launch.host_control, boot_music, mods,
+                                 std::move(mod_bootstrap), mods ? mods->code() : nullptr, std::move(code_bootstrap),
+                                 launch.match_id, launch.development});
             if (!world)
                 throw std::runtime_error(message);
             std::fprintf(stderr, "[party][boot] owned world ready; bytes=%zu\n", world->contract().state_bytes);

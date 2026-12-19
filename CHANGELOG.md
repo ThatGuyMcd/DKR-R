@@ -1,5 +1,13 @@
 # DKR-R changelog
 
+## 1.0.21
+
+[Release notes](docs/releases/1.0.21/RELEASE-NOTES.txt) · [Joining an official race](docs/PUBLIC_LOBBIES.md#starting-an-official-race)
+
+- Fixed an official lobby disconnect after the countdown when desktop and Web Launcher players started with different multiplayer music settings. Player-hosted games still follow the host's preference.
+- Separated the network version from the package number. Compatible releases beginning with v1.0.20 can play together.
+- Download up to four missing Library files in parallel, share verified progress with the host and log catalogue and transfer times. Continue checking every payload against the host's selection.
+
 ## 1.0.20
 
 [Installation and patch notes](docs/releases/1.0.20/RELEASE-NOTES.txt) · [Online setup and invites](docs/ONLINE_MULTIPLAYER.md#starting-from-another-app)

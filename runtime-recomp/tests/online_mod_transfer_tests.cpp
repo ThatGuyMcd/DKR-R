@@ -7,6 +7,7 @@
 #include <iostream>
 #include <algorithm>
 #include <chrono>
+#include <future>
 
 using namespace dkr::mods;
 using namespace dkr::mods::online;
@@ -425,6 +426,38 @@ int main() {
         check(read_file(incomplete, 16) == Bytes({1, 2, 3}));
         std::stop_source cancelled;
         cancelled.request_stop();
+        {
+            using Lease = library::DownloadBudget::Lease;
+            using namespace std::chrono_literals;
+            library::DownloadBudget budget;
+            rejects([&] { Lease ignored(budget, MiB, cancelled.get_token()); });
+            const auto check_blocked = [&](std::uint64_t size) {
+                std::stop_source stop;
+                std::promise<void> started;
+                auto waiter = std::async(std::launch::async, [&] {
+                    started.set_value();
+                    Lease lease(budget, size, stop.get_token());
+                });
+                started.get_future().wait();
+                const auto result = waiter.wait_for(25ms);
+                stop.request_stop();
+                check(result == std::future_status::timeout);
+                rejects([&] { waiter.get(); });
+            };
+            {
+                Lease first(budget, 8 * MiB, {});
+                Lease second(budget, 8 * MiB, {});
+                Lease third(budget, 8 * MiB, {});
+                Lease fourth(budget, 8 * MiB, {});
+                check_blocked(1);
+            }
+            {
+                Lease large(budget, 64 * MiB, {});
+                check_blocked(MiB);
+            }
+            Lease next(budget, MiB, {});
+            check_blocked(32 * MiB);
+        }
         {
             Manifest selection;
             selection.payloads = {descriptor, invalid, large_descriptor};

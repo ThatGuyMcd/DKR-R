@@ -1,0 +1,19 @@
+DKR-R v1.0.21
+
+Official lobby startup
+
+- Fixed a disconnect that could close the room just as the countdown ended. A desktop player using Modern with Multiplayer music enabled could start with a different game state from a Web Launcher or Accurate player. This could happen with just two racers.
+- Official races now use the same starting music setting for every racer. Your saved sound preferences stay intact. In a player-hosted game, the host still chooses the setting.
+
+First-time character downloads
+
+- Sync with Host now fetches up to four missing Mod Library files at once. Previously a selection of 32 MiB or more downloaded one file at a time, even when most of that selection was already on your device.
+- Verified local files are still reused. Large downloads run on their own when needed to limit memory use, and the launcher unpacks one archive at a time. Each file still has to match the host's size and checksum.
+- Hosts can now see verified bytes as the joining player downloads from the Library. The client log records the time spent fetching the catalogue and downloading and verifying the files.
+
+Playing across releases
+
+- Compatible releases now use a shared network version, starting with v1.0.20. A new package number alone no longer blocks invitations or public lobbies. ROM, gameplay, mod and engine compatibility checks still apply.
+- The three official rooms and the Web Launcher online engine now use network version 1.0.20. Reload any browser tabs that were open before the update.
+
+Playing with someone still on desktop v1.0.20? Ask them to turn off Sound > Multiplayer music in Modern, or use Accurate, before joining an official room. Everyone should choose the same supported US ROM revision.

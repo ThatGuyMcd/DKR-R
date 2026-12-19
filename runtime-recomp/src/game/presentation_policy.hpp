@@ -45,6 +45,13 @@ constexpr bool multiplayer_race_music_effective(PresentationProfile profile, boo
     return normalise_presentation_profile(profile) == PresentationProfile::Modern && requested;
 }
 
+// This flag is part of the initial game-state digest. A player host supplies
+// it in the checkpoint. Official rooms have no host checkpoint, so every
+// racer must boot with the same stock value as the Web Launcher.
+constexpr bool party_boot_multiplayer_music(bool host, PresentationProfile profile, bool requested) {
+    return host && multiplayer_race_music_effective(profile, requested);
+}
+
 constexpr bool interpolation_allowed(PresentationProfile profile) {
     return normalise_presentation_profile(profile) == PresentationProfile::Modern;
 }

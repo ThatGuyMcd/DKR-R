@@ -455,10 +455,13 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
         return std::jthread([&, digest, total, phase](std::stop_token heartbeat_stop) {
             while (!heartbeat_stop.stop_requested() && !stop.stop_requested()) {
                 const auto current = snapshot();
+                // Library downloads precede the peer consent packet. Report
+                // only verified bytes here, without advancing the host phase.
+                const auto reviewed = static_cast<std::uint32_t>(std::min<std::uint64_t>(current.received, total));
                 Message status{Operation::Progress,
                                digest,
                                {},
-                               phase == ProgressPhase::Review ? 0 : total,
+                               phase == ProgressPhase::Review ? reviewed : total,
                                total,
                                {static_cast<std::uint8_t>(phase)}};
                 for (const auto c : current.stage.substr(0, 240))

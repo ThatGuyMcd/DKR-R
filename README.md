@@ -11,49 +11,30 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
-<h2 align="center">What's new in v1.0.20</h2>
+<h2 align="center">What's new in v1.0.21</h2>
 
-**Getting everyone from Ready to Race to the starting line** is the focus of this update. We've fixed a match-start audio crash, changed how Rollback starts the renderer and made it easier to retry a failed start without leaving your lobby.
+**Official races start with the same game state for everyone.** A desktop music option could disconnect the whole room at the end of the countdown. You can now keep your personal sound settings when joining from Modern, Accurate or the Web Launcher.
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Waiting for a racer?</strong><br>
-      See who's ready and who's still loading when the host reports progress. You can cancel during synchronisation and try again.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Bringing your own tracks?</strong><br>
-      Mix races and arenas offline with Magic Codes. Try Track Lab challenges in a player-hosted lobby. Official Lobbies keep their original courses.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Less to download</strong><br>
-      Sync with Host checks your installed mods and cache first. Approve the selection and the Mod Library supplies any missing public releases.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Safer imports</strong><br>
-      The Launcher waits for active imports before closing. If an interrupted track update leaves a gap, the next scan can restore the previous working copy.
-    </td>
-  </tr>
-</table>
+**Joining a modded lobby for the first time?** Sync with Host now downloads up to four missing Library files at once. The client still checks each file, and the host can follow verified progress. Compatible releases starting with v1.0.20 also share a network version.
 
 <p align="center">
-  <a href="docs/releases/1.0.20/RELEASE-NOTES.txt">All changes since v1.0.19</a> ·
+  <a href="docs/releases/1.0.21/RELEASE-NOTES.txt">All changes since v1.0.20</a> ·
   <a href="docs/ONLINE_MULTIPLAYER.md#starting-from-another-app">Lobby shortcuts and invites</a> ·
   <a href="CHANGELOG.md">Full changelog</a>
 </p>
 
 <h2 align="center"><a name="downloads"></a>Downloads</h2>
 
+**[Download the latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)** and choose the file for your platform under **Assets**.
+
 | Windows | Linux x64 | Linux ARM64 | Steam Deck |
 | :---: | :---: | :---: | :---: |
-| **[Download ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/DKR-R-1.0.20-Windows-x64.zip)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/DKR-R-Version1.0.20-Linux-x86_64.AppImage)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/DKR-R-Version1.0.20-Linux-aarch64.AppImage)** | **[Download AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/DKR-R-Version1.0.20-SteamDeck-x86_64.AppImage)** |
+| `Windows-x64.zip` | `Linux-x86_64.AppImage` | `Linux-aarch64.AppImage` | `SteamDeck-x86_64.AppImage` |
 | Extract the entire ZIP and open **DKR-R.exe**. | Make the AppImage executable and run it. | For 64-bit ARM Linux. Make the AppImage executable and run it. | Make it executable in Desktop Mode, then add it to Steam as a non-Steam game. |
 
 The Steam Deck download uses the same build as Linux x64. Already playing? Choose **Check for updates** in Play. If you installed through Quiver Launcher, update through Quiver.
 
-[All v1.0.20 files](https://github.com/ThatGuyMcd/DKR-R/releases/tag/Version1.0.20) · [Checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
+[Latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest) · [Checksums](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
 
 <h2 align="center">Getting Started</h2>
 
@@ -81,6 +62,8 @@ Press **Esc**, **F1** or **Back/View** on your controller to open the in-game ov
 <h2 align="center">DKR-R Online</h2>
 
 **Fancy a quick race?** Sign in with Discord, open **DKR-R Online → Open lobbies → Public** and join one of the three permanent Official Lobbies. Select **Ready to Race**. Once there are at least two racers and everyone's ready, the countdown starts automatically. Official Lobbies use a completed save, so you can pick a track straight away without changing your own Adventure.
+
+**Disconnected at the end of the countdown on v1.0.20?** Before rejoining, have every desktop player using Modern turn off **Sound → Multiplayer music**. Accurate mode already uses the same setting as the Web Launcher. [Why this affects startup](docs/PUBLIC_LOBBIES.md#disconnected-after-the-countdown)
 
 **Hosting your own game?** Open **Host / Quick Join**, choose Public or Private and share the code. You can pick your own mods or continue an Online Adventure. **Sync with Host** reuses verified mods you already have. Each player supplies the same supported US ROM revision.
 
@@ -132,7 +115,7 @@ Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for com
 - **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
 - **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
 - **Track Lab** imports `.dkrmap` courses. The Blender add-on includes collision tools to help you spot invisible walls before you race.
-- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.20/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
+- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
 
 [Modding Bible](modding/MODDERS-GUIDE.txt) · [Track Lab for Blender](tools/blender/README.md) · [Custom Soundtracks](docs/SOUND.md#custom-soundtracks) · [Texture packs](docs/TEXTURE_PACKS.md) · [Vehicles](docs/VEHICLES.md) · [Legacy mods](docs/LEGACY-MODS-BETA.md)
 
@@ -156,7 +139,7 @@ Just practising? Race your best ghost, watch your inputs in Replay Theatre or pa
 | **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
 | **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
 
-Desktop downloads for v1.0.20 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
+Desktop downloads for v1.0.21 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
 
 **About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
 
