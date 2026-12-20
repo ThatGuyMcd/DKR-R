@@ -34,6 +34,7 @@ static std::atomic<bool> mac_app_active{false};
 #include "virtual_pak_policy.hpp"
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
 #include "netplay/experimental_runtime.hpp"
+#include "replay_probe_capture.hpp"
 #endif
 
 #if DKR_RUNTIME_HAS_RT64
@@ -2708,6 +2709,16 @@ std::vector<dkr::runtime::platform::ControllerSummary> dkr::runtime::platform::c
     }
 #endif
     return summaries;
+}
+
+dkr::runtime::platform::PlayerControllerStatus dkr::runtime::platform::guest_accessory_status(std::size_t player) {
+#if defined(DKR_EXPERIMENTAL_RACE_TEST)
+    // The shared checkpoint is built in a temporary offline session. Match the
+    // browser's keyboard-only accessory layout even when an adapter reports four pads.
+    if (dkr_experimental_bootstrap_active())
+        return {};
+#endif
+    return player_controller_status(player);
 }
 
 dkr::runtime::platform::PlayerControllerStatus dkr::runtime::platform::player_controller_status(std::size_t player) {

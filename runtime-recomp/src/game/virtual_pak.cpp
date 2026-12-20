@@ -71,7 +71,7 @@ bool PortEnabled(int channel) {
     if (g_self_test_allow_all.load(std::memory_order_acquire) || channel == 0) {
         return true;
     }
-    const auto status = dkr::runtime::platform::player_controller_status(static_cast<std::size_t>(channel));
+    const auto status = dkr::runtime::platform::guest_accessory_status(static_cast<std::size_t>(channel));
     return status.assigned && status.connected;
 }
 
@@ -79,7 +79,7 @@ std::uint8_t ConnectedPortMask() {
     std::array<bool, 4> assigned{};
     std::array<bool, 4> connected{};
     for (std::size_t channel = 1; channel < 4; ++channel) {
-        const auto status = dkr::runtime::platform::player_controller_status(channel);
+        const auto status = dkr::runtime::platform::guest_accessory_status(channel);
         assigned[channel] = status.assigned;
         connected[channel] = status.connected;
     }

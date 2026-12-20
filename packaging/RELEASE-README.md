@@ -1,4 +1,4 @@
-# DKR-R v1.0.21
+# DKR-R v1.0.22
 
 On Windows, extract the full ZIP and open **DKR-R.exe**. On Linux and Steam
 Deck, make the AppImage executable and launch it. Keep the Windows launcher,
@@ -14,8 +14,9 @@ When two or more racers are ready and nobody is waiting to ready up, the
 countdown starts automatically. Official games use a completed save. Host
 your own lobby to continue an Online Adventure or choose a custom mod set.
 Online racers need compatible builds and the same supported US ROM revision.
-If someone on desktop v1.0.20 disconnects after the countdown in an official
-race, ask them to disable Multiplayer music in Modern or switch to Accurate.
+Use v1.0.22 with the same US ROM revision on every peer. Older releases
+cannot connect. Host your own race to play with up to eight racers.
+Minigames take four active racers and Adventure takes two.
 
 Use Sync with Host to review the required mods. Missing public releases
 come from the Mod Library. Install matching private mods locally before

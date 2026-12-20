@@ -120,6 +120,7 @@ struct ControllerMappingProgress {
 
 std::vector<ControllerSummary> connected_controllers();
 PlayerControllerStatus player_controller_status(std::size_t player);
+PlayerControllerStatus guest_accessory_status(std::size_t player);
 PlayerInputPreview player_input_preview(std::size_t player);
 controllers::AssignmentMode controller_assignment_mode();
 void set_controller_assignment_mode(controllers::AssignmentMode mode);

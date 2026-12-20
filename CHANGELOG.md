@@ -1,6 +1,8 @@
 # DKR-R changelog
 
-## Unreleased
+## 1.0.22
+
+[Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)
 
 This version cannot play online with v1.0.21 or earlier.
 
@@ -9,6 +11,10 @@ This version cannot play online with v1.0.21 or earlier.
 - Minigames keep four players. Players 5 to 8 watch that one and race again after it.
 - Added **Full detail**, a host rule that gives every racer the single-player models, scenery, draw distance and chase camera.
 - **My racer fullscreen** now shows the other racers' names, uses the single-player HUD and copies far less memory per frame.
+- Results, cup standings and the next race retain racers five through eight.
+- GameCube adapters no longer cause mismatched starting states when desktop and browser players race together.
+
+Thanks to leite-matheus for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
 
 ## 1.0.21
 

@@ -946,7 +946,7 @@ extern "C" void dkr_refresh_combined_accessories(std::uint8_t* rdram, recomp_con
     std::array<bool, 4> connected{};
     std::array<bool, 4> rumble_capable{};
     for (std::size_t port = 0; port < 4; ++port) {
-        const auto status = dkr::runtime::platform::player_controller_status(port);
+        const auto status = dkr::runtime::platform::guest_accessory_status(port);
         assigned[port] = status.assigned;
         connected[port] = status.connected;
         rumble_capable[port] = status.rumble;

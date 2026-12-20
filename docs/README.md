@@ -1,6 +1,6 @@
 # DKR-R documentation
 
-Start here for DKR-R v1.0.21. See the [release notes](releases/1.0.21/RELEASE-NOTES.txt) for changes since v1.0.20.
+Start here for DKR-R v1.0.22. See the [release notes](releases/1.0.22/RELEASE-NOTES.txt) for changes since v1.0.21.
 
 ## Playing and settings
 

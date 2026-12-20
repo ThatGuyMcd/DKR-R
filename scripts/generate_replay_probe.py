@@ -774,7 +774,8 @@ REVIEWED_MAIN_MERGE_HASH = {
     # all bounded on restore. Pointer-free as before.
     "runtime-recomp/src/game/mods/legacy_guest_checkpoint.cpp": "e4e99700cc6cbe448fee1531ed9a593883368671e55fcba669912ebceb1927de",
     # Notify the save indicator after a verified Pak write through the same writer.
-    "runtime-recomp/src/game/virtual_pak.cpp": "be26cef7546a50968c6aceaed17efb0bc7f46e85cb5b36fc0643d72ab3f2b5bb",
+    # Online bootstrap excludes local accessories. The osPfsInit_recomp import and Pak format are unchanged.
+    "runtime-recomp/src/game/virtual_pak.cpp": "dc43fe8f2114eab23cbe81abe7fa9d82003bfe7db5f80bc1e3e5e1d9ce5c5c50",
     # Enable the existing presentation RNG scope during offline replay recording or playback.
     # Dec 18: eight peer handles start at -1 (kMaximumPlayers is 8). Input, Pak and rumble code is unchanged.
     "runtime-recomp/src/game/runtime_netplay.cpp": "86af9d0414e00bca6882e61ed74655accf2db2634789ea075b763055b28c452f",

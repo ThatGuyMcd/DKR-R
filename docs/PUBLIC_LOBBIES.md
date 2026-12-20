@@ -33,15 +33,13 @@ session-only installation, sign out and sign in once to save this device.
 
 ## Disconnected after the countdown
 
-On desktop v1.0.20, the **Multiplayer music** option can change the starting
-game state even in a two-player race. The official host compares every
-player's state before releasing the first frame. If they disagree, the room
-closes and players may see “The host disconnected.”
+Check the network version of each player and the room. The eight-player
+protocol in v1.0.22 cannot connect to v1.0.21 or earlier. Check the version
+shown in the Web Launcher before joining and use the same US ROM revision.
+If an official room is still on the older version, host your own matching lobby.
 
-Before rejoining, have each desktop v1.0.20 player using Modern turn off
-**Sound → Multiplayer music**. Players using Accurate already match the Web
-Launcher. Reload browser tabs opened before the 1.0.20 update. Everyone
-still needs the same supported US ROM revision.
+A GameCube adapter can stay connected. During online startup the game now
+keeps local Controller Pak and rumble hardware out of the shared state.
 
 ## Public and private rooms
 

@@ -16,6 +16,7 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-20" type="stable"/>
     <release version="1.0.21" date="2026-12-19" type="stable">
       <description>
         <p>Fix an official lobby disconnect after the countdown when racers use different multiplayer music settings.</p>

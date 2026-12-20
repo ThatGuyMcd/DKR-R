@@ -1,0 +1,27 @@
+DKR-R v1.0.22
+Eight-player online racing
+
+Online compatibility
+Everyone in a room needs the new eight-racer network protocol and the same
+supported US ROM revision. Update all players together. v1.0.21 and earlier
+cannot join a v1.0.22 race. Use a player-hosted room for five to eight racers.
+
+Changes since v1.0.21
+- Hosts can set a racing lobby to eight racers, with up to eight spectators.
+  Each racer picks a character and vehicle. Modded characters are supported.
+  Character selection waits for every player to confirm.
+- With five or more racers, each player gets a full-screen view of their own
+  racer with the single-player HUD and minimap. The new Full detail host
+  option uses single-player models, scenery, draw distance and chase camera.
+- My racer fullscreen shows the other racers' names and the single-player HUD.
+  It copies less memory each frame.
+- Rankings, cup standings and the results menu include racers five to eight.
+  Player counts carry over between races.
+- Minigames keep four active players. Racers five to eight watch the event
+  and return for the next race with their selections. Adventure stays at two.
+- GameCube adapters can stay connected. Local Controller Pak and rumble
+  detection no longer changes the starting state shared at the countdown.
+  Offline controller assignments and save settings are preserved.
+
+Thanks to leite-matheus for the eight-player work in PRs #229 and #230.
+Supply your own compatible game ROM. No ROM is included.

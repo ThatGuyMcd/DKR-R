@@ -11,14 +11,14 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
-<h2 align="center">What's new in v1.0.21</h2>
+<h2 align="center">What's new in v1.0.22</h2>
 
-**Official races start with the same game state for everyone.** A desktop music option could disconnect the whole room at the end of the countdown. You can now keep your personal sound settings when joining from Modern, Accurate or the Web Launcher.
+**Host a race for up to eight players.** Choose a character and vehicle, race with your own full-screen view and see all eight positions in the results. For minigames, the first four play and the rest watch until the next race. Thanks to [leite-matheus](https://github.com/leite-matheus) for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
 
-**Joining a modded lobby for the first time?** Sync with Host now downloads up to four missing Library files at once. The client still checks each file, and the host can follow verified progress. Compatible releases starting with v1.0.20 also share a network version.
+**Update together.** The new network protocol is incompatible with v1.0.21 and earlier. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
 
 <p align="center">
-  <a href="docs/releases/1.0.21/RELEASE-NOTES.txt">All changes since v1.0.20</a> ·
+  <a href="docs/releases/1.0.22/RELEASE-NOTES.txt">All changes since v1.0.21</a> ·
   <a href="docs/ONLINE_MULTIPLAYER.md#starting-from-another-app">Lobby shortcuts and invites</a> ·
   <a href="CHANGELOG.md">Full changelog</a>
 </p>
@@ -63,7 +63,7 @@ Press **Esc**, **F1** or **Back/View** on your controller to open the in-game ov
 
 **Fancy a quick race?** Sign in with Discord, open **DKR-R Online → Open lobbies → Public** and join one of the three permanent Official Lobbies. Select **Ready to Race**. Once there are at least two racers and everyone's ready, the countdown starts automatically. Official Lobbies use a completed save, so you can pick a track straight away without changing your own Adventure.
 
-**Disconnected at the end of the countdown on v1.0.20?** Before rejoining, have every desktop player using Modern turn off **Sound → Multiplayer music**. Accurate mode already uses the same setting as the Web Launcher. [Why this affects startup](docs/PUBLIC_LOBBIES.md#disconnected-after-the-countdown)
+**Joining from a browser?** Check that the online engine and the desktop players use the same network version. [Connection help](docs/PUBLIC_LOBBIES.md#disconnected-after-the-countdown)
 
 **Hosting your own game?** Open **Host / Quick Join**, choose Public or Private and share the code. You can pick your own mods or continue an Online Adventure. **Sync with Host** reuses verified mods you already have. Each player supplies the same supported US ROM revision.
 
@@ -72,7 +72,7 @@ Press **Esc**, **F1** or **Back/View** on your controller to open the in-game ov
 <details>
 <summary><strong>Racers, spectators and host settings</strong></summary>
 
-- Supported lobbies allow up to four racers and eight spectators. Adventure supports two racers.
+- Player-hosted lobbies allow up to eight racers and eight spectators. Adventure supports two racers.
 - Lobby cards show connection timing. **Check Rollback connection** opens the Scoreboard. Ping describes the connection and can't guarantee a particular frame rate.
 - **Host settings → Apply changes** lets the host adjust prediction and input delay during a race. Fresh profiles start with automatic delay and a 14-frame prediction window. Larger windows use more memory and can require more work to correct a frame.
 - In a supported waiting lobby, the host can transfer ownership to another connected player. Wait for them to accept and the transfer to finish before leaving.
@@ -139,7 +139,7 @@ Just practising? Race your best ghost, watch your inputs in Replay Theatre or pa
 | **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
 | **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
 
-Desktop downloads for v1.0.21 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
+Desktop downloads for v1.0.22 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
 
 **About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
 

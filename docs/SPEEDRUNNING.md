@@ -75,4 +75,4 @@ data is available. Download published videos as MP4. The website bell shows subm
 status changes and unread review items.
 
 See the [launcher guide](LAUNCHER.md) and
-[release notes](releases/1.0.21/RELEASE-NOTES.txt).
+[release notes](releases/1.0.22/RELEASE-NOTES.txt).
