@@ -14,11 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "runtime-recomp"
 HEADER = RUNTIME / "src/game/netplay/legacy_identity.hpp"
 DOC = ROOT / "docs/contracts/ONLINE_IDENTITY.md"
-# sha256("<shipped v1.0.19 value>|full-detail-v2|eight-racers-v1"); the v1.0.19
-# values and the derivation are in docs/contracts/ONLINE_IDENTITY.md.
+# sha256("<eight-racers-v2 value>|jointventure-eight-v1"); the earlier values and
+# the derivation are in docs/contracts/ONLINE_IDENTITY.md.
 CONTRACTS = {
-    "77": "6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487",
-    "80": "c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0",
+    "77": "eb5eb19449921ce1eb7d352d3eb8f2d2943fcdaa8e6aedf12e1c06afed1ec38b",
+    "80": "877a50ae943d7c53ba995a25fe9cc9737dcf768e0e433cb498195b5ff8e178d2",
 }
 # The digests v1.0.15 appended to the owned adapter identity, in order
 # (experimental_runtime.cpp runtime_engine_identity).

@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "d2cf94350d8ae3f6f8a80436fc3cbaa420703e943d3e1329ec38ed74ca879eca",
+  "identity": "a63335bc737f19e4f347f95d088ad46d36248875d6e4f8c5041deac5229cbf26",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "df66e604dc56107ebb594c03345861513018854bedd799d620a411b6a14d0116",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "426e70bbcc909e98b044f3756385f96f3d204be1427bc115e5b64dfd36155c64",
+      "reason": "Same jointventure-eight-v1 change set (never released): hub message box closing"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "e402a59fe0ffaeaa384acfb2731e334539132beac60ef46ec40cda03ac5da9ee",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "dad8de31186b6c6d09510b4d4d9068ea9566f3bb20e2d25b9a96cc4d363159e3",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes, hub grid ahead"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -352,20 +352,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.cpp": {
-      "sha256": "944d8e216f5a19a94761197475d058dce922b49e08968d0d4d223d0f4a1b651b",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "40899fc9932098774128f666b24f18e9092bd4df78f18060d055f5ace0beb86d",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.hpp": {
       "sha256": "a5e1db505df426e2b1e9b039f3386abf678fb64b9052361299a92802d3f36e42",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.cpp": {
-      "sha256": "b006eba428debbb244e71b1b9bfc3e1cc118f42ef8c4d480fc31b73d7a3d8df8",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "0d245ebd02795fdab47938fa65169de9afa4eec7e0dd83815b1efb0535b8f0ff",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "4315389bebe14e8ab478afba4a837b4eebb990a4b30b440848ab9bc09155aa0f",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "518313779f25b0053211c54147daa86c99be9666427d80203e4f55532276dd70",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -467,6 +467,10 @@
       "sha256": "4fe06836aa97df68351cdb1db39f3b7bac1d79954be25be0becf5ebb41e2f1ba",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/symbols/jointventure_symbols.toml": {
+      "sha256": "990931239f221c68caa3880d9817a778f8f25ce85f1e9f77479e03c478df071e",
+      "reason": "Same jointventure-eight-v1 change set (never released): hub scenery pruning from three humans"
+    },
     "runtime-recomp/symbols/legacy_world_symbols.toml": {
       "sha256": "0a3451072470727f05744fd2cf3d6e4b26dec7f5f425376ad7328ccc38934b9c",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -528,8 +532,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "6f27a37c515cd05e0da0abcfb97775406c3d39e7c116bb66caff815b81ea5cdb",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "31826a85dab30334839024187ad20f7f30d9ebc09793e2be7b6d4b4e4644e49c",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -572,8 +576,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "909a823a1467aae4e1a72cde5806710259f1b9ccef5564d81affa5536c04c381",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "3996c6870eae6a8f7967871ae99525955f191837054f839e872665ced05b69f5",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -588,16 +592,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "46d64bc5401f8cdff2d83b9ae70ef8364842f3057cbea40f5c934b6d55a90c73",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "dbdc642452306c3d360da92a6fbced0b4880001a441b1bcd361cdfd6044b1ab2",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "9b527651af4a5f1febe66ada580b53e76f83d32ac0ab425a3e7f36b0b64baaf9",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "3b94e3f626796a7e2bc245e2ef5102cc03431258ec45a13bf40236711e52c03e",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/tests/replay_probe/probe_extras.cpp": {
-      "sha256": "9388ecdaac718a781ba224b61d38ffab31943ffbc8505541addd690c7ba802e9",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "52b55c749a771724f50456e16cec3b11d57e27c25300e3f7b7b513414b76817c",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_input.c": {
       "sha256": "45c7f32cab7683c4cd92df45b835e781b46e49dc5630f9c96e7edbbdfca66622",
@@ -610,6 +614,10 @@
     "runtime-recomp/tests/replay_probe/probe_input.h": {
       "sha256": "dbd3a21d3cc05972e8fab8da932f50e628a2f48a4b7723edcc166b708927017a",
       "reason": "online identity changed to d2cf94350d8a"
+    },
+    "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
+      "sha256": "79faff51108b51c6f84a4ec3ca989a7473f4df085c735cddcdcb1002ea5ccfb1",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes, hub grid ahead"
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -644,8 +652,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "59c9b371c57cfb3c81ad3f292c3f0f677f10f06ade0ccb9405521c3944ba1869",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "48712369780d1ceddcfe28e784d47e73af03cc6f86fb803d3ea926678133e942",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -684,8 +692,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "f9ad5b73fcfa87fc51a681f3418b6ac0a3ccc4d8251ccb89391b3e488e026cce",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "6c2a9e0b8ad805aed508be06c25354ba0b28b576251974cfb38d5f491682b05a",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
@@ -708,8 +716,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_select.cpp": {
-      "sha256": "aa223adbd898ca7ac8926a674e3b7fb5d41f2f868ddf0ace918c00243ef39867",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "2af868642eaf361bf93a83bfec6d4a574e13c71647ab7e445871f4176b325ebf",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
       "sha256": "31e3ee096f4ea16f5189298852854aa2ae1f77d4e48393ee3062aa9cd48f4639",
@@ -748,8 +756,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "c9dcf09788766ef6d56d293de98ff4af40a2ecf0706748d1edb389fa60af2b4f",
-      "reason": "The eight-player protocol is unchanged. Only the reviewed virtual_pak.cpp source pin changed in the generator. The import ABI and generated instructions are identical."
+      "sha256": "bf05ba64b5b70ed0a9246850a2a0c6e5f2c1d6a47d45aa040f9328af3a8b5d5d",
+      "reason": "Offline-only split-screen sky hook (funcs payload) and its reviewed native hash; part of the jointventure-eight-v1 change set, no owned-engine change"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

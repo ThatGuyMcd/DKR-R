@@ -21,6 +21,7 @@ void install(legacy::ModWorld&, std::uint8_t*);
 #include "probe_eight.h"
 #include "online_presentation/local_pass.hpp"
 #include "eight_humans/policy.hpp"
+#include "netplay/jointventure_policy.hpp"
 #include "probe_input.h"
 #include "probe_pak.h"
 #include "probe_magic.h"
@@ -152,11 +153,21 @@ class Component final : public SceneSimulation {
                 native_.initial_world_vacant = 1;
                 // Eight-racer state (probe_eight.h) rolls back with the world.
                 // 2-4 racer worlds never write it, so their guest RAM stays
-                // byte-identical to builds without eight-racer support.
-                if (boot.players > dkr::runtime::eight_humans::kRetailPlayers) {
+                // byte-identical to builds without eight-racer support, unless
+                // the launch has JOINTVENTURE: its Adventure for 2 to 8 racers
+                // keeps its state there too (probe_jointventure.cpp).
+                const bool jointventure =
+                    (magic_codes >> dkr::runtime::netplay::jointventure::kMagicCodeBit) & 1U;
+                if (boot.players > dkr::runtime::eight_humans::kRetailPlayers || jointventure) {
                     if (!dkr_probe_eight_construct(ram_.data(), boot.players))
                         throw std::runtime_error("The owned eight-racer guest block is not free.");
-                    eight_humans_ = boot.players;
+                    block_humans_ = boot.players;
+                    if (boot.players > dkr::runtime::eight_humans::kRetailPlayers)
+                        eight_humans_ = boot.players;
+                    if (jointventure && !dkr_probe_jv_construct(ram_.data(), boot.players))
+                        throw std::runtime_error("The owned JOINTVENTURE guest state could not be constructed.");
+                    if (jointventure)
+                        std::fprintf(stderr, "[jointventure][boot] Adventure for %u racers\n", boot.players);
                 }
             }
             if (count < 1 || count > (eight_humans_ ? eight_humans_ : 4U))
@@ -389,10 +400,24 @@ class Component final : public SceneSimulation {
         return header >= 0x80000000U && header <= 0x80FFFFB3U ? std::int8_t(ram_[((header - 0x80000000U) + 0x4C) ^ 3])
                                                               : -1;
     }
-    // A minigame with more than four racers in the lobby. Like the menu's, this
-    // is checkpointed guest state at the start of the tick, the same on replay.
+    // Ports that play the running minigame when racers are left over, else 0.
+    // Retail Tracks seats ports 1 to 4; a JOINTVENTURE challenge seats the lead
+    // and the best placed (probe_jointventure.cpp), and its other levels seat
+    // everyone. Like the menu's, this is checkpointed guest state at the start
+    // of the tick, the same on replay.
+    std::uint8_t minigame_seats() const {
+        if (!eight_humans_ || menu_tick_active())
+            return 0;
+        if (const unsigned seats = dkr_probe_jv_seats(ram_.data()))
+            return std::uint8_t(seats);
+        if (dkr_probe_jv_scene(ram_.data()))
+            return 0;
+        return dkr::runtime::netplay::minigames::is_minigame(race_type())
+                   ? dkr::runtime::netplay::minigames::players(eight_humans_)
+                   : 0;
+    }
     bool minigame_tick_active() const {
-        return eight_humans_ && dkr::runtime::netplay::minigames::is_minigame(race_type()) && !menu_tick_active();
+        return minigame_seats() != 0;
     }
     void enable_menu_prediction_for_test() {
         speculative_menus_ = true;
@@ -402,8 +427,8 @@ class Component final : public SceneSimulation {
             menu_tick_active() && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
             (!native_.assigned_ports_released ||
              (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
-        if (minigame_tick_active()) // Racers who watch cannot cause a correction.
-            return dkr::runtime::netplay::minigames::players(eight_humans_);
+        if (const auto seats = minigame_seats()) // Racers who watch cannot cause a correction.
+            return seats;
         return std::uint8_t(host_only ? (1U << menu_owner_port_) : racer_mask_ ? racer_mask_ : 15);
     }
     RestoreStep prepare_tick(std::uint64_t epoch, std::uint32_t frame, bool agreed, std::string& error) override {
@@ -609,7 +634,8 @@ class Component final : public SceneSimulation {
         // Validate ALL native participants before mutating guest RAM/registers.
         if (!valid_native(value))
             return false;
-        if (eight_humans_ && !dkr_probe_eight_valid(input.data() + state_.memory_offset(), eight_humans_))
+        if (block_humans_ && (!dkr_probe_eight_valid(input.data() + state_.memory_offset(), block_humans_) ||
+                              !dkr_probe_jv_valid(input.data() + state_.memory_offset(), block_humans_)))
             return false;
         ComponentAudio audio{};
         if (audio_phases_) {
@@ -756,18 +782,25 @@ class Component final : public SceneSimulation {
             const auto routed =
                 dkr::runtime::netplay::links::menu_control::input(inputs, menu_owner_port_, p, host_only, owner_mask_);
             pads[p] = {routed.buttons, routed.stick_x, routed.stick_y};
+            // A JOINTVENTURE challenge may leave a retail port without a seat:
+            // it watches, and its controller must not reach the guest.
+            if (const auto seats = minigame_seats(); seats && !(seats >> p & 1U))
+                pads[p] = {};
         }
+        if (block_humans_)
+            dkr_probe_jv_check_tick(ram_.data()); // Self-test route only (DKR_OWNED_CHECK_JV_ROUTE).
         if (eight_humans_) {
             const bool host_only =
                 menu_tick && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
                 (!native_.assigned_ports_released ||
                  (host_control_ == unsigned(HostControlPolicy::HostSharedMenus) && menu_for_test() != 3));
             std::array<dkr_probe_eight_pad, dkr::runtime::eight_humans::kHumanRacers> extra{};
-            const bool minigame = minigame_tick_active();
-            if (minigame)
+            const auto seats = minigame_seats();
+            if (seats && !dkr_probe_jv_scene(ram_.data()))
                 dkr_probe_modes_check_end(ram_.data());
-            for (unsigned p = 4; p < eight_humans_ && !host_only && !minigame; ++p)
-                extra[p] = {inputs[p].buttons, inputs[p].stick_x, inputs[p].stick_y};
+            for (unsigned p = 4; p < eight_humans_ && !host_only; ++p)
+                if (!seats || (seats >> p & 1U))
+                    extra[p] = {inputs[p].buttons, inputs[p].stick_x, inputs[p].stick_y};
             dkr_probe_eight_pads(ram_.data(), extra.data());
         }
         dkr_probe_component_inputs(pads.data());
@@ -1436,6 +1469,8 @@ class Component final : public SceneSimulation {
                              view.race_type != 0x41;
         }
         view.autopilot = capture_autopilot_observations(ram_.data(), ram_.size(), DKR_PROBE_REVISION);
+        view.seats = minigame_seats();
+        view.jointventure = dkr_probe_jv_scene(ram_.data()) != 0;
         return view;
     }
     unsigned menu_for_test() const {
@@ -2062,7 +2097,8 @@ class Component final : public SceneSimulation {
     std::span<std::uint8_t> ram_;
     dkr_probe_native_state native_{};
     std::uint32_t owner_mask_ = 0, racer_mask_ = 0;
-    unsigned eight_humans_ = 0; // Racers in a normal boot; 0 when the block is not constructed.
+    unsigned eight_humans_ = 0; // Racers in a normal boot with more than four; 0 otherwise.
+    unsigned block_humans_ = 0; // Racers when the eight-racer block is constructed (eight or JOINTVENTURE), else 0.
     std::uint32_t host_control_ = 0;
     unsigned menu_owner_port_ = dkr::runtime::netplay::links::menu_control::creating_port();
     std::vector<std::vector<std::uint8_t>> commits_;

@@ -722,6 +722,9 @@ bool g_online_record_replay = dkr::runtime::netplay::rollback_policy::record_rep
 bool g_online_development = dkr::runtime::netplay::rollback_policy::development;
 // Host "Full detail" rule for the next lobby (Rules::full_detail), off by default.
 bool g_online_full_detail = false;
+// Host "Adventure" rule for the next lobby (Rules::adventure, JOINTVENTURE for
+// 2 to 8 racers), off by default: a lobby plays Tracks unless the host picks it.
+bool g_online_adventure = false;
 int g_sdk2_tools_key = SDL_SCANCODE_F2;
 bool g_sdk2_key_capture = false, g_sdk2_tools_chord = true;
 std::map<SDL_JoystickID, unsigned> g_sdk2_chord_held;
@@ -1781,6 +1784,8 @@ void SaveSettings() {
                << '\n';
         output << "modern_keep_minigame_scenery="
                << (dkr::runtime::enhancements::keep_minigame_scenery_requested() ? 1 : 0) << '\n';
+        output << "modern_split_screen_full_detail="
+               << (dkr::runtime::enhancements::split_screen_full_detail_requested() ? 1 : 0) << '\n';
         output << "modern_scenery_retention_mode="
                << static_cast<int>(dkr::runtime::enhancements::scenery_retention_mode()) << '\n';
         output << "modern_animated_scenery_distance_multiplier="
@@ -1892,6 +1897,7 @@ void SaveSettings() {
         output << "sdk2_tools_chord=" << (g_sdk2_tools_chord ? 1 : 0) << '\n';
         output << "online_development=" << (g_online_development ? 1 : 0) << '\n';
         output << "online_full_detail=" << (g_online_full_detail ? 1 : 0) << '\n';
+        output << "online_adventure=" << (g_online_adventure ? 1 : 0) << '\n';
         output << "online_record_replay=" << (g_online_record_replay ? 1 : 0) << '\n';
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
@@ -2117,6 +2123,10 @@ void LoadSettings() {
         }
         if (key == "online_full_detail") {
             g_online_full_detail = value == "1";
+            continue;
+        }
+        if (key == "online_adventure") {
+            g_online_adventure = value == "1";
             continue;
         }
         if (key == "online_local_view") {
@@ -2436,6 +2446,8 @@ void LoadSettings() {
                 dkr::runtime::enhancements::set_view_distance_multiplier(number);
             } else if (key == "modern_scenery_settings_version") {
                 modern_scenery_settings_v2 = number >= 2;
+            } else if (key == "modern_split_screen_full_detail") {
+                dkr::runtime::enhancements::set_split_screen_full_detail_enabled(number != 0);
             } else if (key == "modern_keep_hub_scenery") {
                 dkr::runtime::enhancements::set_keep_hub_scenery_enabled(number != 0);
                 if (number != 0 && !modern_scenery_settings_v2) {
@@ -10575,6 +10587,13 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         else
             std::fprintf(stderr, "[check][course] steering to world %d (first track, default vehicle)\n", world);
     }
+    // DKR_OWNED_CHECK_ADVENTURE=1: Game Select's Adventure and a new save
+    // (experimental_runtime.cpp's scripted menus; online owned sessions have
+    // JOINTVENTURE on by themselves). DKR_OWNED_CHECK_JV_ROUTE then takes exits
+    // on the lead's behalf (probe_jointventure.cpp).
+    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
+        adventure && std::string_view(adventure) == "1")
+        std::fprintf(stderr, "[check][jointventure] Game Select picks Adventure, a new save\n");
     if (const char* minigame = std::getenv("DKR_OWNED_CHECK_MINIGAME"); minigame && *minigame) {
         namespace check = dkr::runtime::netplay::experimental;
         if (minigame[1] || minigame[0] < '0' || minigame[0] >= '0' + check::kCheckCourseWorlds) {
@@ -10725,6 +10744,9 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     // DKR_OWNED_CHECK_FULL_DETAIL=1: the self-test host creates a Full detail lobby.
     if (const char* full = std::getenv("DKR_OWNED_CHECK_FULL_DETAIL"); full && full[0] == '1' && !full[1])
         request.rules.full_detail = true;
+    // DKR_OWNED_CHECK_ADVENTURE=1: the self-test host creates an Adventure lobby.
+    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE"); adventure && adventure[0] == '1' && !adventure[1])
+        request.rules.adventure = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
     // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby
     // copies it, so Track Select offers each vehicle a track allows. DKR_OWNED_CHECK_MINIGAME needs the four keys.

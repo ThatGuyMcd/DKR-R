@@ -46,6 +46,7 @@ std::atomic<int> g_anisotropy_level{16};
 std::atomic<int> g_texture_lod_bias_hundredths{0};
 std::atomic<bool> g_generated_mipmaps_requested{false};
 std::atomic<bool> g_multiplayer_race_music_enabled{true};
+std::atomic<bool> g_split_screen_full_detail_enabled{false};
 
 std::uint32_t block_music_change_address() {
     return dkr::runtime::revision_addresses::current().BlockMusicChange;
@@ -112,6 +113,13 @@ float ReadRdramFloat(std::uint8_t* rdram, std::uint32_t address) {
 void WriteRdramFloat(std::uint8_t* rdram, std::uint32_t address, float value) {
     MEM_W(0, RdramAddress(address)) = std::bit_cast<std::uint32_t>(value);
 }
+
+bool SplitScreenFullDetail(std::uint8_t* rdram) {
+    return dkr::runtime::enhancements::split_screen_full_detail_active(
+        static_cast<std::int32_t>(MEM_W(0, RdramAddress(viewport_layout_address()))));
+}
+
+constexpr std::uint32_t kLevelHeaderSkyDomeOffset = 0x49; // LevelHeader.skyDome (s8, -1: none)
 
 int CurrentLevelRaceType(std::uint8_t* rdram) {
     const std::uint32_t header_address =
@@ -200,6 +208,20 @@ int dkr::runtime::enhancements::view_distance_multiplier() {
 
 void dkr::runtime::enhancements::set_view_distance_multiplier(int multiplier) {
     g_view_distance_multiplier.store(clamp_view_distance_multiplier(multiplier), std::memory_order_release);
+}
+
+bool dkr::runtime::enhancements::split_screen_full_detail_requested() {
+    return g_split_screen_full_detail_enabled.load(std::memory_order_acquire);
+}
+
+void dkr::runtime::enhancements::set_split_screen_full_detail_enabled(bool enabled) {
+    g_split_screen_full_detail_enabled.store(enabled, std::memory_order_release);
+}
+
+bool dkr::runtime::enhancements::split_screen_full_detail_active(int viewport_layout) {
+    auto& online = dkr::runtime::netplay::session();
+    return split_screen_full_detail_requested() && modern_presentation_enabled() && viewport_layout >= 1 &&
+           viewport_layout <= 3 && !online.active() && !online.runtime_view().active;
 }
 
 bool dkr::runtime::enhancements::keep_hub_scenery_requested() {
@@ -391,7 +413,7 @@ extern "C" void dkr_apply_maximum_racer_detail(std::uint8_t* rdram, recomp_conte
     // ALL viewports. Only online peers require independent render-only LODs.
     if (dkr::runtime::netplay::session().runtime_view().active)
         return;
-    if (!dkr::runtime::enhancements::maximum_detail_enabled()) {
+    if (!dkr::runtime::enhancements::maximum_detail_enabled() && !SplitScreenFullDetail(rdram)) {
         return;
     }
 
@@ -465,9 +487,10 @@ extern "C" void dkr_keep_local_multiplayer_scenery(std::uint8_t* rdram, recomp_c
     using namespace dkr::runtime::enhancements;
     const auto object = static_cast<std::uint32_t>(context->r17);
     if (object < 0x80000000U || object > 0x807FFF80U ||
-        !scenery_retention_enabled_for_race_type(presentation_profile(), CurrentLevelRaceType(rdram),
-                                                 keep_hub_scenery_requested(), keep_track_scenery_requested(),
-                                                 keep_minigame_scenery_requested()))
+        !scenery_retention_enabled_for_race_type(
+            presentation_profile(), CurrentLevelRaceType(rdram), keep_hub_scenery_requested() || SplitScreenFullDetail(rdram),
+            keep_track_scenery_requested() || SplitScreenFullDetail(rdram),
+            keep_minigame_scenery_requested() || SplitScreenFullDetail(rdram)))
         return;
     const auto header = static_cast<std::uint32_t>(MEM_W(0x40, RdramAddress(object)));
     if (header < 0x80000000U || header > 0x807FFF88U || MEM_HU(0x48, RdramAddress(object)) != 0 ||
@@ -559,9 +582,10 @@ extern "C" void dkr_extend_hub_segment_bitfield(std::uint8_t* rdram, recomp_cont
     const bool authored_region_visible = context->r12 != 0;
     const bool retention_active = dkr::runtime::enhancements::relax_scenery_segment_bitfield(
         dkr::runtime::enhancements::presentation_profile(), race_type,
-        dkr::runtime::enhancements::scenery_retention_mode(), dkr::runtime::enhancements::keep_hub_scenery_requested(),
-        dkr::runtime::enhancements::keep_track_scenery_requested(),
-        dkr::runtime::enhancements::keep_minigame_scenery_requested());
+        dkr::runtime::enhancements::scenery_retention_mode(),
+        dkr::runtime::enhancements::keep_hub_scenery_requested() || SplitScreenFullDetail(rdram),
+        dkr::runtime::enhancements::keep_track_scenery_requested() || SplitScreenFullDetail(rdram),
+        dkr::runtime::enhancements::keep_minigame_scenery_requested() || SplitScreenFullDetail(rdram));
     if (retention_active) {
         // At 0x80029D78 r12 is the original per-region bitfield result.
         // block_visible still performs the ordinary camera-plane test. This
@@ -613,9 +637,9 @@ extern "C" void dkr_extended_frustum_begin(std::uint8_t* rdram, recomp_context*)
     const float retention_scale = dkr::runtime::enhancements::scenery_retention_frustum_scale(
         dkr::runtime::enhancements::presentation_profile(), CurrentLevelRaceType(rdram),
         dkr::runtime::enhancements::scenery_retention_mode(), dkr::runtime::enhancements::view_distance_multiplier(),
-        dkr::runtime::enhancements::keep_hub_scenery_requested(),
-        dkr::runtime::enhancements::keep_track_scenery_requested(),
-        dkr::runtime::enhancements::keep_minigame_scenery_requested());
+        dkr::runtime::enhancements::keep_hub_scenery_requested() || SplitScreenFullDetail(rdram),
+        dkr::runtime::enhancements::keep_track_scenery_requested() || SplitScreenFullDetail(rdram),
+        dkr::runtime::enhancements::keep_minigame_scenery_requested() || SplitScreenFullDetail(rdram));
     scale = std::max(scale, retention_scale);
     if (scale <= 1.0001F) {
         return;
@@ -642,4 +666,20 @@ extern "C" void dkr_extended_frustum_end(std::uint8_t* rdram, recomp_context*) {
                         g_frustum_scope.saved[index]);
     }
     g_frustum_scope.active = false;
+}
+
+// render_scene, at retail's "numViewports < 2" test before the sky (funcs payload,
+// guest-hooks "split-screen-full-detail-sky"): with "Full detail in split screen"
+// every split viewport takes the one-player path and draws the level's skydome
+// (mtx_world_origin + skydome_render, which follows each viewport's camera).
+// Levels without a skydome keep the multiplayer gradient. Weather keeps its own
+// numViewports test and stays off.
+extern "C" int dkr_split_screen_sky(std::uint8_t* rdram) {
+    if (!SplitScreenFullDetail(rdram))
+        return 0;
+    const std::uint32_t header_address =
+        static_cast<std::uint32_t>(MEM_W(0, RdramAddress(current_level_header_address())));
+    if (header_address < 0x80000000U || header_address >= 0x80800000U)
+        return 0;
+    return static_cast<std::int8_t>(MEM_BU(kLevelHeaderSkyDomeOffset, RdramAddress(header_address))) != -1 ? 1 : 0;
 }

@@ -87,6 +87,7 @@ function(dkr_add_experimental_owned_game target generated)
         "${probe}/probe_signs.cpp"
         "${probe}/probe_rankings.cpp"
         "${probe}/probe_modes.cpp"
+        "${probe}/probe_jointventure.cpp"
         "${probe}/probe_presentation.c"
         "${probe}/probe_component.c"
         "${probe}/probe_driver.cpp"

@@ -51,5 +51,13 @@ int texture_lod_bias_hundredths();
 void set_texture_lod_bias_hundredths(int bias);
 bool generated_mipmaps_requested();
 void set_generated_mipmaps_requested(bool enabled);
+// "Full detail in split screen": local 2-4 player split screen draws like one
+// player (maximum vehicle detail, hub/track/boss/minigame scenery kept, the
+// skydome in every viewport). Device-local and offline only: never while a
+// netplay session or view is active, so online simulation and identity are
+// untouched. Weather stays off in split screen (its state is global).
+bool split_screen_full_detail_requested();
+void set_split_screen_full_detail_enabled(bool enabled);
+bool split_screen_full_detail_active(int viewport_layout);
 
 } // namespace dkr::runtime::enhancements

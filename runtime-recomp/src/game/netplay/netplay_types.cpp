@@ -18,6 +18,7 @@ bool valid_launch_descriptor(const LaunchDescriptor& descriptor) {
         (descriptor.synchronization == SynchronizationMode::Lockstep && descriptor.rollback_window != 0U) ||
         (descriptor.development && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
         (descriptor.full_detail && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
+        (descriptor.adventure && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
         descriptor.host_control > HostControlPolicy::EveryAssignedPort || (descriptor.occupied_mask & 1U) == 0U) {
         return false;
     }
@@ -89,6 +90,7 @@ bool valid_rules(const Rules& rules) {
         return false;
     return (!rules.development || rules.synchronization == SynchronizationMode::ExperimentalRollback) &&
            (!rules.full_detail || rules.synchronization == SynchronizationMode::ExperimentalRollback) &&
+           (!rules.adventure || rules.synchronization == SynchronizationMode::ExperimentalRollback) &&
            rules.maximum_players >= 2U && rules.maximum_players <= supported_players(rules.synchronization) &&
            rules.manual_input_delay <= kMaximumInputDelayFrames && valid_synchronization_mode(rules.synchronization) &&
            ((synchronization_has_prediction_window(rules.synchronization) && rules.rollback_window >= 2U &&

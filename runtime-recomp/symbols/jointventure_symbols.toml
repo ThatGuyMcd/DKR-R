@@ -1,0 +1,48 @@
+# Guest addresses JOINTVENTURE for 2 to 8 online racers reads and writes
+# (tests/replay_probe/probe_jointventure.cpp).
+schema = 1
+header = "jointventure_symbols.hpp"
+table = "sdk"
+hex = "upper"
+symbols = [
+  "gIsInTwoPlayerAdventure",
+  "gIsInTracksMode",
+  "gCurrentLevelHeader",
+  "gNumberOfActivePlayers",
+  "gEnteredCharSelectFrom",
+  "gMenuCurIndex",
+  "gMenuStage",
+  "gMenuDelay",
+  "gRacers",
+  "gRacersByPort",
+  "gRacersByPosition",
+  "gNumRacers",
+  "gObjPtrList",
+  "gObjectCount",
+  "D_8011AD3C",
+  "D_8011AD24",
+  "D_8011ADC5",
+  "gRacerObjectTable",
+  "gBossVehicles",
+  "gSettingsPtr",
+  "gScenePlayerViewports",
+  "gSwapLeadPlayer",
+  "gRaceFinishTriggered",
+  "gGameMode",
+  "gRaceOrderMenuElements",
+  "gRankingsPlayers",
+  "gRankingsPlayerIDs",
+  "gRankingPlayerCount",
+  "gShowOnscreenMessage",
+  "gCloseTextMessage",
+  "gControllerButtonsPressed",
+]
+template = '''#pragma once
+#include <cstdint>
+namespace dkr::runtime::jointventure::symbols {
+struct Symbols {std::uint32_t two_player_adventure;std::uint32_t tracks_mode;std::uint32_t level_header;std::uint32_t active_players;std::uint32_t entered_select_from;std::uint32_t menu_cursor;std::uint32_t menu_stage;std::uint32_t menu_delay;std::uint32_t racers;std::uint32_t racers_by_port;std::uint32_t racers_by_position;std::uint32_t racer_count;std::uint32_t objects;std::uint32_t object_count;std::uint32_t boss_setup;std::uint32_t boss_ids;std::uint32_t setup_vehicle;std::uint32_t racer_object_table;std::uint32_t boss_vehicles;std::uint32_t settings;std::uint32_t scene_viewports;std::uint32_t swap_lead;std::uint32_t race_finish_triggered;std::uint32_t game_mode;std::uint32_t race_order_elements;std::uint32_t rankings_players;std::uint32_t rankings_ids;std::uint32_t rankings_count;std::uint32_t textbox_shown;std::uint32_t textbox_close;std::uint32_t buttons_pressed;};
+inline constexpr Symbols symbols77{@ALL:77@};
+inline constexpr Symbols symbols80{@ALL:80@};
+inline constexpr const Symbols& for_revision(bool us_v80) { return us_v80 ? symbols80 : symbols77; }
+}
+'''

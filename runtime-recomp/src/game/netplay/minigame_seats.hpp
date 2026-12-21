@@ -40,5 +40,14 @@ constexpr View view(bool menu, int race_type, unsigned port, unsigned racers) {
     const bool running = !menu && is_minigame(race_type) && racers > kSeats;
     return {running, running && port < racers && !plays(port, racers), running ? kSeats : racers};
 }
+// The same with the world's own seats (a bit per port; 0 = the rule above). A
+// JOINTVENTURE challenge seats the lead and the best placed instead of ports 1
+// to 4 (jointventure_policy.hpp).
+constexpr View view(bool menu, int race_type, unsigned port, unsigned racers, std::uint8_t seats) {
+    if (!seats)
+        return view(menu, race_type, port, racers);
+    const bool running = !menu && is_minigame(race_type) && racers > kSeats;
+    return {running, running && port < racers && port < 8 && !(seats >> port & 1U), running ? kSeats : racers};
+}
 
 } // namespace dkr::runtime::netplay::minigames

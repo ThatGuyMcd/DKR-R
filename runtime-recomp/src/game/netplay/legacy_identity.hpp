@@ -13,14 +13,17 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 1;
 // admit each other. v1.0.15 shipped e5c8df41... (v77) and a9a0d18f... (v80);
 // the 127-checkpoint pool moved guest allocations, so each value became
 // sha256("<v1.0.15 value>|checkpoints-127-v1"), and v1.0.16 to v1.0.19 shipped
-// that. Full detail and eight racers changed the simulation, so each value is now
-// sha256("<that value>|full-detail-v2|eight-racers-v2").
+// that. Full detail and eight racers changed the simulation, so each value then
+// became sha256("<that value>|full-detail-v2|eight-racers-v2"). JOINTVENTURE for
+// 2 to 8 racers (netplay/jointventure_policy.hpp) changes the Adventure's
+// simulation, so each value is now sha256("<that value>|jointventure-eight-v1").
+// PENDING: needs the approval of both owners before it is merged.
 // docs/contracts/ONLINE_IDENTITY.md records them and where they came from. They change only by a deliberate
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0"
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "eb5eb19449921ce1eb7d352d3eb8f2d2943fcdaa8e6aedf12e1c06afed1ec38b"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "877a50ae943d7c53ba995a25fe9cc9737dcf768e0e433cb498195b5ff8e178d2"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

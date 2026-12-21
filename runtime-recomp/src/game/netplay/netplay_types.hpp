@@ -50,8 +50,9 @@ namespace dkr::runtime::netplay {
 inline constexpr std::uint32_t kProtocolVersion = 53U;
 inline constexpr std::uint8_t kMaximumInputDelayFrames = 9U;
 inline constexpr std::size_t kMaximumPlayers = 8U;
-// Races support 2-8 peers under Experimental rollback. Adventure remains
-// two-player, and every other mode stops at the four retail controllers.
+// Races support 2-8 peers under Experimental rollback, and so does JOINTVENTURE
+// Adventure (jointventure_policy.hpp); other engines keep its retail two, and
+// every other mode stops at the four retail controllers.
 inline constexpr std::size_t kSupportedOnlinePlayers = 8U;
 inline constexpr std::size_t kRetailControllerPlayers = 4U;
 inline constexpr std::size_t kMaximumLobbyNameBytes = 48U;
@@ -151,6 +152,11 @@ struct Rules {
     // instead of retail's multiplayer reductions. Create-time only, Experimental
     // Rollback only. Off keeps every wire byte and hash of earlier builds.
     bool full_detail = false;
+    // "Adventure" (JOINTVENTURE for 2 to 8 racers, jointventure_policy.hpp): the
+    // group plays the Adventure; every peer adds magic code 24 to the session's
+    // codes, so nobody needs to know the code. Create-time only, Experimental
+    // Rollback only. Off keeps every wire byte and hash of earlier builds.
+    bool adventure = false;
 
     bool operator==(const Rules&) const = default;
 };
@@ -195,6 +201,7 @@ struct LaunchDescriptor {
 
     bool development = false;
     bool full_detail = false;
+    bool adventure = false;
 
     constexpr bool occupied(std::size_t slot) const {
         return slot < kMaximumPlayers && (occupied_mask & static_cast<std::uint8_t>(1U << slot)) != 0U;
@@ -203,14 +210,19 @@ struct LaunchDescriptor {
     bool operator==(const LaunchDescriptor&) const = default;
 };
 
-// The start descriptor's policy byte: bit 0 development, bit 1 full detail.
-// Builds before full detail accept only 0 and 1, so a full-detail launch is
-// refused by them ("Invalid development-lobby flag.") instead of desyncing.
+// The start descriptor's policy byte: bit 0 development, bit 1 full detail,
+// bit 2 Adventure. Builds before full detail accept only 0 and 1, builds before
+// Adventure only 0 to 3, so such a launch is refused by them ("Invalid
+// development-lobby flag.") instead of desyncing.
 inline constexpr std::uint8_t kLaunchPolicyDevelopment = 1U;
 inline constexpr std::uint8_t kLaunchPolicyFullDetail = 2U;
+inline constexpr std::uint8_t kLaunchPolicyAdventure = 4U;
+inline constexpr std::uint8_t kLaunchPolicyMask =
+    kLaunchPolicyDevelopment | kLaunchPolicyFullDetail | kLaunchPolicyAdventure;
 constexpr std::uint8_t launch_policy_byte(const LaunchDescriptor& descriptor) {
     return static_cast<std::uint8_t>((descriptor.development ? kLaunchPolicyDevelopment : 0U) |
-                                     (descriptor.full_detail ? kLaunchPolicyFullDetail : 0U));
+                                     (descriptor.full_detail ? kLaunchPolicyFullDetail : 0U) |
+                                     (descriptor.adventure ? kLaunchPolicyAdventure : 0U));
 }
 
 bool valid_launch_descriptor(const LaunchDescriptor& descriptor);

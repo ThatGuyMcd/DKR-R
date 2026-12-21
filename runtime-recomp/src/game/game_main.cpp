@@ -1559,6 +1559,27 @@ int DkrMain(int argc, char** argv) {
         .set_rumble = dkr::runtime::platform::set_rumble,
         .get_connected_device_info = dkr::runtime::platform::get_connected_device_info,
     };
+    // Offline self-test only (DKR_CHECK_MIRROR_PORTS=2..4): ports 2 to N are
+    // plugged in and mirror port 1, so one keyboard can join and drive local
+    // split screen (screenshots of "Full detail in split screen"). Never while
+    // a netplay session is active.
+    static const int mirror_ports = [] {
+        const char* value = std::getenv("DKR_CHECK_MIRROR_PORTS");
+        return value && value[0] >= '2' && value[0] <= '4' && !value[1] ? value[0] - '0' : 0;
+    }();
+    if (mirror_ports && !dkr::runtime::netplay::session().active()) {
+        std::fprintf(stderr, "[check][split-screen] ports 1 to %d mirror port 1\n", mirror_ports);
+        input_callbacks.get_input = +[](int port, std::uint16_t* buttons, float* x, float* y) {
+            if (dkr::runtime::netplay::session().active() || port < 0 || port >= mirror_ports)
+                return dkr::runtime::platform::get_input(port, buttons, x, y);
+            return dkr::runtime::platform::get_input(0, buttons, x, y);
+        };
+        input_callbacks.get_connected_device_info = +[](int port) {
+            if (dkr::runtime::netplay::session().active() || port < 0 || port >= mirror_ports)
+                return dkr::runtime::platform::get_connected_device_info(port);
+            return dkr::runtime::platform::get_connected_device_info(0);
+        };
+    }
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     if (rollback_bootstrap) {
         input_callbacks.poll_input = +[]() {};

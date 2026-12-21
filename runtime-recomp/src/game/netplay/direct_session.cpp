@@ -6967,6 +6967,7 @@ void DirectSession::pump_locked() {
                             launch.host_control = room_view_.rules.host_control;
                             launch.development = room_view_.rules.development;
                             launch.full_detail = room_view_.rules.full_detail;
+                            launch.adventure = room_view_.rules.adventure;
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {
                                 const auto retired = gate->retired;
@@ -10420,6 +10421,7 @@ LaunchDescriptor DirectSession::make_launch_descriptor() const {
     descriptor.host_control = room.rules.host_control;
     descriptor.development = room.rules.development;
     descriptor.full_detail = room.rules.full_detail;
+    descriptor.adventure = room.rules.adventure;
     for (std::size_t slot = 0; slot < room.players.size(); ++slot) {
         if (!room.players[slot].occupied)
             continue;

@@ -1996,9 +1996,8 @@ void DrawOlHostSettings(float width) {
             changed = true;
         }
         PaddockGap(16.F);
-        OlParagraph("Adventure supports 2 players, boss races included. Races support up to 8. Minigames have 4 "
-                    "players: racers 5 to 8 watch them. With 5 or more racers everyone sees their own racer full "
-                    "screen.",
+        OlParagraph("Races support up to 8 players. Minigames have 4 players: racers 5 to 8 watch them. With 5 or "
+                    "more racers everyone sees their own racer full screen.",
                     15.F, kOlSoft, inner);
         PaddockGap(16.F);
         OlParagraph("Online mode: Rollback", 15.F, kOlCream, inner);
@@ -2029,6 +2028,12 @@ void DrawOlHostSettings(float width) {
             "##full-detail-lobby", "Full detail",
             "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
             &g_online_full_detail, inner, false);
+        PaddockGap(16.F);
+        changed |= OlSwitchRow(
+            "##adventure-lobby", "Adventure",
+            "Play the Adventure together, 2 to 8 players, each seeing their own racer full screen. Only the lead "
+            "opens doors. No Magic Code needed. All racers need this build.",
+            &g_online_adventure, inner, false);
         if (changed)
             SaveSettings();
     });

@@ -626,6 +626,10 @@ void DrawGraphicsPage(float available_width, bool live) {
                 check("##minigame-scenery", "Keep minigame and battle scenery rendered",
                       enh::keep_minigame_scenery_requested(), enh::set_keep_minigame_scenery_enabled,
                       "Keep visible minigame scenery from disappearing.");
+                check("##split-full-detail", "Full detail in split screen", enh::split_screen_full_detail_requested(),
+                      enh::set_split_screen_full_detail_enabled,
+                      "Local 2 to 4 player split screen: maximum vehicle detail, all scenery kept and the sky in every "
+                      "view, like one player. Offline only; weather stays off. Uses more graphics power.");
                 check("##ultrawide", "Reduce wide-screen scenery pop-in", enh::extended_culling_requested(),
                       enh::set_extended_culling_enabled, "Keeps scenery visible near wide-screen edges.");
                 if (enh::extended_culling_requested()) {

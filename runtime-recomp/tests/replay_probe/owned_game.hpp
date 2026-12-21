@@ -57,6 +57,11 @@ struct OwnedSceneView {
     bool tt_camera = false;
     // Self-test autopilot input only (check_autopilot.hpp); one racer per port.
     AutopilotView autopilot;
+    // Ports that play the running minigame when racers are left over, 0 when
+    // everyone plays (netplay/minigame_seats.hpp, jointventure_policy.hpp).
+    std::uint8_t seats = 0;
+    // A JOINTVENTURE Adventure level runs (probe_jointventure.cpp).
+    bool jointventure = false;
 };
 class OwnedGame : public SceneSimulation {
   public:

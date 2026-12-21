@@ -102,6 +102,10 @@ void store_fog(std::uint8_t* rdram, unsigned player, const Fog& fog) {
 // rumble_set and rumble_set_fade entry (a0 = player, a1 = type, a2 = strength as
 // a float). The retail body ignores players past 4, so it runs unchanged.
 extern "C" void DKR_EXTRAS_NAME(rumble_set)(uint8_t* rdram, recomp_context* ctx, int fade) {
+    // JOINTVENTURE: a racer's Settings slot is not its port once the lead
+    // changed; rumble the controller of the player in that slot.
+    if (dkr_probe_jv_scene(rdram) && static_cast<std::int16_t>(ctx->r4) >= 0)
+        ctx->r4 = static_cast<gpr>(dkr_probe_jv_slot_port(rdram, static_cast<unsigned>(ctx->r4)));
     const auto player = static_cast<std::int16_t>(ctx->r4);
     const auto type = static_cast<std::uint8_t>(ctx->r5);
     const unsigned humans = wide(rdram);

@@ -784,6 +784,10 @@ REVIEWED_MAIN_MERGE_HASH = {
     # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
     "runtime-recomp/src/game/runtime_legacy_mods.cpp": "db7c8138ada47255f3bd7fcc7470223ae552a064a9aad0350426e0938773096e",
+    # Dec 21: "Full detail in split screen" adds one offline-only preference (never while a netplay session or view is
+    # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
+    # No new guest store in the owned CPU: those hooks stay identities there.
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "ec8cd60178438c7bc197d1af83d0ea5dd5461705a1f67c7c722818a005b8d314",
 }
 
 

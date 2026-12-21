@@ -985,6 +985,12 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
             if (!relay_.relay_only && !dkr::online_presentation::test_receive_delay::loopback_signaling.load())
                 configuration.iceServers.emplace_back("stun:stun.l.google.com:19302");
 #endif
+            // Self-test only (loopback signalling): every peer runs on this
+            // machine, so keep ICE on 127.0.0.1. Host candidates of other
+            // adapters can be unreachable here (virtual adapters, a public
+            // firewall profile).
+            if (dkr::online_presentation::test_receive_delay::loopback_signaling.load())
+                configuration.bindAddress = "127.0.0.1";
             peer->connection = std::make_shared<rtc::PeerConnection>(configuration);
             const std::weak_ptr<Peer> weak_peer(peer);
             peer->connection->onLocalDescription(callbacks_.wrap([this, weak_peer](rtc::Description description) {

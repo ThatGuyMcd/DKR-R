@@ -283,13 +283,15 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
             owner = (int)dkr_own_view_port(i, (unsigned)viewer);
         if (owner < 0 || owner > (viewer >= 0 ? 7 : 3) || rank < 1 || rank > 8 || (MEM_H(6, addr(obj)) & 0x5000))
             continue;
+        /* JOINTVENTURE: player indexes are Settings slots; names belong to ports. */
+        owner = (int)dkr_probe_jv_slot_port(rdram, (unsigned)owner);
         dkr_owned_draw_event e = {DKR_OWNED_ONLINE_RACER, p, view, {0}};
         e.parameters[0] = (uint32_t)owner;
         e.parameters[1] = (uint32_t)rank;
         for (unsigned j = 0; j < 3; ++j)
             e.parameters[2 + j] = read32(rdram, obj + 12 + j * 4);
         e.parameters[5] = read32(rdram, obj + 8);
-        e.parameters[6] = (uint32_t)(viewer + 1);
+        e.parameters[6] = viewer >= 0 ? dkr_probe_jv_slot_port(rdram, (unsigned)viewer) + 1U : 0U;
         emit(&e);
     }
 }

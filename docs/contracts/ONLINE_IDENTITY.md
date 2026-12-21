@@ -38,8 +38,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `eb5eb19449921ce1eb7d352d3eb8f2d2943fcdaa8e6aedf12e1c06afed1ec38b` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `877a50ae943d7c53ba995a25fe9cc9737dcf768e0e433cb498195b5ff8e178d2` |
 
 ## Where they live
 
@@ -58,7 +58,20 @@ The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 
 ## Provenance
 
-The contracts are `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
+The contracts are `sha256("<previous contract>|jointventure-eight-v1")` for each
+revision. `jointventure-eight-v1` is JOINTVENTURE (magic code 24) for 2 to 8
+online racers ([design note](../notes/2026-12-21-jointventure-eight.md)): a
+launch with the code constructs the eight-racer guest block for any number of
+racers, and its Adventure runs every human in the hubs, eight racers in races,
+four seats in challenges and everyone against the bosses, with the lead
+following the places. Two-player Adventure changes too (both drive the hubs and
+race the bosses), so this is a break for every JOINTVENTURE session; sessions
+without the code simulate as before. It **awaits both owners' approval**. The
+previous contracts were
+`6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487` (v77) and
+`c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0` (v80).
+
+Those were `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
 for each revision. Both changes alter what peers simulate:
 
 - `full-detail-v2` is the host rule "Full detail" (rule flag bit 16, launch
