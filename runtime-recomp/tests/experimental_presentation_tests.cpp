@@ -56,9 +56,13 @@ void minimap_markers(std::span<const std::uint8_t> ram, RenderDescriptor descrip
     markers.back().stock_character.reset();
     assert(observed() == (all & ~1U)); // No donor character for an unsupported port.
     const auto last = markers.back();
-    for (auto bad : {op::MinimapMarker{last.begin, last.end, 1, 2}, {last.begin, last.end, players, 2},
-                     {last.begin, last.end, 0, 10}, {last.begin + 1, last.end, 0, 2}, {0, last.end, 0, 2},
-                     {last.begin, last.begin, 0, 2}, {last.begin, pass.end + 8, 0, 2}}) {
+    for (auto bad : {op::MinimapMarker{last.begin, last.end, 1, 2},
+                     {last.begin, last.end, players, 2},
+                     {last.begin, last.end, 0, 10},
+                     {last.begin + 1, last.end, 0, 2},
+                     {0, last.end, 0, 2},
+                     {last.begin, last.begin, 0, 2},
+                     {last.begin, pass.end + 8, 0, 2}}) {
         markers.back() = bad;
         assert(observed() == 0); // No partial delivery on a bad final marker.
     }
