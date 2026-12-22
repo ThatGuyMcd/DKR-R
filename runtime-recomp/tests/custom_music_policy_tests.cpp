@@ -1,8 +1,13 @@
+#include "custom_music_final_lap.hpp"
 #include "custom_music_policy.hpp"
+#include "custom_music_stretch.hpp"
 
+#include <atomic>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
+#include <string>
 #include <vector>
 
 using namespace dkr::runtime::custom_music;
@@ -13,9 +18,101 @@ bool near(double a, double b, double tolerance = 1e-4) {
     return std::fabs(a - b) <= tolerance;
 }
 
+void test_final_mix() {
+    constexpr std::uint32_t kRate = 44100U;
+    FinalCue cue = FinalCue::WaitForClear;
+    assert(!observe_final_lap(cue, true, true) && cue == FinalCue::WaitForClear);
+    assert(!observe_final_lap(cue, false, false) && cue == FinalCue::Armed);
+    assert(!observe_final_lap(cue, true, false) && cue == FinalCue::Missed);
+    assert(!observe_final_lap(cue, true, true) && cue == FinalCue::Missed);
+    assert(observe_final_lap(cue, false, true) && cue == FinalCue::Armed);
+    assert(!observe_final_lap(cue, true, true) && cue == FinalCue::Fast);
+    assert(!observe_final_lap(cue, true, true) && cue == FinalCue::Fast);
+    assert(observe_final_lap(cue, false, true) && cue == FinalCue::Armed);
+
+    DecodedMusic a, b;
+    a.sample_rate = kRate;
+    a.frames = 3U * kRate;
+    a.samples.resize(a.frames * 2U);
+    for (std::size_t i = 0; i < a.frames; ++i) {
+        const double t = static_cast<double>(i) / kRate;
+        const auto x = static_cast<std::int16_t>(std::lround(12000.0 * std::sin(880.0 * std::numbers::pi * t)));
+        a.samples[2 * i] = x;
+        const double pulse = std::max(0.0, 1.0 - std::fmod(t, 0.5) / 0.035);
+        const auto y = std::lround(15000.0 * pulse * std::sin(360.0 * std::numbers::pi * t));
+        a.samples[2 * i + 1] = static_cast<std::int16_t>(y);
+    }
+    std::atomic<bool> cancel{false};
+    std::string error;
+    assert(prepare_final_lap(a, b, cancel, error));
+    assert(b.frames == 118125 && b.sample_rate == kRate);
+    const LoopRange loop{4410.0, 127890.0};
+    const auto bounds = fast_bounds(loop);
+    assert(bounds.start == 3938.0 && bounds.end == 114188.0);
+    assert(fast_cursor(loop.start / 2, loop, bounds) == bounds.start / 2);
+    assert(fast_cursor(loop.start, loop, bounds) == bounds.start);
+    assert(fast_cursor((loop.start + loop.end) / 2, loop, bounds) == (bounds.start + bounds.end) / 2);
+    assert(!anchor_loop(a, b, {7.0, 8.0}));
+    assert(anchor_loop(a, b, loop));
+    for (std::size_t ch = 0; ch < 2; ++ch) {
+        assert(b.samples[2 * std::size_t(bounds.start) + ch] == a.samples[2 * std::size_t(loop.start) + ch]);
+        assert(b.samples[2 * std::size_t(bounds.end) - 2 + ch] == a.samples[2 * std::size_t(loop.end) - 2 + ch]);
+    }
+
+    for (const unsigned rate : {44100U, 48000U}) {
+        for (const double at : {2205.25, 45123.5, loop.end - 63.5}) {
+            double src = at;
+            FinalMix mixer;
+            std::vector<float> heard(2048U, 51.0F);
+            mixer.add(a, b, loop, src, 1, 1, heard.data(), 73, rate);
+            assert(mixer.started && mixer.elapsed < FinalMix::fade);
+            mixer.add(a, b, loop, src, 1, 1, heard.data() + 146, 951, rate);
+            assert(mixer.elapsed == FinalMix::fade);
+            const double step = double(kRate) / rate;
+            const double expected = advance(fast_cursor(at, loop, bounds), 1024 * step, bounds);
+            assert(std::abs(mixer.position - expected) < 1e-5);
+            double ref = advance(fast_cursor(at, loop, bounds), 512 * step, bounds);
+            std::vector<float> tail(1024U, 51.0F);
+            render(b.samples.data(), b.frames, bounds, ref, step, 1, 1, tail.data(), 512);
+            for (std::size_t i = 0; i < tail.size(); ++i)
+                assert(std::abs(heard[1024 + i] - tail[i]) < 0.05F);
+        }
+    }
+    // Confirm the held pitch over one second of interior PCM.
+    int rises = 0;
+    for (std::size_t i = kRate; i < kRate * 2U; ++i)
+        if (b.samples[2 * i - 2] <= 0 && b.samples[2 * i] > 0)
+            ++rises;
+    assert(std::abs(rises - 440) <= 1);
+    // The other channel has a short attack each half second. Prove its
+    // spacing changes independently of the sustained pitch.
+    int attacks = 0;
+    int previous = -1;
+    for (std::size_t i = 1; i < b.frames; ++i) {
+        if (std::abs(b.samples[i * 2 + 1]) < 6000 || int(i) - previous < int(kRate / 5))
+            continue;
+        ++attacks;
+        assert(std::abs(double(i) / kRate - attacks * 0.5 / 1.12) < 0.025);
+        previous = static_cast<int>(i);
+    }
+    assert(attacks == 5);
+    cancel = true;
+    DecodedMusic untouched;
+    assert(!prepare_final_lap(a, untouched, cancel, error));
+    assert(error == "cancelled" && untouched.samples.empty());
+    cancel = false;
+    DecodedMusic oversized;
+    oversized.frames = 128U * 1024U * 1024U / (2U * sizeof(std::int16_t)) + 1;
+    assert(!prepare_final_lap(oversized, untouched, cancel, error));
+    assert(error.find("too long") != std::string::npos && untouched.samples.empty());
+    std::printf("[test][final-lap] %d Hz, %.4fx, %d attacks, %zu bytes of extra PCM\n", rises,
+                double(a.frames) / double(b.frames), attacks, b.samples.size() * sizeof(std::int16_t));
+}
+
 } // namespace
 
 int main() {
+    test_final_mix();
     // Loop ranges: 0 means the end of the file; a range the scan would refuse
     // degrades to looping the whole file rather than reading out of bounds.
     LoopRange loop = loop_range(1000U, 100U, 0U);

@@ -152,6 +152,17 @@ whose size or leading bytes disagree with it, or whose carrier is not the
 header's; the digest is checked when the file is decoded for a race. How the
 runtime plays it is in `docs/CUSTOM_MUSIC_PLAN.md`, "Recorded music".
 
+For offline races on either US revision, add `"offlineFinalLap": "stretch112"`
+inside `music` to speed the recording up by 12% at its original pitch.
+Keep `"finalLap": "constant"` for an unchanged recording on earlier clients
+and in frozen sessions. A different `finalLap` keeps its existing fallback
+there. The extra field is optional and applies only to `audio-stream-v1`.
+
+The decoder prepares the faster audio in memory. If it misses the crossing,
+the original continues at normal speed for that race. No second file is needed.
+The current Track Lab exporter does not write this optional field. Reapply it
+to the manifest after re-exporting.
+
 #### A native song (MIDI)
 
 The music can instead be a native DKR sequence (libultra's compact `ALCSeq`),

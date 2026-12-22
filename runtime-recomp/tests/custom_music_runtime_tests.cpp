@@ -5,21 +5,29 @@
 
 #include "custom_music.hpp"
 #include "custom_music_decode.hpp"
+#include "custom_music_final_lap.hpp"
+#include "custom_music_stretch.hpp"
+#include "final_lap_symbols.hpp"
 #include "custom_tracks.hpp"
 #include "game_payload.hpp"
 #include "revision_addresses.hpp"
 
 #include "recomp.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <vector>
+
+extern bool dkr_test_frozen_resources;
 
 // custom_tracks_hooks.cpp asks for the retail payload on paths this test never
 // takes; there is no game here.
@@ -179,6 +187,142 @@ int main() {
     cm::tick(rdram);
     assert(block_peak() == 0.0F);
     assert(!cm::intercept_music_volume(rdram, 127 * 256));
+
+    // The importer's offline flag leaves both ordinary fallback modes intact.
+    {
+        std::ifstream input(track / "manifest.json");
+        std::string json((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+        input.close();
+        const std::string speed = "\"finalLap\":\"speedup\"";
+        const auto index = json.find(speed);
+        assert(index != std::string::npos);
+        const auto base = json;
+        json.replace(index, speed.size(), speed + ",\"offlineFinalLap\":\"stretch112\"");
+        write_text(track / "manifest.json", json);
+        ct::Track checked;
+        std::string why;
+        assert(ct::inspect_package(track, checked, why));
+        assert(checked.music && checked.music->final_lap_speedup && checked.music->stretch_final_lap);
+        json = base;
+        json.replace(index, speed.size(), "\"finalLap\":\"constant\",\"offlineFinalLap\":\"stretch112\"");
+        write_text(track / "manifest.json", json);
+        ct::scan(root);
+        (void)ct::build_extended_table(ct::Section::LevelHeaders, retail);
+        const auto id = ct::resolved_level_id("tone");
+        const auto info = ct::music_for_level(id);
+        assert(info && info->stretch_final_lap && !info->final_lap_speedup);
+        cm::DecodedMusic a, b;
+        std::string error;
+        std::atomic<bool> cancel{false};
+        assert(cm::decode_file(mp3, ct::MusicCodec::Mp3, info->sha256, a, error));
+        const auto loop = cm::loop_range(a.frames, 0, 0);
+        assert(cm::prepare_final_lap(a, b, cancel, error));
+        assert(cm::anchor_loop(a, b, loop));
+        auto render = [](std::size_t n) {
+            std::vector<float> block(2U * n);
+            cm::render(block.data(), n, kRate);
+            return block;
+        };
+        for (auto rev : {dkr::runtime::rom::Revision::UsV77, dkr::runtime::rom::Revision::UsV80}) {
+            assert(addresses::select(rev));
+            const bool v80 = rev == dkr::runtime::rom::Revision::UsV80;
+            const auto flag = dkr::runtime::final_lap_symbols::latch(v80);
+            MEM_BU(0, guest(dkr::runtime::final_lap_symbols::latch(!v80))) = 1;
+            auto sample = [&](unsigned high, int bpm) {
+                set_song(12, 0, 1, static_cast<std::int16_t>(bpm));
+                MEM_BU(0, guest(flag)) = static_cast<std::uint8_t>(high);
+                cm::tick(rdram);
+            };
+            cm::on_level_load(id);
+            sample(0, 120);
+            assert(cm::intercept_music_volume(rdram, 127 * 256));
+            for (int i = 0; i < 300 && block_peak() < 1000.0F; ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            assert(block_peak() > 1000.0F);
+            // The normal stream may be published ahead of the optional stream.
+            // Poll across independent restarts rather than assuming a decode time.
+            int passed = 0;
+            for (int attempt = 0; attempt < 100 && passed < 2; ++attempt) {
+                cm::on_level_load(id);
+                sample(1, 134); // stale final lap on Retry
+                render(64);
+                render(64);
+                sample(0, 120);
+                render(1024);
+                sample(0, 134); // tempo change with no latch
+                double pos = 1024.0;
+                std::vector<float> normal(2048);
+                cm::render(a.samples.data(), a.frames, loop, pos, 1.0, 1, 1, normal.data(), 1024);
+                assert(render(1024) == normal);
+                sample(1, 134);
+                const auto first = render(97);
+                sample(1, 134); // same high, no second cue
+                const auto rest = render(927);
+                std::vector<float> expected(2048);
+                cm::FinalMix reference;
+                reference.add(a, b, loop, pos, 1, 1, expected.data(), 1024, kRate);
+                if (std::equal(first.begin(), first.end(), expected.begin()) &&
+                    std::equal(rest.begin(), rest.end(), expected.begin() + 194)) {
+                    ++passed;
+                } else {
+                    // Decode missed the event. The entire block must remain normal.
+                    pos = 2048.0;
+                    // The mixer adds to the game output. Discard the preceding block.
+                    std::fill(normal.begin(), normal.end(), 0.0F);
+                    cm::render(a.samples.data(), a.frames, loop, pos, 1.0, 1, 1, normal.data(), 1024);
+                    assert(std::equal(first.begin(), first.end(), normal.begin()));
+                    assert(std::equal(rest.begin(), rest.end(), normal.begin() + 194));
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+            }
+            assert(passed == 2);
+            cm::on_level_load(0);
+            cm::tick(rdram);
+            assert(!cm::active() && block_peak() == 0.0F);
+        }
+        assert(addresses::select(dkr::runtime::rom::Revision::UsV77));
+        // Frozen sessions use the original manifest policy. Offline, a mismatched
+        // frame count must prevent the stretch but keep the recording playing.
+        const auto flag = dkr::runtime::final_lap_symbols::latch(false);
+        for (const bool frozen : {true, false}) {
+            auto fallback = base;
+            fallback.replace(index, speed.size(), speed + ",\"offlineFinalLap\":\"stretch112\"");
+            if (!frozen)
+                fallback.replace(fallback.find("88200"), 5, "88201");
+            write_text(track / "manifest.json", fallback);
+            ct::scan(root);
+            (void)ct::build_extended_table(ct::Section::LevelHeaders, retail);
+            dkr_test_frozen_resources = frozen;
+            cm::on_level_load(ct::resolved_level_id("tone"));
+            MEM_BU(0, guest(flag)) = 0;
+            set_song(12, 0, 1, 120);
+            assert(cm::intercept_music_volume(rdram, 127 * 256));
+            cm::tick(rdram);
+            for (int i = 0; i < 300 && block_peak() < 1000.0F; ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            assert(block_peak() > 1000.0F);
+            // Stop and restart the carrier to get a known cursor after async decode.
+            set_song(12, 0, 0, 120);
+            cm::tick(rdram);
+            render(64);
+            set_song(12, 0, 1, 120);
+            cm::tick(rdram);
+            render(64);
+            render(1024);
+            MEM_BU(0, guest(flag)) = 1;
+            set_song(12, 0, 1, 134);
+            cm::tick(rdram);
+            double pos = 1024.0;
+            const float step = static_cast<float>(cm::tempo_ratio(134, 120, frozen));
+            std::vector<float> expected(2048);
+            cm::render(a.samples.data(), a.frames, loop, pos, step, 1, 1, expected.data(), 1024);
+            assert(render(1024) == expected);
+            dkr_test_frozen_resources = false;
+            cm::on_level_load(0);
+            cm::tick(rdram);
+            assert(!cm::active() && block_peak() == 0.0F);
+        }
+    }
 
     // A native sequence: copied into the music buffer when the music player
     // starts the carrier, with the carrier's tempo/volume/reverb row swapped
