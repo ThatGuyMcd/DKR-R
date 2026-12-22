@@ -5,18 +5,25 @@
 
 #include "custom_music.hpp"
 #include "custom_music_decode.hpp"
+#include "custom_music_final_lap.hpp"
+#include "custom_music_stretch.hpp"
+#include "final_lap_symbols.hpp"
 #include "custom_tracks.hpp"
 #include "game_payload.hpp"
 #include "revision_addresses.hpp"
 
 #include "recomp.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <numbers>
 #include <string>
 #include <thread>
 #include <vector>
@@ -69,9 +76,93 @@ void write_text(const std::filesystem::path& path, const std::string& text) {
     out << text;
 }
 
+// Source-level tests for DKRCustomMusicRuntimeTests. The guest RAM and
+// carrier below are synthetic. These assertions do not simulate a race.
+void test_final_mix() {
+    using cm::FinalCue;
+    FinalCue cue = FinalCue::WaitForClear;
+    assert(!cm::observe_final_lap(cue, true, true) && cue == FinalCue::WaitForClear);
+    assert(!cm::observe_final_lap(cue, false, false) && cue == FinalCue::Armed);
+    assert(!cm::observe_final_lap(cue, true, false) && cue == FinalCue::Missed);
+    assert(!cm::observe_final_lap(cue, true, true) && cue == FinalCue::Missed);
+    assert(cm::observe_final_lap(cue, false, true) && cue == FinalCue::Armed);
+    assert(!cm::observe_final_lap(cue, true, true) && cue == FinalCue::Fast);
+    assert(!cm::observe_final_lap(cue, true, true) && cue == FinalCue::Fast);
+    assert(cm::observe_final_lap(cue, false, true) && cue == FinalCue::Armed);
+
+    cm::DecodedMusic a, b;
+    a.sample_rate = kRate;
+    a.frames = 3U * kRate;
+    a.samples.resize(a.frames * 2U);
+    for (std::size_t i = 0; i < a.frames; ++i) {
+        const double t = static_cast<double>(i) / kRate;
+        const auto x = static_cast<std::int16_t>(std::lround(12000.0 * std::sin(880.0 * std::numbers::pi * t)));
+        a.samples[2 * i] = x;
+        const double pulse = std::max(0.0, 1.0 - std::fmod(t, 0.5) / 0.035);
+        const auto y = std::lround(15000.0 * pulse * std::sin(360.0 * std::numbers::pi * t));
+        a.samples[2 * i + 1] = static_cast<std::int16_t>(y);
+    }
+    std::atomic<bool> cancel{false};
+    std::string error;
+    assert(cm::prepare_final_lap(a, b, cancel, error));
+    const cm::LoopRange loop{4410.0, 127890.0};
+    const auto bounds = cm::fast_bounds(loop);
+    assert(bounds.start == 3938.0 && bounds.end == 114188.0);
+    assert(cm::fast_cursor(loop.start / 2, loop, bounds) == bounds.start / 2);
+    assert(cm::fast_cursor(loop.start, loop, bounds) == bounds.start);
+    assert(cm::fast_cursor((loop.start + loop.end) / 2, loop, bounds) == (bounds.start + bounds.end) / 2);
+    assert(!cm::anchor_loop(a, b, {7.0, 8.0}));
+    assert(cm::anchor_loop(a, b, loop));
+    for (std::size_t ch = 0; ch < 2; ++ch) {
+        assert(b.samples[2 * std::size_t(bounds.start) + ch] == a.samples[2 * std::size_t(loop.start) + ch]);
+        assert(b.samples[2 * std::size_t(bounds.end) - 2 + ch] == a.samples[2 * std::size_t(loop.end) - 2 + ch]);
+    }
+
+    for (const unsigned rate : {44100U, 48000U}) {
+        for (const double at : {2205.25, 45123.5, loop.end - 63.5}) {
+            double src = at;
+            cm::FinalMix mixer;
+            std::vector<float> heard(2048U, 51.0F);
+            mixer.add(a, b, loop, src, 1, 1, heard.data(), 73, rate);
+            assert(mixer.started && mixer.elapsed < cm::FinalMix::fade);
+            mixer.add(a, b, loop, src, 1, 1, heard.data() + 146, 951, rate);
+            assert(mixer.elapsed == cm::FinalMix::fade);
+            const double step = double(kRate) / rate;
+            const double expected = cm::advance(cm::fast_cursor(at, loop, bounds), 1024 * step, bounds);
+            assert(std::abs(mixer.position - expected) < 1e-5);
+            double ref = cm::advance(cm::fast_cursor(at, loop, bounds), 512 * step, bounds);
+            std::vector<float> tail(1024U, 51.0F);
+            cm::render(b.samples.data(), b.frames, bounds, ref, step, 1, 1, tail.data(), 512);
+            for (std::size_t i = 0; i < tail.size(); ++i)
+                assert(std::abs(heard[1024 + i] - tail[i]) < 0.05F);
+        }
+    }
+    // Confirm the held pitch over one second of interior PCM.
+    int rises = 0;
+    for (std::size_t i = kRate; i < kRate * 2U; ++i)
+        if (b.samples[2 * i - 2] <= 0 && b.samples[2 * i] > 0)
+            ++rises;
+    assert(std::abs(rises - 440) <= 1);
+    // The other channel has a short attack each half second. Prove its
+    // spacing changes independently of the sustained pitch.
+    int attacks = 0;
+    int previous = -1;
+    for (std::size_t i = 1; i < b.frames; ++i) {
+        if (std::abs(b.samples[i * 2 + 1]) < 6000 || int(i) - previous < int(kRate / 5))
+            continue;
+        ++attacks;
+        assert(std::abs(double(i) / kRate - attacks * 0.5 / 1.12) < 0.025);
+        previous = static_cast<int>(i);
+    }
+    assert(attacks == 5);
+    cancel = true;
+    assert(!cm::prepare_final_lap(a, b, cancel, error));
+}
+
 } // namespace
 
 int main() {
+    test_final_mix();
     addresses::select(dkr::runtime::rom::Revision::UsV77);
     std::uint8_t* rdram = g_memory.data();
 
@@ -179,6 +270,99 @@ int main() {
     cm::tick(rdram);
     assert(block_peak() == 0.0F);
     assert(!cm::intercept_music_volume(rdram, 127 * 256));
+
+    // The importer's offline flag leaves both ordinary fallback modes intact.
+    {
+        std::ifstream input(track / "manifest.json");
+        std::string json((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+        input.close();
+        const std::string speed = "\"finalLap\":\"speedup\"";
+        const auto index = json.find(speed);
+        assert(index != std::string::npos);
+        const auto base = json;
+        json.replace(index, speed.size(), speed + ",\"offlineFinalLap\":\"stretch112\"");
+        write_text(track / "manifest.json", json);
+        ct::Track checked;
+        std::string why;
+        assert(ct::inspect_package(track, checked, why));
+        assert(checked.music && checked.music->final_lap_speedup && checked.music->stretch_final_lap);
+        json = base;
+        json.replace(index, speed.size(), "\"finalLap\":\"constant\",\"offlineFinalLap\":\"stretch112\"");
+        write_text(track / "manifest.json", json);
+        ct::scan(root);
+        (void)ct::build_extended_table(ct::Section::LevelHeaders, retail);
+        const auto id = ct::resolved_level_id("tone");
+        const auto info = ct::music_for_level(id);
+        assert(info && info->stretch_final_lap && !info->final_lap_speedup);
+        cm::DecodedMusic a, b;
+        std::string error;
+        std::atomic<bool> cancel{false};
+        assert(cm::decode_file(mp3, ct::MusicCodec::Mp3, info->sha256, a, error));
+        const auto loop = cm::loop_range(a.frames, 0, 0);
+        assert(cm::prepare_final_lap(a, b, cancel, error));
+        assert(cm::anchor_loop(a, b, loop));
+        auto render = [](std::size_t n) {
+            std::vector<float> block(2U * n);
+            cm::render(block.data(), n, kRate);
+            return block;
+        };
+        for (auto rev : {dkr::runtime::rom::Revision::UsV77, dkr::runtime::rom::Revision::UsV80}) {
+            assert(addresses::select(rev));
+            const bool v80 = rev == dkr::runtime::rom::Revision::UsV80;
+            const auto flag = dkr::runtime::final_lap_symbols::latch(v80);
+            MEM_BU(0, guest(dkr::runtime::final_lap_symbols::latch(!v80))) = 1;
+            auto sample = [&](unsigned high, int bpm) {
+                set_song(12, 0, 1, static_cast<std::int16_t>(bpm));
+                MEM_BU(0, guest(flag)) = static_cast<std::uint8_t>(high);
+                cm::tick(rdram);
+            };
+            cm::on_level_load(id);
+            sample(0, 120);
+            assert(cm::intercept_music_volume(rdram, 127 * 256));
+            for (int i = 0; i < 300 && block_peak() < 1000.0F; ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            assert(block_peak() > 1000.0F);
+            // The normal stream may be published ahead of the optional stream.
+            // Poll across independent restarts rather than assuming a decode time.
+            int passed = 0;
+            for (int attempt = 0; attempt < 100 && passed < 2; ++attempt) {
+                cm::on_level_load(id);
+                sample(1, 134); // stale final lap on Retry
+                render(64);
+                render(64);
+                sample(0, 120);
+                render(1024);
+                sample(0, 134); // tempo change with no latch
+                double pos = 1024.0;
+                std::vector<float> normal(2048);
+                cm::render(a.samples.data(), a.frames, loop, pos, 1.0, 1, 1, normal.data(), 1024);
+                assert(render(1024) == normal);
+                sample(1, 134);
+                const auto first = render(97);
+                sample(1, 134); // same high, no second cue
+                const auto rest = render(927);
+                std::vector<float> expected(2048);
+                cm::FinalMix reference;
+                reference.add(a, b, loop, pos, 1, 1, expected.data(), 1024, kRate);
+                if (std::equal(first.begin(), first.end(), expected.begin()) &&
+                    std::equal(rest.begin(), rest.end(), expected.begin() + 194)) {
+                    ++passed;
+                } else {
+                    // Decode missed the event. The entire block must remain normal.
+                    pos = 2048.0;
+                    cm::render(a.samples.data(), a.frames, loop, pos, 1.0, 1, 1, normal.data(), 1024);
+                    assert(std::equal(first.begin(), first.end(), normal.begin()));
+                    assert(std::equal(rest.begin(), rest.end(), normal.begin() + 194));
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+            }
+            assert(passed == 2);
+            cm::on_level_load(0);
+            cm::tick(rdram);
+            assert(!cm::active() && block_peak() == 0.0F);
+        }
+        assert(addresses::select(dkr::runtime::rom::Revision::UsV77));
+    }
 
     // A native sequence: copied into the music buffer when the music player
     // starts the carrier, with the carrier's tempo/volume/reverb row swapped

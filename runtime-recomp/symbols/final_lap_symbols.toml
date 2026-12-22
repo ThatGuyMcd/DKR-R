@@ -1,0 +1,14 @@
+# The race initialization clears this byte; the human final-lap tempo event sets it.
+schema = 1
+header = "final_lap_symbols.hpp"
+table = "sdk"
+hex = "upper"
+symbols = ["D_8011D580"]
+template = '''#pragma once
+#include <cstdint>
+namespace dkr::runtime::final_lap_symbols {
+inline constexpr std::uint32_t latch(bool us_v80) {
+    return us_v80 ? @D_8011D580:80@ : @D_8011D580:77@;
+}
+}
+'''

@@ -2,9 +2,12 @@
 
 #include "custom_music_decode.hpp"
 #include "custom_music_policy.hpp"
+#include "custom_music_final_lap.hpp"
+#include "custom_music_stretch.hpp"
 #include "custom_music_sequence.hpp"
 #include "custom_tracks.hpp"
 #include "revision_addresses.hpp"
+#include "final_lap_symbols.hpp"
 #include "runtime_legacy_mods.hpp"
 
 #include "recomp.h"
@@ -15,6 +18,7 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <string>
 #include <thread>
@@ -36,9 +40,14 @@ gpr guest(std::uint32_t address) {
     return static_cast<gpr>(static_cast<std::int32_t>(address));
 }
 
-// What the loaded level plays. Immutable once published, apart from `pcm`,
-// which the decoder fills in under g_mutex.
+using dkr::runtime::custom_music::FinalCue;
+using dkr::runtime::custom_music::FinalMix;
+
+// The worker publishes the two streams under g_mutex. The game thread
+// samples the race latch under that same lock, before the render snapshot.
 struct Binding {
+    FinalCue cue = FinalCue::WaitForClear;
+    std::shared_ptr<const DecodedMusic> final_pcm;
     custom_tracks::MusicInfo info;
     std::string identity; // file digest plus every playback setting
     LoopRange loop;
@@ -52,6 +61,9 @@ std::mutex g_mutex;
 std::shared_ptr<Binding> g_binding;          // null: the level has no music file
 std::shared_ptr<const DecodedMusic> g_cache; // the last file decoded, kept for restarts
 std::string g_cache_key;
+std::shared_ptr<const DecodedMusic> g_cached_final;
+// A zero address leaves the existing recording and sequence paths alone.
+std::atomic<std::uint32_t> g_final_lap_flag{0};
 
 // The decoder: one worker at a time, joined before the next starts and at exit.
 struct Decoder {
@@ -88,6 +100,7 @@ std::int32_t g_base_bpm = 0;
 // Audio output only.
 std::shared_ptr<Binding> g_render_binding;
 double g_position = 0.0;
+FinalMix g_final_mix;
 float g_applied_gain = 0.0F;
 std::uint32_t g_render_serial = 0;
 
@@ -184,7 +197,11 @@ bool check_against_rom(std::uint8_t* rdram, std::uint32_t player, SequenceSong& 
 }
 
 std::string cache_key(const custom_tracks::MusicInfo& info) {
-    return info.sha256 + "|" + info.file.string();
+    auto key = info.sha256 + "|" + info.file.string();
+    if (info.stretch_final_lap)
+        key += "|stretch112|" + std::to_string(info.frames) + "|" + std::to_string(info.sample_rate) + "|" +
+               std::to_string(info.loop_start) + "|" + std::to_string(info.loop_end);
+    return key;
 }
 
 std::string identity_of(const custom_tracks::MusicInfo& info) {
@@ -215,11 +232,41 @@ void decode_for(std::weak_ptr<Binding> target, custom_tracks::MusicInfo info) {
                      info.file.filename().string().c_str(), static_cast<unsigned long long>(decoded->frames),
                      static_cast<unsigned long long>(info.frames));
     }
+    std::shared_ptr<DecodedMusic> fast;
+    if (info.stretch_final_lap) {
+        namespace music = dkr::runtime::custom_music;
+        const auto loop = music::loop_range(decoded->frames, info.loop_start, info.loop_end);
+        // Never delay or replace the normal stream while preparing the final lap.
+        {
+            const auto binding = target.lock();
+            if (!binding)
+                return;
+            std::scoped_lock lock(g_mutex);
+            binding->loop = loop;
+            binding->pcm = decoded;
+        }
+        try {
+            if (decoded->frames == info.frames && decoded->sample_rate == info.sample_rate) {
+                auto candidate = std::make_shared<DecodedMusic>();
+                if (music::prepare_final_lap(*decoded, *candidate, g_decoder.cancel, error) &&
+                    music::anchor_loop(*decoded, *candidate, loop))
+                    fast = std::move(candidate);
+            }
+        } catch (const std::bad_alloc&) {
+            // The optional copy must not silence the normal recording.
+        }
+        if (g_decoder.cancel.load(std::memory_order_relaxed))
+            return;
+        if (!fast)
+            std::fprintf(stderr, "[custom-music] unavailable final lap, keeping the original recording\n");
+    }
     std::scoped_lock lock(g_mutex);
+    g_cached_final = fast;
     g_cache = decoded;
     g_cache_key = cache_key(info);
     if (auto binding = target.lock()) {
         binding->loop = dkr::runtime::custom_music::loop_range(decoded->frames, info.loop_start, info.loop_end);
+        binding->final_pcm = fast;
         binding->pcm = decoded;
         std::fprintf(stderr, "[custom-music] ready: %s, %.1f s at %u Hz\n", info.file.filename().string().c_str(),
                      static_cast<double>(decoded->frames) / decoded->sample_rate, decoded->sample_rate);
@@ -238,8 +285,18 @@ void decode_for(std::weak_ptr<Binding> target, custom_tracks::MusicInfo info) {
 namespace dkr::runtime::custom_music {
 
 void on_level_load(std::int32_t level) {
-    const std::optional<custom_tracks::MusicInfo> info = custom_tracks::music_for_level(level);
+    auto info = custom_tracks::music_for_level(level);
+    std::uint32_t flag = 0;
+    if (info && info->stretch_final_lap) {
+        const auto revision = addresses::selected_revision();
+        const bool us = revision == rom::Revision::UsV77 || revision == rom::Revision::UsV80;
+        if (us && !dkr::runtime::legacy::frozen_online_resources())
+            flag = final_lap_symbols::latch(revision == rom::Revision::UsV80);
+        else
+            info->stretch_final_lap = false;
+    }
     std::unique_lock lock(g_mutex);
+    g_final_lap_flag.store(flag, std::memory_order_release);
     if (!info || info->kind == custom_tracks::MusicKind::Sequence) {
         if (g_binding) {
             std::fprintf(stderr, "[custom-music] level %d has no music file\n", static_cast<int>(level));
@@ -284,7 +341,11 @@ void on_level_load(std::int32_t level) {
     g_carrier.store(info->carrier, std::memory_order_release);
     const std::string identity = identity_of(*info);
     if (g_binding && g_binding->identity == identity) {
-        return; // A restart of the same track: keep what is decoded.
+        if (info->stretch_final_lap) {
+            g_binding->cue = FinalCue::WaitForClear;
+            g_restart_serial.fetch_add(1U, std::memory_order_acq_rel);
+        }
+        return; // Keep the decoded audio across Retry.
     }
 
     auto binding = std::make_shared<Binding>();
@@ -294,6 +355,7 @@ void on_level_load(std::int32_t level) {
     std::fprintf(stderr, "[custom-music] level %d plays %s over sequence %d\n", static_cast<int>(level),
                  info->file.filename().string().c_str(), static_cast<int>(info->carrier));
     if (g_cache && g_cache_key == cache_key(*info)) {
+        binding->final_pcm = g_cached_final;
         binding->pcm = g_cache;
         binding->loop = loop_range(g_cache->frames, info->loop_start, info->loop_end);
         g_binding = std::move(binding);
@@ -363,6 +425,16 @@ void tick(std::uint8_t* rdram) {
             playing = state == kAlPlaying && MEM_BU(0, guest(addresses::current().CurrentSequence)) == carrier;
         }
     }
+    const auto flag = g_final_lap_flag.load(std::memory_order_acquire);
+    if (playing && flag != 0U) {
+        // racer.c sets this once just after the human final-lap tempo command.
+        // A tempo change alone must never switch the recording.
+        const bool high = MEM_BU(0, guest(flag)) != 0;
+        std::scoped_lock lock(g_mutex);
+        if (g_binding && g_binding->info.stretch_final_lap && g_binding->info.carrier == carrier &&
+            observe_final_lap(g_binding->cue, high, g_binding->final_pcm != nullptr))
+            g_restart_serial.fetch_add(1U, std::memory_order_acq_rel);
+    }
     if (playing && !g_was_playing) {
         // The carrier (re)started: the file starts from the top with it, and
         // the tempo it starts at is the one later changes are measured from.
@@ -392,16 +464,22 @@ void render(float* out, std::size_t frames, std::uint32_t output_rate) {
     std::shared_ptr<Binding> binding;
     std::shared_ptr<const DecodedMusic> pcm;
     LoopRange loop;
+    bool use_fast = false;
+    std::shared_ptr<const DecodedMusic> final_pcm;
     {
         std::scoped_lock lock(g_mutex);
         binding = g_binding;
         if (binding) {
             pcm = binding->pcm;
+            use_fast = binding->cue == FinalCue::Fast;
+            if (use_fast || g_final_mix.started)
+                final_pcm = binding->final_pcm;
             loop = binding->loop;
         }
     }
     if (binding != g_render_binding) {
         g_render_binding = binding;
+        g_final_mix = {};
         g_position = 0.0;
         g_applied_gain = 0.0F;
         g_render_serial = g_restart_serial.load(std::memory_order_acquire);
@@ -420,13 +498,20 @@ void render(float* out, std::size_t frames, std::uint32_t output_rate) {
         g_applied_gain = 0.0F;
         if (restarting) {
             g_position = 0.0;
+            g_final_mix = {};
             g_render_serial = serial;
         }
         return;
     }
-    const double step = static_cast<double>(pcm->sample_rate) / output_rate * g_tempo.load(std::memory_order_acquire);
-    dkr::runtime::custom_music::render(pcm->samples.data(), pcm->frames, loop, g_position, step, g_applied_gain, target,
-                                       out, frames, binding->repeat);
+    if (final_pcm && (g_final_mix.started || (playing && use_fast))) {
+        g_final_mix.add(*pcm, *final_pcm, loop, g_position, g_applied_gain, target, out, frames, output_rate);
+    } else {
+        // Unity even if the carrier published its faster BPM before the flag.
+        const float tempo = binding->info.stretch_final_lap ? 1.0F : g_tempo.load(std::memory_order_acquire);
+        const double step = static_cast<double>(pcm->sample_rate) / output_rate * tempo;
+        dkr::runtime::custom_music::render(pcm->samples.data(), pcm->frames, loop, g_position, step,
+                                           g_applied_gain, target, out, frames, binding->repeat);
+    }
     g_applied_gain = target;
 }
 
