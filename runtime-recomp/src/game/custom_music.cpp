@@ -261,6 +261,10 @@ void decode_for(std::weak_ptr<Binding> target, custom_tracks::MusicInfo info) {
             std::fprintf(stderr, "[custom-music] unavailable final lap, keeping the original recording\n");
     }
     std::scoped_lock lock(g_mutex);
+    // A level change can retire the binding while the optional copy is
+    // being prepared. Never replace the new track's cache with that result.
+    if (info.stretch_final_lap && (g_decoder.cancel.load(std::memory_order_relaxed) || target.lock() != g_binding))
+        return;
     g_cached_final = fast;
     g_cache = decoded;
     g_cache_key = cache_key(info);
@@ -299,6 +303,8 @@ void on_level_load(std::int32_t level) {
     g_final_lap_flag.store(flag, std::memory_order_release);
     if (!info || info->kind == custom_tracks::MusicKind::Sequence) {
         if (g_binding) {
+            if (g_binding->info.stretch_final_lap)
+                g_decoder.cancel.store(true, std::memory_order_relaxed);
             std::fprintf(stderr, "[custom-music] level %d has no music file\n", static_cast<int>(level));
         }
         g_binding.reset();
@@ -355,6 +361,8 @@ void on_level_load(std::int32_t level) {
     std::fprintf(stderr, "[custom-music] level %d plays %s over sequence %d\n", static_cast<int>(level),
                  info->file.filename().string().c_str(), static_cast<int>(info->carrier));
     if (g_cache && g_cache_key == cache_key(*info)) {
+        if (g_binding && g_binding->info.stretch_final_lap)
+            g_decoder.cancel.store(true, std::memory_order_relaxed);
         binding->final_pcm = g_cached_final;
         binding->pcm = g_cache;
         binding->loop = loop_range(g_cache->frames, info->loop_start, info->loop_end);
@@ -362,6 +370,13 @@ void on_level_load(std::int32_t level) {
         return;
     }
     g_binding = binding;
+    // A cache miss starts another decode. Release the previous recording
+    // before allocating a second pair of normal and stretched streams.
+    if (g_cached_final || info->stretch_final_lap) {
+        g_cached_final.reset();
+        g_cache.reset();
+        g_cache_key.clear();
+    }
     lock.unlock();
     // Joining here waits at most for the decoder's current chunk.
     g_decoder.stop();
@@ -509,8 +524,8 @@ void render(float* out, std::size_t frames, std::uint32_t output_rate) {
         // Unity even if the carrier published its faster BPM before the flag.
         const float tempo = binding->info.stretch_final_lap ? 1.0F : g_tempo.load(std::memory_order_acquire);
         const double step = static_cast<double>(pcm->sample_rate) / output_rate * tempo;
-        dkr::runtime::custom_music::render(pcm->samples.data(), pcm->frames, loop, g_position, step,
-                                           g_applied_gain, target, out, frames, binding->repeat);
+        dkr::runtime::custom_music::render(pcm->samples.data(), pcm->frames, loop, g_position, step, g_applied_gain,
+                                           target, out, frames, binding->repeat);
     }
     g_applied_gain = target;
 }

@@ -12,8 +12,12 @@ namespace dkr::runtime::custom_music {
 // Prepare the faster stream on the existing decoder worker. Both channels use
 // the same source offset. Samples play at their original rate; overlapping
 // similar waveforms makes up the time difference between successive windows.
-inline bool prepare_final_lap(const DecodedMusic& normal, DecodedMusic& fast,
-                              const std::atomic<bool>& cancelled, std::string& error) {
+inline bool prepare_final_lap(const DecodedMusic& normal, DecodedMusic& fast, const std::atomic<bool>& cancelled,
+                              std::string& error) {
+    if (cancelled.load(std::memory_order_relaxed)) {
+        error = "cancelled";
+        return false;
+    }
     constexpr std::size_t maximum_frames = 128U * 1024U * 1024U / (2U * sizeof(std::int16_t));
     if (normal.frames > maximum_frames) {
         error = "recording too long for the optional final-lap stream";

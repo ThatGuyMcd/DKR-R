@@ -45,8 +45,7 @@ inline bool anchor_loop(const DecodedMusic& normal, DecodedMusic& fast, LoopRang
     const auto bounds = fast_bounds(loop);
     if (fast.sample_rate != normal.sample_rate || normal.samples.size() / 2U != normal.frames ||
         fast.samples.size() / 2U != fast.frames || loop.start < 0.0 || loop.end > normal.frames ||
-        bounds.end > fast.frames || bounds.end - bounds.start < 4.0 ||
-        (loop.start > 0.0 && bounds.start < 1.0))
+        bounds.end > fast.frames || bounds.end - bounds.start < 4.0 || (loop.start > 0.0 && bounds.start < 1.0))
         return false;
     const auto start = static_cast<std::size_t>(loop.start);
     const auto end = static_cast<std::size_t>(loop.end);
@@ -80,8 +79,8 @@ struct FinalMix {
     double position = 0.0;
     double elapsed = 0.0;
 
-    void add(const DecodedMusic& normal, const DecodedMusic& fast, LoopRange loop, double& normal_position,
-             float from, float to, float* out, std::size_t frames, std::uint32_t rate) {
+    void add(const DecodedMusic& normal, const DecodedMusic& fast, LoopRange loop, double& normal_position, float from,
+             float to, float* out, std::size_t frames, std::uint32_t rate) {
         const double step = static_cast<double>(normal.sample_rate) / rate;
         const auto bounds = fast_bounds(loop);
         if (!started) {
