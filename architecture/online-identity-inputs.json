@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "426e70bbcc909e98b044f3756385f96f3d204be1427bc115e5b64dfd36155c64",
-      "reason": "Same jointventure-eight-v1 change set (never released): hub message box closing"
+      "sha256": "a2e8f8bbbf140878e40463782cecb79577649befc3e16d2b13d4692e905a1816",
+      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "dad8de31186b6c6d09510b4d4d9068ea9566f3bb20e2d25b9a96cc4d363159e3",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes, hub grid ahead"
+      "sha256": "2c76aac9faabc63198823482464e10dd0ebc78bc7ba9fe24be9ade68efbbf886",
+      "reason": "Same jointventure-eight-v1 change set (never released): hub message boxes close with their dialogue box, banked own views keep every segment"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -468,8 +468,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/symbols/jointventure_symbols.toml": {
-      "sha256": "990931239f221c68caa3880d9817a778f8f25ce85f1e9f77479e03c478df071e",
-      "reason": "Same jointventure-eight-v1 change set (never released): hub scenery pruning from three humans"
+      "sha256": "778a6ac1b58b5e0012aa19e3b8d579135a80edbf9f0e75c675000253e960e9fc",
+      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
     },
     "runtime-recomp/symbols/legacy_world_symbols.toml": {
       "sha256": "0a3451072470727f05744fd2cf3d6e4b26dec7f5f425376ad7328ccc38934b9c",
@@ -576,8 +576,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "3996c6870eae6a8f7967871ae99525955f191837054f839e872665ced05b69f5",
-      "reason": "online identity changed to a63335bc737f"
+      "sha256": "2810864eacb567f7764a91c60e7d2b5e67f20e3b39f55607d260ece8556e2721",
+      "reason": "Same jointventure-eight-v1 change set (never released): hub message boxes close with their dialogue box, banked own views keep every segment"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -592,8 +592,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "dbdc642452306c3d360da92a6fbced0b4880001a441b1bcd361cdfd6044b1ab2",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "cd2c7a3d4a47074f02518adc1bd95a69766fd52ce8400844d72f3cae71ed35fb",
+      "reason": "Same jointventure-eight-v1 change set (never released): hub message boxes close with their dialogue box, banked own views keep every segment"
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
       "sha256": "3b94e3f626796a7e2bc245e2ef5102cc03431258ec45a13bf40236711e52c03e",
@@ -616,8 +616,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "79faff51108b51c6f84a4ec3ca989a7473f4df085c735cddcdcb1002ea5ccfb1",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes, hub grid ahead"
+      "sha256": "868786db2732a560bd2b95e2a0d67a830a0b46bfe025f1089db2e92a8392ea42",
+      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",

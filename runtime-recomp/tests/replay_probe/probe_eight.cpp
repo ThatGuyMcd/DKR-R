@@ -606,6 +606,11 @@ void face_local_racer(std::uint8_t* rdram, unsigned port) {
             MEM_W(w, guest(s.cameras + 4 * kCameraWords * 4)) = MEM_W(bank + 0x44 + w, block(0));
         }
         MEM_B(0, guest(s.zoom_levels)) = static_cast<std::int8_t>(MEM_W(bank + 0x88, block(0)));
+        // A banked camera's cameraSegmentID (camera.h 0x34) is not kept up to
+        // date, and render_scene culls the level by the segment it names: hubs
+        // then lost whole blocks of walls and floor (black areas). -1 makes
+        // render_scene keep every segment the view frustum allows.
+        MEM_H(0x34, guest(s.cameras)) = -1;
         const auto ports = symbol_word(rdram, s.racers_by_port);
         swap_words(rdram, ports, ports + port * 4, 4);
         const auto local = racer_data(rdram, symbol_word(rdram, ports));

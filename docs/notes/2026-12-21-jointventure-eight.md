@@ -233,8 +233,58 @@ one go before a second pass of the JOINTVENTURE runs.
    the lead drives into it, and port 2 taps A. Logs
    `[check][jointventure][door]` and `[jointventure][textbox]`.
 
-Status: Tracks and Full detail lobbies passed on the first round-2 build (fd2,
-fd4, tr2, tr8: identical hashes, character select straight to track select, no
-JOINTVENTURE). The JOINTVENTURE runs are being repeated on the build with the
-three fixes above (runall5: jv3-door, jv8-race, jv3-race, jv8-boss, jv2-race,
-jv2-mini, jv8-mini, jv2-boss), then `check.py --suite guard,tooling`.
+Status (after commit 4556794):
+
+- Second pass on the fixed build, identical hashes on every peer: jv8-race
+  561, jv3-race 593, jv8-boss 412, jv2-race 416, jv2-mini 396. No divider
+  cross or black area in any own view (screenshot scan).
+- Tracks and Full detail lobbies (first round-2 build): fd2 297, fd4 316, tr2
+  237, tr8 292; character select goes straight to track select, no
+  JOINTVENTURE.
+- Results screen: the re-race of a cleared course did not finish. After the
+  reorder each self-test port steered the racer of the same index, not its own
+  slot, so it drove the wrong way. The self-test now maps each port to its slot
+  (`probe_driver.cpp` scene_view). `DKR_OWNED_CHECK_JV_LOSE=1` (self-test
+  only) also lets every human wait the first 1800 frames of an Adventure race,
+  so with three humans the computer racers win and the results screen shows.
+  Eight humans have no computer racer, so a human always wins the first race;
+  their results screen only shows on a re-race (route `12,5,5/12,5`).
+- Door check: the self-test check used guest-memory macros in the native
+  pre-tick hook and every peer stopped on its first hub tick. It now runs from
+  the first exit object's loop of the tick.
+
+Later in round 2 (uncommitted, on top of 4556794):
+
+- **Banked own views (racers 5 to 8) lost blocks of a hub** (rectangular black
+  areas, jv8-mini before the fix, peer 5 at 140 s). A banked camera's
+  cameraSegmentID is not kept current and render_scene culls the level by it;
+  the own view of a banked racer now uses -1 (every segment the frustum allows).
+- **"NO ENTRY" box over a whole race** (the owner's earlier report, seen again in
+  jv3-lose). When the lead leaves through the race door, the door's box can open
+  while the vehicle screen still updates the hub. The vehicle screen closes the
+  message but never closes its dialogue window, which then drew the text over
+  the race. At level load the window is now closed too
+  (`gDialogueBoxBackground[1]`, and `gNeedToCloseDialogueBox` with the message),
+  and a message box is never kept in a race.
+- **Black screen at the race door** (the owner saw it in jv8-hub). Burst
+  screenshots (`build/jv8-runs/jv8-hub-burst`, every ~0.3 s) show two things:
+  - Timber's Island to Dino Domain: retail's level fade, about 1 s of black on
+    every peer. Normal.
+  - Dino Domain to the race: the door fade (`transition_render`, one full-screen
+    fill) was drawn under the last scissor of the frame, canonical viewport 1's
+    top-left quarter. Every own view faded only that quarter for about 1 s, then
+    cut to black for one frame and into the race. Hook `owned-jv-fade` puts a
+    full-screen scissor before the fade.
+- **Results screen** seen with three humans (jv3-lose, `DKR_OWNED_CHECK_JV_LOSE=1`):
+  `jv3-lose-shots/peer0_232s.png` shows RACE ORDER with all eight racers. Eight
+  humans: not seen; a human always wins the first race, and the re-race of a
+  cleared course does not fit the self-test's 600 s limit.
+- **Self-test fixes:** each port's autopilot drives its own slot after the
+  reorder; the door check runs inside the guest tick (it crashed every peer when
+  it read the guest from the native pre-tick hook).
+
+Final round-2 pass on the build with every fix above: jv8-hub (burst) 233
+identical hashes on 8 peers, the race door now fades the whole screen for every
+own view (no black quarter); jv3-lose 326 identical on 3 peers, no "NO ENTRY"
+box in the race, the results screen opens; `check.py --suite guard,tooling`
+passes except `test_package_ios` (symlink privilege); unit tests pass.

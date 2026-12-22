@@ -82,6 +82,7 @@
 #define DKR_EIGHT_JV_DOOR 0x4108U     /* u32 self-test only: stage of the follower-door check */
 #define DKR_EIGHT_JV_DOOR_OBJ 0x410CU /* u32 self-test only: the locked door it uses */
 #define DKR_EIGHT_JV_DOOR_AT 0x4110U  /* u32 self-test only: hub tick its stage began */
+#define DKR_EIGHT_JV_DOOR_DUE 0x4114U /* u32 self-test only: 1 when this tick's door check is still to run */
 /* 0x5000 to 0x5FFF: rumble, fog and the custom-vehicle picker of players 5 to 8
    (probe_extras.cpp; the picker also vehicle_world.cpp). */
 #define DKR_EIGHT_RUMBLE 0x5000U       /* 4 x 16 bytes: s16 type, strength, timer, lingering, spin, u16 flags */

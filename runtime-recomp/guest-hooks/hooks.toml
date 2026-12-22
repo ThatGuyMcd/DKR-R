@@ -1469,6 +1469,16 @@ returns = "{ extern void dkr_experimental_v{revision}_jv_results_end(uint8_t*, u
 
 # A hub message box closes on any human's A, not only player 1's
 # (probe_jointventure.cpp textbox_*).
+# A level fade (the race door's) is one full-screen fill, drawn under the last
+# scissor of the frame: with JOINTVENTURE's canonical split viewports that is
+# viewport 1's quarter, so every own view faded only its top-left quarter and
+# then cut to black. The fade gets the whole screen.
+[[hook]]
+id = "owned-jv-fade"
+function = "transition_render"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_fade(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_fade(rdram, ctx); }"
+
 [[hook]]
 id = "owned-jv-textbox"
 function = "dialogue_challenge_loop"

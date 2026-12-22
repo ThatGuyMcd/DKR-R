@@ -788,7 +788,7 @@ class Component final : public SceneSimulation {
                 pads[p] = {};
         }
         if (block_humans_)
-            dkr_probe_jv_check_tick(ram_.data()); // Self-test route only (DKR_OWNED_CHECK_JV_ROUTE).
+            dkr_probe_jv_check_tick(ram_.data()); // Race message boxes; self-test route and door check.
         if (eight_humans_) {
             const bool host_only =
                 menu_tick && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
@@ -1469,6 +1469,15 @@ class Component final : public SceneSimulation {
                              view.race_type != 0x41;
         }
         view.autopilot = capture_autopilot_observations(ram_.data(), ram_.size(), DKR_PROBE_REVISION);
+        // Self-test only: in a JOINTVENTURE level a port drives the racer of its
+        // Settings slot, which changes when the humans are reordered by place.
+        if (dkr_probe_jv_scene(ram_.data())) {
+            const auto by_slot = view.autopilot;
+            for (unsigned port = 0; port < view.autopilot.size(); ++port) {
+                const auto slot = dkr_probe_jv_port_slot(ram_.data(), port);
+                view.autopilot[port] = slot < by_slot.size() ? by_slot[slot] : AutopilotObservation{};
+            }
+        }
         view.seats = minigame_seats();
         view.jointventure = dkr_probe_jv_scene(ram_.data()) != 0;
         return view;

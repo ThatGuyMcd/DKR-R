@@ -501,16 +501,31 @@ void run_door_check(std::uint8_t* rdram, std::uint32_t tick) {
 }
 } // namespace
 
-// Self-test only: ticks spent in the current hub, before each tick, and the
-// follower-door check.
+// Before each tick: no hub message box in a race; self-test only: ticks spent
+// in the current hub, and the follower-door check.
 extern "C" void dkr_probe_jv_check_tick(uint8_t* ram) {
+    // A hub's message box ("NO ENTRY") must never show in a race: it can open
+    // while the lead is already leaving the hub (the race door's vehicle
+    // screen still updates the hub's objects), after the level-load close.
+    // Races have no message boxes of their own. Host-order guest bytes here.
+    if (dkr_probe_jv_active(ram) && dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) == unsigned(jv::Scene::Race)) {
+        auto& shown = ram[(sym().textbox_shown - 0x80000000U) ^ 3U];
+        if (shown) {
+            shown = 0;
+            ram[(sym().textbox_close - 0x80000000U) ^ 3U] = 0;
+            ram[(sym().dialogue_close - 0x80000000U) ^ 3U] = 1;
+            std::fprintf(stderr, "[jointventure][textbox] a hub message box was hidden in a race\n");
+        }
+    }
     if ((route().steps.empty() && !door_check()) || !dkr_probe_jv_active(ram) ||
         dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) != unsigned(jv::Scene::Hub))
         return;
     const auto tick = dkr_eight_word(ram, DKR_EIGHT_JV_CHECK) + 1U;
     dkr_eight_set_word(ram, DKR_EIGHT_JV_CHECK, tick);
+    // The door check reads the guest through MEM_*, which only holds inside a
+    // guest tick: the first exit object's loop of this tick runs it.
     if (door_check())
-        run_door_check(ram, tick);
+        dkr_eight_set_word(ram, DKR_EIGHT_JV_DOOR_DUE, 1U);
 }
 
 // ---------------------------------------------------------------------------
@@ -529,8 +544,33 @@ extern "C" void DKR_JV_NAME(init_track)(uint8_t* rdram, recomp_context* ctx) {
     // into the next level: while one shows, retail freezes every racer
     // (process_onscreen_textbox -> disable_racer_input). Close it through
     // retail's own path on the next textbox update.
-    if (MEM_BU(0, guest(sym().textbox_shown)) != 0)
-        MEM_B(0, guest(sym().textbox_close)) = 1;
+    // Retail's close path only runs where the box is processed, which a race
+    // may never reach (the self-test saw a hub's "NO ENTRY" box over a whole
+    // race), so the box is also hidden at once.
+    // Hiding it also needs its dialogue box closed (dialogue_try_close in
+    // obj_update), or that box keeps drawing the last text.
+    if (MEM_BU(0, guest(sym().textbox_shown)) != 0) {
+        MEM_B(0, guest(sym().textbox_close)) = 0;
+        MEM_B(0, guest(sym().textbox_shown)) = 0;
+        MEM_B(0, guest(sym().dialogue_close)) = 1;
+    }
+    // The box can also be closed already while its dialogue box (window 1)
+    // stays open: the race door's vehicle screen closes the message but never
+    // reaches dialogue_try_close, and that window then drew "NO ENTRY" over a
+    // whole race. Nothing may be open in window 1 when a level loads
+    // (font.c dialogue_close: flags &= DIALOGUE_BOX_CLOSED).
+    {
+        constexpr std::uint32_t kWindowBytes = 0x28, kWindowFlags = 0x1E, kWindowOpen = 0x8000;
+        const auto windows = word(rdram, sym().dialogue_boxes);
+        if (guest_pointer(windows, 2 * kWindowBytes)) {
+            const auto at = windows + kWindowBytes + kWindowFlags;
+            const auto flags = static_cast<std::uint16_t>(MEM_HU(0, guest(at)));
+            if (flags & kWindowOpen) {
+                MEM_H(0, guest(at)) = static_cast<std::int16_t>(flags & ~kWindowOpen);
+                std::fprintf(stderr, "[jointventure][textbox] closed a dialogue window left open by the last level\n");
+            }
+        }
+    }
     apply_pending_order(rdram);
     const auto scene = jv::scene(header_race_type(rdram));
     if (scene == jv::Scene::None)
@@ -983,6 +1023,13 @@ extern "C" void DKR_JV_NAME(exit_begin)(uint8_t* rdram, uint32_t exit) {
     if (!world(rdram))
         return;
     hide_followers(rdram);
+    if (MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) == 1) {
+        MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) = 0;
+        // Followers are hidden for this loop: show them to the check.
+        show_followers(rdram);
+        run_door_check(rdram, static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_CHECK, block(0))));
+        hide_followers(rdram);
+    }
     const auto& r = route();
     const auto step = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_ROUTE, block(0)));
     if (r.steps.empty() || step >= r.steps.size() || current_scene(rdram) != jv::Scene::Hub ||
@@ -1229,6 +1276,25 @@ extern "C" int DKR_JV_NAME(results_adventure)(uint8_t* rdram, recomp_context* ct
         return 0;
     ctx->r2 = 0;
     return 1;
+}
+
+// transition_render entry (a0 = Gfx**): a full-screen scissor first, so the
+// fade covers the screen and not the canonical viewport drawn last
+// (gDPSetScissor(G_SC_NON_INTERLACE, 0, 0, 1023, 1023); the RDP clamps it to
+// the framebuffer). Only in JOINTVENTURE worlds while split viewports are up.
+extern "C" void DKR_JV_NAME(fade)(uint8_t* rdram, recomp_context* ctx) {
+    if (!world(rdram) || static_cast<std::int32_t>(word(rdram, sym().scene_viewports)) < 1)
+        return;
+    const auto holder = static_cast<std::uint32_t>(ctx->r4);
+    if (!guest_pointer(holder, 4))
+        return;
+    const auto at = word(rdram, holder);
+    if (!guest_pointer(at, 8) || (at & 7U))
+        return;
+    constexpr std::uint32_t kCoord = 1023U << 2;
+    MEM_W(0, guest(at)) = static_cast<std::int32_t>(0xED000000U);
+    MEM_W(4, guest(at)) = static_cast<std::int32_t>((kCoord << 12) | kCoord);
+    MEM_W(0, guest(holder)) = static_cast<std::int32_t>(at + 8U);
 }
 
 // dialogue_challenge_loop entry and returns (the hub message box): its
