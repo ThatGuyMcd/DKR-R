@@ -59,6 +59,7 @@ using speedrunning::Option;
 using speedrunning::options;
 
 constexpr unsigned TailUpdates = 210; // Seven seconds of neutral input at 30 Hz.
+constexpr unsigned AdventureMovieTail = 5 * 30; // Presentation only, after a verified finish.
 constexpr unsigned BootSeed = 0x444B5252;
 constexpr unsigned LogicRate = 2; // NTSC clock units per 30 Hz simulation update.
 constexpr unsigned CheckpointInterval = 600;
@@ -711,6 +712,14 @@ bool start(Mode requested, const std::filesystem::path& replay, std::string& err
             }
         }
 #endif
+        if (requested == Mode::Watch && exporting_full_game_video()) {
+            const char* outro = std::getenv("DKR_FULL_GAME_OUTRO");
+            if (outro && std::string_view(outro) == "5") {
+                std::scoped_lock lock(progress_mutex);
+                current_progress.total_updates += AdventureMovieTail;
+                visible_progress = current_progress;
+            }
+        }
         if (requested == Mode::Watch && !exporting_video()) {
             transport.speed = speedrunning::playback_speeds[options.get(Option::ReplaySpeed)];
             transport.pause_on_open = options.get(Option::StartPaused) != 0;
@@ -1896,7 +1905,8 @@ extern "C" void dkr_time_trial_input(std::uint8_t* rdram, unsigned revision) {
     if (!adventure && !race_finish && (MEM_W(0, guest(a.GameMode)) != 0 || !player_address(rdram)))
         return;
     const unsigned limit = adventure ? kAdventureMaxUpdates : MaxUpdates;
-    if ((!race_finish && update >= limit) || (playback() && update * 4 == inputs.size())) {
+    const bool movie_tail = race_finish && exporting_full_game_video();
+    if ((!race_finish && update >= limit) || (playback() && !movie_tail && update * 4 >= inputs.size())) {
         stop(false, "Playback ended before the finish.");
         return;
     }
@@ -2154,6 +2164,13 @@ void adventure_frame(std::uint8_t* rdram, unsigned revision) {
         const bool matches = expected["clockTicks"] == clock && expected["finishTick"] == update &&
                              expected["checkpoints"] == checkpoints &&
                              (!attest_adventure_splits || expected["splits"] == automatic_splits);
+        // Enter neutral playback only after the original recording has passed
+        // every check. Preserve the verified time, inputs and split evidence.
+        if (matches && exporting_full_game_video() && update * 4 == inputs.size() &&
+            current_progress.total_updates == update + AdventureMovieTail) {
+            race_finish = update;
+            return;
+        }
         stop(matches, matches ? "Adventure objective and gameplay checkpoints verified."
                               : "The recorded Adventure finish did not match.");
         return;
@@ -2190,7 +2207,7 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         return;
     sampled = false;
     ++update;
-    if (adventure_goal != Adventure::None) {
+    if (adventure_goal != Adventure::None && !race_finish) {
         adventure_frame(rdram, revision);
         return;
     }
@@ -2202,13 +2219,17 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
                 current_progress.buttons = previous.buttons;
                 current_progress.stick_x = previous.stick_x;
                 current_progress.stick_y = previous.stick_y;
-                timeline_progress.push_back(current_progress);
+                if (exporting_full_game_video())
+                    movie_progress.push_back(current_progress);
+                else
+                    timeline_progress.push_back(current_progress);
             }
         }
         if (!playback() && update - race_finish == TailUpdates)
             finish_recording();
         else if (watching() && update == current_progress.total_updates)
-            stop(true, "Finish, laps and gameplay checkpoints verified.");
+            stop(true, exporting_full_game_video() ? "Adventure objective and gameplay checkpoints verified."
+                                                   : "Finish, laps and gameplay checkpoints verified.");
         return;
     }
     const auto& a = addresses::current();
