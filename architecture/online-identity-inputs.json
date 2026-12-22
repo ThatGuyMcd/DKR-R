@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "df66e604dc56107ebb594c03345861513018854bedd799d620a411b6a14d0116",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "bd949c86c7ab4ee392635cf82a5426f49855bbc12c412ac73eec53c9275145dc",
+      "reason": "Top Four runs only on the offline race HUD. The guest hook is excluded from owned simulation, replays and network play. All 45 generated source units match main byte for byte on both v77 and v80."
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -752,8 +752,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "7a3af7de32c4e5c04efec390b77b5fe5cd3fb72d1aa44337443dc6f3655d86e8",
-      "reason": "Offline final-lap PCM reads a race flag and does not write guest state. Frozen sessions retain the old policy. All 45 generated source units match main byte for byte on both v77 and v80."
+      "sha256": "b0196444e5f0d27c1b1b1f2cd755d704c4dd3c5df3a6a6386acc560cb0644348",
+      "reason": "Top Four runs only on the offline race HUD. The guest hook is excluded from owned simulation, replays and network play. All 45 generated source units match main byte for byte on both v77 and v80."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

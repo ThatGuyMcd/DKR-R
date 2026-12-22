@@ -784,7 +784,8 @@ REVIEWED_MAIN_MERGE_HASH = {
     # Dec 18: with 5 to 8 online racers the character menu reads its player arrays from the checkpointed eight-racer
     # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "db7c8138ada47255f3bd7fcc7470223ae552a064a9aad0350426e0938773096e",
+    # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "99eca2311a31aa3fb4cdb797dbeb593dccea1df51b3a3010162642f8bb145741",
 }
 
 
