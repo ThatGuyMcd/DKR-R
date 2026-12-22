@@ -8,7 +8,7 @@
 
 namespace dkr::runtime::online_presentation {
 // The port whose racer this machine shows (spectators: the watched racer).
-// 4 or more: no local pass. Device-local, never sent or checkpointed.
+// Port 4 is P5 in an eight-player race. Device-local, never checkpointed.
 inline std::atomic<unsigned> local_port{4};
 // Set by the rollback timeline around ticks whose frame can be shown: one that
 // advances the newest frame, and the last frame of a correction. Replays
@@ -18,6 +18,22 @@ inline std::atomic<bool> presentation_tick{false};
 // racer carries this port instead; kNoPass outside the pass.
 inline constexpr unsigned kNoPass = ~0U;
 inline std::atomic<unsigned> drawing_port{kNoPass};
+// A routing-only host validates the canonical frame but has no camera.
+// A displayed racer or spectator retains the renderer's live port selection.
+class DedicatedHostView {
+    bool hidden_;
+    unsigned previous_;
+
+  public:
+    explicit DedicatedHostView(bool hidden)
+        : hidden_(hidden), previous_(hidden ? local_port.exchange(kNoPass, std::memory_order_relaxed) : kNoPass) {}
+    ~DedicatedHostView() {
+        if (hidden_)
+            local_port.store(previous_, std::memory_order_relaxed);
+    }
+    DedicatedHostView(const DedicatedHostView&) = delete;
+    DedicatedHostView& operator=(const DedicatedHostView&) = delete;
+};
 // The player a racer's index stands for, inside the pass or not.
 inline unsigned simulated_player(unsigned index) {
     const auto port = drawing_port.load(std::memory_order_relaxed);

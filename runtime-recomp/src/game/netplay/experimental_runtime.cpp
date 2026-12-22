@@ -613,6 +613,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         e.clear();
         return true;
     });
+    // Keep the camera disabled until both runtime workers have retired.
+    const dkr::runtime::online_presentation::DedicatedHostView host_view(host_without_display);
     RuntimeWorkers workers{shared, save_writer};
     const auto saved_layout = online_view::requested_layout.load();
     if (host_without_display && !shared.mailbox.validate_without_display()) {
