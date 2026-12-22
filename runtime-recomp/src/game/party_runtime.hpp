@@ -31,6 +31,7 @@ class PartyRuntime final {
     std::string status() const;
     dkr::online_stability::StartProgress start_progress() const;
     bool replay_ready() const;
+    bool forward_due() const;
     dkr::online_stability::Pause pause_reason() const;
 
   private:

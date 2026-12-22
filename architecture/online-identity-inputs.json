@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "20b704ba380cb4c2c1053bc37faae11c17017ff1c8b8d18809eead6afcf4ef09",
-      "reason": "The routing-only host skips its invisible second camera pass. Canonical simulation, mailbox validation, wire data and displayed racers and spectators are unchanged."
+      "sha256": "fe882e1158559731189df116f583e96d5bc4f085faf9c25ac73424de80fbf7ac",
+      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,12 +384,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "a98710e1073532ebfcc6666441688b6c60637c9b237566f987b40d7d6bcff9b5",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "e8ec4d06ee04448d5de6c560356d85914e52c05c4ba7289d2b694a3bd6f1e7b8",
+      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
-      "sha256": "e4549718d210425325bfec7d9dc7ebd88d410f89d58013a52537a33fd23ad335",
-      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
+      "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
+      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
       "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",

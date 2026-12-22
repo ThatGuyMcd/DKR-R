@@ -2425,6 +2425,11 @@ bool PartyRuntime::replay_ready() const {
            (impl_->race_clock &&
             impl_->race_clock->crossed(impl_->schedule_now, impl_->next_tick, impl_->observed_now, Clock::now()));
 }
+bool PartyRuntime::forward_due() const {
+    return impl_->phase == Impl::Phase::Running && impl_->driver && impl_->race_clock &&
+           impl_->last_step == ex::Step::Advanced &&
+           impl_->race_clock->crossed(impl_->schedule_now, impl_->next_tick, impl_->observed_now, Clock::now());
+}
 dkr::online_stability::Pause PartyRuntime::pause_reason() const {
     return impl_->pacing.reason();
 }
