@@ -1002,19 +1002,15 @@ if(DKR_RUNTIME_BUILD_RT64)
     endif()
     include("${CMAKE_CURRENT_LIST_DIR}/cmake/EnhancedWater.cmake")
     include("${CMAKE_CURRENT_LIST_DIR}/cmake/HleCommandGuard.cmake")
-    # v1.0.11 renderer changes, applied to the end of the chain above
-    # (derived once from the v1.0.11 build). The render-stability
-    # and present-pacer patches sit on the rollback stages of rt64_state,
-    # rt64_workload_queue and rt64_present_queue, the only chain v1.0.11
-    # shipped; without those stages the renderer keeps its earlier behaviour.
+    # Both renderers install prepared texture replacements. Only rollback
+    # provides the state, framebuffer and queue inputs for the other hunks.
     set(rt64_chain "${CMAKE_BINARY_DIR}/generated/hle-command-guard")
+    set(rt64_texture_chain "${CMAKE_BINARY_DIR}/generated/rt64-render-stability")
+    set(render_stability_patch "${DKRPORT_ROOT}/patches/rt64/staged/0001-render-stability.patch")
+    if(APPLE AND NOT DKR_ENHANCED_WATER)
+        set(render_stability_patch "${DKRPORT_ROOT}/patches/rt64/staged/0006-render-stability-apple.patch")
+    endif()
     if(DKR_EXPERIMENTAL_RENDER_QUALIFICATION OR DKR_EXPERIMENTAL_RACE_TEST)
-        # Same change as 0001 for the Apple chain, where enhanced water is off
-        # and rt64_framebuffer_renderer.cpp has no WaterProjection.h include.
-        set(render_stability_patch "${DKRPORT_ROOT}/patches/rt64/staged/0001-render-stability.patch")
-        if(APPLE AND NOT DKR_ENHANCED_WATER)
-            set(render_stability_patch "${DKRPORT_ROOT}/patches/rt64/staged/0006-render-stability-apple.patch")
-        endif()
         dkr_stage_patch(
             rt64
             "${rt64_chain}"
@@ -1027,7 +1023,6 @@ if(DKR_RUNTIME_BUILD_RT64)
             HEADERS src/render/rt64_generated_mips.h
             KEEP_INCLUDE_DIRECTORIES
         )
-        set(rt64_texture_chain "${CMAKE_BINARY_DIR}/generated/rt64-render-stability")
         dkr_stage_patch(
             rt64
             "${rt64_chain}"
@@ -1054,32 +1049,43 @@ if(DKR_RUNTIME_BUILD_RT64)
             src/render/rt64_native_target.cpp
             KEEP_INCLUDE_DIRECTORIES
         )
-        # Menu preloads rely on the generated-mips overload from render stability.
+    else()
         dkr_stage_patch(
             rt64
-            "${rt64_texture_chain}"
-            rt64-prepared-textures
-            "${DKRPORT_ROOT}/patches/rt64/staged/0007-prepare-texture-replacements.patch"
+            "${rt64_chain}"
+            rt64-render-stability
+            "${render_stability_patch}"
             src/render/rt64_texture_cache.cpp
-            KEEP_INCLUDE_DIRECTORIES
-        )
-        dkr_stage_patch(
-            rt64
-            "${CMAKE_BINARY_DIR}/generated/rt64-prepared-textures"
-            rt64-reused-texture-databases
-            "${DKRPORT_ROOT}/patches/rt64/staged/0008-reuse-texture-pack-databases.patch"
-            src/render/rt64_texture_cache.cpp
-            KEEP_INCLUDE_DIRECTORIES
-        )
-        dkr_stage_patch(
-            rt64
-            "${CMAKE_BINARY_DIR}/generated/rt64-reused-texture-databases"
-            rt64-batched-menu-preloads
-            "${DKRPORT_ROOT}/patches/rt64/staged/0009-batch-menu-texture-preloads.patch"
-            src/render/rt64_texture_cache.cpp
+            HEADERS src/render/rt64_generated_mips.h
+            ONLY_LISTED_FILES
             KEEP_INCLUDE_DIRECTORIES
         )
     endif()
+    # Menu preloads rely on the generated-mips overload from render stability.
+    dkr_stage_patch(
+        rt64
+        "${rt64_texture_chain}"
+        rt64-prepared-textures
+        "${DKRPORT_ROOT}/patches/rt64/staged/0007-prepare-texture-replacements.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-prepared-textures"
+        rt64-reused-texture-databases
+        "${DKRPORT_ROOT}/patches/rt64/staged/0008-reuse-texture-pack-databases.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-reused-texture-databases"
+        rt64-batched-menu-preloads
+        "${DKRPORT_ROOT}/patches/rt64/staged/0009-batch-menu-texture-preloads.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
     dkr_stage_patch(
         rt64
         "${rt64_chain}"

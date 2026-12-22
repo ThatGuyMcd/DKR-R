@@ -1,17 +1,19 @@
 # Compose patches in disposable build-local scratch; publish only changed bytes.
 #
 #   dkr_stage_patch(target source stage_name patch file... [HEADERS header...]
-#                   [KEEP_INCLUDE_DIRECTORIES])
+#                   [KEEP_INCLUDE_DIRECTORIES] [ONLY_LISTED_FILES])
 #
 # Each file replaces the one source of the same name in target. HEADERS are
 # patched and published next to them but swap nothing: a staged source finds
 # them first through its own directory, every other source keeps the original.
 # KEEP_INCLUDE_DIRECTORIES keeps the replaced source's own include directories
 # after the staged copy's source directory (a stage on top of a stage).
+# ONLY_LISTED_FILES selects independent files from a multi-file patch when
+# the other files depend on stages disabled in this build configuration.
 include_guard(GLOBAL)
 find_package(Git REQUIRED)
 function(dkr_stage_patch target source stage_name patch)
-    cmake_parse_arguments(PARSE_ARGV 4 arg "KEEP_INCLUDE_DIRECTORIES" "" "HEADERS")
+    cmake_parse_arguments(PARSE_ARGV 4 arg "KEEP_INCLUDE_DIRECTORIES;ONLY_LISTED_FILES" "" "HEADERS")
     set(stage "${CMAKE_BINARY_DIR}/generated/${stage_name}")
     set(scratch "${CMAKE_BINARY_DIR}/patch-work/${stage_name}")
     file(REMOVE_RECURSE "${scratch}")
@@ -28,6 +30,11 @@ function(dkr_stage_patch target source stage_name patch)
         # Checkout EOLs differ between Windows and Linux. Ignore context-only
         # whitespace; added lines still pass the strict whitespace check.
         set(flags --recount --whitespace=error --ignore-space-change)
+        if(arg_ONLY_LISTED_FILES)
+            foreach(file IN LISTS staged)
+                list(APPEND flags "--include=${file}")
+            endforeach()
+        endif()
         if(mode STREQUAL "check")
             list(APPEND flags --check)
         endif()
