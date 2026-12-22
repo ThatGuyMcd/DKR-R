@@ -1,4 +1,5 @@
 #include "legacy_character_presentation.hpp"
+#include "offline_top_four.hpp"
 #include <algorithm>
 #include <bit>
 #include <cstring>
@@ -55,6 +56,122 @@ void point(std::uint8_t*, recomp_context* c) {
         g.write(args[11], 0x80370000);
 }
 CharacterPresentationCalls calls{allocate, texture, relocate, play, parameter, point};
+void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresentation& p, recomp_context& ctx,
+                   unsigned a, unsigned b) {
+    std::recursive_mutex mutex;
+    CharacterRoster roster(assets);
+    auto selector = std::make_unique<CharacterMenuAdapter>(assets);
+    top_four::Participants refs{mutex, roster, selector, p};
+    std::array<std::uint8_t, 4> ids{3, 0, 0, 0};
+    roster.commit(ids, 1);
+    roster.scene_humans(1);
+    // Stock human 3 and two distinct custom AIs with donor 3, then stock AI 9.
+    roster.assign_ai(ids, 1, 4, std::array<std::uint8_t, 2>{3, 9}, [](unsigned n) { return n - 1; });
+    check(a && b && a != b && p.portrait(roster, selector->entries(), 1) == b &&
+          p.portrait(roster, selector->entries(), 2) == a);
+    constexpr unsigned base = 0x80100000, order = base + 0x100, ports = base + 0x120, hud = base + 0x200,
+                       sprites = base + 0x300, viewer = base + 0x1000, dl = base + 0x8000;
+    const dkr_top_four_symbols s{base, base + 4, base + 8, base + 12, base + 16, base + 20, base + 24, base + 28,
+                                 base + 32, base + 36, base + 40, base + 44, base + 48, base + 52, base + 56, 77};
+    const top_four::Lists lists{base + 64, base + 68};
+    g.write(lists.current_commands, 512);
+    g.write(lists.lists, dl);
+    g.write(s.players, 1, 1);
+    g.write(s.count, 4);
+    g.write(s.order, order);
+    g.write(s.participants, ports);
+    g.write(s.hud, hud);
+    g.write(s.ids, sprites);
+    g.write(s.id_count, 66);
+    g.write(s.colour, 0x12345678);
+    for (unsigned i = 0; i < 8; ++i)
+        g.write(hud + 4 * i, 0xabcdef00 + i);
+    for (unsigned i : {9, 59, 65})
+        g.write(sprites + 2 * i, 0xc000 | i, 2);
+    const auto object = [](unsigned slot) { return viewer + 0x400 * slot; };
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        const auto obj = object(slot), racer = obj + 0x100;
+        g.write(ports + 4 * slot, obj);
+        g.write(obj + 0x64, racer);
+        g.write(obj + 0x2c, slot == 1 ? 101 : 100, 2);
+        g.write(racer, slot ? 0xffff : 0, 2);
+        g.write(racer + 2, slot, 1);
+        g.write(racer + 3, ids[slot], 1);
+    }
+    const auto saved = ctx;
+    const auto before = allocations;
+    auto run = [&](unsigned first, unsigned lead, unsigned second, unsigned expected_draws = 8) {
+        const std::array<unsigned, 4> slots{first, 3 - first, 0, 3}, expected{lead, second, 0, 0};
+        for (unsigned row = 0; row < 4; ++row)
+            g.write(order + 4 * row, object(slots[row]));
+        g.write(s.dl, dl);
+        unsigned draws = 0;
+        auto render = [&](std::uint8_t* ram, recomp_context* c) {
+            check(ram == memory.data() && c->r4 == ptr(s.dl) && c->r5 == ptr(s.mtx) && c->r6 == ptr(s.vtx) &&
+                  c->r7 == ptr(hud) && draws < expected_draws);
+            const unsigned row = draws / 2, sprite = 56 + ids[slots[row]];
+            const bool digit = draws % 2;
+            const unsigned cell = digit ? 0 : expected[row];
+            check(p.hud_lookup(unsigned(c->r29), hud, sprite) == (cell ? cell - 16 : 0));
+            check(p.hud_idle() == !cell);
+            check(g.read(hud + 6, 2) == (digit ? 9 : sprite) && g.read(hud + 24, 2) == (digit ? row + 1 : 0));
+            check(std::bit_cast<float>(g.read(hud + 8)) == (digit ? 0.9F : 29.25F / 40));
+            check(std::bit_cast<float>(g.read(hud + 12)) == (digit ? 6.25F : 7.0F));
+            check(std::bit_cast<float>(g.read(hud + 16)) == 57.125F + 33.375F * row + (digit ? 13.75F : 0.0F));
+            *c->f_odd = 0x43210000;
+            g.write(s.dl, g.read(s.dl) + 8);
+            ++draws;
+        };
+        top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, render);
+        check(draws == expected_draws && g.read(s.dl) == dl + 8 * draws && p.hud_idle());
+        check(!std::memcmp(&ctx, &saved, sizeof(ctx)) && g.read(s.colour) == 0x12345678 && allocations == before);
+        for (unsigned i = 0; i < 8; ++i)
+            check(g.read(hud + 4 * i) == 0xabcdef00 + i);
+    };
+    g.write(s.reveal, 1, 1);
+    run(1, b, a, 0);
+    g.write(s.reveal, 2, 1);
+    run(1, b, a);
+    g.write(s.started, 1, 1);
+    g.write(s.reveal, 0, 1);
+    run(2, a, b);
+    g.write(object(2) + 0x2c, 101, 2); // Mismatched live vehicle header.
+    run(2, 0, b);
+    g.write(object(2) + 0x2c, 100, 2);
+    g.write(ports + 8, object(1)); // Stale mapping must not borrow the other racer's face.
+    run(2, 0, b);
+    g.write(s.trial, 1, 1);
+    run(2, 0, b, 0);
+    g.write(s.trial, 0, 1);
+    g.write(ports + 8, object(2));
+    const auto handle = g.read(a);
+    g.write(a, 0); // A committed selection with an unavailable portrait stays stock.
+    run(2, 0, b);
+    g.write(a, handle);
+    g.write(lists.current_commands, 511);
+    run(2, a, b, 0);
+    g.write(lists.current_commands, 512);
+    unsigned calls = 0;
+    // No display-list advance means a cold portrait emitted nothing. Do not leave a floating rank.
+    top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, [&](std::uint8_t*, recomp_context*) {
+        check(g.read(hud + 6, 2) != 9);
+        ++calls;
+    });
+    check(calls == 4 && p.hud_idle() && g.read(s.dl) == dl);
+    // Unwind a draw suspended while the prepared face is bound.
+    struct Interrupted {};
+    try {
+        top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, [&](std::uint8_t*, recomp_context*) {
+            check(p.hud_lookup(unsigned(ctx.r29), hud, 59) == a - 16);
+            throw Interrupted{};
+        });
+        check(false);
+    } catch (const Interrupted&) {
+        check(p.hud_idle() && g.read(s.colour) == 0x12345678 && allocations == before);
+        for (unsigned i = 0; i < 8; ++i)
+            check(g.read(hud + 4 * i) == 0xabcdef00 + i);
+    }
+}
 } // namespace
 int main() {
     try {
@@ -64,6 +181,7 @@ int main() {
             a.id = std::string(64, 'a' + i);
             a.name = "Custom";
             a.base_character = 3;
+            a.headers = {100 + i, 110 + i, 120 + i};
             a.portrait = 906 + i;
             a.audio.control = Bytes(32);
             a.audio.samples = Bytes(48);
@@ -110,6 +228,7 @@ int main() {
             check(caught);
         }
         check(a && b && a != b);
+        top_four_test(assets, p, ctx, a, b);
         check(g.read(g.read(a)) != g.read(g.read(b)));
         for (auto cell : {a, b}) {
             check(g.read(cell) == cell - 16);

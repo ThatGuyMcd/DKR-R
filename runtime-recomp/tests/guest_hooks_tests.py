@@ -365,6 +365,31 @@ class RepositorySpecTests(unittest.TestCase):
                     subprocess.run([compiler, "-std=c11", str(source), "-o", str(exe)], cwd=tmp, check=True, timeout=30)
                     subprocess.run([str(exe)], cwd=tmp, check=True, timeout=10)
 
+    def test_top_four_is_an_ordinary_race_draw_only(self):
+        spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
+        for revision in guest_hooks.REVISIONS:
+            for payload in guest_hooks.PAYLOADS:
+                hooks = [h for h in guest_hooks.load(spec, revision, payload) if h.id == "offline-top-four"]
+                if payload != "funcs":
+                    self.assertEqual(hooks, [])
+                    continue
+                (hook,) = hooks
+                self.assertEqual(hook.function, "hud_main_race")
+                position = "    hud_race_position(rdram, ctx);"
+                body = guest_hooks.hooked_body(position, hook)
+                self.assertEqual(body.count(position), 1)
+                self.assertEqual(body.count("dkr_offline_top_four("), 1)
+                self.assertLess(body.index(position), body.index("dkr_offline_top_four("))
+                self.assertIn(f"#if {revision} == 77 || {revision} == 80", body[body.index(position) :])
+                self.assertIn(f", {revision}U", body[body.index(position) :])
+                self.assertIn("top_four_viewer, &top_four, hud_element_render);", body)
+                self.assertIn(f"0x{guest_hooks.symbols(revision)['gHudSilverCoinRace']:08X}U", body)
+                self.assertNotIn("{symbol:", body)
+                for invalid in ("", position + position):
+                    with self.assertRaises(guest_hooks.HookError):
+                        guest_hooks.hooked_body(invalid, hook)
+
+
     def test_spec_loads_for_every_payload_and_revision(self):
         spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
         for revision in guest_hooks.REVISIONS:
