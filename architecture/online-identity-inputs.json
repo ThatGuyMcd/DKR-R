@@ -459,6 +459,10 @@
       "sha256": "1288f1dd49ae5f5bbf966fa8fcba69f67bc8edfb8e1cd28cd5e7db52eec473ea",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/symbols/final_lap_symbols.toml": {
+      "sha256": "c49f960312c0137a1449d91063cb605cb3fad6e32a0ec270d1338f41221a4efd",
+      "reason": "Offline final-lap PCM reads a race flag and does not write guest state. Frozen sessions retain the old policy. All 45 generated source units match main byte for byte on both v77 and v80."
+    },
     "runtime-recomp/symbols/hud_layout_code_symbols.toml": {
       "sha256": "f7b4d30b95a13f4af29bd77436cf8710f58953158856dce8f2d9776a9b542ece",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -748,8 +752,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "9e59c37772de9f45f6b37b5ef0a155cc328fe0d0bacacef0a216de90734a6fdc",
-      "reason": "Offline replay graphics only. Same source inputs produced 45 byte-identical owned code files on each US revision. Network hooks and simulation are unchanged."
+      "sha256": "6919cee35820194340c4f300f501f9772cfe800bc486a77469ea7fa936eff1bc",
+      "reason": "Offline mixer preparation and replay graphics metadata only. Frozen sessions retain the old policy. Both changes produced identical owned simulation code for v77 and v80."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

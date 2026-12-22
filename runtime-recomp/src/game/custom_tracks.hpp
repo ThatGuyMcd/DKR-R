@@ -280,6 +280,7 @@ struct MusicInfo {
     std::uint8_t tempo_bpm = 0;          // the song's tempo, as gSeqSoundTable holds it
     std::uint8_t reverb = 1;             // alFxReverbSet's setting
     std::uint16_t channel_mask = 0xFFFF; // header /instruments
+    bool stretch_final_lap = false;      // optional pitch-preserving playback in offline races
 };
 
 // manifest.levelLinks: a byte of one of the track's own object maps that names
