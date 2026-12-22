@@ -71,11 +71,17 @@ void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresenta
           p.portrait(roster, selector->entries(), 2) == a);
     constexpr unsigned base = 0x80100000, order = base + 0x100, ports = base + 0x120, hud = base + 0x200,
                        sprites = base + 0x300, viewer = base + 0x1000, dl = base + 0x8000;
-    const dkr_top_four_symbols s{base, base + 4, base + 8, base + 12, base + 16, base + 20, base + 24, base + 28,
-                                 base + 32, base + 36, base + 40, base + 44, base + 48, base + 52, base + 56, 77};
+    constexpr unsigned cache = base + 0x500, caller = 0x807f0000;
+    const dkr_top_four_symbols s{base,      base + 4,  base + 8,  base + 12, base + 16, base + 20, base + 24,
+                                 base + 28, base + 32, base + 36, base + 40, base + 44, base + 48, base + 52,
+                                 base + 56, base + 80, base + 84, base + 88, base + 92, base + 96, 77};
     const top_four::Lists lists{base + 64, base + 68};
     g.write(lists.current_commands, 512);
     g.write(lists.lists, dl);
+    g.write(s.matrices, dl + 512 * 8);
+    g.write(s.player_hud, hud);
+    g.write(s.assets, cache);
+    g.write(s.stale, cache + 66 * 4);
     g.write(s.players, 1, 1);
     g.write(s.count, 4);
     g.write(s.order, order);
@@ -86,12 +92,15 @@ void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresenta
     g.write(s.colour, 0x12345678);
     for (unsigned i = 0; i < 8; ++i)
         g.write(hud + 4 * i, 0xabcdef00 + i);
+    for (unsigned i = 0; i < 4; ++i)
+        g.write(caller + 4 * i, 0x12340000 + i);
     for (unsigned i : {9, 59, 65})
         g.write(sprites + 2 * i, 0xc000 | i, 2);
     const auto object = [](unsigned slot) { return viewer + 0x400 * slot; };
     for (unsigned slot = 0; slot < 4; ++slot) {
         const auto obj = object(slot), racer = obj + 0x100;
         g.write(ports + 4 * slot, obj);
+        g.write(obj + 0x48, 1, 2);
         g.write(obj + 0x64, racer);
         g.write(obj + 0x2c, slot == 1 ? 101 : 100, 2);
         g.write(racer, slot ? 0xffff : 0, 2);
@@ -109,6 +118,11 @@ void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresenta
         auto render = [&](std::uint8_t* ram, recomp_context* c) {
             check(ram == memory.data() && c->r4 == ptr(s.dl) && c->r5 == ptr(s.mtx) && c->r6 == ptr(s.vtx) &&
                   c->r7 == ptr(hud) && draws < expected_draws);
+            // Exercise the callee's full outgoing argument area without
+            // aliasing the interrupted caller or its odd float registers.
+            check(c->r29 == ptr(caller - 16) && c->f_odd == (c->mips3_float_mode ? &c->f1.u32l : &c->f0.u32h));
+            for (unsigned i = 0; i < 4; ++i)
+                g.write(unsigned(c->r29) + 4 * i, 0x87650000 + i);
             const unsigned row = draws / 2, sprite = 56 + ids[slots[row]];
             const bool digit = draws % 2;
             const unsigned cell = digit ? 0 : expected[row];
@@ -125,6 +139,8 @@ void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresenta
         top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, render);
         check(draws == expected_draws && g.read(s.dl) == dl + 8 * draws && p.hud_idle());
         check(!std::memcmp(&ctx, &saved, sizeof(ctx)) && g.read(s.colour) == 0x12345678 && allocations == before);
+        for (unsigned i = 0; i < 4; ++i)
+            check(g.read(caller + 4 * i) == 0x12340000 + i);
         for (unsigned i = 0; i < 8; ++i)
             check(g.read(hud + 4 * i) == 0xabcdef00 + i);
     };
@@ -149,22 +165,131 @@ void top_four_test(std::shared_ptr<CharacterNamespace> assets, CharacterPresenta
     run(2, 0, b);
     g.write(a, handle);
     g.write(lists.current_commands, 511);
+    g.write(s.matrices, dl + 511 * 8);
     run(2, a, b, 0);
     g.write(lists.current_commands, 512);
+    run(2, a, b, 0); // The advertised capacity disagrees with the matrix heap.
+    g.write(s.matrices, dl + 512 * 8);
+    g.write(s.task, 1);
+    g.write(lists.lists + 4, dl + 0x2000);
+    g.write(s.matrices + 4, dl + 0x3000);
+    run(2, a, b, 0); // The valid cursor belongs to the inactive task.
+    g.write(lists.lists + 4, dl);
+    g.write(s.matrices + 4, dl + 512 * 8);
+    run(2, a, b);
+    g.write(s.task, 0);
+    const auto reject = [&](unsigned field, unsigned invalid, unsigned bytes = 4) {
+        const auto saved_value = g.read(field, bytes);
+        g.write(field, invalid, bytes);
+        run(2, a, b, 0);
+        g.write(field, saved_value, bytes);
+    };
+    reject(s.players, 2, 1);
+    reject(s.silver_coins, 1, 1);
+    reject(s.player_hud, hud + 32);
+    reject(s.assets, 0);
+    reject(s.stale, cache + 4);
+    reject(s.id_count, 0xffffffff);
+    reject(cache + 59 * 4, 0x807ffffc);
+    reject(sprites + 2 * 9, 0xffff, 2);
+    constexpr unsigned digits = base + 0x4000;
+    g.write(cache + 9 * 4, digits);
+    g.write(digits + 0x12, 10, 1);
+    g.write(digits + 0x16, 256, 2);
+    run(2, a, b);
+    reject(digits + 0x12, 4, 1);
+    reject(digits + 0x16, 0xfffc, 2);
+    g.write(0x807fffc0 + 0x12, 10, 1);
+    g.write(0x807fffc0 + 0x16, 256, 2);
+    reject(cache + 9 * 4, 0x807fffc0);
+    g.write(cache + 9 * 4, 0);
+    reject(s.task, 2);
+    reject(ports, object(1));
+    reject(viewer + 0x100 + 0x1d8, 1, 1);
+    reject(object(1) + 0x48, 0, 2);
+    reject(object(1) + 0x64, 0);
+    reject(object(1) + 0x103, 10, 1);
+    reject(s.count, 3);
+    reject(s.count, 9);
+    reject(s.order, 0x807ffff4);
+    auto unexpected = [](std::uint8_t*, recomp_context*) { check(false); };
+    top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return false; }, unexpected);
+    for (unsigned invalid : {caller + 4, 0x800004c0U}) {
+        auto unsafe = ctx;
+        unsafe.r29 = ptr(invalid);
+        top_four::draw(memory, unsafe, viewer, s, lists, &refs, [] { return true; }, unexpected);
+    }
+    g.write(order + 4, object(2));
+    top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, unexpected);
+    g.write(order + 4, object(1));
+    // A nested call must preserve the existing portrait lease, even if it
+    // borrows the same position element.
+    p.bind_hud(caller, hud, roster, selector->entries(), 1);
+    top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, unexpected);
+    check(p.hud_lookup(caller, hud, 59) == b - 16 && g.read(hud) == 0xabcdef00);
+    p.unbind_hud(caller);
+    // A wide custom portrait stays centered. Its digit uses the same anchor
+    // as stock and must never inherit the portrait's scale or binding.
+    const auto texture_a = g.read(a - 16);
+    const auto dimensions = g.read(texture_a);
+    g.write(texture_a, 0x50280000);
+    unsigned wide_draws = 0;
+    top_four::draw(
+        memory, ctx, viewer, s, lists, &refs, [] { return true; },
+        [&](std::uint8_t*, recomp_context*) {
+            if (wide_draws == 0) {
+                check(!p.hud_idle() && std::bit_cast<float>(g.read(hud + 8)) == 29.25F / 80);
+                check(std::bit_cast<float>(g.read(hud + 16)) == 57.125F + 29.25F / 4);
+            } else if (wide_draws == 1) {
+                check(p.hud_idle() && std::bit_cast<float>(g.read(hud + 8)) == 0.9F);
+                check(std::bit_cast<float>(g.read(hud + 16)) == 57.125F + 13.75F);
+            }
+            g.write(s.dl, g.read(s.dl) + 8);
+            ++wide_draws;
+        });
+    check(wide_draws == 8 && p.hud_idle());
+    g.write(texture_a, dimensions);
+    g.write(s.dl, dl);
+    // A wholly stock launch has no character owner and still draws every row.
+    unsigned stock_draws = 0;
+    top_four::draw(
+        memory, ctx, viewer, s, lists, nullptr, [] { return true; },
+        [&](std::uint8_t*, recomp_context*) {
+            check(p.hud_idle() && g.read(hud + 6, 2) == (stock_draws % 2 ? 9U : stock_draws == 6 ? 65U : 59U));
+            g.write(s.dl, g.read(s.dl) + 8);
+            ++stock_draws;
+        });
+    check(stock_draws == 8);
+    // If the owner retires during DMA, no second native call may run.
+    bool active = true;
+    g.write(s.dl, dl);
+    top_four::draw(
+        memory, ctx, viewer, s, lists, &refs, [&] { return active; },
+        [&](std::uint8_t*, recomp_context*) {
+            check(active && !p.hud_idle());
+            g.write(s.dl, dl + 8);
+            active = false;
+        });
+    check(!active && p.hud_idle() && g.read(s.colour) == 0x12345678);
+    g.write(s.dl, dl);
     unsigned calls = 0;
     // No display-list advance means a cold portrait emitted nothing. Do not leave a floating rank.
-    top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, [&](std::uint8_t*, recomp_context*) {
-        check(g.read(hud + 6, 2) != 9);
-        ++calls;
-    });
+    top_four::draw(
+        memory, ctx, viewer, s, lists, &refs, [] { return true; },
+        [&](std::uint8_t*, recomp_context*) {
+            check(g.read(hud + 6, 2) != 9);
+            ++calls;
+        });
     check(calls == 4 && p.hud_idle() && g.read(s.dl) == dl);
     // Unwind a draw suspended while the prepared face is bound.
     struct Interrupted {};
     try {
-        top_four::draw(memory, ctx, viewer, s, lists, &refs, [] { return true; }, [&](std::uint8_t*, recomp_context*) {
-            check(p.hud_lookup(unsigned(ctx.r29), hud, 59) == a - 16);
-            throw Interrupted{};
-        });
+        top_four::draw(
+            memory, ctx, viewer, s, lists, &refs, [] { return true; },
+            [&](std::uint8_t*, recomp_context*) {
+                check(p.hud_lookup(unsigned(ctx.r29) - 16, hud, 59) == a - 16);
+                throw Interrupted{};
+            });
         check(false);
     } catch (const Interrupted&) {
         check(p.hud_idle() && g.read(s.colour) == 0x12345678 && allocations == before);

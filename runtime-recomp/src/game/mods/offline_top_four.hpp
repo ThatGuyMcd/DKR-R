@@ -31,33 +31,71 @@ template <class Current, class Render>
 void draw(std::span<std::uint8_t> memory, const recomp_context& ctx, U viewer, const dkr_top_four_symbols& s,
           Lists lists, Participants* owner, Current current, Render render) {
     const auto size = memory.size();
+    if (size < 64 || size % 4 || !current())
+        return;
     const auto valid = [size](U p, U bytes) {
-        return p >= 0x80000400U && (p & 3U) == 0 && p < 0xa0000000U &&
-               bytes <= size && p - 0x80000000U <= size - bytes;
+        return p >= 0x80000400U && (p & 3U) == 0 && p < 0xa0000000U && bytes <= size && p - 0x80000000U <= size - bytes;
     };
     CharacterMenuFields fields;
     fields.fill(0x80000000U);
     CharacterMenuMemory mem(memory, fields);
-    const U stack = U(ctx.r29);
+    // hud_element_render has a 0xb8-byte frame in both US revisions. Give
+    // the extra calls their own four argument slots below the live frame.
+    constexpr U home = 16, frame = 0xb8;
+    const U caller = U(ctx.r29), stack = caller - home;
     // Leave the built-in left-edge tally alone in Silver Coin challenges.
-    if (!current() || mem.read(s.players, 1) != 1 || mem.read(s.trial, 1) || mem.read(s.silver_coins, 1) ||
-        (!mem.read(s.started, 1) && mem.read(s.reveal, 1) < 2) || !valid(viewer, 0x68) ||
-        (stack & 7U) || !valid(stack, 16) || !valid(stack - 0xb8, 0xb8))
+    if (mem.read(s.players, 1) != 1 || mem.read(s.trial, 1) || mem.read(s.silver_coins, 1) ||
+        (!mem.read(s.started, 1) && mem.read(s.reveal, 1) < 2) || !valid(viewer, 0x68) || (caller & 7U) ||
+        !valid(caller, home) || !valid(stack - frame, frame + home))
         return;
     const U player = mem.read(viewer + 0x64);
-    if (!valid(player, 0x1d9) || mem.read(player, 2) != 0 || mem.read(player + 0x1d8, 1))
+    constexpr U racer_behaviour = 1;
+    if (mem.read(viewer + 0x48, 2) != racer_behaviour || !valid(player, 0x1d9) || mem.read(player, 2) != 0 ||
+        mem.read(player + 0x1d8, 1))
         return;
 
     const U count = mem.read(s.count), order = mem.read(s.order), ports = mem.read(s.participants);
     const U hud = mem.read(s.hud), ids = mem.read(s.ids);
-    if (count < 4 || count > 8 || !valid(order, 16) || !valid(hud, 32) || !valid(ids, 132) ||
-        mem.read(s.id_count) < 66 || (mem.read(ids + 2 * 9, 2) & 0xc000) != 0xc000)
+    if (count < 4 || count > 8 || !valid(order, 16) || !valid(ports, count * 4) || mem.read(ports) != viewer ||
+        !valid(hud, 32) || mem.read(s.player_hud) != hud)
         return;
-    // Reserve headroom in the active native command buffer. Never extend the heap.
-    const U capacity = mem.read(lists.current_commands);
-    const auto fits = [&](U start, U needed) {
+    // The native texture path reads the sprite id table and cache, then
+    // resets the age byte in the same allocation. A null cache entry is
+    // legitimate on a cold draw and the renderer loads it on demand.
+    const U length = mem.read(s.id_count), assets = mem.read(s.assets);
+    if (length < 66 || length > size / 5 || !valid(ids, 2 * length) || !valid(assets, 5 * length) ||
+        mem.read(s.stale) != assets + 4 * length)
+        return;
+    const auto texture = [&](U index) {
+        const U id = mem.read(ids + 2 * index, 2), cached = mem.read(assets + 4 * index);
+        if (id == 0xffff || (id & 0xc000) != 0xc000)
+            return false;
+        if (!cached)
+            return true;
+        if (!valid(cached, 32))
+            return false;
+        if (index != 9)
+            return true;
+        // The native digit path advances by spriteOffset * textureSize.
+        // Its frame count occupies the high byte of numOfTextures.
+        const U frames = mem.read(cached + 0x12, 1), stride = mem.read(cached + 0x16, 2);
+        return frames >= 5 && stride >= 32 && stride <= 0x7fff && !(stride & 3U) && valid(cached, 4 * stride + 32);
+    };
+    if (!texture(9))
+        return;
+
+    // Only the current task owns the display list. Its matrix heap begins
+    // immediately after the allocated command array in both US revisions.
+    const U task = mem.read(s.task);
+    if (task > 1)
+        return;
+    const U start = mem.read(lists.lists + task * 4), capacity = mem.read(lists.current_commands);
+    if (capacity > size / 8 || !valid(start, 8 * capacity) || (start & 7U) ||
+        mem.read(s.matrices + task * 4) != start + capacity * 8)
+        return;
+    const auto fits = [&](U needed) {
         const U dl = mem.read(s.dl);
-        return capacity >= needed && capacity <= size / 8 && valid(start, 8 * capacity) &&
+        return capacity >= needed && mem.read(s.task) == task && mem.read(lists.lists + task * 4) == start &&
                dl >= start && (dl & 7U) == 0 && dl - start <= (capacity - needed) * 8;
     };
 
@@ -69,16 +107,19 @@ void draw(std::span<std::uint8_t> memory, const recomp_context& ctx, U viewer, c
     std::array<Row, 4> rows{};
     for (U rank = 0; rank < rows.size(); ++rank) {
         const U object = mem.read(order + 4 * rank);
-        if (!valid(object, 0x68))
+        if (!valid(object, 0x68) || mem.read(object + 0x48, 2) != racer_behaviour)
             return; // No safe native donor to draw.
+        for (U i = 0; i < rank; ++i)
+            if (mem.read(order + i * 4) == object)
+                return;
         const U racer = mem.read(object + 0x64);
         if (!valid(racer, 4))
             return;
         const U donor = mem.read(racer + 3, 1);
-        if (donor >= 10 || (mem.read(ids + 2 * (56 + donor), 2) & 0xc000) != 0xc000)
+        if (donor >= 10 || !texture(56 + donor))
             return;
         const U slot = character_presentation_slot(mem.read(racer, 2), mem.read(racer + 2, 1));
-        const bool known = slot < count && valid(ports, count * 4) && mem.read(ports + slot * 4) == object &&
+        const bool known = slot < count && mem.read(ports + slot * 4) == object &&
                            (slot == 0 ? object == viewer : mem.read(racer, 2) == 0xffff);
         rows[rank] = {donor, known ? slot : 8U, mem.read(object + 0x2c, 2)};
     }
@@ -143,9 +184,10 @@ void draw(std::span<std::uint8_t> memory, const recomp_context& ctx, U viewer, c
         for (bool digit : {false, true}) {
             // Budget 64 commands per remaining native sprite, including the rank.
             const U needed = 64 * (8 - 2 * rank - U(digit));
-            if (!current() || (!fits(mem.read(lists.lists), needed) && !fits(mem.read(lists.lists + 4), needed)))
+            if (!current() || !fits(needed))
                 return;
             call.reset(ctx);
+            call->r29 = std::int32_t(stack);
             call->r4 = std::int32_t(s.dl);
             call->r5 = std::int32_t(s.mtx);
             call->r6 = std::int32_t(s.vtx);
