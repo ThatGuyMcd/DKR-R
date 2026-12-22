@@ -218,6 +218,12 @@ if(BUILD_TESTING)
     add_executable(DKRLegacyCharacterMenuTests "${DKRPORT_ROOT}/runtime-recomp/tests/legacy_character_menu_tests.cpp")
     target_link_libraries(DKRLegacyCharacterMenuTests PRIVATE DKRLegacyGuestIO)
     add_test(NAME DKRLegacyCharacterMenu COMMAND DKRLegacyCharacterMenuTests)
+    add_executable(
+        DKRLegacyCharacterPresentationTests
+        "${DKRPORT_ROOT}/runtime-recomp/tests/legacy_character_presentation_tests.cpp"
+    )
+    target_link_libraries(DKRLegacyCharacterPresentationTests PRIVATE DKRLegacyGuestIO)
+    add_test(NAME DKRLegacyCharacterPresentationTests COMMAND DKRLegacyCharacterPresentationTests)
 endif()
 if(MSVC)
     target_compile_options(DKRLegacyGuestIO PRIVATE /EHs /EHc-)

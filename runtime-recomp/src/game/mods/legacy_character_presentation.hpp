@@ -23,6 +23,9 @@ class CharacterPresentation {
     std::uint32_t selection_bank(std::span<std::uint8_t>, const recomp_context&, const CharacterPresentationCalls&,
                                  const std::vector<AllocatedCharacter>&, unsigned index, std::uint32_t sample_address);
     std::uint32_t portrait(const CharacterRoster&, const std::vector<AllocatedCharacter>&, unsigned racer) const;
+    bool hud_idle() const {
+        return hud_bindings_.empty();
+    }
     // A HUD override belongs to one native draw invocation, not a donor ID or
     // global HUD cache. Stack + element identity excludes nested/other draws.
     void bind_hud(std::uint32_t stack, std::uint32_t hud, const CharacterRoster&,
