@@ -718,7 +718,8 @@ FULL_SCENE_NATIVE_HASH = {
     # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
     # Personal PCM bindings are installed only by the offline Track Select service.
     # Frozen music still diverts before the local playback path.
-    "runtime-recomp/src/game/custom_music.cpp": "0a64a8751249532482983bf866127aeb4076e464820cc35ab746ef6e32be427d",
+    # Offline stretch112 prepares host PCM only. Frozen sessions retain the existing mixer policy.
+    "runtime-recomp/src/game/custom_music.cpp": "831b872f9581fef2edbb17371c9359e843bccd656fdd0239508a1f595e95c13e",
     "runtime-recomp/src/game/online_roster_policy.hpp": "125cddacb96b2633d96617724898bd0ca1e42c3020b2df4432fd974790b4a153",
     # Re-audited headless SDL guard: RT64 code is unchanged; without a window
     # the frustum hook retains its original no-op after defensive restoration.
