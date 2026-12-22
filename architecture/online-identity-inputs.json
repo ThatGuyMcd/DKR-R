@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "e402a59fe0ffaeaa384acfb2731e334539132beac60ef46ec40cda03ac5da9ee",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "20b704ba380cb4c2c1053bc37faae11c17017ff1c8b8d18809eead6afcf4ef09",
+      "reason": "The routing-only host skips its invisible second camera pass. Canonical simulation, mailbox validation, wire data and displayed racers and spectators are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",

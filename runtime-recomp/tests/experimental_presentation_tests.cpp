@@ -8,6 +8,7 @@
 #include "netplay/experimental_performance.hpp"
 #include "online_stability/written_image.hpp"
 #include "renderer_snapshot.hpp"
+#include "online_presentation/local_pass.hpp"
 #include "online_presentation/minimap_markers.hpp"
 #include <cassert>
 #include <cstring>
@@ -16,6 +17,31 @@
 #include <iostream>
 using namespace dkr::runtime::netplay::experimental;
 namespace {
+void dedicated_host_view() {
+    namespace op = dkr::runtime::online_presentation;
+    const auto saved = op::local_port.load();
+    for (const auto players : {4U, 8U}) {
+        for (unsigned port = 0; port < players; ++port) {
+            op::local_port.store(port);
+            {
+                const op::DedicatedHostView displayed(false);
+                assert(op::local_port.load() == port);
+                // The renderer can change a watched target while the session runs.
+                const auto target = (port + 1) % players;
+                op::local_port.store(target);
+                assert(op::local_port.load() == target);
+            }
+            assert(op::local_port.load() == (port + 1) % players);
+            {
+                const op::DedicatedHostView authority(true);
+                assert(op::local_port.load() == op::kNoPass && op::local_port.load() >= players);
+                assert(op::drawing_port.load() == op::kNoPass && op::simulated_player(port) == port);
+            }
+            assert(op::local_port.load() == (port + 1) % players);
+        }
+    }
+    op::local_port.store(saved);
+}
 // Command bounds are fixture inputs. Exercise the real mailbox and view
 // selection without assuming the current HUD exports per-racer identities.
 void minimap_markers(std::span<const std::uint8_t> ram, RenderDescriptor descriptor, unsigned players, bool shared) {
@@ -235,16 +261,20 @@ int main() {
             }
         }
     }
+    dedicated_host_view();
     PresentationMailbox box, foreign;
-    PresentationMailbox authority;
-    assert(authority.validate_without_display() && authority.begin_epoch(3));
-    assert(!authority.validate_without_display());
-    assert(!authority.publish(2, descriptor, ram));
-    assert(authority.publish(3, descriptor, ram));
-    assert(!authority.publish(3, descriptor, ram));
-    assert(!authority.take() && authority.quiescent());
-    assert(authority.buffer_statistics().image_allocations == 0);
-    assert(authority.begin_epoch(4) && authority.publish(4, descriptor, ram));
+    {
+        const dkr::runtime::online_presentation::DedicatedHostView host_view(true);
+        PresentationMailbox authority;
+        assert(authority.validate_without_display() && authority.begin_epoch(3));
+        assert(!authority.validate_without_display());
+        assert(!authority.publish(2, descriptor, ram));
+        assert(authority.publish(3, descriptor, ram));
+        assert(!authority.publish(3, descriptor, ram));
+        assert(!authority.take() && authority.quiescent());
+        assert(authority.buffer_statistics().image_allocations == 0);
+        assert(authority.begin_epoch(4) && authority.publish(4, descriptor, ram));
+    }
     assert(!box.publish(1, descriptor, ram) && !box.take() && box.quiescent());
     assert(!box.begin_epoch(0) && box.begin_epoch(3) && !box.begin_epoch(3));
     assert(box.publish(3, descriptor, ram) && !box.quiescent());
