@@ -16,6 +16,11 @@
 #include "vehicle_lighting/road_wheels.h"
 #include "vehicle_lighting/road_wheels.hpp"
 #include <bit>
+#include "mods/magic_code_library.hpp"
+#include "session_content/policy.hpp"
+#include <cstdlib>
+#include <optional>
+#include <string_view>
 #include "mods/magic_code_package.hpp"
 #include "atomic_snapshot.hpp"
 #include "custom_tracks.hpp"
@@ -29,6 +34,7 @@
 #include "mods/legacy_character_menu_render.hpp"
 #include "mods/legacy_character_stage.hpp"
 #include "mods/legacy_character_presentation.hpp"
+#include "mods/offline_top_four.hpp"
 #include "mods/legacy_heap_policy.hpp"
 #include "mods/legacy_asset_capacity.hpp"
 #include "mods/legacy_model_safety.hpp"
@@ -1170,6 +1176,62 @@ extern "C" unsigned dkr_legacy_character_race_sound(std::uint8_t* rdram, recomp_
         legacy::fail(e.what());
     }
 }
+// Normal US v77 or v80 CPU only. The registry supplies hud_element_render from the
+// same payload. No mod can supply a draw address or request a roster lookup.
+extern "C" void dkr_offline_top_four(std::uint8_t* ram, recomp_context* ctx, std::uint32_t viewer,
+                                     const dkr_top_four_symbols* symbols, dkr_race_hud_draw draw) {
+    using namespace dkr::runtime;
+    static const bool enabled = [] {
+        const char* value = std::getenv("DKR_OFFLINE_TOP_FOUR");
+        return value && std::string_view(value) == "1";
+    }();
+    if (!enabled || !ram || !ctx || !symbols || !draw)
+        return;
+    const auto offline = [] {
+        return !legacy::private_world && !legacy::frozen_online_resources() && !time_trial::active() &&
+               dkr::session_content::running_active.load() && !dkr::session_content::running_online.load() &&
+               dkr::session_content::running_enabled.load() && !netplay::session().active();
+    };
+    if (!offline())
+        return;
+    const auto launch = legacy::prepared_launch();
+    const auto* payload = active_payload();
+    const auto session = legacy::session.load();
+    const auto owner = legacy::characters.load();
+    // begin_prepared deliberately leaves launch empty for a completely stock race.
+    const bool stock = !launch && !session && !owner;
+    if (!payload || (!stock && (!launch || !launch->content_enabled || launch->session != session)))
+        return;
+    const bool us80 = payload->revision == rom::Revision::UsV80;
+    if ((!us80 && payload->revision != rom::Revision::UsV77) || symbols->revision != (us80 ? 80U : 77U))
+        return;
+    // A selected Top Four code owns its own layout. Never paint over it.
+    if (launch && launch->code && std::ranges::any_of(launch->code->ordered, [](const auto& package) {
+            return !package || package->systems.contains("top-four-portraits");
+        }))
+        return;
+
+    // Retain the session for the whole draw, including suspended texture loads.
+    const auto current = [&] {
+        return offline() && legacy::characters.load() == owner && legacy::session.load() == session &&
+               legacy::prepared_launch() == launch && active_payload() == payload;
+    };
+    try {
+        std::optional<dkr::mods::top_four::Participants> participants;
+        if (owner)
+            participants.emplace(
+                dkr::mods::top_four::Participants{owner->mutex, owner->roster, owner->selector, owner->presentation});
+        const auto& lists = display_list_symbols::for_revision(us80);
+        dkr::mods::top_four::draw({ram, legacy::guest_memory_size()}, *ctx, viewer, *symbols,
+                                  {lists.current_commands, lists.lists}, participants ? &*participants : nullptr,
+                                  current, draw);
+    } catch (const ultramodern::thread_terminated&) {
+        throw;
+    } catch (const std::exception& e) {
+        legacy::fail(e.what());
+    }
+}
+
 extern "C" void dkr_legacy_character_hud_bind(std::uint8_t* rdram, recomp_context* ctx, std::uint32_t hud,
                                               std::uint32_t racer) {
     using namespace dkr::runtime;

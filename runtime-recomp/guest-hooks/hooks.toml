@@ -1212,3 +1212,31 @@ function = "render_scene"
 payloads = ["owned"]
 entry = "extern void dkr_experimental_v{revision}_eight_render_begin(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_render_begin(rdram, ctx);"
 returns = "{ extern void dkr_experimental_v{revision}_eight_render_end(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); dkr_experimental_v{revision}_eight_render_end(rdram, ctx, render_scene, rdp_init, hud_render_general); }"
+
+# Ordinary solo race only. Preserve the original call and its return context.
+# The draw entry is bound by this translation unit, never supplied by a code mod.
+[[hook]]
+id = "offline-top-four"
+function = "hud_main_race"
+payloads = ["funcs"]
+entry = '''#if {revision} == 77 || {revision} == 80
+    const uint32_t top_four_viewer = (uint32_t)ctx->r5;
+#endif
+'''
+[[hook.edits]]
+match = "    hud_race_position(rdram, ctx);"
+replace = '''    hud_race_position(rdram, ctx);
+#if {revision} == 77 || {revision} == 80
+    {
+        #include "mods/offline_top_four.h"
+        static const dkr_top_four_symbols top_four = {
+            {symbol:gNumActivePlayers}U, {symbol:gNumRacers}U, {symbol:gRacersByPosition}U, {symbol:gRacersByPort}U,
+            {symbol:gIsTimeTrial}U, {symbol:gHudRaceStart}U, {symbol:gRaceStartShowHudStep}U, {symbol:gCurrentHud}U,
+            {symbol:gAssetHudElementIds}U, {symbol:gAssetHudElementIdsCount}U, {symbol:gHudColour}U,
+            {symbol:gHudDL}U, {symbol:gHudMtx}U, {symbol:gHudVtx}U, {symbol:gHudSilverCoinRace}U,
+            {symbol:gPlayerHud}U, {symbol:gAssetHudElements}U, {symbol:gAssetHudElementStaleCounter}U,
+            {symbol:gSPTaskNum}U, {symbol:gMatrixHeap}U, {revision}U
+        };
+        dkr_offline_top_four(rdram, ctx, top_four_viewer, &top_four, hud_element_render);
+    }
+#endif'''

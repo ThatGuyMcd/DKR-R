@@ -365,6 +365,92 @@ class RepositorySpecTests(unittest.TestCase):
                     subprocess.run([compiler, "-std=c11", str(source), "-o", str(exe)], cwd=tmp, check=True, timeout=30)
                     subprocess.run([str(exe)], cwd=tmp, check=True, timeout=10)
 
+    def test_top_four_is_an_ordinary_race_draw_only(self):
+        spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
+        for revision in guest_hooks.REVISIONS:
+            for payload in guest_hooks.PAYLOADS:
+                hooks = [h for h in guest_hooks.load(spec, revision, payload) if h.id == "offline-top-four"]
+                if payload != "funcs":
+                    self.assertEqual(hooks, [])
+                    continue
+                (hook,) = hooks
+                self.assertEqual(hook.function, "hud_main_race")
+                position = "    hud_race_position(rdram, ctx);"
+                body = guest_hooks.hooked_body(position, hook)
+                self.assertEqual(body.count(position), 1)
+                self.assertEqual(body.count("dkr_offline_top_four("), 1)
+                self.assertLess(body.index(position), body.index("dkr_offline_top_four("))
+                self.assertIn(f"#if {revision} == 77 || {revision} == 80", body[body.index(position) :])
+                self.assertIn(f", {revision}U", body[body.index(position) :])
+                self.assertIn("top_four_viewer, &top_four, hud_element_render);", body)
+                self.assertIn(f"0x{guest_hooks.symbols(revision)['gHudSilverCoinRace']:08X}U", body)
+                self.assertNotIn("{symbol:", body)
+                for invalid in ("", position + position):
+                    with self.assertRaises(guest_hooks.HookError):
+                        guest_hooks.hooked_body(invalid, hook)
+
+    def test_top_four_preserves_the_viewer_across_the_retail_call(self):
+        compiler = shutil.which("clang") or shutil.which("cc") or shutil.which("gcc")
+        if not compiler:
+            self.skipTest("needs a C compiler for the two US HUD callers")
+        spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
+        # Compile the real hook with its header first seen at block scope, just
+        # like the ordinary guest C translation unit. The owner is separate.
+        caller = """#include "recomp.h"
+#define RECOMP_FUNC
+void hud_element_render(uint8_t *ram, recomp_context *ctx) { ++ctx->draws; }
+void hud_race_position(uint8_t *ram, recomp_context *ctx) { ++ctx->positions; ctx->r5 = 99; }
+RECOMP_FUNC void hud_main_race(uint8_t* rdram, recomp_context* ctx) {
+    hud_race_position(rdram, ctx);
+}
+"""
+        owner = Template("""#include "mods/offline_top_four.h"
+extern void hud_main_race(uint8_t*, recomp_context*);
+extern void hud_element_render(uint8_t*, recomp_context*);
+void dkr_offline_top_four(uint8_t *ram, recomp_context *ctx, uint32_t viewer,
+                          const dkr_top_four_symbols *s, dkr_race_hud_draw draw) {
+    if (viewer != 42 || ctx->r5 != 99 || ctx->positions != 1 ||
+        draw != hud_element_render || s->revision != $revision ||
+        s->order != $gRacersByPosition || s->participants != $gRacersByPort ||
+        s->player_hud != $gPlayerHud || s->assets != $gAssetHudElements ||
+        s->stale != $gAssetHudElementStaleCounter || s->task != $gSPTaskNum || s->matrices != $gMatrixHeap)
+        return;
+    draw(ram, ctx);
+}
+int main(void) {
+    recomp_context ctx = {42, 0, 0};
+    hud_main_race(0, &ctx);
+    return ctx.positions != 1 || ctx.draws != 1 || ctx.r5 != 99;
+}
+""")
+        for revision in guest_hooks.REVISIONS:
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                hooks = [h for h in guest_hooks.load(spec, revision, "funcs") if h.id == "offline-top-four"]
+                out, problems = guest_hooks.apply(write(work, {"caller.c": caller}), hooks)
+                self.assertEqual(problems, [])
+                symbols = {k: f"0x{v:08X}U" for k, v in guest_hooks.symbols(revision).items()}
+                write(
+                    work,
+                    {
+                        "recomp.h": (
+                            "#pragma once\n#include <stdint.h>\n"
+                            "typedef struct { uint32_t r5, positions, draws; } recomp_context;\n"
+                        ),
+                        "checked.c": out["caller.c"],
+                        "owner.c": owner.substitute(symbols, revision=revision),
+                    },
+                )
+                exe = work / ("hud.exe" if sys.platform == "win32" else "hud")
+                includes = ["-I.", "-I", str(ROOT / "runtime-recomp/src/game")]
+                subprocess.run(
+                    [compiler, "-std=c11", *includes, "checked.c", "owner.c", "-o", str(exe)],
+                    cwd=work,
+                    check=True,
+                    timeout=30,
+                )
+                subprocess.run([str(exe)], cwd=work, check=True, timeout=10)
+
     def test_spec_loads_for_every_payload_and_revision(self):
         spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
         for revision in guest_hooks.REVISIONS:
