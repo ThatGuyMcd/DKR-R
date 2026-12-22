@@ -578,7 +578,10 @@ class InstrumentationTests(unittest.TestCase):
             "runtime-recomp/src/game/audio_event_queue_state.h":"7e479c5c99dc4ab0d43c9ddfc1a082437d631adc688b14e86c7d5a3edf0f7ecf",
             # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
             # Replay viewport fit and stopwatch identities affect presentation only.
-            "runtime-recomp/src/game/runtime_hud_layout.cpp": "283e311ec6ab1d958375f947212c5159ed7ac348464fc2c1a02d0a0d9c56a25a",
+            # guest_accessory_status delegates to player_controller_status except
+            # during the temporary online bootstrap, which reports empty ports.
+            # The HUD stores and offline playback path remain unchanged.
+            "runtime-recomp/src/game/runtime_hud_layout.cpp": "92425ccfdecf4fb4d8a50bc82f805054efc8d820fc038106c739353478e377ad",
             # Audited camera-clearance metadata: read-only guest observations
             # and local matrix bindings; no simulation/checkpoint writes.
             # Preserve the already-shipped water camera-root/time metadata.
