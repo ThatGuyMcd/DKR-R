@@ -171,7 +171,7 @@ bool roster(std::span<const std::uint8_t> bytes, PartySnapshot& out, std::string
         p.host = r.word(8);
         p.generation = r.word(8);
         const auto count = r.word(1);
-        if (!count || count > MaximumMembers)
+        if (!count || count > MaximumMembers + 1)
             throw std::runtime_error("Too many spectator roster entries.");
         for (unsigned i = 0; i < count; ++i) {
             Member m;

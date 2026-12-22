@@ -45,6 +45,27 @@ int main() {
         gate.launch.reset();
         check(start::needs_prepare(gate, 17, 3, 2, 11), "an absent launch is prepared");
     }
+    {
+        using namespace links::menu_control;
+        const std::array<unsigned, 8> controls{11, 22, 33, 44, 55, 66, 77, 88};
+        check(!track_picker(8, 0, true, false), "fresh lobby uses original controls");
+        check(!track_picker(8, 9, true, false), "invalid winner ignored");
+        check(!track_winner(8, [](unsigned) { return 0; }), "ambiguous results ignored");
+        check(!track_winner(4, [](unsigned port) { return port; }), "minigames do not assign a winner");
+        check(!track_winner(8, [](unsigned p) { return p == 7 ? -1 : static_cast<int>(p); }),
+              "unfinished race does not assign a winner");
+        for (unsigned first = 0; first < 8; ++first) {
+            const unsigned winner = track_winner(8, [first](unsigned p) { return (p + 8 - first) % 8; });
+            check(winner == first + 1, "only first place earns the next track");
+            check(!track_picker(7, winner, true, false), "smaller lobbies unchanged");
+            check(!track_picker(8, winner, true, true), "vehicles remain independent");
+            check(!track_picker(8, winner, false, false), "other menus unchanged");
+            const unsigned picker = track_picker(8, winner, true, false);
+            for (unsigned p = 0; p < 4; ++p)
+                check(input(controls, picker - 1, p, true, 15) == (p ? 0U : controls[first]),
+                      "all eight ports route only the winner");
+        }
+    }
     std::array<unsigned, 4> pads{11, 22, 33, 44};
     for (unsigned host = 0; host < 4; ++host)
         for (unsigned guest = 0; guest < 4; ++guest) {

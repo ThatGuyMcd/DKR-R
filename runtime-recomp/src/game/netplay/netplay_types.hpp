@@ -226,9 +226,8 @@ std::uint64_t manifest_hash(const CompatibilityManifest& manifest);
 // The same hash without the architecture, which peers on different
 // architectures share when the rest of their manifests agree.
 std::uint64_t manifest_class_hash(const CompatibilityManifest& manifest);
-// What a host puts in the launch descriptor: the shared hash only when the
-// lobby actually spans architectures, so a single-architecture lobby launches
-// with the hash earlier builds expect.
+// A mixed lobby or one admitting spectators during play uses the shared
+// cross-play form. Closed single-architecture games retain the original form.
 std::uint64_t launch_compatibility_hash(const CompatibilityManifest& host, bool spans_architectures);
 // A racer accepts either form computed over its own manifest.
 bool launch_hash_accepted(std::uint64_t hash, const CompatibilityManifest& own);

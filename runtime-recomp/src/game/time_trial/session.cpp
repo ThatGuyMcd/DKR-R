@@ -1,5 +1,6 @@
 #include "session.hpp"
 #include "replay_graphics.hpp"
+#include "finish_policy.hpp"
 #include "ghost_file.hpp"
 #include "options.hpp"
 #include "theatre_audio.hpp"
@@ -1506,7 +1507,8 @@ bool uses_uninitialised_adventure_save() {
 bool supports_legacy_scenery_verification() {
     if (expected.contains("graphics"))
         return false;
-    return mode == Mode::Verify && adventure_goal != Adventure::None && use_completed_save_rules;
+    return (mode == Mode::Verify || (mode == Mode::Watch && exporting_video())) &&
+           adventure_goal != Adventure::None && use_completed_save_rules;
 }
 
 bool uses_completed_adventure_save() {
@@ -2244,18 +2246,22 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
     }
     if (!in_rdram(racer, 0x1D9) || MEM_W(0, guest(race.map)) != selected_level || !MEM_B(0, guest(race.enabled)) ||
         MEM_B(0, guest(a.IsPaused)) || MEM_H(0, guest(racer)) != 0 || MEM_BU(3, guest(racer)) != racer_choice) {
+        std::fprintf(stderr, "[time-trial] solo state changed valid=%u map=%u enabled=%u paused=%u player=%u racer=%u\n",
+                     unsigned(in_rdram(racer, 0x1D9)), unsigned(MEM_W(0, guest(race.map)) == selected_level),
+                     unsigned(MEM_B(0, guest(race.enabled))), unsigned(MEM_B(0, guest(a.IsPaused))),
+                     unsigned(in_rdram(racer, 0x1D9) && MEM_H(0, guest(racer)) == 0),
+                     unsigned(in_rdram(racer, 0x1D9) && MEM_BU(3, guest(racer)) == racer_choice));
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
-    constexpr unsigned loop_vehicle = 4; // VEHICLE_LOOPDELOOP
     const unsigned vehicle = MEM_BU(0x1D6, guest(racer));
     const auto expected_vehicle = static_cast<unsigned>(selected_vehicle);
-    // The retail track temporarily changes vehicleID in a loop. vehicleIDPrev
-    // retains the selected vehicle and is restored when the racer exits it.
-    const bool retail_loop = vehicle == loop_vehicle && MEM_BU(0x1D7, guest(racer)) == expected_vehicle &&
-                             selected_course &&
+    const bool retail_loop = custom_track_id.empty() && selected_course &&
                              (selected_course->id == "walrus-cove" || selected_course->id == "darkmoon-caverns");
-    if (vehicle != expected_vehicle && !retail_loop) {
+    const bool standalone_car = !custom_track_id.empty() && selected_vehicle == Vehicle::Car;
+    if (!permitted_vehicle(vehicle, MEM_BU(0x1D7, guest(racer)), expected_vehicle, retail_loop, standalone_car)) {
+        std::fprintf(stderr, "[time-trial] solo vehicle changed current=%u previous=%u selected=%u\n",
+                     vehicle, unsigned(MEM_BU(0x1D7, guest(racer))), expected_vehicle);
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
@@ -2276,8 +2282,12 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
             (playback() ? ghost_poses : recorded_poses).push_back(pose);
         }
     }
-    const unsigned lap = MEM_BU(0x194, guest(racer));
-    const bool finished = MEM_B(0x1D8, guest(racer)) != 0 && lap == selected_laps;
+    const unsigned raw_lap = MEM_BU(0x194, guest(racer));
+    const bool finish_flag = MEM_B(0x1D8, guest(racer)) != 0;
+    const unsigned lap = completed_laps(raw_lap, selected_laps, !custom_track_id.empty(), finish_flag);
+    const bool finished = finish_flag && lap == selected_laps;
+    if (lap != raw_lap)
+        std::fprintf(stderr, "[time-trial] single-lap finish update=%u raw=%u completed=%u\n", update, raw_lap, lap);
     const unsigned countdown = MEM_W(0, guest(a.RaceStartTimer));
     append_word(observations, std::uint32_t(MEM_W(0, guest(a.CurrentRngSeed))));
     append_word(observations, countdown);
@@ -2285,7 +2295,8 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         append_word(observations, std::uint32_t(MEM_W(offset, guest(object))));
     append_word(observations, std::uint32_t(MEM_W(0xA8, guest(racer))));
     append_word(observations, MEM_BU(0x192, guest(racer)));
-    append_word(observations, lap);
+    // Commit the original guest observation, including any post-finish increment.
+    append_word(observations, raw_lap);
     std::array<unsigned, kMaximumLapCount> splits{};
     unsigned clock = 0;
     unsigned best = 0, recent = 0;

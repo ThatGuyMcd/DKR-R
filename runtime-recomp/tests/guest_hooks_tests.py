@@ -451,6 +451,25 @@ int main(void) {
                 )
                 subprocess.run([str(exe)], cwd=work, check=True, timeout=10)
 
+    def test_eight_drivers_finish_all_laps(self):
+        spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
+        for revision in guest_hooks.REVISIONS:
+            for payload in guest_hooks.PAYLOADS:
+                with self.subTest(revision=revision, payload=payload):
+                    hooks = guest_hooks.load(spec, revision, payload)
+                    selected = [h for h in hooks if h.id == "owned-eight-wait-for-last-driver"]
+                    if payload != "owned":
+                        self.assertFalse(selected)
+                        continue
+                    self.assertEqual(len(selected), 1)
+                    self.assertEqual(selected[0].function, "race_check_finish")
+                    self.assertEqual(len(selected[0].edits), 1)
+                    before, after = selected[0].edits[0]
+                    self.assertEqual(before, "ctx->r15 = ADD32(ctx->r24, -0X1);")
+                    self.assertEqual(
+                        after, "ctx->r15 = ADD32(ctx->r24, (ctx->r25 == 8 && ctx->r24 == 8) ? 0 : -0X1);"
+                    )
+
     def test_spec_loads_for_every_payload_and_revision(self):
         spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"
         for revision in guest_hooks.REVISIONS:

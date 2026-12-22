@@ -6,6 +6,11 @@
 #include <string>
 #include <string_view>
 
+// The launcher requests a handoff. Main performs it only after shutdown.
+namespace dkr::runtime::classic {
+inline std::filesystem::path pending;
+}
+
 namespace dkr::mods {
 struct PreparedModLaunch;
 }

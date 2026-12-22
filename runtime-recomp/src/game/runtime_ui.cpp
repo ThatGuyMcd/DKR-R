@@ -81,6 +81,7 @@
 #include <charconv>
 #include "runtime_portable.hpp"
 #include "updates/update_service.hpp"
+#include "updates/update_process.hpp"
 #include "render_power_policy.hpp"
 #include "performance_trace.hpp"
 #include "mobile_graphics_preset.hpp"

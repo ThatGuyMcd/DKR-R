@@ -38,8 +38,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783` |
 
 ## Where they live
 
@@ -58,7 +58,25 @@ The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 
 ## Provenance
 
-The contracts are `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
+Both owners approved the winner-selection contracts on 22 December 2026.
+For each revision compute SHA-256 of the previous finish-all hexadecimal
+contract followed by `|eight-racers-winner-track-v1`. An eight-human result
+records the winning port in the checkpoint. Only that port controls the
+next track cursor. Opening a new lobby, picking vehicles, character select
+and Classic retain their former controls.
+
+Both owners approved the finish-all contracts on 21 December 2026, as confirmed by
+the maintainer. Eight human drivers must now all finish their laps before
+the race ends. Previous builds assigned the last place when seven finished.
+The two builds cannot simulate the end of the same eight-player race.
+
+Use `sha256("<eight-racers-v2 contract>|eight-racers-finish-all-v1")` with the
+previous lowercase hexadecimal string for each revision.
+
+- v77 used `6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487`
+- v80 used `c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0`
+
+The previous contracts were `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
 for each revision. Both changes alter what peers simulate:
 
 - `full-detail-v2` is the host rule "Full detail" (rule flag bit 16, launch

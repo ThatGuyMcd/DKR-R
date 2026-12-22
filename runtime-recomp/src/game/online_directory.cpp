@@ -164,6 +164,7 @@ void append_rooms(State& s, const Json& data, bool replace) {
             const auto number = j.at("official").get<std::uint64_t>();
             if (number >= 1 && number <= 3 && r.id == "official-" + std::to_string(number)) {
                 r.official = static_cast<unsigned>(number);
+                r.classic_waiting = j.value("classicWaiting", false);
                 r.region = string(j, "region", 40);
                 r.revision = string(j, "romRevision", 16);
                 r.track = string(j, "track", 64);
@@ -210,6 +211,7 @@ bool receive_grid(State& s, const Json& item, Clock::time_point now) {
     OfficialGrid grid;
     grid.id = s.joining_id;
     grid.placing = item["placing"].get<bool>();
+    grid.classic_available = !grid.placing && item.value("classicAvailable", false);
     if (s.ui.official_grid && s.ui.official_grid->placing && !grid.placing)
         return false;
     const auto remaining = item["remaining"].get<unsigned>();
@@ -334,6 +336,11 @@ void run(std::stop_token stop) {
                             throw std::runtime_error("The directory returned an invalid connection ticket.");
                         rtc::WebSocket::Configuration config;
                         config.protocols = {"dkrr-online-v1", "dkrr-ticket-" + credential};
+#ifndef __EMSCRIPTEN__
+                        // Only the expanded official-room client accepts a non-driving
+                        // coordinator alongside sixteen players and viewers.
+                        config.protocols.emplace_back("dkrr-official-grid-v2");
+#endif
                         config.caCertificatePemFile = directory_ca_bundle();
                         config.connectionTimeout = std::chrono::seconds(12);
                         config.maxMessageSize = 65536;
@@ -870,6 +877,8 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
                     {"friendAdmission", friend_admission}};
     if (!official_revision.empty()) {
         message["romRevision"] = std::move(official_revision);
+        if (watch && code.empty() && (room == "official-1" || room == "official-2" || room == "official-3"))
+            message["viewerProtocol"] = 1;
         s.group_ready =
             !watch && code.empty() && (room == "official-1" || room == "official-2" || room == "official-3");
         if (s.group_ready)

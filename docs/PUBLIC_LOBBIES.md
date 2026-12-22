@@ -33,10 +33,13 @@ session-only installation, sign out and sign in once to save this device.
 
 ## Disconnected after the countdown
 
-Check the network version of each player and the room. The eight-player
-protocol in v1.0.22 cannot connect to v1.0.21 or earlier. Check the version
-shown in the Web Launcher before joining and use the same US ROM revision.
-If an official room is still on the older version, host your own matching lobby.
+Check the room mode and US ROM revision. Desktop v1.0.22 and Web support
+expanded rooms with eight racers and eight spectators. Classic Mode lets up
+to four racers play with v1.0.20 and v1.0.21 clients. The two modes run
+separately. A Classic arrival cannot interrupt a race in progress.
+Choose Classic Mode to join waiting friends. On desktop, the bundled
+launcher opens. Pick the same lobby number there. Reopen v1.0.22 to switch
+back. The Linux and Steam Deck AppImages include both modes.
 
 A GameCube adapter can stay connected. During online startup the game now
 keeps local Controller Pak and rumble hardware out of the shared state.

@@ -14,8 +14,11 @@ When two or more racers are ready and nobody is waiting to ready up, the
 countdown starts automatically. Official games use a completed save. Host
 your own lobby to continue an Online Adventure or choose a custom mod set.
 Online racers need compatible builds and the same supported US ROM revision.
-Use v1.0.22 with the same US ROM revision on every peer. Older releases
-cannot connect. Host your own race to play with up to eight racers.
+Public lobbies support eight racers and eight spectators in expanded mode.
+Choose Classic Mode to race with v1.0.20 and v1.0.21 players (four racers).
+Select the same lobby number when Classic opens. Reopen v1.0.22 for expanded
+play. On Windows keep the Classic folder inside your DKR-R installation.
+On Linux and Steam Deck both modes are inside the same AppImage.
 Minigames take four active racers and Adventure takes two.
 
 Use Sync with Host to review the required mods. Missing public releases

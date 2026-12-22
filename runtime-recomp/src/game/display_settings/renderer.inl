@@ -1,6 +1,6 @@
 // Included by the checked renderer adapter. Called only by its SDL/render
 // owner, under the same presentation ownership as update_config.
-void ApplyDisplayRequest(RT64::Application& application, bool notify) {
+void ApplyDisplayRequest(RT64::Application& application, bool notify, bool original_canvas = false) {
     using namespace dkr::display;
     unsigned width = application.sharedQueueResources ? application.sharedQueueResources->swapChainWidth : 0;
     unsigned height = application.sharedQueueResources ? application.sharedQueueResources->swapChainHeight : 0;
@@ -18,7 +18,10 @@ void ApplyDisplayRequest(RT64::Application& application, bool notify) {
             device_limit = unsigned(std::min<std::uint64_t>(limit, DimensionLimit));
     if (!dkr::runtime::enhancements::modern_presentation_enabled())
         return;
-    const auto value = resolve(*published.load(), width, height);
+    auto request = *published.load();
+    if (original_canvas)
+        request.aspect = Aspect::Original;
+    const auto value = resolve(request, width, height);
     auto& config = application.userConfig;
     const bool changed = config.aspectRatio != RT64::UserConfiguration::AspectRatio::Manual ||
                          std::abs(config.aspectTarget - value.aspect) > 0.000001 ||

@@ -924,7 +924,23 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
                                                   const presentation::ReplayPresentation* replay) {
     renderer_benchmark::record("display_list_begin", application_->state->workloadId + 1,
                                application_->state->presentId, replay != nullptr);
-    ApplyDisplayRequest(*application_, true);
+    // Track Select draws its textured frames around a 4:3 preview. The forced
+    // wide export can sample the preview in the borders. Match the authored
+    // canvas for these archived tasks without changing the game preference.
+    // Individual draw markers disappear while switching previews. Use the
+    // archived menu state, never the live guest which may be many frames ahead.
+    bool framed_menu = false;
+    if (replay && time_trial::exporting_video() && rdram_snapshot) {
+        const auto word = [rdram_snapshot](std::uint32_t address) {
+            std::uint32_t value;
+            std::memcpy(&value, rdram_snapshot + (address & 0x007FFFFCU), sizeof(value));
+            return value;
+        };
+        const auto& addresses = revision_addresses::current();
+        constexpr std::uint32_t menu_mode = 1U, track_select = 15U;
+        framed_menu = word(addresses.GameMode) == menu_mode && word(addresses.CurrentMenuId) == track_select;
+    }
+    ApplyDisplayRequest(*application_, true, framed_menu);
     dkr::runtime::telemetry::record_graphics_task();
     RT64::MipWaitFeedbackScope mipFeedback([this] { present_mipmap_loading(*application_); });
 
@@ -1231,7 +1247,9 @@ void dkr::runtime::RT64Renderer::update_screen() {
         return;
     }
 #endif
-    ApplyDisplayRequest(*application_, true);
+    // Export applies the canvas once when decoding the archived task above.
+    if (!time_trial::exporting_video() || !theatre_frames_ || !theatre_frames_->last())
+        ApplyDisplayRequest(*application_, true);
     const bool keep_awake = render_mode_ == Mode::Hardware && render_power::gpu_keep_awake.load();
     if (application_->userConfig.idleWorkActive != keep_awake) {
         application_->userConfig.idleWorkActive = keep_awake;

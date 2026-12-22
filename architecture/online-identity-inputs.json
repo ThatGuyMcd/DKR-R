@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "d2cf94350d8ae3f6f8a80436fc3cbaa420703e943d3e1329ec38ed74ca879eca",
+  "identity": "5248689ff9a88d602675d115cb539e0c4692bc7ace57264dc73da1fe3e296dc5",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "bd949c86c7ab4ee392635cf82a5426f49855bbc12c412ac73eec53c9275145dc",
-      "reason": "Top Four runs only on the offline race HUD. The guest hook is excluded from owned simulation, replays and network play. All 45 generated source units match main byte for byte on both v77 and v80."
+      "sha256": "4ade9c2dadf9b60021c91efea973aaa18b8a42059f68e22ec9a4ead6477cb7e5",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -308,8 +308,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "a03df099614b6bfa9d8cea77ddff898c5bd7f5da58a93da306fd84decfbbf28d",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "fffd0a88a03ba6e80cbe28d030ee9c209ae43e27635a23022d9aad89facef866",
+      "reason": "Share the optional camera budget across eight-player desktop and Web. No simulation ticks or inputs are removed."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
       "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
@@ -364,8 +364,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "4315389bebe14e8ab478afba4a837b4eebb990a4b30b440848ab9bc09155aa0f",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "37895f379672b34ffd24eac6bc4c4c09e5e2302a4d02d83ef66b851bcfc30360",
+      "reason": "Spectator rooms use the existing cross-play launch option before Go. All compatibility checks and on-wire inputs are unchanged."
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "0197aae93b329be68bd325fc36a7e5f5ce824bd02a212e0a1a6187ba8a3cdc48",
-      "reason": "Keep the authority approach timer alive only on new confirmations, capped at 90 seconds. Existing swap proofs, deadlines after freeze, frame inputs and protocol are unchanged."
+      "sha256": "632c86fe319bf9b7faa230785efa77a326be53b7a514da2b75bca5b00b3f8e44",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -576,8 +576,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "909a823a1467aae4e1a72cde5806710259f1b9ccef5564d81affa5536c04c381",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "cbeff07548d2e03f12b67d88c242e0a8d88236996786ac5d0272187f56e99e06",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -696,8 +696,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_rankings.cpp": {
-      "sha256": "4f4f1b65b12ca84914aff52ee2f4decd8ee598d6f41b1772f04fe428b13ad559",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "d2b9cac17de3b015973d048d2e92a263165b409f3a7a856fdd94e51e2c878199",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/tests/replay_probe/probe_save.c": {
       "sha256": "f42a69f93fc95136015431bc2729e3d2db8c613142aa01e213801779ac855133",

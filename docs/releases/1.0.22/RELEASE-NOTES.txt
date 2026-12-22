@@ -2,11 +2,34 @@ DKR-R v1.0.22
 Eight-player online racing
 
 Online compatibility
-Everyone in a room needs the new eight-racer network protocol and the same
-supported US ROM revision. Update all players together. v1.0.21 and earlier
-cannot join a v1.0.22 race. Use a player-hosted room for five to eight racers.
+Public Lobby 1, 2 and 3 each support up to eight racers and eight spectators
+in expanded mode. Use the same US ROM revision and matching gameplay mods.
+To play with v1.0.20 and v1.0.21 racers, select Classic Mode (four racers).
+On desktop, select the same lobby number in the bundled Classic launcher.
+Reopen v1.0.22 for expanded play. Web picks the engine for the chosen room.
+A late Classic arrival will not interrupt an expanded race in progress.
 
 Changes since v1.0.21
+- Improved validation of stock minimap markers during online play (#231).
+- Imported music can keep its pitch when the final lap speeds up in offline
+  races. The mixer falls back if a recording cannot be prepared (#232).
+- Added an optional Top Four portrait display for offline racing (#233).
+- Updated renderer build support, including the CMake prerequisite in #226.
+- In a full eight-racer field, the last race winner controls the next track
+  choice. The first selection and each driver's vehicle controls are unchanged.
+- All eight human racers can finish before the results screen. The separate
+  display camera and reduced copying keep simulation work off the display path.
+- Spectators can watch an ongoing expanded session and request an open seat.
+  A seat change waits for a safe handover. It does not restart the race.
+- Sync with Host checks vehicle packs for the exact enabled cars. A pack
+  can supply multiple karts in one download. Matching cached files are reused.
+- The lobby keeps the connection active while it verifies and prepares mods.
+  Character downloads run in parallel with a shared transfer budget.
+- Full Game recordings include graphics settings for replay verification.
+  New video captures move the input display and continue for about five
+  seconds after the finish. The extra time does not change the leaderboard.
+- The Mod Library website now lets you share a published race, lap or Full
+  Game result by link. Standings are refreshed when the link opens.
 - Hosts can set a racing lobby to eight racers, with up to eight spectators.
   Each racer picks a character and vehicle. Modded characters are supported.
   Character selection waits for every player to confirm.

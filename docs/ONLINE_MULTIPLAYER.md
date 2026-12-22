@@ -8,9 +8,15 @@ explains discovery and player activity on the portal.
 Player-hosted races support up to eight racers, minigames four players and
 Adventure two racers, boss races included. A spectator-capable lobby can also have eight spectators. Everyone
 needs a complete installation, the same supported ROM revision, compatible
-gameplay rules and verified session mods. The eight-player protocol in v1.0.22
-cannot connect to v1.0.21 or earlier. Match the network version across all
-players, including anyone joining in a browser.
+gameplay rules and verified session mods. The expanded protocol requires compatible builds.
+Use Classic Mode for v1.0.20 or v1.0.21 racers. It supports four racers.
+Desktop opens the included Classic launcher. Choose the same public lobby
+number there. Web selects the engine when you choose the room.
+
+In an eight-racer field, the last winner alone picks the next track.
+The first pick and vehicle selection work as before. When syncing custom
+cars, the launcher checks vehicle packs for the individual karts the host
+enabled. Each kart must match the host exactly.
 Keep `assets` and private workers with the installation.
 
 ## Official or player-hosted?

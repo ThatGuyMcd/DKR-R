@@ -7,6 +7,7 @@
 // columns. The title, the options under the table and the flow stay retail's.
 // With 2 to 4 racers every hook returns at once and nothing is written.
 #include "probe_eight.h"
+#include "netplay/session_links/menu_control.hpp"
 #include "eight_humans/policy.hpp"
 #include "eight_humans/race_extras.hpp"
 #include "eight_humans/rankings_layout.hpp"
@@ -117,6 +118,14 @@ extern "C" void DKR_RANKINGS_NAME(open)(uint8_t* rdram) {
         return;
     const auto base = settings(rdram);
     auto raced = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_RESULTS_RACED, block(0)));
+    // Do not award the choice on menu entry, a repeated results screen, or
+    // a four-player minigame. The value rolls back with the standings.
+    if (base && humans == 8 && raced == 8) {
+        const unsigned winner = dkr::runtime::netplay::links::menu_control::track_winner(
+            raced, [&](unsigned p) { return last_place(rdram, base, p); });
+        if (winner)
+            MEM_W(DKR_EIGHT_TRACK_PICKER, block(0)) = static_cast<std::int32_t>(winner);
+    }
     if (!raced || raced > humans)
         raced = humans;
     MEM_W(DKR_EIGHT_RESULTS_RACED, block(0)) = 0;

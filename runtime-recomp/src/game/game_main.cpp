@@ -474,7 +474,8 @@ struct LaunchOptions {
     std::filesystem::path replay_path;
     std::filesystem::path ghost_replay;
     std::filesystem::path ghost_export;
-    bool legacy_adventure_scenery = false;
+    enum class Scenery { Default, Legacy, Detail };
+    Scenery adventure_scenery = Scenery::Default;
     // Developer prototype, off by default (eight_humans/policy.hpp).
     dkr::runtime::eight_humans::Mode eight_humans = dkr::runtime::eight_humans::Mode::Off;
     std::string time_trial_track;
@@ -541,8 +542,13 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
             }
             options.owned_check_players = unsigned(value[0] - '0');
 #endif
-        } else if (argument == "--verify-adventure-legacy-scenery") {
-            options.legacy_adventure_scenery = true;
+        } else if (argument == "--verify-adventure-legacy-scenery" || argument == "--verify-adventure-detail") {
+            using Scenery = decltype(options.adventure_scenery);
+            if (options.adventure_scenery != Scenery::Default) {
+                error = "Select one Full Game verification profile.";
+                return false;
+            }
+            options.adventure_scenery = argument == "--verify-adventure-detail" ? Scenery::Detail : Scenery::Legacy;
         } else if (argument == "--experimental-eight-humans") {
             const char* value = require_value("--experimental-eight-humans");
             if (!value)
@@ -1047,8 +1053,9 @@ int DkrMain(int argc, char** argv) {
             return 2;
         }
     }
-    if (launch.legacy_adventure_scenery && !time_trial::supports_legacy_scenery_verification()) {
-        std::fprintf(stderr, "[adventure] Legacy scenery requires Full Game verification with the v7 rules.\n");
+    using Scenery = decltype(launch.adventure_scenery);
+    if (launch.adventure_scenery != Scenery::Default && !time_trial::supports_legacy_scenery_verification()) {
+        std::fprintf(stderr, "[adventure] Scenery profiles require Full Game verification with the v7 rules.\n");
         return 2;
     }
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
@@ -1201,20 +1208,41 @@ int DkrMain(int argc, char** argv) {
             std::fprintf(stderr, "[online][launch] ignored: use --online-host or --online-join <code> "
                                  "(a valid five-character Quick Join code), without a ROM\n");
     }
-    if (launch.legacy_adventure_scenery) {
+    if (launch.adventure_scenery != Scenery::Default) {
+#if defined(__linux__) && !defined(__ANDROID__)
+        // In an isolated v7 retry, automatic CPU fallback switches the game
+        // to Accurate after the requested Modern scenery was installed.
+        // Keep the Linux verifier on Vulkan like the offline export path,
+        // including Mesa software Vulkan. Do not change ordinary play.
+        if (launch.time_trial == time_trial::Mode::Verify) {
+            auto legacy_config = ultramodern::renderer::get_graphics_config();
+            if (legacy_config.api_option == ultramodern::renderer::GraphicsApi::Auto) {
+                legacy_config.api_option = ultramodern::renderer::GraphicsApi::Vulkan;
+                ultramodern::renderer::set_graphics_config(legacy_config);
+            }
+        }
+#endif
         // Early v7 recordings didn't identify the guest scenery settings. Reproduce the
         // extended scenery profile in the isolated verifier without changing its video mode.
         namespace enh = dkr::runtime::enhancements;
         enh::set_presentation_profile(enh::PresentationProfile::Modern);
-        enh::set_view_distance_multiplier(6);
-        enh::set_keep_hub_scenery_enabled(true);
-        enh::set_keep_track_scenery_enabled(true);
-        enh::set_keep_minigame_scenery_enabled(true);
-        enh::set_scenery_retention_mode(enh::SceneryRetentionMode::FullForwardView);
-        enh::set_animated_scenery_distance_multiplier(enh::kMaximumAnimatedSceneryMultiplier);
-        enh::set_billboard_effect_distance_multiplier(enh::kMaximumBillboardEffectMultiplier);
-        enh::set_water_lava_detail_multiplier(enh::kMaximumWaterLavaDetailMultiplier);
-        std::fprintf(stderr, "[adventure] Verifying with legacy extended scenery.\n");
+        if (launch.adventure_scenery == Scenery::Detail) {
+            // The local highest-detail model selector can affect guest state.
+            // Keep the authored distances of the default Modern profile.
+            enh::set_maximum_detail_enabled(true);
+            enh::set_extended_culling_enabled(true);
+            std::fprintf(stderr, "[adventure] Verifying with Maximum Detail.\n");
+        } else {
+            enh::set_view_distance_multiplier(6);
+            enh::set_keep_hub_scenery_enabled(true);
+            enh::set_keep_track_scenery_enabled(true);
+            enh::set_keep_minigame_scenery_enabled(true);
+            enh::set_scenery_retention_mode(enh::SceneryRetentionMode::FullForwardView);
+            enh::set_animated_scenery_distance_multiplier(enh::kMaximumAnimatedSceneryMultiplier);
+            enh::set_billboard_effect_distance_multiplier(enh::kMaximumBillboardEffectMultiplier);
+            enh::set_water_lava_detail_multiplier(enh::kMaximumWaterLavaDetailMultiplier);
+            std::fprintf(stderr, "[adventure] Verifying with legacy extended scenery.\n");
+        }
     }
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     if (rollback_bootstrap) {
@@ -2410,11 +2438,36 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     std::vector<char*> arguments;
     for (auto& value : text)
         arguments.push_back(value.data());
-    return DkrMain(count, arguments.data());
+    const int status = DkrMain(count, arguments.data());
+    const auto& classic = dkr::runtime::classic::pending;
+    if (!status && !classic.empty()) {
+        try {
+            dkr::updates::Child next(classic, {}, classic.parent_path(), false, true);
+        } catch (const std::exception& error) {
+            std::fprintf(stderr, "[classic] %s\n", error.what());
+            return 6;
+        }
+    }
+    return status;
 }
 #else
 int main(int argc, char** argv) {
     const int status = DkrMain(argc, argv);
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+    const auto& classic = dkr::runtime::classic::pending;
+    if (!status && !classic.empty()) {
+        // Replace this process to keep the outer AppImage mounted until
+        // Classic exits, including when started with extract-and-run.
+        const auto root = classic.parent_path().parent_path().parent_path();
+        unsetenv("DKR_UPDATE_TOKEN");
+        unsetenv("DKR_UPDATE_DATA");
+        if (setenv("APPDIR", root.c_str(), 1) != 0 || chdir(root.c_str()) != 0)
+            return 6;
+        execl(classic.c_str(), classic.c_str(), static_cast<char*>(nullptr));
+        std::perror("[classic] launch");
+        return 6;
+    }
+#endif
 #if defined(DKR_IOS)
     // UIKit's postFinishLaunch ignores this status and does not exit.
     std::exit(status);

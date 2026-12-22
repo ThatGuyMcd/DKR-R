@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Package an allowlisted desktop release. Never runs the game, a helper or an AppImage.
 
-    package_release.py windows --compiled DIR --template DIR --trophy NRM --output DIR
-    package_release.py linux --compiled DIR --template APPDIR --runtime-image APPIMAGE \\
+    package_release.py windows --classic DIR --compiled DIR --template DIR --trophy NRM --output DIR
+    package_release.py linux --classic APPDIR --compiled DIR --template APPDIR --runtime-image APPIMAGE \\
         --trophy NRM --output DIR [--arch x86_64|aarch64]
 
 COMPILED is the build's runtime output (bin/<config>); TEMPLATE supplies the
@@ -216,6 +216,34 @@ def legal() -> tuple[tuple[str, Path], ...]:
     )
 
 
+# SHA-256 of the sorted file and link manifest for each unmodified
+# v1.0.21 release tree. Only the published Classic builds are admissible.
+CLASSIC_TREES = {
+    "x86_64": "291875eb803f23b6d0bf3eb763ad71a57f8fc3accb6b8ceda1ae19fd2a63f55c",
+    "aarch64": "88292c9c46e6431e6d0cfd5fe70a1ea1aec7413fa3e213112b6a0a78fb66b877",
+    "windows": "eb60e495f15e709d15b58d1271690d02ac755fc8ba3468c1fd676af16e412e58"
+}
+
+
+def classic(source: Path, target: Path, platform: str) -> None:
+    def verify(root: Path) -> None:
+        rows = {}
+        for path in root.rglob("*"):
+            key = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                rows[key] = "link:" + path.readlink().as_posix()
+            elif path.is_file():
+                rows[key] = sha(path)
+        encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(encoded).hexdigest() != CLASSIC_TREES[platform]:
+            raise ValueError("Use the complete, unchanged v1.0.21 Classic tree for this architecture")
+
+    verify(source)
+    target.parent.mkdir(exist_ok=True, parents=True)
+    tree(source, target)
+    verify(target)
+
+
 def windows(a: argparse.Namespace) -> Package:
     root = a.output / f"DKR-R-{version()}-Windows-x64"
     root.mkdir(parents=True)
@@ -247,6 +275,7 @@ def windows(a: argparse.Namespace) -> Package:
     ids = features((root / "libexec/dkr-r/DKR-R-Runtime.exe").read_bytes())
     trophy(a.trophy, root)
     notes(root)
+    classic(a.classic, root / "Classic", "windows")
     ownership(root, "windows-x64")
     records = scan(root)
     archive = a.output / (root.name + ".zip")
@@ -318,6 +347,7 @@ def linux(a: argparse.Namespace) -> Package:
     ids = features((root / "usr/bin/DKR-R").read_bytes())
     notes(root)
     trophy(a.trophy, root / "usr/bin")
+    classic(a.classic, root / "usr/lib/dkr-r/classic", a.arch)
     ownership(root, "linux-aarch64" if a.arch == "aarch64" else "linux-x86_64")
     records = scan(root)
     original = image(a.runtime_image, a.arch)
@@ -380,6 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
     p.add_argument("--runtime-image", type=Path, help="the AppImage runtime to reuse (Linux)")
     p.add_argument("--software-vulkan", type=Path, help="checked Lavapipe and Vulkan loader files (Windows)")
+    p.add_argument("--classic", type=Path, required=True, help="Unmodified v1.0.21 package tree for this platform")
     p.add_argument("--trophy", type=Path, required=True)
     a = p.parse_args(argv)
     if a.platform == "windows" and a.arch != "x86_64":
