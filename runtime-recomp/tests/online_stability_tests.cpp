@@ -527,6 +527,20 @@ void jitter_and_analogue_regressions() {
     assert(RaceClock::crossed(due, due, wall, wall));
     assert(RaceClock::crossed(due + std::chrono::milliseconds(1), due, wall, wall));
     assert(!RaceClock::crossed(start, due, wall, wall - std::chrono::milliseconds(5)));
+    SeatDeadline seat;
+    seat.start(start, 863);
+    assert(!seat.expired(start + std::chrono::seconds(25), 1106));
+    assert(!seat.expired(start + std::chrono::seconds(34), 1167));
+    assert(!seat.expired(start + std::chrono::seconds(50), 1343));
+    assert(!seat.expired(start + std::chrono::seconds(79), 1343));
+    assert(seat.expired(start + std::chrono::seconds(81), 1343));
+    seat.start(start, 863);
+    assert(!seat.expired(start + std::chrono::seconds(28), 862));
+    assert(seat.expired(start + std::chrono::seconds(31), 863));
+    seat.start(start, 0);
+    for (unsigned sec = 1; sec <= 90; ++sec)
+        assert(!seat.expired(start + std::chrono::seconds(sec), sec));
+    assert(seat.expired(start + std::chrono::seconds(91), 91));
     ReplaySlice slice(start);
     for (unsigned n = 0; n < 3; ++n)
         assert(slice.again(true, start + std::chrono::milliseconds(n)));

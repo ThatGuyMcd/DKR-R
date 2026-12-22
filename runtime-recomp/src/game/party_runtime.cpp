@@ -331,6 +331,7 @@ struct PartyRuntime::Impl {
     std::optional<std::pair<Cursor, std::uint64_t>> activated_release;
     std::optional<std::pair<unsigned, MemberId>> swap;
     std::uint32_t freeze = UINT32_MAX;
+    dkr::online_stability::SeatDeadline seat_deadline;
     std::uint64_t probe_id = 0;
     Cursor probe_cursor{};
     std::map<MemberId, Digest> proofs;
@@ -1791,6 +1792,7 @@ struct PartyRuntime::Impl {
         swap = {{p, incoming}};
         phase = Phase::Freeze;
         phase_at = now;
+        seat_deadline.start(now, confirmed());
         frozen.clear();
         Write w;
         w.at({cursor.epoch, freeze}).n(p, 1).n(incoming);
@@ -2275,8 +2277,13 @@ struct PartyRuntime::Impl {
         }
         scene_step(now);
         swap_step(now);
-        if (swap && now - phase_at > std::chrono::seconds(30))
+        if (swap && server() &&
+            (phase == Phase::Freeze && driver ? seat_deadline.expired(now, confirmed())
+                                              : now - phase_at > std::chrono::seconds(30))) {
+            std::fprintf(stderr, "[rotation] timed out phase=%u target=%u confirmed=%u\n", unsigned(phase), freeze,
+                         confirmed());
             cancel_swap();
+        }
         if ((phase == Phase::SceneVote || phase == Phase::ScenePrepare || phase == Phase::SceneReady) &&
             now - phase_at > std::chrono::seconds(120))
             throw std::runtime_error("Required party scene agreement timed out.");

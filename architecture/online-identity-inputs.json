@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "e8ec4d06ee04448d5de6c560356d85914e52c05c4ba7289d2b694a3bd6f1e7b8",
-      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
+      "sha256": "0197aae93b329be68bd325fc36a7e5f5ce824bd02a212e0a1a6187ba8a3cdc48",
+      "reason": "Keep the authority approach timer alive only on new confirmations, capped at 90 seconds. Existing swap proofs, deadlines after freeze, frame inputs and protocol are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
