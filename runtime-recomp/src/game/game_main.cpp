@@ -1755,6 +1755,12 @@ int DkrMain(int argc, char** argv) {
                 throw dkr::mods::Error(rom_error);
             selecting_save_owner = true;
             if (time_trial::active()) {
+                int replay_width = 0, replay_height = 0;
+#if DKR_RUNTIME_HAS_RT64
+                if (auto* window = static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()))
+                    SDL_GetWindowSize(window, &replay_width, &replay_height);
+#endif
+                time_trial::bind_graphics(replay_width, replay_height);
                 using dkr::runtime::saves::ReplaySave;
                 const auto seed = time_trial::uses_completed_adventure_save()       ? ReplaySave::CompletedAdventure
                                   : time_trial::uses_uninitialised_adventure_save() ? ReplaySave::MissingAdventure

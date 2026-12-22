@@ -731,7 +731,10 @@ FULL_SCENE_NATIVE_HASH = {
     # Nov 16: the scene player and viewport addresses its two reads use come
     # from generated symbol tables with the same values; no new access.
     # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "7b3acc85c49691ea47db91d78026755ddf0e9d00362a517f8bd3a86336b08011",
+    # Offline recorded sessions can now freeze these presentation inputs.
+    # No guest memory access, callback, symbol or owned CPU behaviour changed.
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "0582f94e71722eac55015f1eceab1cfd96df6f284f29fa81e61b3976049cff56",
+    "runtime-recomp/src/game/time_trial/replay_graphics.hpp": "e82cacdd8b8298829b9c7cb2db9e09d7652fb1aaebaa78b12d1019c745e2f3cf",
     "runtime-recomp/src/game/character_select_animation_policy.hpp": "03e0f77cd2969926a48ca434964e4a2b813efa93a0dc31e4b779eb7037a547b1",
     "runtime-recomp/src/game/character_select_music_policy.hpp": "0a762402cc3308eb5197dd97eaac81778079bfdfa0f81a2f4aeb98cbc0ec7c22",
 }

@@ -274,6 +274,14 @@ hooks_named_in_probe = ["dkr_anchor_persistent_water_to_camera", "dkr_apply_game
 digests = {}
 
 [[file]]
+path = "runtime-recomp/src/game/time_trial/replay_graphics.hpp"
+stores = {}
+guest_calls = []
+hooks = []
+hooks_named_in_probe = []
+digests = {}
+
+[[file]]
 path = "runtime-recomp/src/game/runtime_hud_layout.cpp"
 stores = {WriteFloat = 1, "dkr::runtime::hud::begin_element" = 3, "dkr::runtime::hud::end_element" = 4, "dkr::runtime::hud::end_minimap" = 3, dkr_hud_text_end = 1, dkr_refresh_combined_accessories = 1}
 guest_calls = []

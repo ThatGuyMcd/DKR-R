@@ -1,4 +1,5 @@
 #include "session.hpp"
+#include "replay_graphics.hpp"
 #include "ghost_file.hpp"
 #include "options.hpp"
 #include "theatre_audio.hpp"
@@ -395,6 +396,8 @@ void read_replay(const std::filesystem::path& track_package, bool hash_source) {
     if (size > MaxAdventureManifest || size > file.size() - HeaderBytes)
         throw error();
     expected = mods::code::parse_document(mods::slice(file, HeaderBytes, size), MaxAdventureManifest);
+    if (expected.contains("graphics") && !graphics::decode(expected.at("graphics")))
+        throw mods::Error("Unsupported replay graphics settings.");
     if (expected.contains("takeoverFrame") || !supported_replay_rom(expected.at("rom").get<unsigned>()) ||
         expected.at("startSeed") != BootSeed)
         throw error();
@@ -499,7 +502,12 @@ void set_seek_target(unsigned target) {
 }
 
 void write_replay(const Json& result) {
-    const auto manifest = result.dump();
+    auto record = result;
+    if (graphics::bound)
+        record["graphics"] = graphics::encode<Json>(*graphics::bound);
+    const auto manifest = record.dump();
+    if (manifest.size() > (adventure_goal == Adventure::None ? MaxManifest : MaxAdventureManifest))
+        throw mods::Error("Replay manifest exceeds the file format limit.");
     Bytes file(Signature.begin(), Signature.end());
     append_word(file, static_cast<std::uint32_t>(manifest.size()));
     file.insert(file.end(), manifest.begin(), manifest.end());
@@ -952,6 +960,22 @@ bool advance_takeover(std::string& error) {
 
 bool active() {
     return mode.load() != Mode::None;
+}
+
+void bind_graphics(int width, int height) {
+    graphics::bound.reset();
+    if (expected.contains("graphics")) {
+        graphics::bound = graphics::decode(expected.at("graphics"));
+    } else if (recording() || mode == Mode::SelfTest) {
+        if (width <= 0 || height <= 0) {
+            width = static_cast<int>(dkr::display::output_width.load());
+            height = static_cast<int>(dkr::display::output_height.load());
+        }
+        graphics::bound = graphics::capture(std::clamp(width, 1, 65535), std::clamp(height, 1, 65535));
+    }
+    if (graphics::bound)
+        std::fprintf(stderr, "[time-trial] Replay graphics v1 %s, scene aspect %.6f.\n",
+                     expected.contains("graphics") ? "restored" : "recorded", graphics::bound->view_aspect());
 }
 
 bool allows_fast_retrace_recovery() {
@@ -1438,6 +1462,7 @@ void retire() {
     observations.clear();
     checkpoints.clear();
     expected = nullptr;
+    graphics::bound.reset();
     finished_record = nullptr;
     racer_choice = kDiddy;
     adventure_goal = Adventure::None;
@@ -1470,6 +1495,8 @@ bool uses_uninitialised_adventure_save() {
 }
 
 bool supports_legacy_scenery_verification() {
+    if (expected.contains("graphics"))
+        return false;
     return mode == Mode::Verify && adventure_goal != Adventure::None && use_completed_save_rules;
 }
 
