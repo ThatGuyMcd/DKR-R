@@ -5,9 +5,16 @@
 #else
 #define DKR_MAP_OBSERVE dkr_map_observe_80
 #endif
-extern "C" void DKR_MAP_OBSERVE(unsigned port, float x, float y) {
-    if (port < dkr::faces::Slots && std::isfinite(x) && std::isfinite(y) && std::abs(x) < 250 && std::abs(y) < 140)
-        dkr::faces::observations.dots[port] = {x, y, true};
+extern "C" void DKR_MAP_OBSERVE(unsigned port, float x, float y, int local, int grouped) {
+    auto& map = dkr::faces::observations;
+    if (port >= dkr::faces::Slots || !std::isfinite(x) || !std::isfinite(y) || std::abs(x) >= 250 ||
+        std::abs(y) >= 140 || (map.personal && !local))
+        return;
+    if (local && !map.personal)
+        map = {};
+    map.personal = local != 0;
+    map.grouped = grouped != 0;
+    map.dots[port] = {x, y, true};
 }
 #include "steering_wheel_policy.hpp"
 #include "widescreen_policy.hpp"

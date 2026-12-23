@@ -3,6 +3,7 @@
 #include "online_mod_bundle.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
 #include <functional>
 #include <random>
 #include <tuple>
@@ -453,6 +454,16 @@ FrozenSet Library::freeze(std::string_view revision, bool online, const std::map
             if (p->modules.contains("presentation") != presentation ||
                 (online && p->id == "dkr_custom_soundtracks" && p->modules.contains("soundtrack")))
                 continue;
+            // Online JOINTVENTURE already lets every racer drive the hubs and
+            // race the bosses (netplay/jointventure_policy.hpp); the community
+            // "Joint Venture Splitscreen" code (JointAdventure++) would apply
+            // its two-player version on top. Leave it out of online sessions;
+            // offline play still loads it.
+            if (online && p->id == "dkr_jointventure_splitscreen") {
+                std::fprintf(stderr, "[mods][code] %s is built into online JOINTVENTURE; left out of this session\n",
+                             p->id.c_str());
+                continue;
+            }
             std::size_t resource_bytes = bytes->size() + p->binary.size() * 2;
             for (const auto& [name, r] : p->resources)
                 resource_bytes += r.size();

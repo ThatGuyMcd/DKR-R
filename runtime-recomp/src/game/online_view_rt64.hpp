@@ -22,6 +22,7 @@ class Pass final {
     void prepare_ghost(time_trial::GhostNameplate, std::span<std::uint8_t> decoder, std::uint32_t scene) noexcept;
     void ghost_world_boundary(RT64::State&, unsigned view, bool end);
     bool focused() const noexcept;
+    bool personal() const noexcept;
     bool focused_hud() const noexcept;
     bool widget_active() const noexcept;
     hud::groups::Transform widget_transform() const noexcept;

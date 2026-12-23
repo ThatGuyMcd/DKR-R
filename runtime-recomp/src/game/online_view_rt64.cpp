@@ -166,6 +166,9 @@ bool Pass::suppress_rectangle(const RT64::State& s) const noexcept {
 bool Pass::focused() const noexcept {
     return impl_->plan.focus;
 }
+bool Pass::personal() const noexcept {
+    return impl_->plan.own_view;
+}
 bool Pass::focused_hud() const noexcept {
     return impl_->plan.focus && impl_->phase == Impl::Phase::Hud && impl_->view == impl_->plan.owner;
 }

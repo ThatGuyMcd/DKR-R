@@ -1064,6 +1064,20 @@ int main() {
             assert(protocol::decode_lobby_state(protocol::encode_lobby_state(detailed_state), detailed_decoded, error));
             assert(detailed_decoded.rules.full_detail && detailed_decoded.rules == detailed_state.rules);
         }
+        // The Adventure rule (JOINTVENTURE for 2 to 8 racers) is lobby rule flag 32.
+        auto adventure_state = detailed_state;
+        adventure_state.rules.adventure = true;
+        protocol::LobbyStatePayload adventure_decoded{};
+        if (rollback_policy::supported(SynchronizationMode::ExperimentalRollback)) {
+            assert(valid_rules(adventure_state.rules));
+            assert(
+                protocol::decode_lobby_state(protocol::encode_lobby_state(adventure_state), adventure_decoded, error));
+            assert(adventure_decoded.rules.adventure && adventure_decoded.rules == adventure_state.rules);
+        }
+        auto legacy_adventure = state_payload.rules;
+        legacy_adventure.synchronization = SynchronizationMode::Rollback;
+        legacy_adventure.adventure = true;
+        assert(!valid_rules(legacy_adventure));
     }
     protocol::StateHashPayload state_hash{3U, 2U, 0x1122334455667788ULL, 1U, 2U, 3U};
     state_hash.racer_count = 2U;
@@ -1136,8 +1150,22 @@ int main() {
         protocol::StartPayload detailed_decoded{};
         assert(protocol::decode_start(detailed_start, detailed_decoded, error));
         assert(detailed_decoded.descriptor == detailed && detailed_decoded.descriptor.full_detail);
-        detailed_start[policy_offset] = 4U;
+        detailed_start[policy_offset] = 8U;
         assert(!protocol::decode_start(detailed_start, detailed_decoded, error));
+        // Adventure is bit 2 of the same byte; builds before it refuse it.
+        LaunchDescriptor adventure = development;
+        adventure.adventure = true;
+        assert(valid_launch_descriptor(adventure) && launch_policy_byte(adventure) == 5U);
+        assert(launch_descriptor_hash(adventure) != launch_descriptor_hash(development));
+        const auto adventure_start = protocol::encode_start({0U, adventure, launch_descriptor_hash(adventure)});
+        assert(adventure_start[policy_offset] == 5U);
+        protocol::StartPayload adventure_decoded{};
+        assert(protocol::decode_start(adventure_start, adventure_decoded, error));
+        assert(adventure_decoded.descriptor == adventure && adventure_decoded.descriptor.adventure);
+        LaunchDescriptor rollback_adventure = launch;
+        rollback_adventure.adventure = true;
+        rollback_adventure.synchronization = SynchronizationMode::Rollback;
+        assert(!valid_launch_descriptor(rollback_adventure));
         LaunchDescriptor rollback_detail = launch;
         rollback_detail.full_detail = true;
         rollback_detail.synchronization = SynchronizationMode::Rollback;

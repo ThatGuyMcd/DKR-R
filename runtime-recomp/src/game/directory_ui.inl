@@ -145,7 +145,7 @@ static bool StartClassicCompanion(unsigned lobby) {
         verify("libexec/dkr-r/DKR-R-ModWorker.exe",
                "7c3a1f43f29b806bd1a33a73d9048f1fcb9f2a1b85aab2cfe0b10fe037d79d4c");
         verify("libexec/dkr-r/DKR-R-Runtime.exe",
-               "4c0887dde0fbdaabfea00d914b2d47eb03ae81533fea6f98cd8e80212ebf4b7f");
+               "dc5381597408de900f3a5061100747fea0e4fec1b992c3390f95ee2a34145d2c");
         verify("libexec/dkr-r/DKR-R-Updater.exe",
                "490290def8337268d2a5921f34707e2ce0d533ca505ddf199c5bbb292512ec37");
         verify("libexec/dkr-r/dxcompiler.dll",
@@ -166,9 +166,9 @@ static bool StartClassicCompanion(unsigned lobby) {
         dkr::updates::require_private_tree(root / "usr");
         dkr::updates::require_private_tree(root / "usr/bin");
 #if defined(__aarch64__)
-        verify("usr/bin/DKR-R", "4e04adfc43a29f803f2b401aec8d30509582eb39c187f0cce5ff2182bd621592");
+        verify("usr/bin/DKR-R", "bed18bcb4fe01d7fa6c943ad1c2bd4690bbe1c2aa2e715d6f8c5999a0ee03214");
 #else
-        verify("usr/bin/DKR-R", "5bb868474f421c9ae9485b70cb698c43e9b4ee716161a75b8f929c5a41bf3ae3");
+        verify("usr/bin/DKR-R", "2ac95ed414ec9aec0cc63f803f0e490dc178e20903c58f2622332ef1b4e98126");
 #endif
 #endif
         dkr::runtime::classic::pending = exe;

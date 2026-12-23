@@ -52,6 +52,39 @@
 #define DKR_EIGHT_SETUP_VEHICLE 0x7F04U /* s8[4] players 5..8 */
 #define DKR_EIGHT_SETUP_CONFIRM 0x7F08U /* s8[4] players 5..8 */
 #define DKR_EIGHT_SETUP_TEXT 0x7F10U    /* char[32] */
+/* JOINTVENTURE for 2 to 8 online racers, 0x4000 to 0x4FFF
+   (tests/replay_probe/probe_jointventure.cpp, netplay/jointventure_policy.hpp).
+   A world whose launch has magic code 24 constructs the block for any number of
+   racers and sets DKR_EIGHT_JV; every other world leaves this range zero. */
+#define DKR_EIGHT_JV 0x4000U             /* u32 1 in a JOINTVENTURE world */
+#define DKR_EIGHT_JV_PORTS 0x4004U       /* s8[8] the port of each Settings.racers slot; slot 0 leads */
+#define DKR_EIGHT_JV_SCENE 0x400CU       /* u32 jointventure::Scene of the level set up last, 0 for none */
+#define DKR_EIGHT_JV_SETUP 0x4010U       /* u32 1 while track_setup_racers runs for that level */
+#define DKR_EIGHT_JV_SPAWNS 0x4014U      /* u32 racers spawned so far by that track_setup_racers */
+#define DKR_EIGHT_JV_ENTRANCE 0x4018U    /* u32 its entrance */
+#define DKR_EIGHT_JV_PENDING 0x401CU     /* u32 1 once a finished event's places must reorder the slots */
+#define DKR_EIGHT_JV_MENU 0x4020U        /* u32 the real gNumberOfActivePlayers while menus pretend 2, else 0 */
+#define DKR_EIGHT_JV_FINISH 0x4024U      /* u32 gRaceFinishTriggered at race_check_finish entry */
+#define DKR_EIGHT_JV_MASKED 0x4028U      /* u32 bits of racers (gRacers index) a lead-only object hides */
+#define DKR_EIGHT_JV_MASK 0x402CU        /* s16[8] their player indexes while it runs */
+#define DKR_EIGHT_JV_FIRST 0x4040U       /* s32 x, y, z, angle: the setup's authored point of racer 0 */
+#define DKR_EIGHT_JV_BOSS_AT 0x4050U     /* s32 x, y, z, angle: its point of racer 1 (the boss's), */
+#define DKR_EIGHT_JV_BOSS_SET 0x4060U    /* u32 1 when that point exists */
+#define DKR_EIGHT_JV_CHECK 0x4064U       /* u32 self-test only: ticks spent in the current hub */
+#define DKR_EIGHT_JV_ROUTE 0x4068U       /* u32 self-test only: route steps taken */
+#define DKR_EIGHT_JV_BOSS 0x406CU        /* s32 slot of a human driving the boss vehicle, else -1 */
+#define DKR_EIGHT_JV_BOSS_PLAYER 0x4070U /* s32 its player index while its boss update runs, else -1 */
+#define DKR_EIGHT_JV_SYNTH 0x4074U       /* u32 bits of spawns given a grid point (no authored one) */
+#define DKR_EIGHT_JV_ENTRY 0x4078U       /* u32 the racer entry track_setup_racers is about to spawn, else 0 */
+#define DKR_EIGHT_JV_FIRST_SET 0x407CU   /* u32 1 when the setup has an authored point for racer 0 */
+#define DKR_EIGHT_JV_COINS 0x4080U       /* 16 x { u32 object, u32 collected mask }: silver coins of 3+ humans */
+#define DKR_EIGHT_JV_COIN_ROWS 16U
+#define DKR_EIGHT_JV_RESULTS 0x4100U  /* u32 1 while a post-race results function runs (retail 1P layout) */
+#define DKR_EIGHT_JV_TEXTBOX 0x4104U  /* u32 1 while dialogue_challenge_loop runs (any human may close it) */
+#define DKR_EIGHT_JV_DOOR 0x4108U     /* u32 self-test only: stage of the follower-door check */
+#define DKR_EIGHT_JV_DOOR_OBJ 0x410CU /* u32 self-test only: the locked door it uses */
+#define DKR_EIGHT_JV_DOOR_AT 0x4110U  /* u32 self-test only: hub tick its stage began */
+#define DKR_EIGHT_JV_DOOR_DUE 0x4114U /* u32 self-test only: 1 when this tick's door check is still to run */
 /* 0x5000 to 0x5FFF: rumble, fog and the custom-vehicle picker of players 5 to 8
    (probe_extras.cpp; the picker also vehicle_world.cpp). */
 #define DKR_EIGHT_RUMBLE 0x5000U       /* 4 x 16 bytes: s16 type, strength, timer, lingering, spin, u16 flags */

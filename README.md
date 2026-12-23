@@ -15,6 +15,10 @@
 
 **Host a race for up to eight players.** Choose a character and vehicle, race with your own full-screen view and see all eight positions in the results. For minigames, the first four play and the rest watch until the next race. Thanks to [leite-matheus](https://github.com/leite-matheus) for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
 
+**Play Adventure together.** Enable JOINTVENTURE in a player-hosted lobby for two to eight players. Explore the hub with your own camera. The leader opens doors. Ordinary eight-player races wait for everyone to finish, and the best human finisher leads the next event. Share your profile picture to make your racer easier to spot. Choose Race chat or Proximity to use voice.
+
+**Try stereoscopic 3D.** In Modern graphics on Windows and Linux, choose **Side by side** or **Red/cyan** for a local single-player race with hardware rendering. The default is **Off**.
+
 **Choose the right race.** Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. Desktop v1.0.22 and Web follow older players into four-racer Classic Mode when the group fits. A late arrival waits for the next race. You can also host a separate public or private race for up to eight racers and eight spectators. In a full eight-racer field, the last winner picks the next track. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
 
 <p align="center">
@@ -72,7 +76,7 @@ Press **Esc**, **F1** or **Back/View** on your controller to open the in-game ov
 <details>
 <summary><strong>Racers, spectators and host settings</strong></summary>
 
-- Player-hosted lobbies allow up to eight racers and eight spectators. Adventure supports two racers.
+- Player-hosted lobbies allow up to eight racers and eight spectators. For a co-op campaign, turn on **Adventure** before hosting. Two to eight racers can explore together on matching expanded builds. The leader opens doors and four racers play each challenge.
 - Lobby cards show connection timing. **Check Rollback connection** opens the Scoreboard. Ping describes the connection and can't guarantee a particular frame rate.
 - **Host settings → Apply changes** lets the host adjust prediction and input delay during a race. Fresh profiles start with automatic delay and a 14-frame prediction window. Larger windows use more memory and can require more work to correct a frame.
 - In a supported waiting lobby, the host can transfer ownership to another connected player. Wait for them to accept and the transfer to finish before leaving.

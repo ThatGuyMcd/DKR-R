@@ -74,6 +74,10 @@ void DrawOlActiveHostSettings(float width, const dkr::online_stability::HostSett
         OlSwitchRow("##full-detail-lobby", "Full detail", "Create a new lobby to change Full detail.", &full_detail,
                     inner, true);
         PaddockGap(16.F);
+        bool adventure = draft.adventure;
+        OlSwitchRow("##adventure-lobby", "Adventure", "Create a new lobby to change Adventure.", &adventure, inner,
+                    true);
+        PaddockGap(16.F);
         const auto plan = stability::plan_host_settings(view.current, draft, view.context);
         if (!plan) {
             OlParagraph(plan.error, 14.F, kOlAmber, inner);

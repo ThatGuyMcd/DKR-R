@@ -39,7 +39,16 @@ static void DrawRaceFaces() {
     if(!view.mask)return;
     const auto layout=f::layout();
     const auto size=ImGui::GetIO().DisplaySize;
-    const float scale=std::min(size.x/320.f,size.y/240.f);
+    if (size.x <= 0 || size.y <= 0) return;
+    const bool modern = dkr::runtime::enhancements::presentation_profile() ==
+                        dkr::runtime::enhancements::PresentationProfile::Modern;
+    const float aspect = modern ? dkr::display::view_aspect(unsigned(size.x), unsigned(size.y)) : 4.f / 3.f;
+    const float height = std::min(size.y, size.x / aspect);
+    const float scale = std::min(height * aspect / 320.f, height / 240.f);
+    const float mapShift = layout.grouped && !layout.rankings && modern &&
+                           dkr::runtime::hud::mode() == dkr::runtime::hud::LayoutMode::FitToViewport
+                               ? dkr::runtime::hud::fullscreen_gutter_authored(aspect)
+                               : 0.f;
     if(scale<=0)return;
     auto* draw=ImGui::GetBackgroundDrawList();
     for(unsigned pass=0;pass<=f::Slots;++pass) {
@@ -47,7 +56,7 @@ static void DrawRaceFaces() {
         if(p>=f::Slots || (pass!=f::Slots&&p==view.local) || !(view.mask&(1U<<p)))continue;
         const auto& dot=layout.dots[p];
         if(!dot.valid)continue;
-        const ImVec2 centre{size.x*.5f+dot.x*scale,size.y*.5f+dot.y*scale};
+        const ImVec2 centre{size.x*.5f+(dot.x+mapShift)*scale,size.y*.5f+dot.y*scale};
         const float rad=(layout.rankings?6.25f:5.f)*scale;
         const float edge=std::max(1.f,.72f*scale);
         draw->AddCircleFilled(centre,rad+edge*1.7f,IM_COL32(6,26,40,244),24);

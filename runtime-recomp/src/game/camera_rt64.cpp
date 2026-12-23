@@ -42,8 +42,11 @@ std::uint32_t racer_object(std::span<const std::uint8_t> bytes, rom::Revision re
 } // namespace
 void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::uint8_t> decoder, FrameStamp stamp,
                          std::span<const dkr_owned_draw_event> events, unsigned online_owner, unsigned physical_profile,
-                         bool full_screen) {
+                         bool full_screen, bool stereo) {
     finish();
+    pair_ = original_eye_ = eye_complete_ = false;
+    native_pitch_ = 0;
+    eye_ = {};
     ranges_.clear();
     retained_ = retained;
     decoder_ = decoder;
@@ -62,7 +65,8 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
                 session_ =
                     std::make_unique<PresentationSession>(next->frozen, next->revision, *next->settings, actions());
         }
-        if ((!session_ && !director) || retained.size() < 0x800000 || decoder.size() < DKR_CAMERA_KERNEL_BYTES)
+        if ((!session_ && !director && !stereo) || retained.size() < 0x800000 ||
+            decoder.size() < DKR_CAMERA_KERNEL_BYTES)
             return;
         if (failed_scene_ != stamp.scene) {
             failed_scene_ = stamp.scene;
@@ -172,7 +176,7 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
                 p.near_plane = s.original_near;
                 p.far_plane = s.original_far;
             }
-        } else {
+        } else if (session_) {
             const auto batch = session_->evaluate(retained, stamp, owners);
             if (!batch.diagnostic.empty())
                 report(batch.diagnostic);
@@ -181,6 +185,36 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
                     range.pose = *batch.poses[range.view];
         }
 
+        // Only a complete, single, local driving view can form an eye pair.
+        // Never ask a camera mod or the input service to evaluate a second time.
+        if (stereo && !stamp.online && boundaries.size() == 2 && ranges_.size() == 1 &&
+            ranges_[0].view == 0 && !failed_views_) {
+            const auto* payload = dkr::runtime::active_payload();
+            SnapshotReader reader;
+            const auto snapshot = payload ? reader.capture(retained, payload->revision, 0, stamp) : std::nullopt;
+            if (snapshot && (snapshot->flags & DKR_VIEW_DRIVING) && !(snapshot->flags & DKR_VIEW_SCRIPTED) &&
+                word(retained, revision_addresses::current().ViewportLayout) == 0) {
+                auto& pose = ranges_[0].pose;
+                original_eye_ = !pose.api || pose.mode == DKR_VIEW_ORIGINAL;
+                if (original_eye_) {
+                    pose = {};
+                    pose.api = 1;
+                    pose.size = sizeof(pose);
+                    pose.mode = DKR_VIEW_CINEMATIC;
+                    pose.visibility = DKR_VIEW_SHOW_MODEL;
+                    std::copy_n(snapshot->original_position, 3, pose.position);
+                    pose.yaw = snapshot->original_yaw;
+                    pose.pitch = snapshot->original_pitch;
+                    pose.roll = snapshot->original_roll;
+                    pose.vertical_fov = snapshot->original_fov;
+                    pose.near_plane = snapshot->original_near;
+                    pose.far_plane = snapshot->original_far;
+                    const auto pitch = word(retained, revision_addresses::current().Cameras + 0x38);
+                    native_pitch_ = float(std::int16_t(pitch >> 16)) * (3.14159265359F / 32768.F);
+                }
+                pair_ = true;
+            }
+        }
         ranges_.erase(std::remove_if(ranges_.begin(), ranges_.end(),
                                      [&](const Range& r) {
                                          return !r.pose.api || r.pose.mode == DKR_VIEW_ORIGINAL ||
@@ -205,6 +239,13 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
         report(e.what());
     }
 }
+void RenderPass::select_eye(std::span<std::uint8_t> decoder, display::Stereo settings, bool right) {
+    finish();
+    decoder_ = decoder;
+    eye_complete_ = false;
+    const auto& pose = ranges_.front().pose;
+    eye_ = display::eye(settings, right, pose.yaw, pose.pitch + native_pitch_, pose.roll);
+}
 void RenderPass::before_command(std::uint32_t physical) {
     if (ended_ != physical)
         ended_ = 0;
@@ -213,6 +254,7 @@ void RenderPass::before_command(std::uint32_t physical) {
         // before the original HUD/weather or another player's view resumes.
         std::memcpy(decoder_.data(), prepared_.data(), 0x800000);
         ended_ = physical;
+        eye_complete_ = pair_;
         drawing_ = nullptr;
     }
     if (drawing_ || ended_ == physical)
@@ -234,6 +276,12 @@ void RenderPass::before_command(std::uint32_t physical) {
     if (pose.visibility == DKR_VIEW_HIDE_VEHICLE)
         request.hide_object = racer_object(retained_, active_->revision, range->view);
     std::copy_n(pose.position, 3, request.position);
+    if (pair_) {
+        for (unsigned axis = 0; axis < 3; ++axis)
+            request.position[axis] += eye_.translation[axis];
+        request.horizontal_slope = eye_.slope;
+        request.retain_native_effects = original_eye_;
+    }
     request.yaw = pose.yaw;
     request.pitch = pose.pitch;
     request.roll = pose.roll;
@@ -264,7 +312,8 @@ void RenderPass::before_command(std::uint32_t physical) {
     const std::uint32_t branch[2] = {0x06010000U, draw_.start & 0xFFFFFFU};
     std::memcpy(decoder_.data() + range->begin, branch, 8);
     drawing_ = &*range;
-    presented(range->profile, session_ && session_->active());
+    if (!original_eye_)
+        presented(range->profile, session_ && session_->active());
 }
 bool RenderPass::replaced_command(std::uint32_t physical) const {
     return (ended_ && ended_ == physical) || (drawing_ && physical >= drawing_->begin && physical < drawing_->end);
@@ -278,7 +327,7 @@ bool RenderPass::matrix(std::uint32_t physical, presentation::MatrixInterpolatio
     for (unsigned i = 0; i < draw_.matrix_count; ++i)
         if ((draw_.matrices[i].address & 0xFFFFFFU) == physical) {
             const auto& m = draw_.matrices[i];
-            result.identity = drawing_->pose.cut ? 0U : m.identity;
+            result.identity = pair_ || drawing_->pose.cut ? 0U : m.identity;
             result.camera_root = (m.root & 1U) != 0;
             result.procedural_water = (m.root & 2U) != 0;
             result.interpolate_vertices = result.interpolate_texcoords = result.interpolate_tiles =

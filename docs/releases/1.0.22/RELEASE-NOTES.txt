@@ -14,9 +14,53 @@ v1.0.22 to return to expanded play.
 Player-hosted races are independent of the three official lobbies. Choose
 Public to appear in the list or Private to invite people with a code.
 Compatible racing hosts can allow eight drivers and eight spectators.
-Adventure and minigame limits still apply.
+For a campaign, enable Adventure before you create the lobby. This needs
+matching expanded builds for every participant. Classic is unchanged.
 
 Changes since v1.0.21
+
+- In expanded races, a spectator and a connected driver can choose
+  each other within 20 seconds to trade places. Both stay in the race.
+  The driver becomes a spectator after everyone confirms the same frame.
+  A vacant seat stays reserved during the reconnect window.
+- Windows and Linux have optional stereoscopic 3D in Modern graphics
+  for local single-player hardware rendering. Choose Side by side for
+  a compatible display or Red/cyan for glasses. Adjust separation and
+  convergence to taste. Rendering two views increases GPU load. Menus,
+  online play, split screen and replay exports remain in 2D.
+- Desktop and Web use the name from your profile in Host / Quick Join.
+  Change it in Profile when needed.
+- Signed-in players can sync achievement progress across devices using
+  their Discord-linked account. Import earlier device badges only if
+  they are yours. Use Reset synced achievements while online to clear
+  the linked collection on all devices. Saves and guest badges stay put.
+  Classic on Web and replay playback do not earn new achievements.
+- The desktop renderer skips stale frame data when entering a larger
+  scene, including the transition into an eight-player Adventure hub.
+- Thanks to leite-matheus, JOINTVENTURE supports two to eight online
+  racers in a player-hosted Adventure. The host enables it for everyone.
+  Drivers have their own hub views. The leader opens doors and the best
+  human finisher takes the lead after each event.
+- Ordinary Adventure races with eight human drivers wait for all eight
+  to finish before the award and return to the hub. Boss races and
+  challenges keep their own win conditions.
+- Fit to Window now places the race timer, counters and hub portrait
+  inside each driver's own fullscreen view, keeping their proportions.
+- In expanded Tracks and Adventure, shared profile pictures appear beside
+  on-screen driver names, including in the hub. Drivers can use Race chat
+  or Proximity in Adventure. Voice starts off.
+- Public Lobby 1 stays stock. Expanded Lobbies 2 and 3 offer the approved
+  13-kart pack for review. The Library checks this pack first and verifies
+  each selected kart. Classic uses stock rooms.
+- Importing guest achievements needs your confirmation. A synced reset
+  keeps your saves and blocks old device progress from returning.
+- With eight humans, the last-placed driver takes the boss vehicle. Battle,
+  egg and banana challenges keep four active players. Others watch that
+  event and return afterwards. Water is flat with three or more players.
+- The separate Joint Venture Splitscreen code stays offline. Desktop has
+  a new Modern graphics option for full detail in local split screen.
+- Expanded Adventure and Tracks use a new network identity. Everyone needs
+  a matching build. The four-racer Classic protocol remains unchanged.
 - Sync with Host retries interrupted Library downloads. The client still
   checks the complete archive and the selected vehicle before joining.
 - If a selected viewer disconnects during a seat transfer, the session
@@ -67,7 +111,7 @@ Changes since v1.0.21
 - Rankings, cup standings and the results menu include racers five to eight.
   Player counts carry over between races.
 - Minigames keep four active players. Racers five to eight watch the event
-  and return for the next race with their selections. Adventure stays at two.
+  and return for the next race with their selections.
 - GameCube adapters can stay connected. Local Controller Pak and rumble
   detection no longer changes the starting state shared at the countdown.
   Offline controller assignments and save settings are preserved.

@@ -219,9 +219,9 @@ def legal() -> tuple[tuple[str, Path], ...]:
 # v1.0.21 release trees with only the Classic runtime replaced by the
 # release/v1.0.22-classic build. Pin the complete sorted file and link manifest.
 CLASSIC_TREES = {
-    "x86_64": "e0e84065d97f9bc74e9a9311c588828823d8af0126f5adc6155752e183cda38b",
-    "aarch64": "4ad9e5b29b8808aa8371a16d0e40884ad2c7a383e4410584e19317276e87f755",
-    "windows": "5d4d2486c4a95c8c1842e1f4d97f68e9b505ef8d0dd61b80e6843ba7928fa889"
+    "x86_64": "ccb3ca12476d9666f3cef381db55a6186e2216c4a1e6702964de0ac1f74024b1",
+    "aarch64": "a0506257f3dec976e01e44261a9bc85ca789316865c11a3e47f58fdeafda772c",
+    "windows": "9730412b17429915ac2b287773a56b1879e91622d71e134830472f5f69472a9c"
 }
 
 

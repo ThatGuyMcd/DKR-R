@@ -7,6 +7,7 @@
 #include "linux_keyring.hpp"
 #include "store_vehicle_adapter.hpp"
 #include "mod_store.hpp"
+#include "achievement_account.hpp"
 #include "launcher_sign_in_qr.hpp"
 #include "cloud_saves/progress.hpp"
 #include "performance_trace.hpp"
@@ -762,9 +763,11 @@ struct Service::Impl {
     std::stop_source download_stop, login_stop;
     std::map<std::string, std::stop_source> preparation_stops;
 #include "mod_store/community_service.inl"
+#include "mod_store/achievement_sync.inl"
     // Workers are last: joined before the objects captured by their callbacks.
     std::jthread worker, image_worker, download_worker, auth_worker, cloud_save_worker, friends_worker;
     void publish() {
+        bind_collection();
         const bool cloud_active = !token.empty() && !state.cloud_saves_account.empty() &&
                                   state.cloud_saves_account == text(state.user, "id", 160);
         cloud_saves::progress_writes.account(cloud_active ? std::optional(account) : std::nullopt);
@@ -1470,10 +1473,11 @@ void Service::configure(const std::filesystem::path& config, std::string version
         p.auth_worker.request_stop();
         p.friends_worker.request_stop();
         p.cloud_save_worker.request_stop();
+        p.collection_worker.request_stop();
         p.community_tracking_worker.request_stop();
         p.cv.notify_all();
         for (auto* worker : {&p.worker, &p.image_worker, &p.download_worker, &p.auth_worker, &p.cloud_save_worker,
-                             &p.friends_worker, &p.community_tracking_worker})
+                             &p.friends_worker, &p.community_tracking_worker, &p.collection_worker})
             if (worker->joinable())
                 worker->join();
     });
@@ -1483,6 +1487,7 @@ void Service::configure(const std::filesystem::path& config, std::string version
     p.image_worker = std::jthread([&p](std::stop_token stop) { p.image_run(stop); });
     p.download_worker = std::jthread([&p](std::stop_token stop) { p.download_run(stop); });
     p.friends_worker = std::jthread([&p](std::stop_token stop) { p.sync_directory(stop); });
+    p.collection_worker = std::jthread([&p](std::stop_token stop) { p.sync_collection(stop); });
     p.cloud_save_worker = std::jthread([this](std::stop_token stop) { publish_progress(stop); });
     p.community_tracking_worker = std::jthread([&p](std::stop_token stop) { p.community_tracking(stop); });
     p.queue([&p](std::stop_token stop) {

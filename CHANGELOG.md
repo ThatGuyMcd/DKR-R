@@ -6,6 +6,41 @@
 
 Desktop and Web support expanded public lobbies and four-player Classic Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
 
+- Each of the three public lobbies runs one race at a time. Older players
+  can join a Classic game without interrupting an expanded race in progress.
+  Player-hosted races can be listed publicly or joined with a private code.
+- Thanks to leite-matheus, a player can now host an online JOINTVENTURE
+  Adventure with two to eight drivers using matching expanded builds.
+  Each driver has their own hub camera. The best finisher leads the next
+  event. With eight humans, the last driver pilots the boss. Four drivers
+  play each battle, egg or banana challenge while the others watch.
+- In expanded races, a spectator and a connected driver can choose
+  each other within 20 seconds to trade places. Both stay in the race.
+  The driver becomes a spectator after everyone confirms the same frame.
+  A vacant seat stays reserved during the reconnect window.
+- Windows and Linux have optional stereoscopic 3D in Modern graphics
+  for local single-player hardware rendering. Choose Side by side for
+  a compatible display or Red/cyan for glasses. Adjust separation and
+  convergence to taste. Rendering two views increases GPU load. Menus,
+  online play, split screen and replay exports remain in 2D.
+- Ordinary Adventure races with eight human drivers wait for all eight
+  to finish before the award and return to the hub. Boss races and
+  challenges keep their own win conditions.
+- Fit to Window now places the race timer, counters and hub portrait
+  inside each driver's own fullscreen view, keeping their proportions.
+- In expanded Tracks and Adventure, shared profile pictures appear beside
+  on-screen driver names, including in the hub. Drivers can use Race chat
+  or Proximity in Adventure. Voice starts off.
+- Public Lobby 1 stays stock. Expanded Lobbies 2 and 3 offer the approved
+  13-kart pack for review. The Library checks this pack first and verifies
+  each selected kart. Classic uses stock rooms.
+- Importing guest achievements needs your confirmation. A synced reset
+  keeps your saves and blocks old device progress from returning.
+- Desktop skips obsolete framebuffer snapshots when changing scene size.
+- Host / Quick Join uses your profile name. Sign in with Discord to sync
+  your achievements. You can import your own device badges and reset
+  synced progress independently of your saves.
+- Players can share individual public runs from the website leaderboard.
 - Shared driver pictures appear on the minimap in expanded races and as
   small bubbles on the upper right of the Rankings portraits. Your own
   picture has a gold ring. Hidden or unavailable pictures use game artwork.

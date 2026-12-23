@@ -30,4 +30,6 @@ inline bool ready(Clock::time_point at) noexcept {
 namespace dkr::online_presentation::test_fixture {
 // Armed only through the existing new/empty-profile CLI qualification path.
 inline std::atomic<bool> missing_gpu_target{false};
+// Route and door automation must never run in an ordinary player profile.
+inline std::atomic<bool> jointventure_check{false};
 } // namespace dkr::online_presentation::test_fixture

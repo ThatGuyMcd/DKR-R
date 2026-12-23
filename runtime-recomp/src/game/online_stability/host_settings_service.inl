@@ -10,7 +10,8 @@
                                        r.record_replay,
                                        party->enabled && party->allow_spectators,
                                        r.development,
-                                       r.full_detail};
+                                       r.full_detail,
+                                       r.adventure};
     };
     stability::HostSettingsContext context;
     context.spectator_capable = party->enabled;

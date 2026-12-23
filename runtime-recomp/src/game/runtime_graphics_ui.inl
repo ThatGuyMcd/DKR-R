@@ -279,6 +279,40 @@ void DrawGraphicsPage(float available_width, bool live) {
             }
             fields.End();
         }
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+        if (modern && !accurate_only) {
+            using namespace dkr::display;
+            auto stereo = preference.stereo;
+            int stereo_mode = int(stereo.mode);
+            fields.Begin();
+            bool edited = SettingsDropdown(
+                "display-stereo", "Stereoscopic 3D", &stereo_mode, {"Off", "Side by side", "Red/cyan"},
+                fields.column, false,
+                "Two views for local single-player driving. Uses hardware graphics at the game frame rate.");
+            fields.End();
+            stereo.mode = StereoMode(stereo_mode);
+            if (stereo.mode != StereoMode::Off) {
+                fields.Begin();
+                edited |= SettingsRange("##eye-distance", "Eye separation", &stereo.separation, 0, 12, fields.column,
+                    [](int n) { return SettingsRangeValue{std::to_string(n), "units"}; },
+                    "Lower values reduce the depth effect. Zero aligns the two eyes.");
+                fields.End();
+                fields.Begin();
+                edited |= SettingsRange("##eye-focus", "Convergence", &stereo.convergence, 128, 2048, fields.column,
+                    [](int n) { return SettingsRangeValue{std::to_string(n), "units"}; },
+                    "Objects at this distance appear on the screen plane.");
+                SettingsHelp(stereo.mode == StereoMode::SideBySide
+                    ? "Use half-width side-by-side mode on your display. Left eye first."
+                    : "Wear red/cyan glasses with red over the left eye.", fields.column);
+                fields.End();
+            }
+            if (edited) {
+                preference.stereo = bounded(stereo);
+                publish();
+                changed = true;
+            }
+        }
+#endif
         if (enh::modern_presentation_enabled()) {
             int refresh_mode = g_modern_refresh_mode == RefreshRate::Manual ? 1 : 0;
             fields.Begin();
@@ -537,7 +571,7 @@ void DrawGraphicsPage(float available_width, bool live) {
                 namespace hud = dkr::runtime::hud;
                 int hud_layout = hud::basic_mode(hud::mode()) == hud::LayoutMode::FitToViewport ? 1 : 0;
                 if (SettingsDropdown("hud-layout", "HUD layout", &hud_layout, {"4:3", "Fit to window"}, inner, false,
-                                     "Choose the HUD area for 1-2 players.")) {
+                                     "Choose the HUD area for one or two players and personal online views.")) {
                     state.hud_save_failed = !hud::apply_basic_mode(hud_layout == 1 ? hud::LayoutMode::FitToViewport
                                                                                    : hud::LayoutMode::Original);
                 }
@@ -626,6 +660,10 @@ void DrawGraphicsPage(float available_width, bool live) {
                 check("##minigame-scenery", "Keep minigame and battle scenery rendered",
                       enh::keep_minigame_scenery_requested(), enh::set_keep_minigame_scenery_enabled,
                       "Keep visible minigame scenery from disappearing.");
+                check("##split-full-detail", "Full detail in split screen", enh::split_screen_full_detail_requested(),
+                      enh::set_split_screen_full_detail_enabled,
+                      "Local 2 to 4 player split screen: maximum vehicle detail, all scenery kept and the sky in every "
+                      "view, like one player. Offline only; weather stays off. Uses more graphics power.");
                 check("##ultrawide", "Reduce wide-screen scenery pop-in", enh::extended_culling_requested(),
                       enh::set_extended_culling_enabled, "Keeps scenery visible near wide-screen edges.");
                 if (enh::extended_culling_requested()) {

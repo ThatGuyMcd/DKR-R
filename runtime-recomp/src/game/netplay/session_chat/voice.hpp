@@ -30,6 +30,9 @@ struct Picture {
     std::array<Point, Seats> locations{};
     Id epoch = 0;
     unsigned frame = 0;
+    // Local-only capture metadata, never read from or written to a network packet.
+    Id session = 0;
+    bool adventure = false;
 };
 struct View {
     Id cookie = 0;
@@ -88,7 +91,10 @@ class Room {
     View view_{};
     Picture scene_{};
     Time confirmed_{}, announce_{}, sent_{}, talked_{};
-    bool running_ = false, held_ = false;
+    bool running_ = false, held_ = false, loading_ = false;
+    bool expired(Time now) const {
+        return scene_.epoch && now - confirmed_ > (loading_ ? 15s : 500ms);
+    }
     unsigned sequence_ = 0;
     std::deque<Block> microphone_;
     std::vector<Outbound> pending_;
@@ -99,12 +105,16 @@ class Room {
     bool talking(Time t) const {
         return view_.mode && active(t) && (view_.input == Open || (view_.input == Hold && held_));
     }
-    void silence() {
-        view_.input = Listen;
+    void silence(bool keep_input = false) {
+        if (!keep_input)
+            view_.input = Listen;
         held_ = false;
+        talked_ = {};
         microphone_.clear();
-        for (auto& p : peers_)
+        for (auto& p : peers_) {
             p.queue.clear();
+            p.speech = {};
+        }
         pending_.clear();
         ++view_.cookie;
         announce_ = {};
@@ -189,10 +199,15 @@ class Room {
     }
   public:
     std::atomic<bool> wants_positions{false};
+    // Captured before reading a speculative frame. A later join, disconnect
+    // or opt-in cannot turn that frame into a fresh microphone authorization.
+    std::atomic<Id> session{0};
     void configure(Id room, Id self, Id host, const std::array<Id,Seats>& ids, bool running) {
         std::lock_guard lock(mutex_);
         if (room_ == room && self_ == self && owner_ == host && ids_ == ids && running_ == running)
             return;
+        ++session;
+        loading_ = false;
         const bool changed = room_ != room || self_ != self || owner_ != host;
         const auto old = view_.local;
         unsigned local = Seats;
@@ -209,7 +224,7 @@ class Room {
             view_.muted = 0;
             view_.mode = Off;
             sequence_ = 0;
-        } else if(entering || lobby) {
+        } else if((entering || lobby) && ids_ == ids) {
             view_.input = wanted;
         }
         view_.local=local;
@@ -233,6 +248,8 @@ class Room {
     void reset(Id room) {
         std::lock_guard lock(mutex_);
         if(room_!=room)return;
+        ++session;
+        loading_ = false;
         silence();
         wants_positions=false;
         view_.mode=Off;
@@ -243,25 +260,48 @@ class Room {
         ids_={};
         peers_={};
     }
-    void confirm(const Picture& value, Time now) {
+    void confirm(const Picture& value, Time now, bool boundary = false) {
         if(!wants_positions)return;
         std::lock_guard lock(mutex_);
-        if(!running_||view_.local>=Seats||!view_.mode)return;
-        const bool was=scene_.locations[view_.local].valid;
-        if (scene_.epoch && scene_.epoch != value.epoch)
-            silence();
-        scene_=value;
-        confirmed_=now;
-        if (was && !scene_.locations[view_.local].valid)
-            silence();
+        if(!running_ || view_.local >= Seats || !view_.mode || value.session != session.load() ||
+           !value.epoch || value.epoch < scene_.epoch ||
+           (value.epoch == scene_.epoch && (value.frame <= scene_.frame || loading_)))
+            return;
+        const bool was = scene_.locations[view_.local].valid;
+        const bool valid = !boundary && value.locations[view_.local].valid;
+        const bool next = scene_.epoch && scene_.epoch != value.epoch;
+        const bool timeout = expired(now);
+        // Preserve only the explicit selection. No held button, queued sound
+        // or old cookie crosses a committed Adventure transition.
+        const bool carry = value.adventure && (!scene_.epoch || scene_.adventure) &&
+                           (!next || value.epoch == scene_.epoch + 1) && !timeout;
+        if (boundary || next || (was && !valid) || (scene_.adventure && !value.adventure) ||
+            (timeout && view_.input != Listen))
+            silence(carry);
+        scene_ = value;
+        if (boundary)
+            scene_.locations = {};
+        loading_ = boundary && value.adventure;
+        confirmed_ = now;
     }
     bool settings(Id cookie,unsigned mode,unsigned input,unsigned volume,unsigned muted) {
         std::lock_guard lock(mutex_);
-        if (view_.cookie!=cookie || mode>Nearby || input>Open || volume>100 || muted>255 ||
+        // A scene can commit between the UI's poll and an intentional stop.
+        // A stale cookie may only turn voice off, never change preferences.
+        if (view_.cookie != cookie && mode == Off) {
+            volume = view_.volume;
+            muted = view_.muted;
+        }
+        if ((view_.cookie != cookie && mode != Off) || mode>Nearby || input>Open || volume>100 || muted>255 ||
             (mode && (!room_ || view_.local>=Seats)))
             return false;
         if(!mode)input=Listen;
         const bool stopping=view_.mode && !mode;
+        if (stopping || (!view_.mode && mode)) {
+            ++session;
+            scene_ = {};
+            loading_ = false;
+        }
         if(mode!=view_.mode||input!=view_.input||muted!=view_.muted)
             silence();
         view_.mode=mode;
@@ -288,7 +328,7 @@ class Room {
     void push(Id cookie,bool held,Time now,const Audio* audio=nullptr) {
         std::lock_guard lock(mutex_);
         if(cookie!=view_.cookie)return;
-        held_=held;
+        held_=held && active(now);
         if(!talking(now)) {
             microphone_.clear();
             return;
@@ -346,7 +386,7 @@ class Room {
     std::vector<Outbound> poll(Time now) {
         std::lock_guard lock(mutex_);
         if(running_ && view_.mode && view_.local<Seats) {
-            if (scene_.epoch && now-confirmed_>500ms && view_.input!=Listen) silence();
+            if (expired(now) && view_.input!=Listen) silence();
             if(now>=announce_ && now-sent_>=16ms) {
                 produce(now,false);
                 announce_=now+380ms;

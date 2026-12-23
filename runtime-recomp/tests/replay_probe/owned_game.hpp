@@ -1,5 +1,6 @@
 #pragma once
 #include "netplay/check_autopilot.hpp"
+#include "netplay/minigame_seats.hpp"
 #include "netplay/experimental_session.hpp"
 #include "netplay/experimental_presentation.hpp"
 #include "rom_revision.hpp"
@@ -57,6 +58,12 @@ struct OwnedSceneView {
     bool tt_camera = false;
     // Self-test autopilot input only (check_autopilot.hpp); one racer per port.
     AutopilotView autopilot;
+    // Ports that play the running minigame when racers are left over, 0 when
+    // everyone plays (netplay/minigame_seats.hpp, jointventure_policy.hpp).
+    std::uint8_t seats = 0;
+    // A JOINTVENTURE Adventure level runs (probe_jointventure.cpp).
+    bool jointventure = false;
+    minigames::CameraPorts ports = minigames::kDefaultPorts; // Settings slot -> controller, view only.
 };
 class OwnedGame : public SceneSimulation {
   public:

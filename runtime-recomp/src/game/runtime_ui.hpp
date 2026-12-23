@@ -69,7 +69,7 @@ StartupResult run_startup_screen(SDL_Window* window, const std::filesystem::path
 
 void attach(RT64::Application& application);
 void detach(RT64::Application& application);
-void draw(RT64::Application& application);
+void draw(RT64::Application& application, float packed_hud_aspect = 0.F);
 bool draw_replay_video_inputs(RT64::Application& application);
 void show_run_return_cover(bool force = false);
 bool handle_runtime_event(SDL_Event* event);

@@ -10,7 +10,7 @@
 #else
 #define DKR_MAP_OBSERVE dkr_map_observe_80
 #endif
-extern void DKR_MAP_OBSERVE(unsigned port, float x, float y);
+extern void DKR_MAP_OBSERVE(unsigned port, float x, float y, int local, int grouped);
 
 /* Patch Pipeline hook adapter. Observations are private/checkpoint-owned;
    no local setting, native submission registry, scheduler or device is read. */
@@ -272,6 +272,9 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
     dkr_probe_online_addresses(r);
     const uint32_t list = read32(rdram, r[0]), count = read32(rdram, r[1]);
     const int viewer = dkr_probe_local_pass_viewer();
+    const int adventure = viewer >= 0 && dkr_probe_jv_scene(rdram);
+    const uint32_t header = read32(rdram, a[8]);
+    const int hub = adventure && valid(header, 0x50, 4) && MEM_BU(0x4C, addr(header)) == 5;
     if (count > 8 || !valid(list, count * 4, 4) || (viewer >= 0 && view != 0))
         return;
     for (unsigned i = viewer >= 0 ? 1 : 0; i < count; ++i) { /* Own view: entry 0 is the viewer. */
@@ -282,20 +285,26 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
         if (!valid(racer, 0x1B0, 4))
             continue;
         int owner = (int16_t)MEM_H(0, addr(racer));
-        const int rank = (int16_t)MEM_H(0x1AE, addr(racer));
+        /* Hubs have no standings. Keep the bounded event shape with a
+           placeholder that the hub's name-only label never displays. */
+        const int rank = hub ? 1 : (int16_t)MEM_H(0x1AE, addr(racer));
         /* A negative player index is a computer racer. The own view knows all
            eight ports; the split screen has four. */
         if (viewer >= 0 && owner >= 0)
             owner = (int)dkr_own_view_port(i, (unsigned)viewer);
         if (owner < 0 || owner > (viewer >= 0 ? 7 : 3) || rank < 1 || rank > 8 || (MEM_H(6, addr(obj)) & 0x5000))
             continue;
+        /* Split-screen views use Settings slots. Own-view observations
+           retain physical owners across Adventure's post-race reorder. */
+        if (adventure)
+            owner = (int)dkr_probe_jv_slot_port(rdram, (unsigned)owner);
         dkr_owned_draw_event e = {DKR_OWNED_ONLINE_RACER, p, view, {0}};
         e.parameters[0] = (uint32_t)owner;
         e.parameters[1] = (uint32_t)rank;
         for (unsigned j = 0; j < 3; ++j)
             e.parameters[2 + j] = read32(rdram, obj + 12 + j * 4);
         e.parameters[5] = read32(rdram, obj + 8);
-        e.parameters[6] = (uint32_t)(viewer + 1);
+        e.parameters[6] = adventure ? dkr_probe_jv_slot_port(rdram, (unsigned)viewer) + 1U : (uint32_t)(viewer + 1);
         emit(&e);
     }
 }
@@ -496,7 +505,12 @@ static void camera(uint8_t* rdram, uint32_t ref, unsigned role, dkr_owned_identi
 static void hud_frame(uint8_t* rdram) {
     hud_layout = read32(rdram, a[5]);
     unsigned players = MEM_BU(0, addr(a[6])), session = read32(rdram, a[7]);
-    hud_group = (players || session) && players <= 2 && session <= 2 && hud_layout <= 1 && read32(rdram, a[4]) <= 1;
+    /* A personal online pass is a single full-screen canvas even when
+       the simulation still has eight drivers. Use its independent HUD
+       projection and anchors. Keep the shared split-screen rules intact. */
+    const int personal = dkr_probe_local_pass_viewer() >= 0 && hud_layout == 0;
+    hud_group = personal || ((players || session) && players <= 2 && session <= 2 &&
+                             hud_layout <= 1 && read32(rdram, a[4]) <= 1);
     uint32_t header = read32(rdram, a[8]);
     if (!valid(header, 0x50, 4)) {
         hud_group = 0;
@@ -868,10 +882,16 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
             if (valid(kart, 0x68, 4) && (read32(rdram, kart + 0x48) >> 16) == 1) {
                 const uint32_t racer = read32(rdram, kart + 0x64);
                 if (valid(racer, 4, 4)) {
-                    const unsigned port = read32(rdram, racer) >> 16;
-                    if (port < 8)
-                        DKR_MAP_OBSERVE(port, online_real(rdram, raw + 12) + (online_map_active ? online_map.x : 0),
-                            -online_real(rdram, raw + 16) + (online_map_active ? online_map.y : 0));
+                    const int viewer = dkr_probe_local_pass_viewer();
+                    const unsigned index = read32(rdram, racer) >> 16;
+                    if (index < 8) {
+                        /* The isolated camera exchanged the viewer and slot zero.
+                           Adventure's separate roster mapping follows at publish. */
+                        const unsigned slot = viewer < 0 ? index : dkr_own_view_port(index, (unsigned)viewer);
+                        DKR_MAP_OBSERVE(slot, online_real(rdram, raw + 12) + (online_map_active ? online_map.x : 0),
+                                        -online_real(rdram, raw + 16) + (online_map_active ? online_map.y : 0),
+                                        viewer >= 0, hud_group);
+                    }
                 }
             }
         }

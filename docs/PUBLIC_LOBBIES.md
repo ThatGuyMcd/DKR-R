@@ -13,8 +13,17 @@ layout. No website frontend or new standalone account is required.
    racers are present and all racers are ready, the countdown starts.
    Stay connected through route selection and game preparation.
 
-Official games use a completed save. For custom mods, invitations with a
-join code or a continuing Adventure, choose **Host / Quick Join** instead.
+Official games use a completed save. Public Lobby 1 always uses stock
+content. Lobbies 2 and 3 allow approved packs when available. To choose
+your own mods, share a join code or continue an Adventure, open
+**Host / Quick Join**.
+
+In expanded mode you can watch a race in progress if a spectator place
+is open. To exchange places, the driver offers their seat to the viewer
+and the viewer requests that driver's seat within 20 seconds. Keep playing
+until the handover completes. The outgoing driver stays to watch. If a
+driver disconnected, their seat must first clear the reconnect window.
+A pending request alone never displaces a connected driver.
 Signed-in Friends lists sync across devices. You can use the same account
 in the desktop and Web Launchers.
 
@@ -35,11 +44,12 @@ session-only installation, sign out and sign in once to save this device.
 
 Check the room mode and US ROM revision. Desktop v1.0.22 and Web support
 expanded rooms with eight racers and eight spectators. Classic Mode lets up
-to four racers play with v1.0.20 and v1.0.21 clients. The two modes run
-separately. A Classic arrival cannot interrupt a race in progress.
-Choose Classic Mode to join waiting friends. On desktop, the bundled
-launcher opens. Pick the same lobby number there. Reopen v1.0.22 to switch
-back. The Linux and Steam Deck AppImages include both modes.
+to four racers play with v1.0.20 and v1.0.21 clients. Each lobby number runs one race at a
+time. A Classic arrival waits during an expanded countdown or race. When a
+waiting group fits Classic, the launcher can follow it automatically. You
+can also select Classic in an empty room. On desktop the bundled launcher
+opens the selected lobby. Reopen v1.0.22 to return to expanded mode. Linux
+and Steam Deck AppImages include both modes.
 
 A GameCube adapter can stay connected. During online startup the game now
 keeps local Controller Pak and rumble hardware out of the shared state.

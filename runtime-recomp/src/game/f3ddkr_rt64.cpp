@@ -2675,8 +2675,19 @@ void dkr::runtime::F3DDKRRT64Bridge::HudTextureRect(RT64::State* state, RT64::Di
     }
     // Do not repack to unsigned 12-bit command coordinates. Widescreen HUD
     // positions may be negative, and RT64 accepts signed rectangle bounds.
-    const auto t =
+    auto t =
         online_widget ? data.online_view->widget_transform() : data.hud_widgets[data.hud_widget_depth - 1].transform;
+    // A personal view fills the whole surface. Translate the anchored RDP
+    // bounds and horizontal UV step into the same space as its HUD sprites.
+    // Keep the vertical step and the user's layout scale independent.
+    const bool personal = !online_widget && data.online_view && data.online_view->personal() &&
+                          data.world_window_aspect > 4.F / 3.F && data.hud_alignment_depth;
+    if (personal) {
+        const float ratio = (4.F / 3.F) / data.world_window_aspect;
+        t.scale_y = t.y_scale();
+        t.scale *= ratio;
+        t.x = 160.F + (t.x - 160.F) * ratio;
+    }
     auto* command = *display_list;
     const int ulx = command->p1(12, 12), uly = command->p1(0, 12);
     const int lrx = command->p0(12, 12), lry = command->p0(0, 12);
@@ -2707,7 +2718,11 @@ void dkr::runtime::F3DDKRRT64Bridge::HudTextureRect(RT64::State* state, RT64::Di
         rdp.extended.scissorRightOriginStack[stack] = G_EX_ORIGIN_NONE;
         state->updateDrawStatusAttribute(RT64::DrawAttribute::Scissor);
     }
+    if (personal)
+        rdp.setRectAspect(G_EX_ASPECT_STRETCH);
     rdp.drawTexRect(rect.ulx, rect.uly, rect.lrx, rect.lry, tile, s, uv, rect.dsdx, rect.dtdy, flip);
+    if (personal)
+        rdp.setRectAspect(data.rect_aspect_mode);
     if (expand_clip) {
         rdp.popScissor();
         state->updateDrawStatusAttribute(RT64::DrawAttribute::Scissor);

@@ -355,7 +355,7 @@
       "id": "COPY-051",
       "file": "runtime_graphics_ui.inl",
       "previous": "For one and two players. HUD size stays at 100%; three and four-player HUDs are unchanged.",
-      "approved": "Choose the HUD area for 1-2 players.",
+      "approved": "Choose the HUD area for one or two players and personal online views.",
       "verification": "literal"
     },
     {
@@ -1783,7 +1783,7 @@
       "id": "COPY-255",
       "file": "runtime_online_ui.inl",
       "previous": "Races and minigames support 2â4 racers. Adventure supports 2.",
-      "approved": "Adventure supports 2 players, boss races included. Races support up to 8. Minigames have 4 players: racers 5 to 8 watch them. With 5 or more racers everyone sees their own racer full screen.",
+      "approved": "Races support up to 8 players. Minigames have 4 seats. Other racers watch until the next event. With 5 or more racers everyone sees their own racer full screen.",
       "verification": "literal"
     },
     {

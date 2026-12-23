@@ -57,7 +57,26 @@ int main() {
     display::load("display_legacy_downsample", 1);
     std::ostringstream saved;
     display::save(saved);
-    assert(saved.str() == "display_aspect=4\ndisplay_height=2160\ndisplay_legacy_downsample=1\n");
+    assert(saved.str() == "display_aspect=4\ndisplay_height=2160\ndisplay_legacy_downsample=1\n"
+                          "display_stereo=0\ndisplay_stereo_separation=4\ndisplay_stereo_convergence=384\n");
+    for (const auto mode : {display::StereoMode::SideBySide, display::StereoMode::RedCyan}) {
+        assert(display::load("display_stereo", int(mode)));
+        assert(display::load("display_stereo_separation", 30));
+        assert(display::load("display_stereo_convergence", 60));
+        display::publish();
+        const auto settings = display::published.load()->stereo;
+        assert(settings.mode == mode && settings.separation == 12 && settings.convergence == 128);
+        const auto left = display::eye(settings, false, 0, 0, 0);
+        const auto right = display::eye(settings, true, 0, 0, 0);
+        assert(left.slope != 0 && left.slope == -right.slope);
+        for (int i = 0; i < 3; ++i)
+            assert(left.translation[i] == -right.translation[i]);
+    }
+    assert(display::load("display_stereo", -1));
+    assert(display::load("display_stereo_separation", 4));
+    assert(display::load("display_stereo_convergence", 384));
+    display::publish();
+    assert(display::published.load()->stereo.mode == display::StereoMode::Off);
     display::load("display_aspect", -10);
     display::load("display_height", 100000);
     display::load("display_legacy_downsample", 0);

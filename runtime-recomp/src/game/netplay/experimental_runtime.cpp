@@ -13,6 +13,7 @@
 #include "vehicle_binding.hpp"
 #include "../achievements.hpp"
 #include "experimental_runtime.hpp"
+#include "jointventure_policy.hpp"
 #include "legacy_identity.hpp"
 #include "../mods/sdk2_bridge.hpp"
 #include "experimental_lobby_admission.hpp"
@@ -362,8 +363,10 @@ struct Shared {
     // The running minigame, from the simulation worker: whether one is running
     // with racers left over, and whether this machine's racer is one of them.
     std::atomic<bool> minigame{false}, watching_minigame{false};
+    std::atomic<minigames::CameraPorts> camera_ports{minigames::kDefaultPorts};
     void observe(const OwnedSceneView& scene, unsigned port, unsigned racers) {
-        const auto view = minigames::view(scene.menu, scene.race_type, port, racers);
+        const auto view = minigames::view(scene.menu, scene.race_type, port, racers, scene.seats);
+        camera_ports.store(scene.ports, std::memory_order_relaxed);
         minigame.store(view.running, std::memory_order_relaxed);
         if (watching_minigame.exchange(view.watching, std::memory_order_relaxed) != view.watching)
             std::fprintf(stderr, "[minigame][seats] port=%u racers=%u level=%d type=%d %s\n", port, racers, scene.level,
@@ -488,6 +491,7 @@ class MinigameView final {
     online_view::Layout saved_ = online_view::Layout::SplitScreen;
     bool minigame_ = false, watching_ = false;
     unsigned target_ = 0;
+    minigames::CameraPorts ports_ = minigames::kDefaultPorts;
     Camera camera_ = Camera::Follow;
     void finish() {
         if (watching_)
@@ -502,7 +506,8 @@ class MinigameView final {
     void pulse(const Shared& shared, DirectSession& lobby, RT64Renderer& renderer, const online_view::Session& own) {
         const bool minigame = shared.minigame.load(std::memory_order_relaxed);
         const bool watching = shared.watching_minigame.load(std::memory_order_relaxed);
-        if (!minigame && !minigame_)
+        const auto ports = shared.camera_ports.load(std::memory_order_relaxed);
+        if (!minigame && !minigame_ && ports == ports_)
             return;
         if (watching && !watching_)
             saved_ = online_view::requested_layout.load();
@@ -524,14 +529,16 @@ class MinigameView final {
             dkr::runtime::spectators::spectator_director =
                 camera == Camera::Director && (!cars || cars->library.packages.empty());
         }
-        if (minigame == minigame_ && watching == watching_ && target == target_ && camera == camera_)
+        if (minigame == minigame_ && watching == watching_ && target == target_ && camera == camera_ && ports == ports_)
             return;
         auto session = own;
-        if (minigame) {
+        if (minigame)
             session.players = minigames::kSeats;
-            session.owner = target;
-        }
-        dkr::runtime::online_presentation::local_port.store(session.owner, std::memory_order_relaxed);
+        session.owner = target;
+        session.ports = ports;
+        const auto port = minigames::arrange_camera(session, ports, watching);
+        ports_ = ports;
+        dkr::runtime::online_presentation::local_port.store(port, std::memory_order_relaxed);
         renderer.set_online_view_session(std::move(session));
         minigame_ = minigame;
         watching_ = watching;
@@ -638,7 +645,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             std::uint64_t generation = 0;
             unsigned previous_target = 99;
             unsigned previous_cameras = 0;
-            bool previous_watching = true;
+            minigames::CameraPorts previous_ports = minigames::kDefaultPorts;
+            bool previous_watching = true, previous_by_slot = false;
             party::WatchCamera previous_camera = party::WatchCamera::AllSplits;
             while (!shared.stop) {
                 renderer.reap_owned();
@@ -673,15 +681,21 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 // the automatic full-screen racing camera for their director.
                 party::spectator_director = viewing && v.camera == party::WatchCamera::Director &&
                                             (!custom_cars || custom_cars->library.packages.empty());
+                const auto ports = shared.camera_ports.load(std::memory_order_relaxed);
+                const bool by_slot = viewing && minigame;
                 if (generation != v.party.generation || target != previous_target || previous_camera != v.camera ||
-                    previous_cameras != cameras) {
+                    previous_cameras != cameras || previous_ports != ports || previous_by_slot != by_slot) {
                     online_view::Session session;
                     session.players = cameras;
-                    session.owner = std::min(target, cameras - 1U);
+                    session.owner = by_slot ? std::min(target, cameras - 1U) : target;
                     for (const auto& m : v.party.members)
                         if (m.port)
                             session.names[*m.port] = m.name;
-                    dkr::runtime::online_presentation::local_port.store(session.owner, std::memory_order_relaxed);
+                    session.ports = ports;
+                    const auto port = minigames::arrange_camera(session, ports, by_slot);
+                    previous_ports = ports;
+                    previous_by_slot = by_slot;
+                    dkr::runtime::online_presentation::local_port.store(port, std::memory_order_relaxed);
                     renderer.set_online_view_session(std::move(session));
                     generation = v.party.generation;
                     previous_target = target;
@@ -721,7 +735,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             world = make_owned_game_for_revision(
                 revision, bootstrap, bytes, epoch, shared.mailbox,
                 [&](ConfirmedAudio a, std::string& e) { return shared.audio.push(a.rate, a.pcm, e); }, message, false,
-                std::uint32_t(lobby.view().room.manifest.magic_codes_hash), seed,
+                jointventure::session_magic_codes(std::uint32_t(lobby.view().room.manifest.magic_codes_hash),
+                                                  launch.adventure),
+                seed,
                 OwnedBootOptions{true, launch.player_count, launch.host_control, boot_music, mods,
                                  std::move(mod_bootstrap), mods ? mods->code() : nullptr, std::move(code_bootstrap),
                                  launch.match_id, launch.development, launch.full_detail});
@@ -758,6 +774,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             if (!runtime.begin(message))
                 throw std::runtime_error(message);
             std::fprintf(stderr, "[party][boot] checkpoint admission started\n");
+            const bool follows_order = launch.adventure ||
+                (lobby.view().room.manifest.magic_codes_hash & (1U << jointventure::kMagicCodeBit)) != 0;
             bool prior_watching = true;
             unsigned prior_port = 4;
             auto next_save = Network::Clock::now() + std::chrono::seconds(5);
@@ -770,6 +788,23 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             constexpr int results_menu = 17; // MENU_RESULTS
             std::optional<decltype(observed_cursor)> scripted_frontier;
             PackedInput scripted_sample{};
+            static const bool check_adventure = [] {
+                const char* value = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
+                return value && std::string_view(value) == "1";
+            }();
+            // DKR_OWNED_CHECK_JV_DOOR=1 (probe_jointventure.cpp's door check):
+            // the lead waits in the Dino Domain hub, then port 2 taps A.
+            static const bool check_jv_door = [] {
+                const char* value = std::getenv("DKR_OWNED_CHECK_JV_DOOR");
+                return value && std::string_view(value) == "1";
+            }();
+            // DKR_OWNED_CHECK_JV_LOSE=1: every human waits the first 1800
+            // frames of an Adventure race, so the computer racers finish first
+            // and the race ends on the results screen instead of a balloon.
+            static const bool check_jv_lose = [] {
+                const char* value = std::getenv("DKR_OWNED_CHECK_JV_LOSE");
+                return value && std::string_view(value) == "1";
+            }();
             dkr::online_stability::HostSettingsQualification host_settings_check(scripted_check);
             while (!shared.stop) {
                 OwnerActivity::Scope stage(shared.simulation_activity, OwnerStage::Pump);
@@ -813,6 +848,31 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                             }
                         }
                         if (scene.menu_id == 0 && age >= 150 && age % 30 == 0)
+                            sampled = {0x1000, 0, 0};
+                        // DKR_OWNED_CHECK_ADVENTURE: Game Select's Adventure (its
+                        // first row), a new save's initials, and past the new
+                        // game cinematic, by the host's ordinary presses.
+                        // ...and the race door's vehicle screen (MENU_TRACK_SELECT_ADVENTURE).
+                        if (check_adventure && (scene.menu_id == 19 || scene.menu_id == 6 || scene.menu_id == 5) &&
+                            local_port.load() == menu_owner_port && age >= 50 && age % 30 == 20)
+                            sampled = {0x8000, 0, 0};
+                        // The race door's vehicle screen answers to the lead,
+                        // whose port changes with the places: every port confirms.
+                        if (check_adventure && scene.menu_id == 5 && scene.level != 0 && age >= 50 && age % 30 == 20)
+                            sampled = {0x8000, 0, 0};
+                        // A lobby whose codes hold JOINTVENTURE goes from
+                        // character select to Game Select: the other checks
+                        // go down to its last row, Tracks. Tracks lobbies
+                        // (no Adventure rule) never see it.
+                        if (!check_adventure && scene.menu_id == 19 && local_port.load() == menu_owner_port &&
+                            age >= 40) {
+                            if (age == 40 || age == 60 || age == 80)
+                                sampled = {0, 0, -75};
+                            else if (age >= 110 && age % 30 == 20)
+                                sampled = {0x8000, 0, 0};
+                        }
+                        if (check_adventure && scene.menu_id == 23 && local_port.load() == menu_owner_port &&
+                            age >= 90 && age % 60 == 30)
                             sampled = {0x1000, 0, 0};
                         if ((scene.menu_id == 3 || scene.menu_id == 15) && age >= 50 && age % 30 == 20 &&
                             !(scene.menu_id == 15 && (check_course_world() >= 0 || check_minigame_world() >= 0)))
@@ -885,6 +945,26 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                             scripted_frontier = at;
                         }
                         sampled = scripted_sample;
+                        // In the hub of the route's first exit (Dino Domain)
+                        // the lead (port 1, before any race) waits 600 frames
+                        // while the followers drive into its locked door. A hub
+                        // message box closes on a fresh A press of any human:
+                        // port 2 releases A for two frames in 24, so it presses
+                        // A again and again while the lead only holds it.
+                        if (check_jv_door && local_port.load() == 0 && scene.level == 12 && scene.race_type == 5 &&
+                            age < 600)
+                            sampled = {};
+                        if (check_jv_lose && scene.race_type == 0 && age < 1800)
+                            sampled = {};
+                        static bool door_traced = false; // Diagnostics only.
+                        if (check_jv_door && !door_traced) {
+                            door_traced = true;
+                            std::fprintf(stderr, "[check][jointventure][door] runtime port=%u level=%d frame=%u\n",
+                                         unsigned(local_port.load()), scene.level, unsigned(at.frame));
+                            std::fflush(stderr);
+                        }
+                        if (check_jv_door && local_port.load() == 1 && at.frame % 24 < 2)
+                            sampled.buttons = static_cast<std::uint16_t>(sampled.buttons & ~0x8000U);
                         if (!course_logged && scene.autopilot[0].valid) {
                             course_logged = true;
                             std::fprintf(stderr,
@@ -912,7 +992,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     break;
                 watching = runtime.watching();
                 local_port = runtime.local_port();
-                if (launch.player_count > minigames::kSeats)
+                if (follows_order || launch.player_count > minigames::kSeats)
                     shared.observe(world->scene_view(), local_port.load(), launch.player_count);
                 if (prior_watching != watching.load() || prior_port != local_port.load()) {
                     // A role transition starts fresh local achievement context;
@@ -1178,8 +1258,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     renderer.update_config(config, next);
                     config = next;
                 }
-                if (launch->player_count > minigames::kSeats)
-                    watch.pulse(shared, lobby, renderer, online_view);
+                watch.pulse(shared, lobby, renderer, online_view);
                 if (renderer.owned_capacity_available()) {
                     if (auto lease = shared.mailbox.wait_for_display()) {
                         renderer.present_owned(lease, shared.mailbox);
@@ -1213,7 +1292,10 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                 world = make_owned_game_for_revision(
                     revision, bootstrap, rom_bytes, epoch, shared.mailbox,
                     [&](ConfirmedAudio audio, std::string& e) { return shared.audio.push(audio.rate, audio.pcm, e); },
-                    message, false, std::uint32_t(lobby.view().room.manifest.magic_codes_hash), seed,
+                    message, false,
+                    jointventure::session_magic_codes(std::uint32_t(lobby.view().room.manifest.magic_codes_hash),
+                                                      launch->adventure),
+                    seed,
                     OwnedBootOptions{true, launch->player_count, launch->host_control,
                                      enhancements::multiplayer_race_music_enabled(), mods, std::move(mod_bootstrap),
                                      mods ? mods->code() : nullptr, std::move(code_bootstrap), launch->match_id,

@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "5248689ff9a88d602675d115cb539e0c4692bc7ace57264dc73da1fe3e296dc5",
+  "identity": "e67ed54195d2ca67388fb55ae2d8e3244eb7a9fab9d25ef42d481e9c30e99097",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "4ade9c2dadf9b60021c91efea973aaa18b8a42059f68e22ec9a4ead6477cb7e5",
-      "reason": "online identity changed to 5248689ff9a8"
+      "sha256": "5df2214bd8dee52213f2d1e7550bd53edcecd1f1a7bcfa2dab6b916c34e67aeb",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "fe882e1158559731189df116f583e96d5bc4f085faf9c25ac73424de80fbf7ac",
-      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
+      "sha256": "91714a9d8fa777072a415c0675d3c7a61ba11005c1c6e0d8dca23d8e7c0a2fe0",
+      "reason": "Approved expanded JOINTVENTURE for v77 and v80. Preserve complete validated display lists in the local image, associate player pictures with physical controls through slot changes and allow isolated presentation fixtures."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -352,20 +352,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.cpp": {
-      "sha256": "944d8e216f5a19a94761197475d058dce922b49e08968d0d4d223d0f4a1b651b",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "40899fc9932098774128f666b24f18e9092bd4df78f18060d055f5ace0beb86d",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.hpp": {
       "sha256": "a5e1db505df426e2b1e9b039f3386abf678fb64b9052361299a92802d3f36e42",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.cpp": {
-      "sha256": "b006eba428debbb244e71b1b9bfc3e1cc118f42ef8c4d480fc31b73d7a3d8df8",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "0d245ebd02795fdab47938fa65169de9afa4eec7e0dd83815b1efb0535b8f0ff",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "37895f379672b34ffd24eac6bc4c4c09e5e2302a4d02d83ef66b851bcfc30360",
-      "reason": "Spectator rooms use the existing cross-play launch option before Go. All compatibility checks and on-wire inputs are unchanged."
+      "sha256": "b7fc11093719ad2e26c1aab9ebc82ef68c0d85bb2d9fa6e42edf5e0ccce4e505",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "35b5d0e8fa268dda85069f0f55e9eda4f1faef1acd479bd8f3e650d62ba5a779",
-      "reason": "Preserve the existing eight-seat protocol and input rules. The launcher selects a compatible lobby before connection. A disconnected candidate cancels a pending transfer before voting. Optional display work remains bounded during spectator catch-up. No tick, simulation or packet format change."
+      "sha256": "92ac9045bb04d03644e6ac605825e917e950151d5144281c62c3278bbac3b83b",
+      "reason": "Ordered input histories retire only expired prefixes at the existing cutoffs. Repair searches stop after the last stored frame, including entries beyond gaps. The same frames remain eligible in the same order, with unchanged retry, freeze, packet and simulation rules."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -471,6 +471,10 @@
       "sha256": "4fe06836aa97df68351cdb1db39f3b7bac1d79954be25be0becf5ebb41e2f1ba",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
+    "runtime-recomp/symbols/jointventure_symbols.toml": {
+      "sha256": "778a6ac1b58b5e0012aa19e3b8d579135a80edbf9f0e75c675000253e960e9fc",
+      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
+    },
     "runtime-recomp/symbols/legacy_world_symbols.toml": {
       "sha256": "0a3451072470727f05744fd2cf3d6e4b26dec7f5f425376ad7328ccc38934b9c",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
@@ -532,8 +536,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "6f27a37c515cd05e0da0abcfb97775406c3d39e7c116bb66caff815b81ea5cdb",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "69381187aa694424c9f2d14f54fdbe4308f007353d78af100f16aded7b7ad106",
+      "reason": "Both owners approved the expanded JOINTVENTURE identities for US v77 and v80. Enforce the selected Adventure rule and checkpoint mode, map cameras and achievement samples to the correct owners, and restrict diagnostic automation to isolated profiles. Classic is unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -576,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "fd8991e6aee0cd89a365c1df06625a873718f5c39c259787f5f477499f0b56a5",
-      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
+      "sha256": "e5bd2010fa1889f08572a8af653d2d343476bbaf31bb8b66c812cf17c3c24bfe",
+      "reason": "Local playback and microphone session only. Carry opt-in across committed Adventure scene loads for unchanged seats. No simulation or wire change."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -592,16 +596,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "46d64bc5401f8cdff2d83b9ae70ef8364842f3057cbea40f5c934b6d55a90c73",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "ab775a37d49abf26c167d84a171bb957008944e1da414e3fe90c2b133e2354da",
+      "reason": "Approved expanded JOINTVENTURE for v77 and v80. Preserve complete validated display lists in the local image, associate player pictures with physical controls through slot changes and allow isolated presentation fixtures."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "9b527651af4a5f1febe66ada580b53e76f83d32ac0ab425a3e7f36b0b64baaf9",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "3b94e3f626796a7e2bc245e2ef5102cc03431258ec45a13bf40236711e52c03e",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/tests/replay_probe/probe_extras.cpp": {
-      "sha256": "9388ecdaac718a781ba224b61d38ffab31943ffbc8505541addd690c7ba802e9",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "52b55c749a771724f50456e16cec3b11d57e27c25300e3f7b7b513414b76817c",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_input.c": {
       "sha256": "45c7f32cab7683c4cd92df45b835e781b46e49dc5630f9c96e7edbbdfca66622",
@@ -614,6 +618,10 @@
     "runtime-recomp/tests/replay_probe/probe_input.h": {
       "sha256": "dbd3a21d3cc05972e8fab8da932f50e628a2f48a4b7723edcc166b708927017a",
       "reason": "online identity changed to d2cf94350d8a"
+    },
+    "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
+      "sha256": "20a81230dc21b183c8d4c07219c4b1158258cbadce6dd7f3456bbafe6515c6e7",
+      "reason": "Both owners approved expanded JOINTVENTURE for v77 and v80. Prevent overflow on return from JOINTVENTURE races by suppressing secondary racer models in the hidden hub pass only. Restore before local rendering. Log all eight ports. Wait for all eight human finishes in ordinary Adventure races on both revisions under the approved expanded finish rule."
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -648,8 +656,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "59c9b371c57cfb3c81ad3f292c3f0f677f10f06ade0ccb9405521c3944ba1869",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "48712369780d1ceddcfe28e784d47e73af03cc6f86fb803d3ea926678133e942",
+      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -684,12 +692,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_policies.cpp": {
-      "sha256": "f7bed0ff199692b479d94f67c41f44722770c154348470f824734f683f849c46",
-      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
+      "sha256": "4f21f67ed7bce0b00102d8f3f4da3e735890bc407f47eb3b51382575a23625ae",
+      "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "fea8f5dc6fc27b2c101087679164e4525a865b95991d0d5d5d82dbb3cb1f68a4",
-      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
+      "sha256": "a2030e3dc0fe2507db1226a9532864496a94c2eea7635447b61ce5a7dc823a14",
+      "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
@@ -712,8 +720,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_select.cpp": {
-      "sha256": "aa223adbd898ca7ac8926a674e3b7fb5d41f2f868ddf0ace918c00243ef39867",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "2af868642eaf361bf93a83bfec6d4a574e13c71647ab7e445871f4176b325ebf",
+      "reason": "online identity changed to a63335bc737f"
     },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
       "sha256": "31e3ee096f4ea16f5189298852854aa2ae1f77d4e48393ee3062aa9cd48f4639",
@@ -752,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "2f324c53f4fc8939fbbe830a6035202717ca000eeda62ef7badb1232fc9308ac",
-      "reason": "Offline HUD, final-lap mixer and recording metadata only. Excluded from online play. Each feature preserves all 45 generated simulation sources on v77 and v80."
+      "sha256": "358dfffd82871978030ac4283699f778596c03b145cdabea14811ac78848f297",
+      "reason": "Merge of release/v1.0.22-dual: clang-format and the merged runtime_enhancements.cpp pin; the jointventure-eight-v1 contract above already covers the change"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

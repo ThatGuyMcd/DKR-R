@@ -19,6 +19,15 @@ inline std::atomic<unsigned> requested_label_size{100};
 struct Session {
     std::array<std::string, 8> names;
     unsigned owner = 8, players = 0;
+    // Names and cameras follow Settings slots. Account art and own-view
+    // observations use the physical controller, even after a lead change.
+    std::array<std::uint8_t, 8> ports{0, 1, 2, 3, 4, 5, 6, 7};
+    unsigned slot_for_port(unsigned port) const {
+        for (unsigned slot = 0; slot < players && slot < ports.size(); ++slot)
+            if (ports[slot] == port)
+                return slot;
+        return unsigned(ports.size());
+    }
     bool valid() const {
         return players >= 2 && players <= 8 && owner < players;
     }
@@ -36,6 +45,7 @@ struct Plan {
     // The frame is already one full-screen view of `owner` (the local
     // presentation pass): racer labels only, no split-screen cropping.
     bool own_view = false;
+    bool hub = false;
 };
 inline Plan plan(const Session& session, std::span<const dkr_owned_draw_event> events) {
     Plan p;
@@ -80,12 +90,14 @@ inline Plan own_view_plan(const Session& session, std::span<const dkr_owned_draw
     if (!session.valid())
         return {};
     unsigned views = 0, viewer = 0, seen = 0;
+    bool hub = false;
     for (const auto& e : events) {
         if (e.kind == DKR_OWNED_ONLINE_VIEW) {
             // One in-race viewport, no menu, cutscene or framed results.
             if (!dkr_owned_draw_event_valid(&e) || e.token || e.parameters[0] || e.parameters[1] || e.parameters[3] ||
                 views++)
                 return {};
+            hub = e.parameters[2] == 5;
         } else if (e.kind == DKR_OWNED_ONLINE_RACER) {
             if (!dkr_owned_draw_event_valid(&e) || !e.parameters[6] || (viewer && viewer != e.parameters[6]) ||
                 (seen & (1U << e.parameters[0])))
@@ -94,12 +106,18 @@ inline Plan own_view_plan(const Session& session, std::span<const dkr_owned_draw
             seen |= 1U << e.parameters[0];
         }
     }
-    if (views != 1 || !viewer || viewer > session.players)
+    if (views != 1 || !viewer)
+        return {};
+    const auto slot = session.slot_for_port(viewer - 1);
+    if (slot >= session.players)
         return {};
     Plan p;
     p.eligible = p.own_view = true;
-    p.owner = viewer - 1;
+    p.owner = slot;
+    p.hub = hub;
     p.labels = requested_labels.load(std::memory_order_relaxed);
+    if (hub && p.labels == Labels::Position)
+        p.labels = Labels::Off; // Hubs have no race position.
     p.label_size = std::clamp(requested_label_size.load(std::memory_order_relaxed), 75U, 150U);
     return p;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "../atomic_snapshot.hpp"
+#include "stereo.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -30,6 +31,7 @@ struct Settings {
     Aspect aspect = Aspect::Window;
     int height = 0; // Zero matches the content area; -1 preserves old integer scaling.
     int legacy_downsample = 1;
+    Stereo stereo{};
     bool operator==(const Settings&) const = default;
 };
 inline Settings preference;
@@ -49,6 +51,7 @@ inline Settings normalise(Settings s) {
     if (s.height < -1 || s.height > 4320 || (s.height > 0 && s.height < 240))
         s.height = 0;
     s.legacy_downsample = std::clamp(s.legacy_downsample, 1, 8);
+    s.stereo = bounded(s.stereo);
     return s;
 }
 inline void publish() {
@@ -56,7 +59,13 @@ inline void publish() {
     published.store(std::make_shared<const Settings>(preference));
 }
 inline bool load(std::string_view key, int value) {
-    if (key == "display_aspect")
+    if (key == "display_stereo")
+        preference.stereo.mode = StereoMode(value);
+    else if (key == "display_stereo_separation")
+        preference.stereo.separation = value;
+    else if (key == "display_stereo_convergence")
+        preference.stereo.convergence = value;
+    else if (key == "display_aspect")
         preference.aspect = Aspect(value);
     else if (key == "display_height")
         preference.height = value;
@@ -71,7 +80,10 @@ inline bool load(std::string_view key, int value) {
 template <class Stream> void save(Stream& out) {
     out << "display_aspect=" << int(preference.aspect) << '\n'
         << "display_height=" << preference.height << '\n'
-        << "display_legacy_downsample=" << preference.legacy_downsample << '\n';
+        << "display_legacy_downsample=" << preference.legacy_downsample << '\n'
+        << "display_stereo=" << int(preference.stereo.mode) << '\n'
+        << "display_stereo_separation=" << preference.stereo.separation << '\n'
+        << "display_stereo_convergence=" << preference.stereo.convergence << '\n';
 }
 inline void migrate(int resolution, int aspect, int downsample) {
     if (loaded)

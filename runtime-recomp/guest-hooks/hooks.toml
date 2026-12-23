@@ -1226,6 +1226,279 @@ payloads = ["owned"]
 entry = "extern void dkr_experimental_v{revision}_eight_render_begin(uint8_t*, recomp_context*); dkr_experimental_v{revision}_eight_render_begin(rdram, ctx);"
 returns = "{ extern void dkr_experimental_v{revision}_eight_render_end(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); dkr_experimental_v{revision}_eight_render_end(rdram, ctx, render_scene, rdp_init, hud_render_general); }"
 
+# JOINTVENTURE (magic code 24) for 2 to 8 online racers
+# (tests/replay_probe/probe_jointventure.cpp, netplay/jointventure_policy.hpp).
+# Each hook returns at once unless the world's launch had magic code 24 and its
+# Adventure is running; the eight-racer hooks above call in for their share.
+
+# Decide the JOINTVENTURE level and its canonical viewports before
+# init-track-heap-repair sizes the display-list heap (a later entry runs first).
+[[hook]]
+id = "owned-jv-init-track"
+function = "init_track"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_init_track(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_init_track(rdram, ctx); }"
+
+# The counts (numPlayers at sp+0x144, gNumRacers, viewports) once retail chose
+# its own, each racer entry's player index, and the angles of grid points.
+[[hook]]
+id = "owned-jv-setup"
+function = "track_setup_racers"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_jv_setup_end(uint8_t*); dkr_experimental_v{revision}_jv_setup_end(rdram); }"
+[hook.vars.77]
+stored = "L_8000D4C8"
+[hook.vars.80]
+stored = "L_8000D4C8"
+[[hook.edits]]
+match = "dkr_legacy_character_ai_event(rdram, ctx, 1U, rand_range);"
+replace = "{ extern void dkr_experimental_v{revision}_jv_setup_counts(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_setup_counts(rdram, ctx); } dkr_legacy_character_ai_event(rdram, ctx, 1U, rand_range);"
+[[hook.edits]]
+match = "{stored}: dkr_probe_checkpoint();"
+replace = '''{stored}: dkr_probe_checkpoint();
+    { extern void dkr_experimental_v{revision}_jv_entry_player(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_entry_player(rdram, ctx); }'''
+
+[[hook]]
+id = "owned-jv-spawn"
+function = "spawn_object"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_spawn(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_spawn(rdram, ctx); }"
+
+# The lead changes by place, not by retail's swap of players 1 and 2.
+[[hook]]
+id = "owned-jv-swap-lead"
+function = "swap_lead_player"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_swap_lead(uint8_t*); if (dkr_experimental_v{revision}_jv_swap_lead(rdram)) return; }"
+
+[[hook]]
+id = "owned-jv-started-by-player-two"
+function = "is_race_started_by_player_two"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_player_two_lead(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_player_two_lead(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-player-two-in-control"
+function = "is_player_two_in_control"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_player_two_lead(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_player_two_lead(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-active-players"
+function = "get_active_player_count"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_active_players(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_active_players(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-multiplayer-racers"
+function = "get_multiplayer_racer_count"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_multiplayer_racers(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_multiplayer_racers(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-racer-headers"
+function = "init_racer_headers"
+payloads = ["owned"]
+returns = "{ extern void dkr_experimental_v{revision}_jv_racer_headers(uint8_t*); dkr_experimental_v{revision}_jv_racer_headers(rdram); }"
+
+# Three or more players reach Game Select's Adventure (owned-eight-select-leave
+# pretends two); Tracks or Back give the real count back here.
+[[hook]]
+id = "owned-jv-game-select-leave"
+function = "gameselect_free"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_game_select_leave(uint8_t*); dkr_experimental_v{revision}_jv_game_select_leave(rdram); }"
+
+# Places of a finished event decide the next lead, and any human who finished
+# a challenge first wins it (retail only looks at its players 1 and 2).
+[[hook]]
+id = "owned-jv-finish"
+function = "race_check_finish"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_finish_begin(uint8_t*); dkr_experimental_v{revision}_jv_finish_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_finish_end(uint8_t*); dkr_experimental_v{revision}_jv_finish_end(rdram); }"
+[hook.vars.77]
+award = "80019CF0"
+[hook.vars.80]
+award = "80019D24"
+[[hook.edits]]
+match = '''// 0x{award}: lh          $t8, 0x1AC($t9)
+    ctx->r24 = MEM_H(ctx->r25, 0X1AC);'''
+replace = '''// 0x{award}: lh          $t8, 0x1AC($t9)
+    ctx->r24 = MEM_H(ctx->r25, 0X1AC);
+    { extern int dkr_experimental_v{revision}_jv_challenge_winner(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_challenge_winner(rdram, ctx)) ctx->r24 = 1; }'''
+
+# Bosses: decided by the best placed human, not player 1; a human in the boss
+# vehicle neither wins Adventure's awards nor misses the boss's hazards.
+[[hook]]
+id = "owned-jv-boss-finish"
+function = "racer_boss_finish"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_boss_finish(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_boss_finish(rdram, ctx); }"
+
+[[hook]]
+id = "owned-jv-course-finish"
+function = "set_course_finish_flags"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_course_finish(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_course_finish(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-boss-bubbler"
+function = "update_bubbler"
+payloads = ["owned"]
+entry = "const uint32_t jv_boss_racer = (uint32_t)ctx->r7; { extern void dkr_experimental_v{revision}_jv_boss_update_begin(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_begin(rdram, jv_boss_racer); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_boss_update_end(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_end(rdram, jv_boss_racer); }"
+
+[[hook]]
+id = "owned-jv-boss-smokey"
+function = "update_smokey"
+payloads = ["owned"]
+entry = "const uint32_t jv_boss_racer = (uint32_t)ctx->r7; { extern void dkr_experimental_v{revision}_jv_boss_update_begin(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_begin(rdram, jv_boss_racer); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_boss_update_end(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_end(rdram, jv_boss_racer); }"
+
+[[hook]]
+id = "owned-jv-boss-wizpig"
+function = "update_wizpig"
+payloads = ["owned"]
+entry = "const uint32_t jv_boss_racer = (uint32_t)ctx->r7; { extern void dkr_experimental_v{revision}_jv_boss_update_begin(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_begin(rdram, jv_boss_racer); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_boss_update_end(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_boss_update_end(rdram, jv_boss_racer); }"
+
+# Hubs: only the lead takes exits and opens doors, keys, triggers and info
+# points; the others drive along.
+[[hook]]
+id = "owned-jv-lead-exit"
+function = "obj_loop_exit"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_exit_begin(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_exit_begin(rdram, (uint32_t)ctx->r4); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+[[hook]]
+id = "owned-jv-lead-door"
+function = "obj_loop_door"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+[[hook]]
+id = "owned-jv-lead-ttdoor"
+function = "obj_loop_ttdoor"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+[[hook]]
+id = "owned-jv-lead-worldkey"
+function = "obj_loop_worldkey"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+[[hook]]
+id = "owned-jv-lead-trigger"
+function = "obj_loop_trigger"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+[[hook]]
+id = "owned-jv-lead-infopoint"
+function = "obj_loop_infopoint"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+
+# Silver coins of three or more humans (one collected bit per human).
+[[hook]]
+id = "owned-jv-silver-coin"
+function = "obj_loop_silvercoin"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_silver_coin(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_jv_silver_coin(rdram, ctx, music_jingle_play, obj_spawn_particle)) return; }"
+
+# "Full detail in split screen" (runtime_enhancements.cpp dkr_split_screen_sky):
+# offline 2-4 player viewports take retail's one-player sky path, so every
+# viewport draws the level's skydome. Offline payload only; the owned engine
+# and every online session keep the multiplayer gradient.
+[[hook]]
+id = "split-screen-full-detail-sky"
+function = "render_scene"
+payloads = ["funcs"]
+[hook.vars.77]
+sky = "80025148"
+[hook.vars.80]
+sky = "80025188"
+[[hook.edits]]
+match = '''// 0x{sky}: slti        $at, $s3, 0x2
+    ctx->r1 = SIGNED(ctx->r19) < 0X2 ? 1 : 0;'''
+replace = '''// 0x{sky}: slti        $at, $s3, 0x2
+    ctx->r1 = SIGNED(ctx->r19) < 0X2 ? 1 : 0;
+    { extern int dkr_split_screen_sky(uint8_t*); if (dkr_split_screen_sky(rdram)) ctx->r1 = 1; }'''
+
+# The host "Full detail" rule draws the skydome in every canonical split
+# viewport too (probe_jointventure.cpp full_detail_sky); own views already
+# take the one-player sky. Shares the anchor of split-screen-full-detail-sky.
+[[hook]]
+id = "owned-full-detail-sky"
+function = "render_scene"
+payloads = ["owned"]
+[hook.vars.77]
+sky = "80025148"
+[hook.vars.80]
+sky = "80025188"
+[[hook.edits]]
+match = '''// 0x{sky}: slti        $at, $s3, 0x2
+    ctx->r1 = SIGNED(ctx->r19) < 0X2 ? 1 : 0;'''
+replace = '''// 0x{sky}: slti        $at, $s3, 0x2
+    ctx->r1 = SIGNED(ctx->r19) < 0X2 ? 1 : 0;
+    { extern int dkr_experimental_v{revision}_jv_full_detail_sky(uint8_t*); if (dkr_experimental_v{revision}_jv_full_detail_sky(rdram)) ctx->r1 = 1; }'''
+
+# Post-race results of a JOINTVENTURE race: retail's one-player layout of all
+# eight rows, every human highlighted (probe_jointventure.cpp results_*).
+[[hook]]
+id = "owned-jv-results-adventure"
+function = "is_in_two_player_adventure"
+payloads = ["owned"]
+entry = "{ extern int dkr_experimental_v{revision}_jv_results_adventure(uint8_t*, recomp_context*); if (dkr_experimental_v{revision}_jv_results_adventure(rdram, ctx)) return; }"
+
+[[hook]]
+id = "owned-jv-results-load"
+function = "postrace_load"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_results_begin(uint8_t*); dkr_experimental_v{revision}_jv_results_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_results_end(uint8_t*, unsigned); dkr_experimental_v{revision}_jv_results_end(rdram, 0U); }"
+
+[[hook]]
+id = "owned-jv-results-viewport"
+function = "postrace_viewport"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_results_begin(uint8_t*); dkr_experimental_v{revision}_jv_results_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_results_end(uint8_t*, unsigned); dkr_experimental_v{revision}_jv_results_end(rdram, 1U); }"
+
+[[hook]]
+id = "owned-jv-results-rankings"
+function = "menu_trophy_race_rankings_init"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_results_begin(uint8_t*); dkr_experimental_v{revision}_jv_results_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_results_end(uint8_t*, unsigned); dkr_experimental_v{revision}_jv_results_end(rdram, 2U); }"
+
+# A hub message box closes on any human's A, not only player 1's
+# (probe_jointventure.cpp textbox_*).
+# A level fade (the race door's) is one full-screen fill, drawn under the last
+# scissor of the frame: with JOINTVENTURE's canonical split viewports that is
+# viewport 1's quarter, so every own view faded only its top-left quarter and
+# then cut to black. The fade gets the whole screen.
+[[hook]]
+id = "owned-jv-fade"
+function = "transition_render"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_fade(uint8_t*, recomp_context*); dkr_experimental_v{revision}_jv_fade(rdram, ctx); }"
+
+[[hook]]
+id = "owned-jv-textbox"
+function = "dialogue_challenge_loop"
+payloads = ["owned"]
+entry = "{ extern void dkr_experimental_v{revision}_jv_textbox_begin(uint8_t*); dkr_experimental_v{revision}_jv_textbox_begin(rdram); }"
+returns = "{ extern void dkr_experimental_v{revision}_jv_textbox_end(uint8_t*); dkr_experimental_v{revision}_jv_textbox_end(rdram); }"
+
 # Ordinary solo race only. Preserve the original call and its return context.
 # The draw entry is bound by this translation unit, never supplied by a code mod.
 [[hook]]

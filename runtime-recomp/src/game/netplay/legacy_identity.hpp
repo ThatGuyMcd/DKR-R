@@ -19,12 +19,16 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 1;
 // A peer with the previous rule would end the race at seven.
 // Both revisions now append |eight-racers-winner-track-v1 before hashing
 // the previous hex contract. The last winner owns only the track cursor.
+// Eight human drivers finish regular Adventure races before the award and hub return.
+// JOINTVENTURE for 2 to 8 racers (netplay/jointventure_policy.hpp) changes the
+// Adventure's simulation, so each value is now
+// sha256("<winner-track value>|jointventure-eight-finish-all-v2").
 // docs/contracts/ONLINE_IDENTITY.md records them and where they came from. They change only by a deliberate
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783"
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

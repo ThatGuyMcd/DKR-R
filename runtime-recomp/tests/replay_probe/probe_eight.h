@@ -19,11 +19,12 @@
      +0x330 ...            number signs of character select (eight_racer_block.h)
      +0x2600 ...           results (eight_racer_block.h, probe_rankings.cpp)
      +0x3000 ...           minigames (eight_racer_block.h, probe_modes.cpp)
+     +0x4000 ...           JOINTVENTURE (eight_racer_block.h, probe_jointventure.cpp)
      +0x5000 ...           rumble, fog, vehicle picker (eight_racer_block.h, probe_extras.cpp)
-   Only worlds with more than 4 racers construct the block. In 2-4 racer worlds
-   it stays zero and is never written, so their guest RAM and hashes are the
-   same as in builds without eight-racer support, and every hook returns at
-   once. */
+   Only worlds with more than 4 racers, or whose launch has JOINTVENTURE (magic
+   code 24), construct the block. In the other 2-4 racer worlds it stays zero
+   and is never written, so their guest RAM and hashes are the same as in
+   builds without eight-racer support, and every hook returns at once. */
 #include <stddef.h>
 #include <stdint.h>
 #include "../../src/game/netplay/eight_racer_block.h"
@@ -50,6 +51,7 @@
 #define dkr_probe_sim_sidecar_load dkr_experimental_v77_sim_sidecar_load
 #define dkr_probe_draw_raw dkr_experimental_v77_draw_raw
 #define dkr_probe_draw_now dkr_experimental_v77_draw_now
+#define dkr_probe_draw_invalid dkr_experimental_v77_draw_invalid
 #define dkr_probe_draw_append dkr_experimental_v77_draw_append
 #define dkr_probe_parity_sidecar_bytes dkr_experimental_v77_parity_sidecar_bytes
 #define dkr_probe_parity_sidecar_save dkr_experimental_v77_parity_sidecar_save
@@ -63,6 +65,25 @@
 #define dkr_probe_local_pass_source dkr_experimental_v77_local_pass_source
 #define dkr_probe_hud_general_range dkr_experimental_v77_hud_general_range
 #define dkr_probe_eight_show_fog dkr_experimental_v77_eight_show_fog
+#define dkr_probe_jv_construct dkr_experimental_v77_jv_native_construct
+#define dkr_probe_jv_valid dkr_experimental_v77_jv_native_valid
+#define dkr_probe_jv_active dkr_experimental_v77_jv_native_active
+#define dkr_probe_jv_slot_port dkr_experimental_v77_jv_native_slot_port
+#define dkr_probe_jv_port_slot dkr_experimental_v77_jv_native_port_slot
+#define dkr_probe_jv_seats dkr_experimental_v77_jv_native_seats
+#define dkr_probe_jv_check_tick dkr_experimental_v77_jv_native_check_tick
+#define dkr_probe_jv_setup_begin dkr_experimental_v77_jv_native_setup_begin
+#define dkr_probe_jv_racer_init dkr_experimental_v77_jv_native_racer_init
+#define dkr_probe_jv_vehicle dkr_experimental_v77_jv_native_vehicle
+#define dkr_probe_jv_input dkr_experimental_v77_jv_native_input
+#define dkr_probe_jv_select_leave dkr_experimental_v77_jv_native_select_leave
+#define dkr_probe_jv_presentation dkr_experimental_v77_jv_native_presentation
+#define dkr_probe_jv_policy_hook dkr_experimental_v77_jv_native_policy_hook
+#define dkr_probe_jv_scene dkr_experimental_v77_jv_native_scene
+#define dkr_probe_jv_humans dkr_experimental_v77_jv_native_humans
+#define dkr_probe_jv_canonical_hide dkr_experimental_v77_jv_native_canonical_hide
+#define dkr_probe_jv_canonical_show dkr_experimental_v77_jv_native_canonical_show
+#define dkr_probe_full_detail_active dkr_experimental_v77_full_detail_active
 #else
 #define dkr_probe_eight_construct dkr_experimental_v80_eight_construct
 #define dkr_probe_eight_valid dkr_experimental_v80_eight_valid
@@ -80,6 +101,7 @@
 #define dkr_probe_sim_sidecar_load dkr_experimental_v80_sim_sidecar_load
 #define dkr_probe_draw_raw dkr_experimental_v80_draw_raw
 #define dkr_probe_draw_now dkr_experimental_v80_draw_now
+#define dkr_probe_draw_invalid dkr_experimental_v80_draw_invalid
 #define dkr_probe_draw_append dkr_experimental_v80_draw_append
 #define dkr_probe_parity_sidecar_bytes dkr_experimental_v80_parity_sidecar_bytes
 #define dkr_probe_parity_sidecar_save dkr_experimental_v80_parity_sidecar_save
@@ -93,12 +115,56 @@
 #define dkr_probe_local_pass_source dkr_experimental_v80_local_pass_source
 #define dkr_probe_hud_general_range dkr_experimental_v80_hud_general_range
 #define dkr_probe_eight_show_fog dkr_experimental_v80_eight_show_fog
+#define dkr_probe_jv_construct dkr_experimental_v80_jv_native_construct
+#define dkr_probe_jv_valid dkr_experimental_v80_jv_native_valid
+#define dkr_probe_jv_active dkr_experimental_v80_jv_native_active
+#define dkr_probe_jv_slot_port dkr_experimental_v80_jv_native_slot_port
+#define dkr_probe_jv_port_slot dkr_experimental_v80_jv_native_port_slot
+#define dkr_probe_jv_seats dkr_experimental_v80_jv_native_seats
+#define dkr_probe_jv_check_tick dkr_experimental_v80_jv_native_check_tick
+#define dkr_probe_jv_setup_begin dkr_experimental_v80_jv_native_setup_begin
+#define dkr_probe_jv_racer_init dkr_experimental_v80_jv_native_racer_init
+#define dkr_probe_jv_vehicle dkr_experimental_v80_jv_native_vehicle
+#define dkr_probe_jv_input dkr_experimental_v80_jv_native_input
+#define dkr_probe_jv_select_leave dkr_experimental_v80_jv_native_select_leave
+#define dkr_probe_jv_presentation dkr_experimental_v80_jv_native_presentation
+#define dkr_probe_jv_policy_hook dkr_experimental_v80_jv_native_policy_hook
+#define dkr_probe_jv_scene dkr_experimental_v80_jv_native_scene
+#define dkr_probe_jv_humans dkr_experimental_v80_jv_native_humans
+#define dkr_probe_jv_canonical_hide dkr_experimental_v80_jv_native_canonical_hide
+#define dkr_probe_jv_canonical_show dkr_experimental_v80_jv_native_canonical_show
+#define dkr_probe_full_detail_active dkr_experimental_v80_full_detail_active
 #endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 struct recomp_context;
+/* JOINTVENTURE for 2 to 8 online racers (probe_jointventure.cpp). Native
+   calls before a tick use host-order words; the rest run inside guest hooks. */
+int dkr_probe_jv_construct(uint8_t* ram, unsigned humans);
+int dkr_probe_jv_valid(const uint8_t* ram, unsigned humans);
+int dkr_probe_jv_active(const uint8_t* ram);
+unsigned dkr_probe_jv_slot_port(const uint8_t* ram, unsigned slot);
+unsigned dkr_probe_jv_port_slot(const uint8_t* ram, unsigned port);
+unsigned dkr_probe_jv_seats(const uint8_t* ram);
+void dkr_probe_jv_check_tick(uint8_t* ram);
+unsigned dkr_probe_jv_scene(const uint8_t* ram);
+unsigned dkr_probe_jv_humans(const uint8_t* ram);
+/* render_scene entry and return of the canonical render (not the local pass):
+   leave out the decorative objects retail prunes in multiplayer, then show them
+   again (jointventure_policy.hpp hide_in_canonical_render). */
+void dkr_probe_jv_canonical_hide(uint8_t* rdram);
+void dkr_probe_jv_canonical_show(uint8_t* rdram);
+int dkr_probe_jv_setup_begin(uint8_t* rdram, struct recomp_context* ctx);
+int dkr_probe_jv_racer_init(uint8_t* rdram, uint32_t object, uint32_t entry);
+int dkr_probe_jv_vehicle(uint8_t* rdram, struct recomp_context* ctx);
+int dkr_probe_jv_input(uint8_t* rdram, struct recomp_context* ctx, unsigned kind);
+void dkr_probe_jv_select_leave(uint8_t* rdram);
+void dkr_probe_jv_presentation(uint8_t* rdram, unsigned slot);
+int dkr_probe_jv_policy_hook(const char* name, uint8_t* rdram, struct recomp_context* context);
+/* Host "Full detail" rule of this world (probe_native.c). */
+int dkr_probe_full_detail_active(void);
 /* World construction: the block must still be zero (nothing else owns it). */
 int dkr_probe_eight_construct(uint8_t* ram, unsigned humans);
 /* Admission/restore check of a checkpoint's block. */
@@ -142,6 +208,8 @@ void dkr_probe_parity_sidecar_load(const uint8_t* in);
 struct dkr_owned_draw_event;
 unsigned dkr_probe_draw_raw(struct dkr_owned_draw_event* out, unsigned from, unsigned capacity);
 unsigned dkr_probe_draw_now(void);
+/* 1 when this tick's observations overflowed (dkr_probe_draw_now is then 0). */
+int dkr_probe_draw_invalid(void);
 void dkr_probe_draw_append(const struct dkr_owned_draw_event* events, unsigned count);
 
 /* Local presentation pass (probe_eight.cpp), driven by probe_driver.cpp:

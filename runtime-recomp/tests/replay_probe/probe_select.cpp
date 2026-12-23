@@ -262,7 +262,15 @@ extern "C" int DKR_SELECT_NAME(pick)(uint8_t* rdram, recomp_context* ctx, GuestF
 // charselect_free entry. Leaving forwards: hand players 5 to 8 their characters
 // (the retail loop writes the first four right after) and give the following
 // menus the four players they have room for.
+// JOINTVENTURE with three or more players then pretends two for Game Select,
+// whose Adventure retail offers to one or two players only
+// (probe_jointventure.cpp).
+static void leave_eight(uint8_t* rdram);
 extern "C" void DKR_SELECT_NAME(leave)(uint8_t* rdram) {
+    leave_eight(rdram);
+    dkr_probe_jv_select_leave(rdram);
+}
+static void leave_eight(uint8_t* rdram) {
     const unsigned humans = choosing(rdram);
     if (!humans)
         return;

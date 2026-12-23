@@ -6659,6 +6659,7 @@ void DirectSession::pump_locked() {
                                 }
                             const bool valid = launch.match_id == match_id_ &&
                                                launch.synchronization == SynchronizationMode::ExperimentalRollback &&
+                                               launch.adventure == room_view_.rules.adventure &&
                                                launch_hash_accepted(launch.compatibility_hash, room_view_.manifest) &&
                                                room_view_.generation == roster.generation &&
                                                launch.player_count == count && launch.occupied_mask == mask &&
@@ -6989,6 +6990,7 @@ void DirectSession::pump_locked() {
                             launch.host_control = room_view_.rules.host_control;
                             launch.development = room_view_.rules.development;
                             launch.full_detail = room_view_.rules.full_detail;
+                            launch.adventure = room_view_.rules.adventure;
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {
                                 const auto retired = gate->retired;
@@ -10444,6 +10446,7 @@ LaunchDescriptor DirectSession::make_launch_descriptor() const {
     descriptor.host_control = room.rules.host_control;
     descriptor.development = room.rules.development;
     descriptor.full_detail = room.rules.full_detail;
+    descriptor.adventure = room.rules.adventure;
     for (std::size_t slot = 0; slot < room.players.size(); ++slot) {
         if (!room.players[slot].occupied)
             continue;
@@ -10463,6 +10466,7 @@ bool DirectSession::validate_start_descriptor(const protocol::StartPayload& payl
     if (!valid_launch_descriptor(descriptor) || payload.descriptor_hash != launch_descriptor_hash(descriptor) ||
         descriptor.match_id != match_id_ || !launch_hash_accepted(descriptor.compatibility_hash, manifest_) ||
         descriptor.synchronization != room_view_.rules.synchronization ||
+        descriptor.adventure != room_view_.rules.adventure ||
         descriptor.rollback_window != (synchronization_has_prediction_window(room_view_.rules.synchronization)
                                            ? room_view_.rules.rollback_window
                                            : 0U) ||

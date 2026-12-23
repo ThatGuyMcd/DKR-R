@@ -187,6 +187,7 @@
 #include "render/rt64_generated_mip_config.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
+#include "display_settings/stereo_hud.hpp"
 #include "imgui/imgui_impl_sdl2_custom.h"
 #include "imgui/backends/imgui_impl_sdlrenderer2.h"
 bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
@@ -653,7 +654,6 @@ char g_friend_search_edit[64]{};
 char g_friend_nickname[25]{};
 enum class TextEntryTarget {
     None,
-    RacerName,
     LobbyName,
     OnlineProfileName,
     FriendNickname,
@@ -726,6 +726,9 @@ bool g_online_record_replay = dkr::runtime::netplay::rollback_policy::record_rep
 bool g_online_development = dkr::runtime::netplay::rollback_policy::development;
 // Host "Full detail" rule for the next lobby (Rules::full_detail), off by default.
 bool g_online_full_detail = false;
+// Host "Adventure" rule for the next lobby (Rules::adventure, JOINTVENTURE for
+// 2 to 8 racers), off by default: a lobby plays Tracks unless the host picks it.
+bool g_online_adventure = false;
 int g_sdk2_tools_key = SDL_SCANCODE_F2;
 bool g_sdk2_key_capture = false, g_sdk2_tools_chord = true;
 std::map<SDL_JoystickID, unsigned> g_sdk2_chord_held;
@@ -1785,6 +1788,8 @@ void SaveSettings() {
                << '\n';
         output << "modern_keep_minigame_scenery="
                << (dkr::runtime::enhancements::keep_minigame_scenery_requested() ? 1 : 0) << '\n';
+        output << "modern_split_screen_full_detail="
+               << (dkr::runtime::enhancements::split_screen_full_detail_requested() ? 1 : 0) << '\n';
         output << "modern_scenery_retention_mode="
                << static_cast<int>(dkr::runtime::enhancements::scenery_retention_mode()) << '\n';
         output << "modern_animated_scenery_distance_multiplier="
@@ -1896,6 +1901,7 @@ void SaveSettings() {
         output << "sdk2_tools_chord=" << (g_sdk2_tools_chord ? 1 : 0) << '\n';
         output << "online_development=" << (g_online_development ? 1 : 0) << '\n';
         output << "online_full_detail=" << (g_online_full_detail ? 1 : 0) << '\n';
+        output << "online_adventure=" << (g_online_adventure ? 1 : 0) << '\n';
         output << "online_record_replay=" << (g_online_record_replay ? 1 : 0) << '\n';
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
@@ -2121,6 +2127,10 @@ void LoadSettings() {
         }
         if (key == "online_full_detail") {
             g_online_full_detail = value == "1";
+            continue;
+        }
+        if (key == "online_adventure") {
+            g_online_adventure = value == "1";
             continue;
         }
         if (key == "online_local_view") {
@@ -2438,6 +2448,8 @@ void LoadSettings() {
                 dkr::runtime::enhancements::set_view_distance_multiplier(number);
             } else if (key == "modern_scenery_settings_version") {
                 modern_scenery_settings_v2 = number >= 2;
+            } else if (key == "modern_split_screen_full_detail") {
+                dkr::runtime::enhancements::set_split_screen_full_detail_enabled(number != 0);
             } else if (key == "modern_keep_hub_scenery") {
                 dkr::runtime::enhancements::set_keep_hub_scenery_enabled(number != 0);
                 if (number != 0 && !modern_scenery_settings_v2) {
@@ -4569,10 +4581,6 @@ TextEntrySpec GetTextEntrySpec(TextEntryTarget target) {
     switch (target) {
     case TextEntryTarget::HudPresetName:
         return {g_hud_preset_name, sizeof(g_hud_preset_name), "NAME HUD PRESET", "PRESET NAME", "SAVE PRESET", false};
-    case TextEntryTarget::RacerName:
-        return {g_online_player_name, sizeof(g_online_player_name),
-                "ENTER RACER NAME",   "RACER NAME",
-                "USE RACER NAME",     false};
     case TextEntryTarget::LobbyName:
         return {g_online_room_name, sizeof(g_online_room_name), "ENTER LOBBY NAME",
                 "LOBBY NAME",       "USE LOBBY NAME",           false};
@@ -4666,7 +4674,7 @@ void CommitTextEntry() {
         } else {
             g_online_action_status = "Friend nickname saved.";
         }
-    } else if (target == TextEntryTarget::RacerName || target == TextEntryTarget::LobbyName) {
+    } else if (target == TextEntryTarget::LobbyName) {
         SaveSettings();
     }
 }
@@ -9690,7 +9698,7 @@ bool dkr::runtime::ui::draw_replay_video_inputs(RT64::Application& application) 
     return true;
 }
 
-void dkr::runtime::ui::draw(RT64::Application& application) {
+void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_aspect) {
     // Publish only an atomic value; the raster worker snapshots it into the
     // next pass's push constants. No GPU resources or samplers are rebuilt.
     // Keep this before visibility checks so closing the overlay or changing
@@ -10058,8 +10066,12 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
 #endif
     DrawPinnedAchievement();
     DrawAchievementToast();
-    if (show_saving_progress)
+    ImDrawList* saving_only = nullptr;
+    if (show_saving_progress) {
+        if (packed_hud_aspect > 0 && ImGui::GetForegroundDrawList()->VtxBuffer.empty())
+            saving_only = ImGui::GetForegroundDrawList();
         DrawSavingProgress();
+    }
     if (show_time_trial && !show_overlay) {
         DrawTimeTrialHud();
         if (!show_starting_game && dkr::runtime::time_trial::watching())
@@ -10069,6 +10081,13 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
         DrawRankedPodium();
     DrawSpeedrunningRestartConfirmation();
     dkr::store::overlay::end();
+    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code &&
+        !show_mipmap_loading && !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+        // Inspector::newFrame owns frameMutex until endFrame. Finalize once
+        // while it is held. ImGui::Render is idempotent for this frame.
+        ImGui::Render();
+        dkr::display::pack_passive_hud(ImGui::GetDrawData(), packed_hud_aspect, saving_only);
+    }
     inspector->endFrame();
 }
 
@@ -10580,6 +10599,13 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         else
             std::fprintf(stderr, "[check][course] steering to world %d (first track, default vehicle)\n", world);
     }
+    // DKR_OWNED_CHECK_ADVENTURE=1: Game Select's Adventure and a new save
+    // (experimental_runtime.cpp's scripted menus; online owned sessions have
+    // JOINTVENTURE on by themselves). DKR_OWNED_CHECK_JV_ROUTE then takes exits
+    // on the lead's behalf (probe_jointventure.cpp).
+    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
+        adventure && std::string_view(adventure) == "1")
+        std::fprintf(stderr, "[check][jointventure] Game Select picks Adventure, a new save\n");
     if (const char* minigame = std::getenv("DKR_OWNED_CHECK_MINIGAME"); minigame && *minigame) {
         namespace check = dkr::runtime::netplay::experimental;
         if (minigame[1] || minigame[0] < '0' || minigame[0] >= '0' + check::kCheckCourseWorlds) {
@@ -10643,6 +10669,15 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             config.ar_option = ultramodern::renderer::AspectRatio::Expand;
             dkr::runtime::online_view::requested_layout = dkr::runtime::online_view::Layout::MyRacer;
         }
+        if (const char* match = std::getenv("DKR_OWNED_CHECK_MATCH_WINDOW");
+            match && std::string_view(match) == "1") {
+            dkr::display::preference = {dkr::display::Aspect::Window, 0, 1};
+            dkr::display::publish();
+            dkr::runtime::hud::set_mode(dkr::runtime::hud::LayoutMode::FitToViewport);
+        } else if (const char* hd = std::getenv("DKR_OWNED_CHECK_HD"); hd && std::string_view(hd) == "1") {
+            dkr::display::preference = {dkr::display::Aspect::Wide, 1080, 1};
+            dkr::display::publish();
+        }
         ultramodern::renderer::set_graphics_config(config);
     }
     online.configure_manifest(BuildNetplayManifest(identity));
@@ -10688,18 +10723,6 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             }
         };
     }
-    if (!host) {
-        dkr::runtime::spectators::request_party_join(&online, false);
-        return true;
-    }
-    g_online_experimental_rollback = true;
-    g_online_maximum_players = int(players);
-    g_online_automatic_delay =
-        std::getenv("DKR_OWNED_CHECK_DYNAMIC") && std::string_view(std::getenv("DKR_OWNED_CHECK_DYNAMIC")) == "1";
-    g_online_allow_spectators =
-        !(std::getenv("DKR_OWNED_CHECK_PARTY") && std::string_view(std::getenv("DKR_OWNED_CHECK_PARTY")) == "0");
-    g_online_manual_delay = 1;
-    g_online_rollback_window = 6;
     // This entry point is guarded by the NEW disposable-profile requirement.
     // Explicit qualification values never replace a player's saved settings.
     auto qualification_number = [](const char* name, int fallback, int minimum, int maximum) {
@@ -10714,6 +10737,40 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
         }
         return number >= unsigned(minimum) && number <= unsigned(maximum) ? int(number) : fallback;
     };
+    // Disposable local peers can exercise real thumbnail delivery without
+    // reading any signed-in profile, downloading a picture or opening a mic.
+    const auto badge = qualification_number("DKR_OWNED_CHECK_BADGE", 0, 0, 8);
+    if (const char* local = std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL");
+        badge && local && std::string_view(local) == "1") {
+        constexpr unsigned digits[] = {0, 0x24, 0x5d, 0x6d, 0x2e, 0x6b, 0x7b, 0x25, 0x7f};
+        constexpr unsigned colours[] = {0, 0xb72035, 0x2457bc, 0x037860, 0xb74d06,
+                                         0x7533c3, 0x006981, 0xa22079, 0x282d47};
+        dkr::faces::Image mark{};
+        const unsigned colour = colours[badge];
+        mark.fill(dkr::faces::pixel((colour >> 16) & 255, (colour >> 8) & 255, colour & 255));
+        for (unsigned y = 3; y < 15; ++y)
+            for (unsigned x = 5; x < 13; ++x) {
+                const unsigned segment = y < 5 ? 1 : y >= 13 ? 64 : (y == 8 || y == 9) ? 8 : 0;
+                const unsigned side = x < 7 ? (y < 9 ? 2 : 16) : x >= 11 ? (y < 9 ? 4 : 32) : 0;
+                if (digits[badge] & (segment | side))
+                    mark[y * dkr::faces::Size + x] = 0xffff;
+            }
+        dkr::faces::room.own(true, mark);
+        dkr::runtime::online_view::requested_label_size = 150;
+        dkr::runtime::online_view::requested_labels = dkr::runtime::online_view::Labels::NameAndPosition;
+    }
+    if (!host) {
+        dkr::runtime::spectators::request_party_join(&online, false);
+        return true;
+    }
+    g_online_experimental_rollback = true;
+    g_online_maximum_players = int(players);
+    g_online_automatic_delay =
+        std::getenv("DKR_OWNED_CHECK_DYNAMIC") && std::string_view(std::getenv("DKR_OWNED_CHECK_DYNAMIC")) == "1";
+    g_online_allow_spectators =
+        !(std::getenv("DKR_OWNED_CHECK_PARTY") && std::string_view(std::getenv("DKR_OWNED_CHECK_PARTY")) == "0");
+    g_online_manual_delay = 1;
+    g_online_rollback_window = 6;
     g_online_manual_delay = qualification_number("DKR_OWNED_CHECK_DELAY", 1, 0, 9);
     g_online_rollback_window = qualification_number("DKR_OWNED_CHECK_WINDOW", 6, 2, 20);
     std::fprintf(stderr, "[rollback][qualification] auto=%u delay=%u window=%u fresh-profile=1\n",
@@ -10730,6 +10787,10 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     // DKR_OWNED_CHECK_FULL_DETAIL=1: the self-test host creates a Full detail lobby.
     if (const char* full = std::getenv("DKR_OWNED_CHECK_FULL_DETAIL"); full && full[0] == '1' && !full[1])
         request.rules.full_detail = true;
+    // DKR_OWNED_CHECK_ADVENTURE=1: the self-test host creates an Adventure lobby.
+    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
+        adventure && adventure[0] == '1' && !adventure[1])
+        request.rules.adventure = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
     // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby
     // copies it, so Track Select offers each vehicle a track allows. DKR_OWNED_CHECK_MINIGAME needs the four keys.

@@ -1996,14 +1996,13 @@ void DrawOlHostSettings(float width) {
         changed |= OlSelect("menu-ownership", "Who controls the menus?", &g_online_host_control, ownership, inner);
         PaddockGap(16.F);
         int racer_option = g_online_maximum_players - 2;
-        if (OlSelect("maximum-racers", "Maximum racers", &racer_option, racers, inner)) {
+        if (OlSelect("maximum-racers", "Maximum players", &racer_option, racers, inner)) {
             g_online_maximum_players = racer_option + 2;
             changed = true;
         }
         PaddockGap(16.F);
-        OlParagraph("Adventure supports 2 players, boss races included. Races support up to 8. Minigames have 4 "
-                    "players: racers 5 to 8 watch them. With 5 or more racers everyone sees their own racer full "
-                    "screen.",
+        OlParagraph("Races support up to 8 players. Minigames have 4 seats. Other racers watch until the next event. "
+                    "With 5 or more racers everyone sees their own racer full screen.",
                     15.F, kOlSoft, inner);
         PaddockGap(16.F);
         OlParagraph("Online mode: Rollback", 15.F, kOlCream, inner);
@@ -2034,6 +2033,12 @@ void DrawOlHostSettings(float width) {
             "##full-detail-lobby", "Full detail",
             "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
             &g_online_full_detail, inner, false);
+        PaddockGap(16.F);
+        changed |= OlSwitchRow(
+            "##adventure-lobby", "Adventure",
+            "Play Adventure together with 2 to 8 racers. Only the leader opens doors. The top 4 race in challenges. "
+            "With 8 racers, the last-placed racer drives the boss. All racers need this build.",
+            &g_online_adventure, inner, false);
         if (changed)
             SaveSettings();
     });

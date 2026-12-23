@@ -70,10 +70,8 @@ struct SessionVoiceUi {
         namespace voice = dkr::voice;
         const auto now = voice::Clock::now();
         const auto v = voice::room.view(now);
-        if (cookie != v.cookie) {
-            cookie = v.cookie;
-            close();
-        }
+        const bool changed = cookie != v.cookie;
+        cookie = v.cookie;
         auto disable = [&](const char* reason) {
             close();
             voice::room.settings(cookie, voice::Off, voice::Listen, v.volume, v.muted);
@@ -83,16 +81,38 @@ struct SessionVoiceUi {
             disable("Voice off after focus loss. Choose a mode to rejoin.");
             return;
         }
-        const bool hold = (capture_pad || capture_key || v.input == voice::Hold) && pressed();
-        if (!v.mode || !v.racing) {
+        if (!v.mode) {
             close();
             return;
         }
+        // Check the original devices before touching queues or resuming. An
+        // unplug during a loading screen must not select another microphone.
         if ((microphone && SDL_GetAudioDeviceStatus(microphone) == SDL_AUDIO_STOPPED) ||
             (speaker && SDL_GetAudioDeviceStatus(speaker) == SDL_AUDIO_STOPPED)) {
             disable("Voice device disconnected. Reconnect it and choose a mode.");
             return;
         }
+        if (changed) {
+            waiting_release = v.input == voice::Hold;
+            if (speaker)
+                SDL_ClearQueuedAudio(speaker);
+            if (microphone) {
+                SDL_PauseAudioDevice(microphone, 1);
+                SDL_ClearQueuedAudio(microphone);
+            }
+        }
+        if (!v.racing) {
+            release(speaker);
+            if (v.input != voice::Open)
+                release(microphone);
+            else if (microphone && SDL_GetAudioDeviceStatus(microphone) == SDL_AUDIO_PLAYING) {
+                SDL_PauseAudioDevice(microphone, 1);
+                SDL_ClearQueuedAudio(microphone);
+            }
+            waiting_release = v.input == voice::Hold;
+            return;
+        }
+        const bool hold = (capture_pad || capture_key || v.input == voice::Hold) && pressed();
         if (!speaker) {
             speaker = device(false);
             if (!speaker) {
@@ -105,10 +125,15 @@ struct SessionVoiceUi {
             if (!microphone) {
                 microphone = device(true);
                 if (!microphone) {
-                    voice::room.settings(cookie,v.mode,voice::Listen,v.volume,v.muted);
+                    if (!voice::room.settings(cookie,v.mode,voice::Listen,v.volume,v.muted))
+                        disable("Microphone unavailable. Choose a mode to rejoin.");
                     notice = "Microphone unavailable. Listening only.";
                     return;
                 }
+            }
+            if (SDL_GetAudioDeviceStatus(microphone) == SDL_AUDIO_PAUSED) {
+                SDL_ClearQueuedAudio(microphone);
+                SDL_PauseAudioDevice(microphone, 0);
             }
             voice::Audio block{};
             if (SDL_GetQueuedAudioSize(microphone) > sizeof(block) * 4)
@@ -133,7 +158,7 @@ struct SessionVoiceUi {
             return;
         ImGui::PushID("race-voice");
         ImGui::TextUnformatted("Race voice");
-        ImGui::TextWrapped("Opt in for this room. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
+        ImGui::TextWrapped("Opt in for this room, including Adventure races and hubs. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
         int mode=int(v.mode), input=int(v.input), volume=int(v.volume);
         ImGui::SetNextItemWidth(-1);
         if (ImGui::Combo("##voice-mode",&mode,"Off\0Race chat\0Proximity\0"))
@@ -170,7 +195,8 @@ struct SessionVoiceUi {
             notice.clear();
             if(mode!=int(v.mode)||input!=int(v.input)||v.muted!=voice::room.view(voice::Clock::now()).muted)
                 close();
-            voice::room.settings(v.cookie,mode,input,volume,v.muted);
+            if (!voice::room.settings(v.cookie,mode,input,volume,v.muted) && input != int(v.input))
+                voice::room.settings(v.cookie,voice::Off,voice::Listen,v.volume,v.muted);
         }
         if(!notice.empty())ImGui::TextWrapped("%s",notice.c_str());
         ImGui::PopID();

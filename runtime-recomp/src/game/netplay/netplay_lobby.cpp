@@ -1,4 +1,5 @@
 #include "netplay_lobby.hpp"
+#include "jointventure_policy.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -169,11 +170,14 @@ bool Lobby::can_start(std::string* reason) const {
     if (player_count() < 2U) {
         return reject("At least two racers are required.");
     }
-    // JOINTVENTURE is the retail two-player Adventure mode, not a four-player
-    // race modifier. Reject that unsupported combination before any launch.
-    if (player_count() > 2U && (room_.manifest.magic_codes_hash & (1ULL << 24U))) {
-        return reject(
-            "Two-player Adventure (JOINTVENTURE) requires exactly two racers. Disable it for three- or four-player races and minigames.");
+    // JOINTVENTURE (the magic code or the host's Adventure rule): retail's
+    // two-player Adventure. The owned rollback engine plays it with up to eight
+    // racers (jointventure_policy.hpp); every other engine keeps the retail two.
+    if (!jointventure::lobby_allows(static_cast<unsigned>(player_count()),
+                                    room_.rules.adventure ||
+                                        (room_.manifest.magic_codes_hash & (1ULL << jointventure::kMagicCodeBit)) != 0U,
+                                    room_.rules.synchronization == SynchronizationMode::ExperimentalRollback)) {
+        return reject("Adventure (JOINTVENTURE) with more than two racers needs Experimental Rollback.");
     }
     for (const Player& player : room_.players) {
         if (player.occupied && (!player.compatible || !player.ready)) {

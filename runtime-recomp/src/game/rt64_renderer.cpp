@@ -82,6 +82,9 @@
 #include "runtime_mipmap_loading.hpp"
 #include "hle/rt64_state.h"
 #include "render/rt64_shader_library.h"
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+#include "display_settings/stereo_rt64.hpp"
+#endif
 #include "librecomp/game.hpp"
 #include "ultramodern/ultramodern.hpp"
 
@@ -922,6 +925,7 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
 
 void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8_t* rdram_snapshot,
                                                   const presentation::ReplayPresentation* replay) {
+    packed_hud_aspect_ = 0.F;
     renderer_benchmark::record("display_list_begin", application_->state->workloadId + 1,
                                application_->state->presentId, replay != nullptr);
     // Track Select draws its textured frames around a 4:3 preview. The forced
@@ -952,7 +956,7 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     performance_trace::Scope decode_cost(performance_trace::Region::DisplayListDecode);
     const bool detail_requested = enhancements::maximum_detail_enabled() && !detail::ordinary_events().empty();
     std::uint8_t* decode_bytes = rdram_snapshot;
-    const bool camera_requested = bool(camera::activation());
+    bool camera_requested = bool(camera::activation());
     const auto car_resources = mods::vehicles::render_resources();
     const bool cars_requested = car_resources && !car_resources->library.packages.empty();
     { // render repair: pristine submission, reusable private decode arena
@@ -1018,9 +1022,19 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && software_single_raster &&
                                            !owned_mode_ && !camera_frame.online &&
                                            !application_->userConfig.developerMode);
-    if (camera_requested)
+    bool try_stereo = false;
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    const auto stereo = display::published.load()->stereo;
+    try_stereo = stereo.mode != display::StereoMode::Off && render_mode_ == Mode::Hardware &&
+                 enhancements::modern_presentation_enabled() && !owned_mode_ && !camera_online.enabled &&
+                 !netplay::session().active() && !replay && !time_trial::watching() && !time_trial::exporting_video() &&
+                 !ghost_names && !application_->userConfig.developerMode;
+    if (!try_stereo)
+        stereo_pair_.reset();
+#endif
+    if (camera_requested || try_stereo)
         camera_pass_->prepare({rdram_snapshot, 0x800000}, camera_decoder_, camera_frame, {}, camera_online.local_slot,
-                              unsigned(platform::online_input_profile()));
+                              unsigned(platform::online_input_profile()), false, try_stereo);
     // A submission snapshot is only 8 MiB. The existing private camera/car
     // workspace supplies the disjoint 16-MiB decode arena; never write beyond
     // the snapshot, live RDRAM, or the canonical guest's 8-MiB ownership.
@@ -1038,6 +1052,36 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     if (ExperimentalInterpolationEnabled()) {
         application_->state->setRefreshRate(30);
     }
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    if (try_stereo && camera_pass_->stereo_ready()) {
+        if (!stereo_pair_)
+            stereo_pair_ = std::make_unique<StereoPair>();
+        const auto retained = std::span<const std::uint8_t>(rdram_snapshot, 0x800000);
+        auto draw_eye = [&](std::span<std::uint8_t> scratch, bool right) {
+            RendererSnapshotScope eye_snapshot(application_->core.RDRAM, application_->state->RDRAM, scratch.data());
+            render_provenance::Scope eye_provenance(retained, scratch, task->t.data_ptr);
+            camera_pass_->select_eye(scratch, stereo, right);
+            static thread_local LocalModelRT64Pass models[2];
+            auto* local = detail_requested ? &models[right ? 1 : 0] : nullptr;
+            if (local)
+                local->prepare(detail::ordinary_events(), scratch, camera_frame.scene);
+            f3ddkr_.process(*application_, *task, nullptr, nullptr, local, camera_pass_.get());
+            return camera_pass_->eye_complete();
+        };
+        if (stereo_pair_->render(*application_, stereo, retained, draw_eye)) {
+            if (stereo.mode == display::StereoMode::SideBySide)
+                packed_hud_aspect_ = camera_frame.aspect;
+            renderer_benchmark::record("display_list_done", application_->state->workloadId,
+                                       application_->state->presentId, false);
+            return;
+        }
+        // Re-decode the ordinary centre view from its untouched workspace.
+        // A failed or unmatched pair never becomes a one-eyed presentation.
+        camera_requested = camera_requested && camera_pass_->stereo_ready() && !camera_pass_->original_eye();
+        if (camera_requested)
+            camera_pass_->select_eye(camera_decoder_, {display::StereoMode::Off, 0, 384}, false);
+    }
+#endif
 #if defined(__ANDROID__)
     if (dkr::runtime::graphics_health::failed())
         return;
@@ -1334,7 +1378,7 @@ void dkr::runtime::RT64Renderer::update_screen() {
     // Preserve DKR's proven VI/DP scheduling path exactly; constructing the
     // next overlay frame after the game present keeps UI work out of the
     // original graphics-completion critical section.
-    dkr::runtime::ui::draw(*application_);
+    dkr::runtime::ui::draw(*application_, packed_hud_aspect_);
     if (!time_trial::theatre_holding_frame())
         last_wait_presentation_ = std::chrono::steady_clock::now();
     observed_wait_generation_ = dkr::runtime::netplay::online_wait_generation();
@@ -1450,6 +1494,9 @@ void dkr::runtime::RT64Renderer::shutdown() {
     }
     std::scoped_lock presentation_lock(presentation_mutex_);
     if (application_ != nullptr) {
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+        stereo_pair_.reset();
+#endif
         dkr::runtime::ui::detach(*application_);
         application_->end();
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)

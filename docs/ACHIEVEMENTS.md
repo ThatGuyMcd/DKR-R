@@ -1,9 +1,23 @@
-# Local achievements
+# Achievements
 
-Open **Achievements**, below Textures, to browse 94 personal goals. No account,
-internet connection or Discord sign-in is needed. Tracking and progress are
-local to DKR-R; there is no RetroAchievements login, account sync, global
-leaderboard or Hardcore mode.
+Open **Achievements** to browse 94 goals. Sign in with Discord in DKR-R
+to sync your personal collection on Desktop and Web. Earned badges and the
+highest progress for each goal are combined across devices. The earliest
+known unlock time wins. Your pinned goal, notification settings and
+Adventure saves stay separate. Sync retries automatically after interruptions.
+This does not submit times, verify records or connect to RetroAchievements.
+
+Signed-out play keeps its own local collection. To add progress that belongs
+to you, open **Achievements > Settings > Import device achievements** on
+Desktop or use the import option on Web and confirm. Shared devices never
+add these badges to another account automatically. Signing out returns to
+the local collection. The signed-out reset applies only to that collection.
+
+To start over on every linked device, open **Achievements > Settings** on
+Desktop or **Achievements** on Web. Choose **Reset synced achievements**
+and confirm while online. Devices discard progress from before the reset
+on their next sync. Adventure saves, exported files and signed-out badges
+are unaffected. Wait for confirmation before playing again.
 
 The objectives cover 20 T.T. times, 20 developer times, 20 Adventure Two
 silver-coin races, five fully upgraded power-ups, ten five-balloon character
@@ -27,7 +41,7 @@ notification controls and collection backup and recovery.
 
 ## Progress and existing saves
 
-Progress lives in `achievements/progress-v1.json` in your active user-data
+Signed-out desktop progress lives in `achievements/progress-v1.json` in your active user-data
 folder, separately from Adventure EEPROM. Updating DKR-R, changing ordinary
 mods or deleting an Adventure does not automatically reset the collection.
 Backups are separate. Import/export uses `DKR-R-Achievements.json`; importing

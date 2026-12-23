@@ -21,6 +21,7 @@ GOLDEN = {
     "behaviour_site_symbols.hpp": "0e201b44",
     "revision_symbols.hpp": "48a4d348",
     "eight_humans_symbols.hpp": "74db36b7",
+    "jointventure_symbols.hpp": "30b0cd1b",
     "final_lap_symbols.hpp": "b9a44be6",
     "enhancements_symbols.hpp": "99c824ec",
     "hud_layout_code_symbols.hpp": "9edfa0b2",

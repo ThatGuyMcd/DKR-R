@@ -341,8 +341,10 @@ int CAMERA_ENTRY(uint8_t* ram, size_t bytes, const dkr_camera_draw_request* requ
     put16(camera, angle(3.14159265359F - request->yaw));
     put16(camera + 2, angle(request->pitch));
     put16(camera + 4, angle(request->roll));
-    put16(camera + 0x38, 0);
-    real(camera + 0x30, 0);
+    if (!request->retain_native_effects) {
+        put16(camera + 0x38, 0);
+        real(camera + 0x30, 0);
+    }
     /* The new camera can occupy a different regional visibility cell. Use
        its own plane culling, not the old camera's authored visibility bitset. */
     put16(camera + 0x34, 0xFFFFU);
@@ -371,6 +373,12 @@ int CAMERA_ENTRY(uint8_t* ram, size_t bytes, const dkr_camera_draw_request* requ
         real(CAMERA_gPerspectiveMatrixF + i * 4, 0);
     real(CAMERA_gPerspectiveMatrixF, y / (4.F / 3.F));
     real(CAMERA_gPerspectiveMatrixF + 20, y);
+    /* Row-vector projection, clip.w = -z. RT64 scales the entire first
+       column for the display aspect, including this off-axis term. */
+    if (!isfinite(request->horizontal_slope) || fabsf(request->horizontal_slope) > .05F)
+        dkr_camera_fault("camera eye offset");
+    if (request->horizontal_slope != 0)
+        real(CAMERA_gPerspectiveMatrixF + 32, -request->horizontal_slope * y / (4.F / 3.F));
     real(CAMERA_gPerspectiveMatrixF + 40, (n + f) / (n - f));
     real(CAMERA_gPerspectiveMatrixF + 44, -1);
     real(CAMERA_gPerspectiveMatrixF + 56, 2 * n * f / (n - f));
@@ -395,7 +403,8 @@ int CAMERA_ENTRY(uint8_t* ram, size_t bytes, const dkr_camera_draw_request* requ
         dkr_camera_fault("camera canvas");
     drawing.cover = fmaxf(1, request->aspect / (4.F / 3.F));
     const float canvas = request->aspect * (read32(CAMERA_gViewportLayout) == 1 && !request->full_screen ? 2.F : 1.F);
-    const float cull_scale = fmaxf(1, tanf(request->fov * 0.5F) * canvas * 1.1F / 1.3F);
+    const float half_width = tanf(request->fov * 0.5F) * canvas + fabsf(request->horizontal_slope);
+    const float cull_scale = fmaxf(1, half_width * 1.1F / 1.3F);
     for (unsigned i = 0; i < 4; ++i) {
         const uint32_t p = CAMERA_D_800DC8AC + side_offsets[i];
         uint32_t bits = read32(p);

@@ -2,7 +2,7 @@
 
 Enable **Spectator-capable lobby** in Host settings before creating a room.
 There are up to eight racing controller ports and eight spectator places.
-Adventure still supports two racers. Guests choose **Racer** or **Watch Race**
+Player-hosted Adventure accepts two to eight drivers in the expanded mode. Guests choose **Racer** or **Watch Race**
 before joining; the host's disabled spectator setting cannot be overridden.
 
 Spectators need the same compatible build, ROM and admitted session mods.

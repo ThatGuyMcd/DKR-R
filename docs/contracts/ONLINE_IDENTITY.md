@@ -38,8 +38,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc` |
 
 ## Where they live
 
@@ -56,7 +56,28 @@ in the same header.
 The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 `sha256("v77:<v77>|v80:<v80>")` of the same two values.
 
+## Finishing Adventure races
+
+An ordinary race with eight human drivers waits for the last driver before
+awarding progress and returning to the hub. Smaller groups, challenges and
+boss races keep their previous rules. This supersedes the private first-win
+Adventure test build on both ROM revisions.
+
 ## Provenance
+
+The contracts are `sha256("<previous contract>|jointventure-eight-finish-all-v2")` for each
+revision. `jointventure-eight-finish-all-v2` is JOINTVENTURE (magic code 24) for 2 to 8
+online racers ([design note](../notes/2026-12-21-jointventure-eight.md)): a
+launch with the code constructs the eight-racer guest block for any number of
+racers, and its Adventure runs every human in the hubs, eight racers in races,
+four seats in challenges and everyone against the bosses, with the lead
+following the places. Two-player Adventure changes too (both drive the hubs and
+race the bosses), so this is a break for every JOINTVENTURE session; sessions
+without the code simulate as before. It is meant for v1.0.22, on top of the
+winner-track contracts below, and **awaits both owners' approval** in its pull
+request. The previous (winner-track) contracts were
+`d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58` (v77) and
+`ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783` (v80).
 
 Both owners approved the winner-selection contracts on 22 December 2026.
 For each revision compute SHA-256 of the previous finish-all hexadecimal

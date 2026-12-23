@@ -1416,6 +1416,9 @@ unsigned dkr_probe_draw_raw(dkr_owned_draw_event* out, unsigned from, unsigned c
 unsigned dkr_probe_draw_now(void) {
     return draw_invalid ? 0U : draw_count;
 }
+int dkr_probe_draw_invalid(void) {
+    return draw_invalid != 0;
+}
 void dkr_probe_draw_append(const dkr_owned_draw_event* events, unsigned count) {
     for (unsigned i = 0; i < count; ++i)
         parity_emit(&events[i]);
@@ -1431,6 +1434,10 @@ void dkr_probe_full_detail_camera(uint8_t* ram, struct recomp_context* context) 
     (void)ram;
     if (DKR_PROBE_HAS_FULL_SCENES && (state.restore_multiplayer_music & DKR_PROBE_POLICY_FULL_DETAIL))
         context->r2 = 0; /* VIEWPORT_LAYOUT_1_PLAYER */
+}
+/* The same host rule for render_scene's sky (probe_jointventure.cpp full_detail_sky). */
+int dkr_probe_full_detail_active(void) {
+    return DKR_PROBE_HAS_FULL_SCENES && (state.restore_multiplayer_music & DKR_PROBE_POLICY_FULL_DETAIL) != 0;
 }
 dkr_probe_native_state dkr_probe_native_capture(void) {
     return state;
@@ -1454,6 +1461,10 @@ int dkr_probe_native(const char* name, uint8_t* ram, struct recomp_context* cont
         return 0;
     if (offline) {
         if (DKR_PROBE_HAS_FULL_SCENES && canonical_presentation && owned_presentation_hook(name, ram, context))
+            return 0;
+        // JOINTVENTURE (probe_jointventure.cpp): hubs and boss arenas keep their
+        // one-player objects with every human in them.
+        if (DKR_PROBE_HAS_FULL_SCENES && canonical_presentation && dkr_probe_jv_policy_hook(name, ram, context))
             return 0;
         // Host "Full detail" rule: the same canonical values on every peer,
         // checked before the identity fallback below neutralises these hooks.

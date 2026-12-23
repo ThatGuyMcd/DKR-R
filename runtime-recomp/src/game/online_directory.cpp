@@ -183,11 +183,12 @@ void append_rooms(State& s, const Json& data, bool replace, bool official_only =
                                          j.value("classicCanJoin", false);
                     r.classic_can_queue = j.value("classicCanQueue", false);
                 }
-                const auto pack = string(j, "activePack", 64);
-                r.kart_pack = number > 1 && pack == "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
-                if (j.contains("activePack") &&
-                    (!j["activePack"].is_string() || (!j["activePack"].empty() && !r.kart_pack &&
-                                                     j["activePack"] != ""))) {
+                const bool curated = number > 1 && r.max_racers == 8;
+                r.kart_pack = curated && j.contains("roomPolicy") && j["roomPolicy"] == 1 &&
+                              string(j, "contentPolicy", 16) == "curated" &&
+                              string(j, "activePack", 64) ==
+                                  "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
+                if ((curated && !r.kart_pack) || (!curated && j.contains("activePack") && j["activePack"] != "")) {
                     r.locked = true;
                     r.can_join = r.can_spectate = false;
                 }
@@ -200,7 +201,7 @@ void append_rooms(State& s, const Json& data, bool replace, bool official_only =
                         r.median_rtt_ms = static_cast<unsigned>(rtt);
                 }
                 r.queued = std::min(64U, j.value("queued", 0U));
-                r.can_queue = j.value("canQueue", false);
+                r.can_queue = !r.locked && j.value("canQueue", false);
                 if (r.classic_next)
                     r.can_join = r.can_queue = false; // Existing spectator slots still belong to the current race.
             }
@@ -897,6 +898,15 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
     }
     if (s.ui.joining) {
         s.ui.error = "Cancel the current join before choosing another lobby.";
+        s.update();
+        return;
+    }
+    if (!official_revision.empty() && code.empty() && s.compatible == "1.0.22" &&
+        (room == "official-2" || room == "official-3") &&
+        std::none_of(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const Room& entry) {
+            return entry.id == room && entry.official && entry.kart_pack && !entry.locked && !entry.classic_waiting;
+        })) {
+        s.ui.error = "The lobby's kart pack changed. Refresh the lobby list before joining.";
         s.update();
         return;
     }

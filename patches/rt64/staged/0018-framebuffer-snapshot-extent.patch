@@ -1,0 +1,34 @@
+diff --git a/src/hle/rt64_framebuffer.cpp b/src/hle/rt64_framebuffer.cpp
+--- a/src/hle/rt64_framebuffer.cpp
++++ b/src/hle/rt64_framebuffer.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include <algorithm>
+ #include <cassert>
++#include <cstdio>
+ #include <memory.h>
+ #include <stdlib.h>
+ 
+@@ -121,7 +122,21 @@
+ 
+         uint32_t rowBytes = imageRowBytes(width);
+-        const FramebufferStorage::Handle *storageHandle = fbStorage.get(maxFbPairIndex, addressStart + rowBytes * rowStart);
++        // At a menu-to-world transition the same RDRAM address may now
++        // describe a larger target. Only restore a complete saved region.
++        const uint64_t first = uint64_t(addressStart) + uint64_t(rowBytes) * rowStart;
++        const uint64_t bytes = uint64_t(rowBytes) * rowCount;
++        if (first > UINT32_MAX || bytes == 0) {
++            return nullptr;
++        }
++        const FramebufferStorage::Handle *storageHandle = fbStorage.get(maxFbPairIndex, uint32_t(first));
+         if (storageHandle != nullptr) {
++            if (bytes > storageHandle->size || uint64_t(storageHandle->rdramIndex) + bytes > fbStorage.rdramUsed) {
++                static thread_local bool warned = false;
++                if (!warned)
++                    std::fprintf(stderr, "[graphics][restore] Skipped a smaller snapshot after a target resize.\n");
++                warned = true;
++                return nullptr;
++            }
+             const uint8_t *RDRAM = fbStorage.getRDRAM(*storageHandle);
+             return readChangeFromBytes(worker, fbChangePool, type, fmt, RDRAM, rowStart, rowCount, shaderLibrary);
+         }

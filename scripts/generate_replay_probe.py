@@ -789,6 +789,10 @@ REVIEWED_MAIN_MERGE_HASH = {
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
     # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
     "runtime-recomp/src/game/runtime_legacy_mods.cpp": "99eca2311a31aa3fb4cdb797dbeb593dccea1df51b3a3010162642f8bb145741",
+    # Dec 21: "Full detail in split screen" adds one offline-only preference (never while a netplay session or view is
+    # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
+    # No new guest store in the owned CPU: those hooks stay identities there.
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "62703546f90daceb5b8f5276fb9890b55ea2387290e7820c787d67eb8f1b0c9a",
 }
 
 

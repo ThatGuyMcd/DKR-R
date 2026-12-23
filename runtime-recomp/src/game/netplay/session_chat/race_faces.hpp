@@ -20,6 +20,7 @@ struct Dot { float x = 0, y = 0; bool valid = false; };
 struct Layout {
     std::array<Dot, Slots> dots{};
     bool rankings = false;
+    bool personal = false, grouped = false;
     Clock::time_point at{};
 };
 struct View {

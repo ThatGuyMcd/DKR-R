@@ -1380,22 +1380,36 @@ struct PartyRuntime::Impl {
             }
             if (!wire::roster(r.rest(), state, e) || state.host != host)
                 throw std::runtime_error(e);
-            // A neutral seat stays reserved across ordinary releases. Accept
-            // a driver only at the frozen cursor agreed for this exact lease.
+            // Both a voluntary exchange and a vacant-seat transfer require
+            // the exact local proof sent for this one control boundary.
             std::optional<unsigned> resume;
-            if (local_admission) {
+            bool relinquishing = false;
+            const bool taking_seat = coordinator_viewer && std::any_of(
+                state.members.begin(), state.members.end(), [&](const Member& m) {
+                    return m.id == local && m.role == Role::Racer;
+                });
+            if (local_admission || taking_seat) {
                 for (unsigned p = 0; p < launch.player_count; ++p) {
                     const auto& prior = roster.snapshot().controls[p];
                     const auto& incoming = state.controls[p];
-                    if (!neutral[p] || prior == incoming)
+                    if (prior == incoming)
                         continue;
                     if (resume || phase != Phase::Freeze || !swap || swap->first != p ||
                         swap->second != incoming.member || !incoming.member || incoming.starts != at ||
                         at.epoch != cursor.epoch || freeze != at.frame || !held || held->next != at ||
-                        !go || generation <= controls || generation - controls != 1 ||
+                        (!go && !taking_seat) || generation <= controls || generation - controls != 1 ||
                         incoming.generation <= prior.generation || incoming.generation - prior.generation != 1 ||
-                        world.confirmed_count() != at.frame)
-                        throw std::runtime_error("Unconfirmed replacement of a reserved controller.");
+                        !frozen.contains(local) || frozen.at(local) != signature(*held) ||
+                        world.confirmed_count() != at.frame || (taking_seat && incoming.member != local))
+                        throw std::runtime_error("Unconfirmed controller transfer.");
+                    if (!taking_seat && !neutral[p]) {
+                        const bool remains = std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
+                            return m.id == prior.member && m.connected && m.role == Role::Spectator && !m.port;
+                        });
+                        if (!remains)
+                            throw std::runtime_error("Missing outgoing racer in a voluntary exchange.");
+                        relinquishing = prior.member == local;
+                    }
                     resume = p;
                 }
             }
@@ -1405,8 +1419,16 @@ struct PartyRuntime::Impl {
             if (generation < controls)
                 return;
             controls = generation;
-            if (coordinator_viewer && !watching()) {
-                if (phase != Phase::Freeze || !swap || swap->second != local || !frozen.contains(local) ||
+            if (local_admission && watching()) {
+                if (!relinquishing || !resume)
+                    throw std::runtime_error("Racer became a spectator without a confirmed exchange.");
+                // An official watcher receives fresh checkpoints from another
+                // driver via the coordinator. Release the old live input role.
+                local_admission = false;
+                coordinator_viewer = true;
+                state_check = false;
+            } else if (coordinator_viewer && !watching()) {
+                if (!resume || phase != Phase::Freeze || !swap || swap->second != local || !frozen.contains(local) ||
                     at != Cursor{cursor.epoch, freeze} || !held || held->next != at || port() != swap->first)
                     throw std::runtime_error("Missing spectator state proof for coordinator handover.");
                 coordinator_viewer = false;
@@ -1841,6 +1863,15 @@ struct PartyRuntime::Impl {
         first = std::max(first, base);
         if (first >= freeze || owner >= launch.player_count)
             return;
+        // Both maps are ordered by frame. Include newer entries after a
+        // gap because they can still need repair. Use a wide exclusive
+        // bound to avoid wrapping near the end of the epoch.
+        auto end = inputs.empty() ? std::uint64_t{0} : std::uint64_t{inputs.rbegin()->first.first} + 1;
+        if (owner == port() && !local_history.empty())
+            end = std::max(end, std::uint64_t{local_history.rbegin()->first} + 1);
+        end = std::min({end, std::uint64_t{freeze}, std::uint64_t{first} + 128});
+        if (first >= end)
+            return;
         dkr::online_stability::LiveInputs batch;
         batch.controls = controls;
         batch.epoch = cursor.epoch;
@@ -1860,8 +1891,7 @@ struct PartyRuntime::Impl {
         // stale RTT estimate must not repeatedly select only the same first
         // eight frames while later missing inputs wait for a round trip.
         for (unsigned retry = 0; retry < 2 && sent < 8; ++retry) {
-            for (unsigned i = 0; i < 128 && sent < 8 && std::uint64_t(first) + i < freeze; ++i) {
-                const auto frame = first + i;
+            for (auto frame = first; sent < 8 && frame < end; ++frame) {
                 PortInput value;
                 if (const auto at = inputs.find({frame, owner}); at != inputs.end())
                     value = at->second.first;
@@ -2674,13 +2704,20 @@ struct PartyRuntime::Impl {
                                                          dkr::online_stability::response::Stage::Publish);
             }
             const auto trim = confirmed() > 96 ? confirmed() - 96 : 0;
-            std::erase_if(inputs, [&](const auto& item) { return item.first.first < trim; });
             const auto redundant = authored > 8 ? authored - 8 : base;
             const auto local_trim = server() ? redundant : std::min({confirmed(), host_received, redundant});
-            std::erase_if(local_history, [&](const auto& item) { return item.first < local_trim; });
-            std::erase_if(input_times, [&](const auto& item) { return item.first.first < std::min(trim, local_trim); });
+            const auto time_trim = std::min(trim, local_trim);
+            // This also runs on idle and replay pulses. Retire the expired
+            // prefix only, preserving every entry at the cutoff and beyond.
+            while (!inputs.empty() && inputs.begin()->first.first < trim)
+                inputs.erase(inputs.begin());
+            while (!local_history.empty() && local_history.begin()->first < local_trim)
+                local_history.erase(local_history.begin());
+            while (!input_times.empty() && input_times.begin()->first.first < time_trim)
+                input_times.erase(input_times.begin());
+            // The repair key is destination-first, so it still needs a scan.
             std::erase_if(repair_times,
-                          [&](const auto& item) { return std::get<2>(item.first) < std::min(trim, local_trim); });
+                          [&](const auto& item) { return std::get<2>(item.first) < time_trim; });
             if (local_history.size() > 128 || inputs.size() > RacingPorts * 160 ||
                 repair_times.size() > RacingPorts * RacingPorts * 160)
                 throw std::runtime_error("Racing receipt history exceeded its bounded window.");
