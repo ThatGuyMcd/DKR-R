@@ -42,7 +42,7 @@ struct Room {
     bool classic_next = false;
     unsigned classic_racers = 0, classic_occupied = 0, classic_queued = 0;
     std::string classic_phase, classic_revision;
-    bool kart_pack = false;
+    bool kart_pack = false, official_adventure = false, game_selectable = false;
 };
 struct SocialMember {
     std::string sender, public_key, identity, friend_code, avatar;
@@ -81,7 +81,7 @@ void refresh_profile();
 void visibility(bool make_public);
 void hidden(bool value);
 void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {},
-                  std::string official_revision = {});
+                  std::string official_revision = {}, bool start_tracks = false);
 void cancel_join();
 void refresh_official_rooms();
 bool take_classic_handoff(const View& offer, unsigned number);

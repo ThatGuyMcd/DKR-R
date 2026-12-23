@@ -282,7 +282,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             });
         return;
     }
-    DrawOlFeature(width, "Public lobbies", "Choose 4 or 8 players in an empty lobby. Joiners use its current mode.",
+    DrawOlFeature(width, "Public lobbies", "Expanded rooms start in Adventure. The first racer can choose Tracks or Classic.",
                   [&](float inner) {
         if (!snapshot->connected) {
             OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
@@ -394,6 +394,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
                 else if (lobby.official == 1)
                     room.note = "No mods  |  " + room.note;
+                room.note = (lobby.official_adventure ? "Adventure  |  " : "Tracks  |  ") + room.note;
                 if (!lobby.track.empty())
                     room.note += "  |  " + lobby.track;
                 if (lobby.classic_next)
@@ -408,7 +409,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 const bool view = lobby.phase == "racing" && lobby.can_spectate && can_join &&
                                   !mismatch && !lobby.locked;
                 room.secondary = view ? "Spectate" : nullptr;
-                room.action = lobby.classic_next ? "Classic next race" : lobby.can_join ? "Join (8 players)"
+                room.action = lobby.classic_next ? "Classic next race" : lobby.can_join ? (lobby.official_adventure ? "Join Adventure" : "Join Tracks")
                                                                        : lobby.can_queue ? "Join queue" : "Unavailable";
                 room.action_disabled = !can_join || mismatch || lobby.locked || (!lobby.can_join && !lobby.can_queue);
                 if (!view && can_join && lobby.classic_selectable && lobby.classic_can_join && !revision.empty() &&
@@ -426,6 +427,13 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 dkr::online::request_join(lobby.id, {}, (!lobby.official && watch) ||
                                                            (!classic_primary && pressed == OlRoomPress::Secondary),
                                           {}, lobby.official ? revision : std::string{});
+            if (lobby.official && !classic_primary && lobby.game_selectable && can_join && lobby.can_join &&
+                !lobby.locked && !revision.empty() && (lobby.revision.empty() || lobby.revision == revision)) {
+                ImGui::PushID(lobby.id.c_str());
+                if (OlButton("Start in Tracks instead"))
+                    dkr::online::request_join(lobby.id, {}, false, {}, revision, true);
+                ImGui::PopID();
+            }
         }
     });
 }

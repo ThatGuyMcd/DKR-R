@@ -13,7 +13,13 @@ layout. No website frontend or new standalone account is required.
    racers are present and all racers are ready, the countdown starts.
    Stay connected through route selection and game preparation.
 
-Official games use a completed save. Public Lobby 1 always uses stock
+All three expanded rooms default to Adventure. The first racer can choose
+**Start in Tracks instead** in an empty room. Later racers and spectators
+follow the existing mode until the room empties. Classic uses Tracks.
+Official Adventure uses a fresh copy of the fully unlocked official save.
+It never loads a personal campaign or writes to it.
+
+Public Lobby 1 always uses stock
 content. Lobbies 2 and 3 allow approved packs when available. To choose
 your own mods, share a join code or continue an Adventure, open
 **Host / Quick Join**.
