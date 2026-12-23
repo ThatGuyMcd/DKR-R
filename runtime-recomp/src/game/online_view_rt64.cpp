@@ -1,4 +1,5 @@
 #include "online_view_rt64.hpp"
+#include "netplay/session_chat/map_anchor.hpp"
 #include "online_stability/battle_view.hpp"
 #include "online_nameplates_rt64.hpp"
 #include "hud_projection_rt64.hpp"
@@ -70,6 +71,7 @@ void Pass::prepare(const Session& session, std::span<const dkr_owned_draw_event>
                    hud::LayoutMode hud_mode) noexcept {
     auto& p = *impl_;
     p.ghost.reset();
+    dkr::faces::set_map_anchor({});
     const auto eligibility = dkr::online_stability::view_eligibility(session.owner, session.players, events);
     p.race_type = eligibility.race_type;
     p.plan = dkr::online_stability::focus_plan(online_view::plan(session, events), eligibility, session.owner,
@@ -220,6 +222,10 @@ void Pass::before_command(RT64::State& s, std::uint32_t command) {
                 // Same single-player edge policy as offline. The native
                 // multiplayer source already contains its current animation.
                 transform.x += hud::reference::transform(p.hud_mode, p.aspect, anchor, 0, false).x;
+                // Element 59 is the shared minimap. Its renderer transform
+                // already contains any Fit to Window edge adjustment.
+                if (element == 59 && p.plan.focus && p.phase == Impl::Phase::Shared)
+                    dkr::faces::set_map_anchor({transform.x, transform.y});
                 p.widget_elements[p.widget_depth] = element;
                 p.widgets[p.widget_depth++] = transform;
             }

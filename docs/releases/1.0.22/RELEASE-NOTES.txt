@@ -19,6 +19,9 @@ matching expanded builds for every participant. Classic is unchanged.
 
 Changes since v1.0.21
 
+- Spectator profile pictures follow the shared centre minimap in split
+  screen. A focused driver view uses its own minimap position.
+
 - In expanded races, a spectator and a connected driver can choose
   each other within 20 seconds to trade places. Both stay in the race.
   The driver becomes a spectator after everyone confirms the same frame.

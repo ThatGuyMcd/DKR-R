@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "e67ed54195d2ca67388fb55ae2d8e3244eb7a9fab9d25ef42d481e9c30e99097",
+  "identity": "b092827963ccfa4b49fe1fb811eb67b3241a39d74e2602b78cfce76b6330de79",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "92ac9045bb04d03644e6ac605825e917e950151d5144281c62c3278bbac3b83b",
-      "reason": "Ordered input histories retire only expired prefixes at the existing cutoffs. Repair searches stop after the last stored frame, including entries beyond gaps. The same frames remain eligible in the same order, with unchanged retry, freeze, packet and simulation rules."
+      "sha256": "40f2d76b36a91e8a03e1584b6657b45cb589f395c4f8afb6319da483670afdf2",
+      "reason": "online identity changed to b092827963cc"
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -696,8 +696,8 @@
       "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "a2030e3dc0fe2507db1226a9532864496a94c2eea7635447b61ce5a7dc823a14",
-      "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
+      "sha256": "95689aa7d1caddfcb8743de305c5058e1edec9dcef66adbf52a02e00d94fbe58",
+      "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. Use authored marker coordinates for shared views and apply the map transform only in the renderer. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",

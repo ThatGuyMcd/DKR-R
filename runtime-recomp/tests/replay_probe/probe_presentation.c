@@ -888,8 +888,10 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
                         /* The isolated camera exchanged the viewer and slot zero.
                            Adventure's separate roster mapping follows at publish. */
                         const unsigned slot = viewer < 0 ? index : dkr_own_view_port(index, (unsigned)viewer);
-                        DKR_MAP_OBSERVE(slot, online_real(rdram, raw + 12) + (online_map_active ? online_map.x : 0),
-                                        -online_real(rdram, raw + 16) + (online_map_active ? online_map.y : 0),
+                        /* Capture the authored marker. Only a renderer actually
+                           presenting a focused viewport moves the shared map.
+                           Split spectators keep the native central map. */
+                        DKR_MAP_OBSERVE(slot, online_real(rdram, raw + 12), -online_real(rdram, raw + 16),
                                         viewer >= 0, hud_group);
                     }
                 }

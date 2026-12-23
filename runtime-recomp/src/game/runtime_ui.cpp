@@ -128,6 +128,7 @@
 #include "netplay/online_mod_sync_link.hpp"
 #include "netplay/session_chat/voice.hpp"
 #include "netplay/session_chat/race_faces.hpp"
+#include "netplay/session_chat/map_anchor.hpp"
 #include "runtime_enhancements.hpp"
 #include "enhanced_water_settings.hpp"
 #include "modern_camera.hpp"
