@@ -11,6 +11,14 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
+<h2 align="center">🎄 A Christmas present to the community! 🎄</h2>
+
+We just want to thank everyone for the amazing response and support since DKR-R launched! Seeing the tracks you’ve built, the mods you’ve shared and the times you’ve been posting on the leaderboards has been absolutely brilliant.
+
+So here’s our Christmas Eve present to you all. **8 Player Online** and **8 Player Adventure**! Get seven of your mates together and we’ll see you on Timber Island!
+
+<p align="center"><strong>Merry Christmas everyone!</strong><br>From all of us on the DKR-R Team</p>
+
 <h2 align="center">What's new in v1.0.22</h2>
 
 **Host a race for up to eight players.** Choose a character and vehicle, race with your own full-screen view and see all eight positions in the results. For minigames, the first four play and the rest watch until the next race. Thanks to [leite-matheus](https://github.com/leite-matheus) for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
