@@ -151,6 +151,80 @@ struct SessionVoiceUi {
                 SDL_QueueAudio(speaker, out.data(), sizeof(out));
         }
     }
+    void apply(const dkr::voice::View& v, int mode, int input, int volume, unsigned muted) {
+        namespace voice = dkr::voice;
+        const bool reconnect = mode != int(v.mode) || input != int(v.input) || muted != v.muted;
+        if (!reconnect && volume == int(v.volume))
+            return;
+        notice.clear();
+        if (reconnect)
+            close();
+        if (!voice::room.settings(v.cookie, mode, input, volume, muted) && input != int(v.input))
+            voice::room.settings(v.cookie, voice::Off, voice::Listen, v.volume, muted);
+    }
+    void lobby(float width) {
+        namespace voice = dkr::voice;
+        const auto v = voice::room.view(voice::Clock::now());
+        if (v.local >= voice::Seats)
+            return;
+        ImGui::PushID("race-voice");
+        PaddockGap(12.F);
+        DrawOlCard(width, SessionChatPanelLook(), [&](float inner) {
+            OlParagraph("RACE VOICE", 18.F, kOlCream, inner, true);
+            int mode = int(v.mode), input = int(v.input), volume = int(v.volume);
+            unsigned muted = v.muted;
+            PaddockGap(8.F);
+            if (OlSelect("voice-mode", nullptr, &mode, {"Off", "Race chat", "Proximity"}, inner))
+                input = voice::Listen;
+            PaddockGap(6.F);
+            const char* hint = mode == voice::Off      ? "Drivers only. Available in races and Adventure hubs."
+                               : mode == voice::Nearby ? "Nearby drivers sound louder. Voice fades with distance."
+                                                       : "Chat with all drivers who opt in. Spectators cannot listen.";
+            OlParagraph(hint, 13.F, kOlSoft, inner);
+            if (mode) {
+                PaddockGap(12.F);
+                OlSelect("voice-mic", "Microphone", &input, {"Listen only", "Push to talk", "Open microphone"}, inner);
+                if (input == voice::Hold) {
+                    PaddockGap(8.F);
+                    const std::string keyboard =
+                        capture_key ? "Press a key" : std::string("Key  ") + SDL_GetScancodeName(SDL_Scancode(key));
+                    if (OlButton(keyboard.c_str(), OlTone::Plain, inner)) {
+                        capture_key = true;
+                        capture_pad = false;
+                    }
+                    PaddockGap(6.F);
+                    const char* button = SDL_GameControllerGetStringForButton(SDL_GameControllerButton(pad));
+                    const std::string gamepad =
+                        capture_pad ? "Press a button" : std::string("Gamepad  ") + (button ? button : "Unbound");
+                    if (OlButton(gamepad.c_str(), OlTone::Plain, inner)) {
+                        capture_pad = true;
+                        capture_key = false;
+                    }
+                }
+                PaddockGap(8.F);
+                OlParagraph("Voice is not recorded in replays.", 13.F, kOlSoft, inner);
+                PaddockGap(12.F);
+                OlRange("voice-volume", "Voice volume (%)", &volume, 0, 100, inner);
+                for (unsigned i = 0; i < voice::Seats; ++i) {
+                    if (i == v.local || !(v.present & (1U << i)))
+                        continue;
+                    bool mute = (muted & (1U << i)) != 0;
+                    const std::string label = "Mute P" + std::to_string(i + 1);
+                    ImGui::PushID(int(i));
+                    if (OlSwitchRow("##mute", label.c_str(), v.speaking & (1U << i) ? "Speaking" : "", &mute, inner,
+                                    true))
+                        muted ^= 1U << i;
+                    ImGui::PopID();
+                }
+            }
+            apply(v, mode, input, volume, muted);
+            if (!notice.empty()) {
+                PaddockGap(8.F);
+                OlParagraph(notice, 13.F, kOlAmber, inner);
+            }
+        });
+        ImGui::PopID();
+    }
     void controls() {
         namespace voice = dkr::voice;
         auto v = voice::room.view(voice::Clock::now());
@@ -161,6 +235,7 @@ struct SessionVoiceUi {
         ImGui::TextWrapped(
             "Opt in for this room, including Adventure races and hubs. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
         int mode = int(v.mode), input = int(v.input), volume = int(v.volume);
+        unsigned mute_mask = v.muted;
         ImGui::SetNextItemWidth(-1);
         if (ImGui::Combo("##voice-mode", &mode, "Off\0Race chat\0Proximity\0"))
             input = voice::Listen;
@@ -186,22 +261,15 @@ struct SessionVoiceUi {
             for (unsigned i = 0; i < voice::Seats; ++i) {
                 if (i == v.local || !(v.present & (1U << i)))
                     continue;
-                bool muted = (v.muted & (1U << i)) != 0;
+                bool muted = (mute_mask & (1U << i)) != 0;
                 std::string label = "Mute P" + std::to_string(i + 1);
                 if (v.speaking & (1U << i))
                     label += "  Speaking";
                 if (ImGui::Checkbox(label.c_str(), &muted))
-                    v.muted ^= 1U << i;
+                    mute_mask ^= 1U << i;
             }
         }
-        if (mode != int(v.mode) || input != int(v.input) || volume != int(v.volume) ||
-            v.muted != voice::room.view(voice::Clock::now()).muted) {
-            notice.clear();
-            if (mode != int(v.mode) || input != int(v.input) || v.muted != voice::room.view(voice::Clock::now()).muted)
-                close();
-            if (!voice::room.settings(v.cookie, mode, input, volume, v.muted) && input != int(v.input))
-                voice::room.settings(v.cookie, voice::Off, voice::Listen, v.volume, v.muted);
-        }
+        apply(v, mode, input, volume, mute_mask);
         if (!notice.empty())
             ImGui::TextWrapped("%s", notice.c_str());
         ImGui::PopID();
