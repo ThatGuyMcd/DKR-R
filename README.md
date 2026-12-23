@@ -15,7 +15,7 @@
 
 **Host a race for up to eight players.** Choose a character and vehicle, race with your own full-screen view and see all eight positions in the results. For minigames, the first four play and the rest watch until the next race. Thanks to [leite-matheus](https://github.com/leite-matheus) for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
 
-**Update together.** The new network protocol is incompatible with v1.0.21 and earlier. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
+**Choose the right race.** Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. Desktop v1.0.22 and Web can also join v1.0.20 and v1.0.21 players in four-racer Classic Mode. In a full eight-racer field, the last winner picks the next track. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
 
 <p align="center">
   <a href="docs/releases/1.0.22/RELEASE-NOTES.txt">All changes since v1.0.21</a> ·

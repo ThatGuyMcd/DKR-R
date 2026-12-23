@@ -1,4 +1,6 @@
 #include "session.hpp"
+#include "replay_graphics.hpp"
+#include "finish_policy.hpp"
 #include "ghost_file.hpp"
 #include "options.hpp"
 #include "theatre_audio.hpp"
@@ -58,6 +60,7 @@ using speedrunning::Option;
 using speedrunning::options;
 
 constexpr unsigned TailUpdates = 210; // Seven seconds of neutral input at 30 Hz.
+constexpr unsigned AdventureMovieTail = 5 * 30; // Presentation only, after a verified finish.
 constexpr unsigned BootSeed = 0x444B5252;
 constexpr unsigned LogicRate = 2; // NTSC clock units per 30 Hz simulation update.
 constexpr unsigned CheckpointInterval = 600;
@@ -395,6 +398,8 @@ void read_replay(const std::filesystem::path& track_package, bool hash_source) {
     if (size > MaxAdventureManifest || size > file.size() - HeaderBytes)
         throw error();
     expected = mods::code::parse_document(mods::slice(file, HeaderBytes, size), MaxAdventureManifest);
+    if (expected.contains("graphics") && !graphics::decode(expected.at("graphics")))
+        throw mods::Error("Unsupported replay graphics settings.");
     if (expected.contains("takeoverFrame") || !supported_replay_rom(expected.at("rom").get<unsigned>()) ||
         expected.at("startSeed") != BootSeed)
         throw error();
@@ -499,7 +504,12 @@ void set_seek_target(unsigned target) {
 }
 
 void write_replay(const Json& result) {
-    const auto manifest = result.dump();
+    auto record = result;
+    if (graphics::bound)
+        record["graphics"] = graphics::encode<Json>(*graphics::bound);
+    const auto manifest = record.dump();
+    if (manifest.size() > (adventure_goal == Adventure::None ? MaxManifest : MaxAdventureManifest))
+        throw mods::Error("Replay manifest exceeds the file format limit.");
     Bytes file(Signature.begin(), Signature.end());
     append_word(file, static_cast<std::uint32_t>(manifest.size()));
     file.insert(file.end(), manifest.begin(), manifest.end());
@@ -703,6 +713,14 @@ bool start(Mode requested, const std::filesystem::path& replay, std::string& err
             }
         }
 #endif
+        if (requested == Mode::Watch && exporting_full_game_video()) {
+            const char* outro = std::getenv("DKR_FULL_GAME_OUTRO");
+            if (outro && std::string_view(outro) == "5") {
+                std::scoped_lock lock(progress_mutex);
+                current_progress.total_updates += AdventureMovieTail;
+                visible_progress = current_progress;
+            }
+        }
         if (requested == Mode::Watch && !exporting_video()) {
             transport.speed = speedrunning::playback_speeds[options.get(Option::ReplaySpeed)];
             transport.pause_on_open = options.get(Option::StartPaused) != 0;
@@ -952,6 +970,22 @@ bool advance_takeover(std::string& error) {
 
 bool active() {
     return mode.load() != Mode::None;
+}
+
+void bind_graphics(int width, int height) {
+    graphics::bound.reset();
+    if (expected.contains("graphics")) {
+        graphics::bound = graphics::decode(expected.at("graphics"));
+    } else if (recording() || mode == Mode::SelfTest) {
+        if (width <= 0 || height <= 0) {
+            width = static_cast<int>(dkr::display::output_width.load());
+            height = static_cast<int>(dkr::display::output_height.load());
+        }
+        graphics::bound = graphics::capture(std::clamp(width, 1, 65535), std::clamp(height, 1, 65535));
+    }
+    if (graphics::bound)
+        std::fprintf(stderr, "[time-trial] Replay graphics v1 %s, scene aspect %.6f.\n",
+                     expected.contains("graphics") ? "restored" : "recorded", graphics::bound->view_aspect());
 }
 
 bool allows_fast_retrace_recovery() {
@@ -1438,6 +1472,7 @@ void retire() {
     observations.clear();
     checkpoints.clear();
     expected = nullptr;
+    graphics::bound.reset();
     finished_record = nullptr;
     racer_choice = kDiddy;
     adventure_goal = Adventure::None;
@@ -1470,7 +1505,10 @@ bool uses_uninitialised_adventure_save() {
 }
 
 bool supports_legacy_scenery_verification() {
-    return mode == Mode::Verify && adventure_goal != Adventure::None && use_completed_save_rules;
+    if (expected.contains("graphics"))
+        return false;
+    return (mode == Mode::Verify || (mode == Mode::Watch && exporting_video())) &&
+           adventure_goal != Adventure::None && use_completed_save_rules;
 }
 
 bool uses_completed_adventure_save() {
@@ -1869,7 +1907,8 @@ extern "C" void dkr_time_trial_input(std::uint8_t* rdram, unsigned revision) {
     if (!adventure && !race_finish && (MEM_W(0, guest(a.GameMode)) != 0 || !player_address(rdram)))
         return;
     const unsigned limit = adventure ? kAdventureMaxUpdates : MaxUpdates;
-    if ((!race_finish && update >= limit) || (playback() && update * 4 == inputs.size())) {
+    const bool movie_tail = race_finish && exporting_full_game_video();
+    if ((!race_finish && update >= limit) || (playback() && !movie_tail && update * 4 >= inputs.size())) {
         stop(false, "Playback ended before the finish.");
         return;
     }
@@ -2127,6 +2166,13 @@ void adventure_frame(std::uint8_t* rdram, unsigned revision) {
         const bool matches = expected["clockTicks"] == clock && expected["finishTick"] == update &&
                              expected["checkpoints"] == checkpoints &&
                              (!attest_adventure_splits || expected["splits"] == automatic_splits);
+        // Enter neutral playback only after the original recording has passed
+        // every check. Preserve the verified time, inputs and split evidence.
+        if (matches && exporting_full_game_video() && update * 4 == inputs.size() &&
+            current_progress.total_updates == update + AdventureMovieTail) {
+            race_finish = update;
+            return;
+        }
         stop(matches, matches ? "Adventure objective and gameplay checkpoints verified."
                               : "The recorded Adventure finish did not match.");
         return;
@@ -2163,7 +2209,7 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         return;
     sampled = false;
     ++update;
-    if (adventure_goal != Adventure::None) {
+    if (adventure_goal != Adventure::None && !race_finish) {
         adventure_frame(rdram, revision);
         return;
     }
@@ -2175,13 +2221,17 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
                 current_progress.buttons = previous.buttons;
                 current_progress.stick_x = previous.stick_x;
                 current_progress.stick_y = previous.stick_y;
-                timeline_progress.push_back(current_progress);
+                if (exporting_full_game_video())
+                    movie_progress.push_back(current_progress);
+                else
+                    timeline_progress.push_back(current_progress);
             }
         }
         if (!playback() && update - race_finish == TailUpdates)
             finish_recording();
         else if (watching() && update == current_progress.total_updates)
-            stop(true, "Finish, laps and gameplay checkpoints verified.");
+            stop(true, exporting_full_game_video() ? "Adventure objective and gameplay checkpoints verified."
+                                                   : "Finish, laps and gameplay checkpoints verified.");
         return;
     }
     const auto& a = addresses::current();
@@ -2196,18 +2246,22 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
     }
     if (!in_rdram(racer, 0x1D9) || MEM_W(0, guest(race.map)) != selected_level || !MEM_B(0, guest(race.enabled)) ||
         MEM_B(0, guest(a.IsPaused)) || MEM_H(0, guest(racer)) != 0 || MEM_BU(3, guest(racer)) != racer_choice) {
+        std::fprintf(stderr, "[time-trial] solo state changed valid=%u map=%u enabled=%u paused=%u player=%u racer=%u\n",
+                     unsigned(in_rdram(racer, 0x1D9)), unsigned(MEM_W(0, guest(race.map)) == selected_level),
+                     unsigned(MEM_B(0, guest(race.enabled))), unsigned(MEM_B(0, guest(a.IsPaused))),
+                     unsigned(in_rdram(racer, 0x1D9) && MEM_H(0, guest(racer)) == 0),
+                     unsigned(in_rdram(racer, 0x1D9) && MEM_BU(3, guest(racer)) == racer_choice));
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
-    constexpr unsigned loop_vehicle = 4; // VEHICLE_LOOPDELOOP
     const unsigned vehicle = MEM_BU(0x1D6, guest(racer));
     const auto expected_vehicle = static_cast<unsigned>(selected_vehicle);
-    // The retail track temporarily changes vehicleID in a loop. vehicleIDPrev
-    // retains the selected vehicle and is restored when the racer exits it.
-    const bool retail_loop = vehicle == loop_vehicle && MEM_BU(0x1D7, guest(racer)) == expected_vehicle &&
-                             selected_course &&
+    const bool retail_loop = custom_track_id.empty() && selected_course &&
                              (selected_course->id == "walrus-cove" || selected_course->id == "darkmoon-caverns");
-    if (vehicle != expected_vehicle && !retail_loop) {
+    const bool standalone_car = !custom_track_id.empty() && selected_vehicle == Vehicle::Car;
+    if (!permitted_vehicle(vehicle, MEM_BU(0x1D7, guest(racer)), expected_vehicle, retail_loop, standalone_car)) {
+        std::fprintf(stderr, "[time-trial] solo vehicle changed current=%u previous=%u selected=%u\n",
+                     vehicle, unsigned(MEM_BU(0x1D7, guest(racer))), expected_vehicle);
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }
@@ -2228,8 +2282,12 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
             (playback() ? ghost_poses : recorded_poses).push_back(pose);
         }
     }
-    const unsigned lap = MEM_BU(0x194, guest(racer));
-    const bool finished = MEM_B(0x1D8, guest(racer)) != 0 && lap == selected_laps;
+    const unsigned raw_lap = MEM_BU(0x194, guest(racer));
+    const bool finish_flag = MEM_B(0x1D8, guest(racer)) != 0;
+    const unsigned lap = completed_laps(raw_lap, selected_laps, !custom_track_id.empty(), finish_flag);
+    const bool finished = finish_flag && lap == selected_laps;
+    if (lap != raw_lap)
+        std::fprintf(stderr, "[time-trial] single-lap finish update=%u raw=%u completed=%u\n", update, raw_lap, lap);
     const unsigned countdown = MEM_W(0, guest(a.RaceStartTimer));
     append_word(observations, std::uint32_t(MEM_W(0, guest(a.CurrentRngSeed))));
     append_word(observations, countdown);
@@ -2237,7 +2295,8 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         append_word(observations, std::uint32_t(MEM_W(offset, guest(object))));
     append_word(observations, std::uint32_t(MEM_W(0xA8, guest(racer))));
     append_word(observations, MEM_BU(0x192, guest(racer)));
-    append_word(observations, lap);
+    // Commit the original guest observation, including any post-finish increment.
+    append_word(observations, raw_lap);
     std::array<unsigned, kMaximumLapCount> splits{};
     unsigned clock = 0;
     unsigned best = 0, recent = 0;

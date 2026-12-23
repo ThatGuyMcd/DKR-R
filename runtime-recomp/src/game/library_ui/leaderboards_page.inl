@@ -1045,17 +1045,13 @@ void DrawReplayInputViewer(const trial::Progress& state, bool video = false) {
     const auto* view = ImGui::GetMainViewport();
     ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse;
     if (video) {
-        if (state.adventure != trial::Adventure::None) {
-            // Full Game splits own the upper-left of the picture. Anchor the
-            // controls in the opposite corner with a bounded footprint.
-            ImGui::SetNextWindowPos(
-                {view->WorkPos.x + view->WorkSize.x - 16.F, view->WorkPos.y + view->WorkSize.y - 16.F},
-                ImGuiCond_Always, {1.F, 1.F});
-            ImGui::SetNextWindowSizeConstraints({0.F, 0.F}, {view->WorkSize.x * .47F, view->WorkSize.y * .43F});
-        } else {
-            ImGui::SetNextWindowPos({view->WorkPos.x + 16.F, view->WorkPos.y + view->WorkSize.y * .43F},
-                                    ImGuiCond_Always);
-        }
+        // Full Game movies need the space below the turn arrows and splits,
+        // above the item HUD. The minimap and watermark use the lower right.
+        const bool full_game = state.adventure != trial::Adventure::None;
+        float top = view->WorkPos.y + view->WorkSize.y * (full_game ? .51F : .43F);
+        if (full_game && g_split_bounds)
+            top = std::max(top, g_split_bounds->w + 12.F);
+        ImGui::SetNextWindowPos({view->WorkPos.x + 16.F, top}, ImGuiCond_Always);
         flags |= ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings;
     } else {
         const auto corner = RunPreference(RunOption::InputPosition);

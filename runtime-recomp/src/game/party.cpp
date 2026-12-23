@@ -213,7 +213,7 @@ bool Party::accepts(MemberId id, unsigned port, std::uint64_t generation, Cursor
            lease.generation == generation && !before(input, lease.starts);
 }
 bool Party::valid(const PartySnapshot& value, std::string& error) {
-    if (!value.host || !value.generation || value.members.empty() || value.members.size() > MaximumMembers)
+    if (!value.host || !value.generation || value.members.empty() || value.members.size() > MaximumMembers + 1)
         return no(error, "Invalid lobby membership snapshot.");
     std::set<MemberId> ids;
     std::set<unsigned> ports;
@@ -229,7 +229,10 @@ bool Party::valid(const PartySnapshot& value, std::string& error) {
         if (m.role == Role::Spectator) {
             if (m.port)
                 return no(error, "A spectator cannot have a controller port.");
-            ++spectators;
+            // A dedicated coordinator is the authenticated, non-driving host.
+            // It has no player or spectator device. All remote viewers still count.
+            if (!m.host)
+                ++spectators;
         } else if (!m.port || *m.port >= RacingPorts || !ports.insert(*m.port).second ||
                    value.controls[*m.port].member != m.id || !value.controls[*m.port].generation)
             return no(error, "Racing controller ownership is inconsistent.");

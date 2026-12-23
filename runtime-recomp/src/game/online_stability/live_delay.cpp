@@ -549,6 +549,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             unsigned late = 0, waits = 0, blocked = 0;
             bool fresh = true, measured = true, pressure = false, busy = false;
             bool slow_receiver = false, covered_pressure = true;
+            bool receiver_under_load = false;
             bool relay_margin = !id.local_racer && window_ == 20;
             for (const auto& [receiver, receiver_owner] : racers)
                 if (receiver != member) {
@@ -560,6 +561,9 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                     }
                     const auto& m = found->second.message;
                     slow_receiver |= found->second.cost.forward_bound();
+                    if (m.interval_us >= 200000)
+                        receiver_under_load |= std::uint64_t(m.work_us) * 4 >= std::uint64_t(m.interval_us) * 3 ||
+                                               std::uint64_t(m.replay_us) * 8 >= m.interval_us;
                     if (m.blocked_ms && m.arrival_age_ms >= 1200) {
                         fresh = false;
                         break;
@@ -595,11 +599,26 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             auto [policy, inserted] = policies_.try_emplace(member);
             if (inserted)
                 policy->second.reset(origin->second.message.delay, now);
-            const auto target = policy->second.evaluate(
+            auto target = policy->second.evaluate(
                 origin->second.message.delay, window_, origin->second.message.rtt_ms, late, waits, fresh, measured, now,
                 pressure, busy, blocked, slow_receiver && origin->second.cost.forward_bound());
             if (!target)
                 continue;
+            // A full observer-hosted race has two transport hops. Repeated
+            // zero-lead probes caused all eight clients to correct each other.
+            // Keep one tick on the short window, two while replay work grows.
+            // No override for manual timing or the long-window coordinator.
+            if (id.dynamic && !id.local_racer && racers.size() == 8 && window_ == 6 && fresh && measured) {
+                const unsigned floor = receiver_under_load ? 2U : 1U;
+                const unsigned current = origin->second.message.delay;
+                if (*target < floor) {
+                    const unsigned bounded = std::min(floor, current + 1U);
+                    policy->second.reset(bounded, now);
+                    if (bounded == current)
+                        continue;
+                    target = bounded;
+                }
+            }
             dkr::runtime::session_log::write(
                 "[online][delay-target] epoch=%llu member=%llu owner=%u from=%u to=%u late=%u waits=%u replay-pressure=%u window=%u rtt-ms=%u busy=%u blocked-ms=%u relay=%u margin=%u\n",
                 static_cast<unsigned long long>(epoch_), static_cast<unsigned long long>(member), owner,

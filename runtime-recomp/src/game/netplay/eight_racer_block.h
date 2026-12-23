@@ -40,6 +40,8 @@
 /* Results, from 0x2600 to 0x2FFF (tests/replay_probe/probe_rankings.cpp). */
 #define DKR_EIGHT_RESULTS_RACED 0x2600U  /* u32 players of the event that just finished, 0 once counted */
 #define DKR_EIGHT_RESULTS_STICK 0x2604U  /* s8[4][2] players 5..8: y, repeat delay */
+/* Last complete eight-human race, port + 1. Zero keeps startup controls. */
+#define DKR_EIGHT_TRACK_PICKER 0x260CU
 #define DKR_EIGHT_RESULTS_PLACES 0x2610U /* u16[8][8] how often each player finished 1st to 8th */
 /* Minigames, where racers 5 to 8 watch (tests/replay_probe/probe_modes.cpp). */
 #define DKR_EIGHT_GRID_KEPT 0x3000U   /* u32 1 while DKR_EIGHT_GRID waits for the next race */

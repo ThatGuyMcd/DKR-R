@@ -168,8 +168,16 @@ the change to take effect.
 What a recording cannot do: the MidiFade/MidiFadePoint/MidiChSet objects switch
 or fade channels of the playing sequence, and a recording has none, so they are
 inaudible on such a track (the addon warns, and leaves them in place). Speed Up
-raises the pitch with the tempo, like a sequence does not; a time-stretch is a
-possible later option.
+raises pitch along with tempo. Native sequences keep their note tuning.
+
+For an opted-in offline recording, the decoder worker also prepares a
+pitch-preserving stream using waveform similarity overlap-add. It limits
+the input to 128 MiB of decoded stereo samples and caches the result by
+source and loop settings. The game thread observes the retail final-lap
+flag after a clear. The mixer maps intro or loop progress into the shorter
+stream and blends over 8 ms. The carrier still controls volume. A retry
+disarms the switch and restores normal playback. See `CUSTOM_TRACKS.md` for
+the manifest setting and fallback.
 
 Code: `tools/blender/track_lab/music_audio.py`, `operators/music.py`,
 `dkrmap.TrackPackage.set_music`; `runtime-recomp/src/game/custom_music*.{hpp,cpp}`,

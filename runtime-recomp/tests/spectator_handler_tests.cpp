@@ -27,6 +27,157 @@ struct HookFixture {
         check(f.runtime->playback.offer(b, f.error), "synthetic baseline offer");
     }
 };
+void bounded_picture_budget() {
+    dkr::runtime::online_presentation::PictureBudget budget;
+    using dkr::runtime::online_presentation::omit_forward_picture;
+    check(!budget.omit(false, true), "loading frames are always drawn");
+    for (int i = 0; i < 18; ++i) {
+        const bool omit = budget.omit(true, true);
+        {
+            dkr::runtime::online_presentation::PictureScope picture(omit);
+            check(omit_forward_picture == omit, "scope only changes this forward draw");
+        }
+        check(!omit_forward_picture, "presentation scope is restored after each pulse");
+        budget.advanced(true, omit, 36000);
+        check(budget.skipped <= 2, "bounded consecutive optional passes");
+    }
+    check(budget.drawn == 6 && budget.samples == 18, "minimum forward picture cadence");
+    budget.advanced(false, false, 0);
+    check(!budget.omit(true, false), "resume ordinary drawing on a fresh scene");
+}
+void voluntary_rotation() {
+    Fixture f(false, true, true);
+    auto& r = *f.runtime;
+    auto& room = f.hub->party;
+    check(room.waiting_role(1, 1, {}, f.error), "move the authority out of the race");
+    check(room.add(4, "Driver", 0, f.error), "fill the open controller");
+    check(r.roster.replace_verified(room.snapshot(), f.error), "publish observer authority");
+    f.hub->host_routes_only = true;
+    r.phase = decltype(r.phase)::Running;
+    auto at = Clock::now();
+    auto message = [&](MemberId source, Msg type, const Write& body) {
+        Write packet;
+        packet.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(type), 1).n(r.match).n(41).data(body.b);
+        r.message(source, packet.b, at);
+    };
+    auto offer = [&](MemberId source, unsigned port) {
+        Write w;
+        w.n(port, 1).n(3);
+        message(source, Msg::Swap, w);
+    };
+    auto baseline = f.baseline({91, 9});
+    r.held = baseline;
+    r.start_delivery(3, baseline);
+    r.deliveries.at(3).admitted = true;
+    offer(2, 0);
+    check(r.intents.empty(), "another driver cannot offer seat zero");
+    offer(3, 0);
+    check(!f.hub->approved_swap, "viewer alone cannot remove a driver");
+    at += std::chrono::seconds(21);
+    offer(4, 0);
+    check(!f.hub->approved_swap, "old requests expire");
+    offer(3, 1);
+    check(!f.hub->approved_swap, "requests on different seats do not pair");
+    offer(3, 0);
+    check(f.hub->approved_swap && f.hub->approved_swap->first == 0 && f.hub->approved_swap->second == 3,
+          "matching offers select exactly the willing spectator");
+    r.swap = {{0, 3}};
+    r.cursor = {91, 0};
+    r.phase = decltype(r.phase)::Freeze;
+    r.freeze = 300;
+    auto ack = [&](MemberId id, unsigned frame, unsigned generation) {
+        Write w;
+        w.at({91, frame}).n(generation).data(baseline.digest).n(baseline.magic_actions, 4);
+        message(id, Msg::Ready, w);
+    };
+    ack(2, 300, r.controls);
+    ack(3, 299, r.controls);
+    ack(3, 300, r.controls + 1);
+    check(!r.viewer_proof, "reject a different peer, boundary or control generation");
+    ack(3, 300, r.controls);
+    check(r.viewer_proof == r.signature(baseline) && !r.frozen.contains(3), "admission is not a racing vote");
+}
+void replacement_input() {
+    // A real PartyRuntime with the project's deterministic synthetic world.
+    // The departing racer was already neutralised by the quorum.
+    Fixture racer(false, false, true, 0, 20, 8, 2);
+    racer.initial();
+    auto& owner = *racer.runtime;
+    owner.local_admission = true;
+    owner.neutral[7] = owner.neutral[6] = true;
+    auto state = owner.roster.snapshot();
+    const auto old = state.controls[7];
+    const Cursor at{91, 350};
+    const auto issued = owner.controls;
+    auto& slot = state.controls[7];
+    ++state.generation;
+    ++slot.generation;
+    slot.member = 9;
+    slot.starts = at;
+    for (auto& member : state.members) {
+        if (member.id == 9) {
+            member.role = Role::Racer;
+            member.port = 7;
+        }
+    }
+    std::erase_if(state.members, [](const auto& m) { return m.id == 8; });
+    owner.phase = decltype(owner.phase)::Freeze;
+    owner.freeze = at.frame;
+    owner.swap = {{7, 9}};
+    racer.world.committed = at.frame;
+    owner.held = racer.baseline(at);
+    for (unsigned bad = 0; bad < 5; ++bad) {
+        auto invalid = state;
+        if (bad == 0)
+            invalid.controls[7].starts.frame++;
+        if (bad == 1)
+            ++invalid.controls[7].generation;
+        if (bad == 2)
+            owner.held.reset();
+        if (bad == 3)
+            owner.swap.reset();
+        bool rejected = false;
+        try {
+            racer.go(at, issued + (bad == 4 ? 2 : 1), 1, invalid);
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        check(rejected && owner.neutral[7] && owner.controls == issued &&
+                  owner.roster.snapshot().controls[7] == old, "bad cutover must not change ownership");
+        owner.held = racer.baseline(at);
+        owner.swap = {{7, 9}};
+    }
+    racer.go(at, issued + 1, 1, state);
+    check(owner.controls == issued + 1 && owner.next() == at, "release at the agreed boundary");
+    check(!owner.roster.accepts(old.member, 7, old.generation, at), "old driver retired");
+    check(!owner.roster.accepts(9, 7, slot.generation, {91, 349}), "too early");
+    check(owner.roster.accepts(9, 7, slot.generation, at), "viewer is a racer starting at the boundary");
+    check(!owner.neutral[7], "successful takeover retires neutral input");
+    check(owner.neutral[6], "unrelated vacant port must stay neutral");
+    Fixture incoming(true, false, true, 0, 20, 8, 9);
+    incoming.initial();
+    auto& player = *incoming.runtime;
+    check(player.watching() && !player.driver, "incoming client begins read-only");
+    player.sample({0x8000, 20, 0}, 0);
+    check(player.local_history.empty(), "no controller while watching");
+    incoming.world.committed = at.frame;
+    player.ready(incoming.baseline(at));
+    incoming.go(at, issued + 1, 1, state);
+    check(player.driver && !player.watching() && player.port() == 7, "spectator promoted at exact boundary");
+    player.sample({0x8000, 58, 0}, at.frame);
+    const auto count = owner.accepted_inputs;
+    for (const auto& queue : incoming.hub->outgoing)
+        for (const auto& packet : queue)
+            if (packet.bytes.size() > 4 && packet.bytes[4] == unsigned(Msg::LiveInputs)) {
+                owner.message(1, packet.bytes, Clock::now());
+                owner.message(1, packet.bytes, Clock::now());
+            }
+    check(owner.accepted_inputs == count + 1, "only one copy of the new control sample accepted");
+    check(packed(owner.inputs.at({at.frame, 7}).first).stick_x == 58, "new driver can steer");
+    owner.neutral[7] = true;
+    racer.go(at, issued + 1, 1, state);
+    check(owner.neutral[7], "delayed duplicate must never clear a newer loss");
+}
 void bounded_failure() {
     HookFixture h;
     const auto now = Clock::now();
@@ -70,6 +221,9 @@ void recovery_and_progress() {
 int main() {
     using namespace dkr::runtime::spectators;
     try {
+        bounded_picture_budget();
+        voluntary_rotation();
+        replacement_input();
         bounded_failure();
         recovery_and_progress();
         std::cout << assertions

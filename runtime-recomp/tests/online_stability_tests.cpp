@@ -518,6 +518,29 @@ void jitter_and_analogue_regressions() {
     assert(pause_reason(Step::WaitingForLocalInput, true, 1, 0) == Pause::LocalInput);
     assert(pause_reason(Step::WaitingForPresentation, true, 2, 0) == Pause::Presentation);
     assert(pause_reason(Step::WaitingForConfirmedInput, true, 2, 0) == Pause::Confirmation);
+    // Wall time spent in a pulse can cross the next live deadline. The
+    // simulated clock has its own epoch and can already be behind at entry.
+    const auto due = start + std::chrono::milliseconds(33);
+    const auto wall = start + std::chrono::hours(3);
+    assert(!RaceClock::crossed(start, due, wall, wall + std::chrono::milliseconds(32)));
+    assert(RaceClock::crossed(start, due, wall, wall + std::chrono::milliseconds(33)));
+    assert(RaceClock::crossed(due, due, wall, wall));
+    assert(RaceClock::crossed(due + std::chrono::milliseconds(1), due, wall, wall));
+    assert(!RaceClock::crossed(start, due, wall, wall - std::chrono::milliseconds(5)));
+    SeatDeadline seat;
+    seat.start(start, 863);
+    assert(!seat.expired(start + std::chrono::seconds(25), 1106));
+    assert(!seat.expired(start + std::chrono::seconds(34), 1167));
+    assert(!seat.expired(start + std::chrono::seconds(50), 1343));
+    assert(!seat.expired(start + std::chrono::seconds(79), 1343));
+    assert(seat.expired(start + std::chrono::seconds(81), 1343));
+    seat.start(start, 863);
+    assert(!seat.expired(start + std::chrono::seconds(28), 862));
+    assert(seat.expired(start + std::chrono::seconds(31), 863));
+    seat.start(start, 0);
+    for (unsigned sec = 1; sec <= 90; ++sec)
+        assert(!seat.expired(start + std::chrono::seconds(sec), sec));
+    assert(seat.expired(start + std::chrono::seconds(91), 91));
     ReplaySlice slice(start);
     for (unsigned n = 0; n < 3; ++n)
         assert(slice.again(true, start + std::chrono::milliseconds(n)));

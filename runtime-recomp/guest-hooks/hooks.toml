@@ -1031,6 +1031,19 @@ function = "menu_trophy_race_round_init"
 payloads = ["owned"]
 entry = "{ extern void dkr_experimental_v{revision}_eight_select_setup_forget(uint8_t*); dkr_experimental_v{revision}_eight_select_setup_forget(rdram); }"
 
+# With eight humans, wait for the last driver to complete the course.
+# race_check_finish already tests all humans finished before this shortcut.
+# t9 is the human count and t8 the field size. The retail threshold is
+# field size minus one. Leave smaller fields and mixed CPU races alone.
+# Both US revisions use the same registers in this branch.
+[[hook]]
+id = "owned-eight-wait-for-last-driver"
+function = "race_check_finish"
+payloads = ["owned"]
+[[hook.edits]]
+match = "ctx->r15 = ADD32(ctx->r24, -0X1);"
+replace = "ctx->r15 = ADD32(ctx->r24, (ctx->r25 == 8 && ctx->r24 == 8) ? 0 : -0X1);"
+
 # Results for 5 to 8 online racers (tests/replay_probe/probe_rankings.cpp): the
 # counts and the RANKINGS table of all players, the buttons of players 5 to 8
 # after a race, and the cup screens' player count.
@@ -1485,3 +1498,31 @@ function = "dialogue_challenge_loop"
 payloads = ["owned"]
 entry = "{ extern void dkr_experimental_v{revision}_jv_textbox_begin(uint8_t*); dkr_experimental_v{revision}_jv_textbox_begin(rdram); }"
 returns = "{ extern void dkr_experimental_v{revision}_jv_textbox_end(uint8_t*); dkr_experimental_v{revision}_jv_textbox_end(rdram); }"
+
+# Ordinary solo race only. Preserve the original call and its return context.
+# The draw entry is bound by this translation unit, never supplied by a code mod.
+[[hook]]
+id = "offline-top-four"
+function = "hud_main_race"
+payloads = ["funcs"]
+entry = '''#if {revision} == 77 || {revision} == 80
+    const uint32_t top_four_viewer = (uint32_t)ctx->r5;
+#endif
+'''
+[[hook.edits]]
+match = "    hud_race_position(rdram, ctx);"
+replace = '''    hud_race_position(rdram, ctx);
+#if {revision} == 77 || {revision} == 80
+    {
+        #include "mods/offline_top_four.h"
+        static const dkr_top_four_symbols top_four = {
+            {symbol:gNumActivePlayers}U, {symbol:gNumRacers}U, {symbol:gRacersByPosition}U, {symbol:gRacersByPort}U,
+            {symbol:gIsTimeTrial}U, {symbol:gHudRaceStart}U, {symbol:gRaceStartShowHudStep}U, {symbol:gCurrentHud}U,
+            {symbol:gAssetHudElementIds}U, {symbol:gAssetHudElementIdsCount}U, {symbol:gHudColour}U,
+            {symbol:gHudDL}U, {symbol:gHudMtx}U, {symbol:gHudVtx}U, {symbol:gHudSilverCoinRace}U,
+            {symbol:gPlayerHud}U, {symbol:gAssetHudElements}U, {symbol:gAssetHudElementStaleCounter}U,
+            {symbol:gSPTaskNum}U, {symbol:gMatrixHeap}U, {revision}U
+        };
+        dkr_offline_top_four(rdram, ctx, top_four_viewer, &top_four, hud_element_render);
+    }
+#endif'''

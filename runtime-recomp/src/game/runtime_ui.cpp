@@ -81,6 +81,7 @@
 #include <charconv>
 #include "runtime_portable.hpp"
 #include "updates/update_service.hpp"
+#include "updates/update_process.hpp"
 #include "render_power_policy.hpp"
 #include "performance_trace.hpp"
 #include "mobile_graphics_preset.hpp"
@@ -145,12 +146,12 @@
 #include "netplay/experimental_runtime_presence.hpp"
 #include "netplay/determinism_contract.hpp"
 #include "netplay/experimental_latency.hpp"
+#include "netplay/minigame_seats.hpp"
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
 #include "netplay/check_names.hpp"
 #include "netplay/experimental_rollback.hpp"
 #include "netplay/check_course.hpp"
 #include "netplay/experimental_runtime.hpp"
-#include "netplay/minigame_seats.hpp"
 #include "netplay/experimental_performance.hpp"
 #include "netplay/secure_channel.hpp"
 #endif

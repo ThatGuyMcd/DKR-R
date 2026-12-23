@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "a63335bc737f19e4f347f95d088ad46d36248875d6e4f8c5041deac5229cbf26",
+  "identity": "e67ed54195d2ca67388fb55ae2d8e3244eb7a9fab9d25ef42d481e9c30e99097",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "a2e8f8bbbf140878e40463782cecb79577649befc3e16d2b13d4692e905a1816",
-      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
+      "sha256": "5df2214bd8dee52213f2d1e7550bd53edcecd1f1a7bcfa2dab6b916c34e67aeb",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -308,16 +308,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "a03df099614b6bfa9d8cea77ddff898c5bd7f5da58a93da306fd84decfbbf28d",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "fffd0a88a03ba6e80cbe28d030ee9c209ae43e27635a23022d9aad89facef866",
+      "reason": "Share the optional camera budget across eight-player desktop and Web. No simulation ticks or inputs are removed."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
       "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "2c76aac9faabc63198823482464e10dd0ebc78bc7ba9fe24be9ade68efbbf886",
-      "reason": "Same jointventure-eight-v1 change set (never released): hub message boxes close with their dialogue box, banked own views keep every segment"
+      "sha256": "dfcdcbfad84ab3277b98998462041939077e3029e0546e7893ac9daa51fa2c88",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -364,8 +364,8 @@
       "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "518313779f25b0053211c54147daa86c99be9666427d80203e4f55532276dd70",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "b7fc11093719ad2e26c1aab9ebc82ef68c0d85bb2d9fa6e42edf5e0ccce4e505",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -384,12 +384,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "a98710e1073532ebfcc6666441688b6c60637c9b237566f987b40d7d6bcff9b5",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "632c86fe319bf9b7faa230785efa77a326be53b7a514da2b75bca5b00b3f8e44",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
-      "sha256": "e4549718d210425325bfec7d9dc7ebd88d410f89d58013a52537a33fd23ad335",
-      "reason": "Admission feedback is presentation only. Older peers skip optional DPR type 28. Checkpoint proof, Go, physics and input transport are unchanged. Arena controller input is opt-in self-test only."
+      "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
+      "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
       "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",
@@ -458,6 +458,10 @@
     "runtime-recomp/symbols/enhancements_symbols.toml": {
       "sha256": "1288f1dd49ae5f5bbf966fa8fcba69f67bc8edfb8e1cd28cd5e7db52eec473ea",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/symbols/final_lap_symbols.toml": {
+      "sha256": "c49f960312c0137a1449d91063cb605cb3fad6e32a0ec270d1338f41221a4efd",
+      "reason": "Offline final-lap PCM reads a race flag and does not write guest state. Frozen sessions retain the old policy. All 45 generated source units match main byte for byte on both v77 and v80."
     },
     "runtime-recomp/symbols/hud_layout_code_symbols.toml": {
       "sha256": "f7b4d30b95a13f4af29bd77436cf8710f58953158856dce8f2d9776a9b542ece",
@@ -576,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "2810864eacb567f7764a91c60e7d2b5e67f20e3b39f55607d260ece8556e2721",
-      "reason": "Same jointventure-eight-v1 change set (never released): hub message boxes close with their dialogue box, banked own views keep every segment"
+      "sha256": "14974499b8f933691c1185facd49bae0de3e8772fa262f3a48844a0cea2526c7",
+      "reason": "online identity changed to e67ed54195d2"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -700,8 +704,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_rankings.cpp": {
-      "sha256": "4f4f1b65b12ca84914aff52ee2f4decd8ee598d6f41b1772f04fe428b13ad559",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "d2b9cac17de3b015973d048d2e92a263165b409f3a7a856fdd94e51e2c878199",
+      "reason": "online identity changed to 5248689ff9a8"
     },
     "runtime-recomp/tests/replay_probe/probe_save.c": {
       "sha256": "f42a69f93fc95136015431bc2729e3d2db8c613142aa01e213801779ac855133",
@@ -756,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "bf05ba64b5b70ed0a9246850a2a0c6e5f2c1d6a47d45aa040f9328af3a8b5d5d",
-      "reason": "Offline-only split-screen sky hook (funcs payload) and its reviewed native hash; part of the jointventure-eight-v1 change set, no owned-engine change"
+      "sha256": "358dfffd82871978030ac4283699f778596c03b145cdabea14811ac78848f297",
+      "reason": "Merge of release/v1.0.22-dual: clang-format and the merged runtime_enhancements.cpp pin; the jointventure-eight-v1 contract above already covers the change"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

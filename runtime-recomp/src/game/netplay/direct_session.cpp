@@ -6955,7 +6955,11 @@ void DirectSession::pump_locked() {
                             LaunchDescriptor launch;
                             launch.match_id = match_id_;
                             launch.lobby_generation = ++party->launch_serial;
-                            bool spans = false;
+                            // A spectator-enabled room can gain its first Web or
+                            // desktop participant after Go. Choose the established
+                            // cross-play form before the immutable race is sealed.
+                            // All joining peers still pass ordinary manifest admission.
+                            bool spans = party->allow_spectators && !party->coordinator;
                             for (const auto& m : party->party.snapshot().members)
                                 spans = spans || other_architecture_senders_.contains(m.id);
                             launch.compatibility_hash = launch_compatibility_hash(manifest_, spans);

@@ -718,7 +718,8 @@ FULL_SCENE_NATIVE_HASH = {
     # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
     # Personal PCM bindings are installed only by the offline Track Select service.
     # Frozen music still diverts before the local playback path.
-    "runtime-recomp/src/game/custom_music.cpp": "0a64a8751249532482983bf866127aeb4076e464820cc35ab746ef6e32be427d",
+    # Offline stretch112 prepares host PCM only. Frozen sessions retain the existing mixer policy.
+    "runtime-recomp/src/game/custom_music.cpp": "831b872f9581fef2edbb17371c9359e843bccd656fdd0239508a1f595e95c13e",
     "runtime-recomp/src/game/online_roster_policy.hpp": "125cddacb96b2633d96617724898bd0ca1e42c3020b2df4432fd974790b4a153",
     # Re-audited headless SDL guard: RT64 code is unchanged; without a window
     # the frustum hook retains its original no-op after defensive restoration.
@@ -731,7 +732,10 @@ FULL_SCENE_NATIVE_HASH = {
     # Nov 16: the scene player and viewport addresses its two reads use come
     # from generated symbol tables with the same values; no new access.
     # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "7b3acc85c49691ea47db91d78026755ddf0e9d00362a517f8bd3a86336b08011",
+    # Offline recorded sessions can now freeze these presentation inputs.
+    # No guest memory access, callback, symbol or owned CPU behaviour changed.
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "0582f94e71722eac55015f1eceab1cfd96df6f284f29fa81e61b3976049cff56",
+    "runtime-recomp/src/game/time_trial/replay_graphics.hpp": "e82cacdd8b8298829b9c7cb2db9e09d7652fb1aaebaa78b12d1019c745e2f3cf",
     "runtime-recomp/src/game/character_select_animation_policy.hpp": "03e0f77cd2969926a48ca434964e4a2b813efa93a0dc31e4b779eb7037a547b1",
     "runtime-recomp/src/game/character_select_music_policy.hpp": "0a762402cc3308eb5197dd97eaac81778079bfdfa0f81a2f4aeb98cbc0ec7c22",
 }
@@ -783,11 +787,12 @@ REVIEWED_MAIN_MERGE_HASH = {
     # Dec 18: with 5 to 8 online racers the character menu reads its player arrays from the checkpointed eight-racer
     # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "db7c8138ada47255f3bd7fcc7470223ae552a064a9aad0350426e0938773096e",
+    # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "99eca2311a31aa3fb4cdb797dbeb593dccea1df51b3a3010162642f8bb145741",
     # Dec 21: "Full detail in split screen" adds one offline-only preference (never while a netplay session or view is
     # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
     # No new guest store in the owned CPU: those hooks stay identities there.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "ec8cd60178438c7bc197d1af83d0ea5dd5461705a1f67c7c722818a005b8d314",
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "62703546f90daceb5b8f5276fb9890b55ea2387290e7820c787d67eb8f1b0c9a",
 }
 
 

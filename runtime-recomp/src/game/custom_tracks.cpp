@@ -1650,6 +1650,9 @@ bool parse_recording(const nlohmann::json& music, const std::filesystem::path& r
     info.loop_start = static_cast<std::uint64_t>(loop_start);
     info.loop_end = static_cast<std::uint64_t>(loop_end);
 
+    // This optional offline presentation setting is independent of the stock
+    // mode. Do not change admission or the frozen music player's policy.
+    info.stretch_final_lap = text("offlineFinalLap") == "stretch112";
     const std::string final_lap = text("finalLap");
     if (final_lap == "speedup" || final_lap.empty()) {
         info.final_lap_speedup = true;

@@ -38,8 +38,8 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `eb5eb19449921ce1eb7d352d3eb8f2d2943fcdaa8e6aedf12e1c06afed1ec38b` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `877a50ae943d7c53ba995a25fe9cc9737dcf768e0e433cb498195b5ff8e178d2` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `37885d2b42d1d63e7f77613d5a2c7f734fe0db26df4147ef941fec9555b6d2fc` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `97f906baaa0f1723b40f1ac61273819500e82df1fa8d4d698cc7beead564a6bb` |
 
 ## Where they live
 
@@ -66,12 +66,30 @@ racers, and its Adventure runs every human in the hubs, eight racers in races,
 four seats in challenges and everyone against the bosses, with the lead
 following the places. Two-player Adventure changes too (both drive the hubs and
 race the bosses), so this is a break for every JOINTVENTURE session; sessions
-without the code simulate as before. It **awaits both owners' approval**. The
-previous contracts were
-`6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487` (v77) and
-`c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0` (v80).
+without the code simulate as before. It ships in v1.0.22 together with the
+winner-track contracts below. The previous (winner-track) contracts were
+`d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58` (v77) and
+`ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783` (v80).
 
-Those were `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
+Both owners approved the winner-selection contracts on 22 December 2026.
+For each revision compute SHA-256 of the previous finish-all hexadecimal
+contract followed by `|eight-racers-winner-track-v1`. An eight-human result
+records the winning port in the checkpoint. Only that port controls the
+next track cursor. Opening a new lobby, picking vehicles, character select
+and Classic retain their former controls.
+
+Both owners approved the finish-all contracts on 21 December 2026, as confirmed by
+the maintainer. Eight human drivers must now all finish their laps before
+the race ends. Previous builds assigned the last place when seven finished.
+The two builds cannot simulate the end of the same eight-player race.
+
+Use `sha256("<eight-racers-v2 contract>|eight-racers-finish-all-v1")` with the
+previous lowercase hexadecimal string for each revision.
+
+- v77 used `6c0c082755763fe6bc3c981a1c1b02cd0d791839145c673e36c5bd25e2f14487`
+- v80 used `c34be1012b62ff062520c084ec88dc295414ec2d14ae0b6b92e9822e0485dab0`
+
+The previous contracts were `sha256("<previous contract>|full-detail-v2|eight-racers-v2")`
 for each revision. Both changes alter what peers simulate:
 
 - `full-detail-v2` is the host rule "Full detail" (rule flag bit 16, launch

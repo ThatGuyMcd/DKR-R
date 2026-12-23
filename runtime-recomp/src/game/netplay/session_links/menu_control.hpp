@@ -21,6 +21,27 @@ class CreationPort final {
 inline unsigned creating_port() {
     return construction_port;
 }
+// A result is authoritative only when it contains each finishing position
+// exactly once. Store a one-based port so a zeroed lobby has no winner.
+template <class Place>
+constexpr unsigned track_winner(unsigned raced, Place place) {
+    if (raced != 8)
+        return 0;
+    unsigned seen = 0, first = 0;
+    for (unsigned p = 0; p < 8; ++p) {
+        const auto position = static_cast<unsigned>(place(p));
+        if (position >= 8 || (seen & (1U << position)))
+            return 0;
+        seen |= 1U << position;
+        if (!position)
+            first = p + 1;
+    }
+    return first;
+}
+constexpr unsigned track_picker(unsigned players, unsigned winner, bool tracks, bool choosing_vehicles) {
+    return players == 8 && tracks && !choosing_vehicles && winner >= 1 && winner <= 8 ? winner : 0;
+}
+
 template <class Inputs>
 auto input(const Inputs& values, unsigned authority, unsigned guest_port, bool host_only, unsigned assigned) {
     using Value = std::remove_cvref_t<decltype(values[0])>;

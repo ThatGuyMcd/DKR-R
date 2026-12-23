@@ -614,6 +614,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         e.clear();
         return true;
     });
+    // Keep the camera disabled until both runtime workers have retired.
+    const dkr::runtime::online_presentation::DedicatedHostView host_view(host_without_display);
     RuntimeWorkers workers{shared, save_writer};
     const auto saved_layout = online_view::requested_layout.load();
     if (host_without_display && !shared.mailbox.validate_without_display()) {
@@ -1006,10 +1008,12 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         throw std::runtime_error(message);
                     next_save = now + std::chrono::seconds(5);
                 }
-                // With one opponent, recheck after progress for a correction
-                // that arrived during the tick. Immediate repolling with
-                // several independent streams cut presentation throughput.
-                // Keep the normal park for those rooms unless replay is ready.
+                // A 1 ms park can cost a full scheduler quantum under load.
+                // Only skip it when we advanced and the next live tick is
+                // already due. Poll input and service transport again first.
+                // Blocked and ahead-of-clock pulses retain the normal park.
+                if (launch.player_count > 2 && cursor != previous_cursor && runtime.forward_due())
+                    continue;
                 if ((launch.player_count == 2 && cursor != previous_cursor) || runtime.replay_ready())
                     std::this_thread::yield();
                 else

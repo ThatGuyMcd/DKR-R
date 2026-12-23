@@ -43,6 +43,11 @@ def check_results(root):
     size = int.from_bytes(evidence[8:12], "little")
     manifest = json.loads(evidence[12 : 12 + size])
     frame_count = manifest["finishTick"]
+    graphics = manifest["graphics"]
+    assert graphics["version"] == 1 and graphics["width"] > 0 and graphics["height"] > 0
+    assert 0 <= graphics["aspect"] <= 8 and 1 <= graphics["water"] <= 5
+    assert len(graphics) == 22 and all(type(value) is int for value in graphics.values())
+    assert "Replay graphics v1 restored" in (root / "verify/logs/runtime.log").read_text(errors="replace")
 
     local = (root / "first.dkrreplay.local-ghost").read_bytes()
     portable = (root / "verified.dkrghost").read_bytes()

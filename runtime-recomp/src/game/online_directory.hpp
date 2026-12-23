@@ -38,6 +38,7 @@ struct Room {
     bool can_queue = false;
     std::string region, revision, track;
     unsigned median_rtt_ms = 0;
+    bool classic_waiting = false;
 };
 struct SocialMember {
     std::string sender, public_key, identity, friend_code, avatar;
@@ -51,6 +52,7 @@ struct OfficialGrid {
     std::vector<Player> players;
     Clock::time_point deadline{};
     bool placing = false;
+    bool classic_available = false;
 };
 struct View {
     bool signed_in = false, connected = false, feature_enabled = false, enabled = true, joining = false;

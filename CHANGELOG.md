@@ -4,7 +4,28 @@
 
 [Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)
 
-This version cannot play online with v1.0.21 or earlier.
+Desktop and Web support expanded public lobbies and four-player Classic Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
+
+- Improved validation of stock minimap markers during online play (#231).
+- Imported music can keep its pitch when the final lap speeds up in offline
+  races. The mixer falls back if a recording cannot be prepared (#232).
+- Added an optional Top Four portrait display for offline racing (#233).
+- Updated renderer build support, including the CMake prerequisite in #226.
+- In a full eight-racer field, the last race winner controls the next track
+  choice. The first selection and each driver's vehicle controls are unchanged.
+- All eight human racers can finish before the results screen. The separate
+  display camera and reduced copying keep simulation work off the display path.
+- Spectators can watch an ongoing expanded session and request an open seat.
+  A seat change waits for a safe handover. It does not restart the race.
+- Sync with Host checks vehicle packs for the exact enabled cars. A pack
+  can supply multiple karts in one download. Matching cached files are reused.
+- The lobby keeps the connection active while it verifies and prepares mods.
+  Character downloads run in parallel with a shared transfer budget.
+- Full Game recordings include graphics settings for replay verification.
+  New video captures move the input display and continue for about five
+  seconds after the finish. The extra time does not change the leaderboard.
+- The Mod Library website now lets you share a published race, lap or Full
+  Game result by link. Standings are refreshed when the link opens.
 
 - Race with up to eight players in player-hosted lobbies. With five or more, everyone sees their own racer full screen, with the single-player HUD and minimap.
 - All eight players pick a character, modded ones included, and a vehicle. The game waits until everyone has confirmed. Rankings list every player.

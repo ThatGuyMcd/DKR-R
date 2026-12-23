@@ -72,6 +72,25 @@ class BuildIterationTests(unittest.TestCase):
         self.run_ok("cmake", "--build", str(self.build))
         self.assertNotIn("extra_two", symbol_map.read_text())
 
+    def test_file_selection_is_explicit_and_still_checks_selected_changes(self):
+        patch = self.source / "first.patch"
+        patch.write_text(patch.read_text() + patch.read_text().replace("fixture.c", "optional.c"))
+        failed = subprocess.run(self.configure, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("first check failed", failed.stderr)
+        config = self.source / "CMakeLists.txt"
+        config.write_text(config.read_text().replace('first.patch" fixture.c)', 'first.patch" fixture.c ONLY_LISTED_FILES)'))
+        self.run_ok(*self.configure)
+        self.run_ok("cmake", "--build", str(self.build))
+        stage = self.build / "generated/first"
+        self.assertIn("return 2", (stage / "fixture.c").read_text())
+        self.assertFalse((stage / "optional.c").exists())
+        patch.write_text(patch.read_text().replace("return 1", "return 99", 1))
+        failed = subprocess.run(self.configure, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("first check failed", failed.stderr)
+        self.assertIn("return 2", (stage / "fixture.c").read_text())
+
     def test_changed_patch_rebuilds_and_invalid_patch_preserves_published_source(self):
         self.run_ok(*self.configure)
         self.run_ok("cmake", "--build", str(self.build))

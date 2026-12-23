@@ -8,12 +8,113 @@
 #include "netplay/experimental_performance.hpp"
 #include "online_stability/written_image.hpp"
 #include "renderer_snapshot.hpp"
+#include "online_presentation/local_pass.hpp"
+#include "online_presentation/minimap_markers.hpp"
 #include <cassert>
 #include <cstring>
 #include <thread>
 #include <atomic>
 #include <iostream>
 using namespace dkr::runtime::netplay::experimental;
+namespace {
+void dedicated_host_view() {
+    namespace op = dkr::runtime::online_presentation;
+    const auto saved = op::local_port.load();
+    for (const auto players : {4U, 8U}) {
+        for (unsigned port = 0; port < players; ++port) {
+            op::local_port.store(port);
+            {
+                const op::DedicatedHostView displayed(false);
+                assert(op::local_port.load() == port);
+                // The renderer can change a watched target while the session runs.
+                const auto target = (port + 1) % players;
+                op::local_port.store(target);
+                assert(op::local_port.load() == target);
+            }
+            assert(op::local_port.load() == (port + 1) % players);
+            {
+                const op::DedicatedHostView authority(true);
+                assert(op::local_port.load() == op::kNoPass && op::local_port.load() >= players);
+                assert(op::drawing_port.load() == op::kNoPass && op::simulated_player(port) == port);
+            }
+            assert(op::local_port.load() == (port + 1) % players);
+        }
+    }
+    op::local_port.store(saved);
+}
+// Command bounds are fixture inputs. Exercise the real mailbox and view
+// selection without assuming the current HUD exports per-racer identities.
+void minimap_markers(std::span<const std::uint8_t> ram, RenderDescriptor descriptor, unsigned players, bool shared) {
+    using namespace dkr::runtime;
+    namespace op = online_presentation;
+    const unsigned viewer = players - 1;
+    online_view::Session session{{}, viewer, players};
+    std::vector<dkr_owned_draw_event> events;
+    for (unsigned i = 0; i < (shared ? players : 1U); ++i)
+        events.push_back({DKR_OWNED_ONLINE_VIEW, descriptor.display_start, i, {shared ? 3U : 0U, 0, 0, 0, 4}});
+    if (!shared) {
+        for (unsigned port = 0; port < viewer; ++port)
+            events.push_back(
+                {DKR_OWNED_ONLINE_RACER, descriptor.display_start, 0, {port, port + 1, 0, 0, 0, 0, viewer + 1}});
+    }
+    if (players == 4)
+        events.push_back({DKR_OWNED_ONLINE_SHARED, descriptor.display_start, 0, {}});
+
+    PresentationMailbox mailbox;
+    assert(mailbox.begin_epoch(1) && mailbox.publish(1, descriptor, ram, events));
+    const auto picture = mailbox.take();
+    assert(picture);
+    const auto hash = picture->hash();
+    std::vector<op::MinimapMarker> markers;
+    for (unsigned i = 0; i < players; ++i)
+        markers.push_back({16 * i, 16 * i + 8, (i + 1) % players, 2}); // Same racer, distinct ports.
+    op::MinimapPass pass{picture, 7, viewer, 0, 16 * players, markers};
+    const auto observed = [&] {
+        unsigned ports = 0;
+        op::visit_stock_markers(mailbox, picture, session, 7, pass, [&](const auto& marker) {
+            assert(marker.stock_character == 2 && marker.port == (marker.begin / 16 + 1) % players);
+            ports |= 1U << marker.port;
+        });
+        return ports;
+    };
+    const auto all = (1U << players) - 1;
+    assert(observed() == all);
+    markers.back().stock_character.reset();
+    assert(observed() == (all & ~1U)); // No donor character for an unsupported port.
+    const auto last = markers.back();
+    for (auto bad : {op::MinimapMarker{last.begin, last.end, 1, 2},
+                     {last.begin, last.end, players, 2},
+                     {last.begin, last.end, 0, 10},
+                     {last.begin + 1, last.end, 0, 2},
+                     {0, last.end, 0, 2},
+                     {last.begin, last.begin, 0, 2},
+                     {last.begin, pass.end + 8, 0, 2}}) {
+        markers.back() = bad;
+        assert(observed() == 0); // No partial delivery on a bad final marker.
+    }
+    markers.back() = last;
+    pass.markers = pass.markers.first(players - 1);
+    assert(observed() == 0);
+    pass.markers = markers;
+    session.owner = 0;
+    assert(observed() == 0);
+    session.owner = viewer;
+    pass.roster_generation = 8;
+    assert(observed() == 0);
+    pass.roster_generation = 7;
+    pass.end = 8U * 1024 * 1024 + 8;
+    assert(observed() == 0);
+    pass.end = 16 * players;
+    pass.picture.reset();
+    assert(observed() == 0);
+    pass.picture = picture;
+    assert(observed() == (all & ~1U));
+    assert(checkpoint_hash(picture->bytes()) == hash);
+    assert(mailbox.invalidate_from(1, descriptor.frame));
+    assert(observed() == 0);
+}
+} // namespace
+
 int main() {
     // Compile with the ownership suite; execution is left to qualification.
     // Profiling admission cannot turn stable queue work into an owned frame.
@@ -61,6 +162,9 @@ int main() {
     const std::uint32_t end[4] = {0xE9000000U, 0, 0xB8000000U, 0};
     std::memcpy(ram.data() + 0x1010, end, sizeof(end));
     RenderDescriptor descriptor{0, 0x80001000U, 0x80001020U, 0x80100000U, 0x80200000U};
+    minimap_markers(ram, descriptor, 4, true);
+    minimap_markers(ram, descriptor, 4, false);
+    minimap_markers(ram, descriptor, 8, false);
     // Decode can write into its private RAM. Check both the renderer and
     // producer changes against a fresh full copy, including skipped frames,
     // repeat decoding of an immutable lease and source replacement.
@@ -157,16 +261,20 @@ int main() {
             }
         }
     }
+    dedicated_host_view();
     PresentationMailbox box, foreign;
-    PresentationMailbox authority;
-    assert(authority.validate_without_display() && authority.begin_epoch(3));
-    assert(!authority.validate_without_display());
-    assert(!authority.publish(2, descriptor, ram));
-    assert(authority.publish(3, descriptor, ram));
-    assert(!authority.publish(3, descriptor, ram));
-    assert(!authority.take() && authority.quiescent());
-    assert(authority.buffer_statistics().image_allocations == 0);
-    assert(authority.begin_epoch(4) && authority.publish(4, descriptor, ram));
+    {
+        const dkr::runtime::online_presentation::DedicatedHostView host_view(true);
+        PresentationMailbox authority;
+        assert(authority.validate_without_display() && authority.begin_epoch(3));
+        assert(!authority.validate_without_display());
+        assert(!authority.publish(2, descriptor, ram));
+        assert(authority.publish(3, descriptor, ram));
+        assert(!authority.publish(3, descriptor, ram));
+        assert(!authority.take() && authority.quiescent());
+        assert(authority.buffer_statistics().image_allocations == 0);
+        assert(authority.begin_epoch(4) && authority.publish(4, descriptor, ram));
+    }
     assert(!box.publish(1, descriptor, ram) && !box.take() && box.quiescent());
     assert(!box.begin_epoch(0) && box.begin_epoch(3) && !box.begin_epoch(3));
     assert(box.publish(3, descriptor, ram) && !box.quiescent());

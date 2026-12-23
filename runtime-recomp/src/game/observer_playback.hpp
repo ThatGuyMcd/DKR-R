@@ -37,6 +37,13 @@ class ObserverPlayback final {
     bool offer(Baseline baseline, std::string& error);
     FeedResult append(std::span<const ConfirmedFrame> frames, std::string& error);
     Work pulse(Clock::time_point now, std::string& error);
+    // Keep all ordinary input, continuity and scene checks. Only remove the
+    // deliberate viewing delay while approaching a confirmed change of seat.
+    Work approach_cutover(Clock::time_point now, std::string& error) {
+        next_tick_ = now;
+        buffering_ = false;
+        return pulse(now, error);
+    }
     void request_resync(std::string reason);
     void stop();
     const PlaybackView& view() const {
