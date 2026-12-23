@@ -134,6 +134,7 @@ struct Nameplates::Impl {
         float left, top, right, bottom;
     };
     std::array<Box, 8> boxes{};
+    std::array<BadgeLift, 8> lifts{};
     void draw_label(RT64::State&, const Label&, const hlslpp::float4x4&, IdentitySelector, float x, float y, float z,
                     float object_scale, float opacity, unsigned owner);
     Label raster(const stbtt_fontinfo& font, std::string_view text) {
@@ -241,6 +242,11 @@ void Nameplates::prepare_own_view(const Session& session, const Plan& plan,
                                   std::span<const dkr_owned_draw_event> events, std::span<std::uint8_t> decoder,
                                   std::uint32_t scene) noexcept {
     auto& p = *impl_;
+    if (p.scene != scene || !p.plan.own_view || p.plan.owner != plan.owner || p.plan.labels != plan.labels ||
+        p.plan.hub != plan.hub || p.plan.label_size != plan.label_size)
+        p.lifts = {};
+    for (auto& lift : p.lifts)
+        lift.next_picture();
     p.plan = plan;
     p.scene = scene;
     p.ready = false;
@@ -253,6 +259,7 @@ void Nameplates::prepare_own_view(const Session& session, const Plan& plan,
         for (unsigned slot = 0; slot < session.players && slot < session.ports.size(); ++slot) {
             const unsigned port = session.ports[slot];
             if (port < p.own_names.size() && p.own_names[port] != session.names[slot]) {
+                p.lifts[port] = {};
                 p.own_cache[port].fill({});
                 p.own_names[port] = session.names[slot];
             }
@@ -382,17 +389,31 @@ void Nameplates::Impl::draw_label(RT64::State& s, const Label& label, const hlsl
     const float screen_x = nx * float(viewport.scale.x) + float(viewport.translate.x);
     float screen_y = -ny * float(viewport.scale.y) + float(viewport.translate.y) - float(Height) * pixel_scale;
     const float height = float(Height) * pixel_scale;
-    // Bounded local placement, not a change to the actor's transform or rank.
-    for (unsigned attempt = 0; attempt < (plan.own_view ? 8U : 4U); ++attempt) {
-        bool overlap = false;
+    const bool badge = plan.own_view && portrait;
+    // Give the portrait ring clearance above a bouncing kart. Keep the
+    // original world depth so walls and tunnels still hide nameplates.
+    if (badge)
+        screen_y -= height * .5F;
+    const float base_y = screen_y;
+    unsigned rows = 0;
+    const auto overlaps = [&](float top) {
         for (unsigned i = 0; i < occupied; ++i) {
             const auto& b = boxes[i];
-            overlap |= screen_x + half_width > b.left && screen_x - half_width < b.right && screen_y + height > b.top &&
-                       screen_y < b.bottom;
+            if (screen_x + half_width > b.left && screen_x - half_width < b.right && top + height > b.top &&
+                top < b.bottom)
+                return true;
         }
-        if (!overlap)
-            break;
+        return false;
+    };
+    while (rows < (plan.own_view ? 8U : 4U) && overlaps(screen_y)) {
+        ++rows;
         screen_y -= height + 1;
+    }
+    if (badge) {
+        const auto held = lifts[owner].resolve(rows);
+        const float candidate = base_y - float(held) * (height + 1);
+        if (held > rows && candidate >= 0 && !overlaps(candidate))
+            screen_y = candidate;
     }
     if (occupied < boxes.size())
         boxes[occupied++] = {screen_x - half_width, screen_y, screen_x + half_width, screen_y + height};

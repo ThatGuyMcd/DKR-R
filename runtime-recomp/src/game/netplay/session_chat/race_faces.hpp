@@ -1,4 +1,5 @@
 #pragma once
+#include "online_presentation/local_pass.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -186,6 +187,11 @@ inline thread_local Layout observations;
 // Set by the actual menu draw calls. No rows are emitted for cups or cutscenes.
 inline thread_local std::array<Dot, Slots> vehicle_badges{};
 inline void publish(Layout layout) {
+    // Catch-up and intermediate correction ticks have no local camera. They
+    // must not replace the displayed map with an empty or split-screen map.
+    // A real frame without a map (including a menu) still clears immediately.
+    if (!dkr::runtime::online_presentation::presentation_tick.load(std::memory_order_relaxed))
+        return;
     layout.at = Clock::now();
     std::lock_guard guard(layout_lock);
     current = layout;

@@ -11,6 +11,29 @@
 namespace dkr::runtime::online_view {
 enum class Layout : unsigned { SplitScreen, MyRacer };
 enum class Labels : unsigned { NameAndPosition, Position, Off };
+
+// Collision resolution used to move the badge a whole line up or down
+// whenever two racers straddled the edge of a label. Raise immediately,
+// but allow two clear pictures before lowering. Never retain a position,
+// name or portrait when the racer disappears.
+struct BadgeLift {
+    unsigned rows = 0;
+    unsigned clear_frames = 0;
+    bool visible = false;
+    void next_picture() {
+        if (!visible)
+            *this = {};
+        visible = false;
+    }
+    unsigned resolve(unsigned required) {
+        visible = true;
+        if (required >= rows || ++clear_frames >= 3) {
+            rows = required;
+            clear_frames = 0;
+        }
+        return rows;
+    }
+};
 // Device preferences only. Never read by a guest adapter, input broker,
 // checkpoint, mod identity or lobby rules serializer.
 inline std::atomic<Layout> requested_layout{Layout::SplitScreen};

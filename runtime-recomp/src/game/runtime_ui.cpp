@@ -10766,6 +10766,23 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
                 if (digits[badge] & (segment | side))
                     mark[y * dkr::faces::Size + x] = 0xffff;
             }
+        // Optional, fixed-size RGB565 fixture for the local eight-peer display
+        // check. Never read the signed-in profile or accept a file or URL.
+        if (const char* raw = std::getenv("DKR_OWNED_CHECK_BADGE_565"); raw && *raw) {
+            const std::string_view hex(raw);
+            if (hex.size() != mark.size() * 4) {
+                error = "Invalid test portrait size.";
+                return false;
+            }
+            for (std::size_t i = 0; i < mark.size(); ++i) {
+                const auto* first = raw + i * 4;
+                const auto result = std::from_chars(first, first + 4, mark[i], 16);
+                if (result.ec != std::errc{} || result.ptr != first + 4) {
+                    error = "Invalid test portrait pixel.";
+                    return false;
+                }
+            }
+        }
         dkr::faces::room.own(true, mark);
         dkr::runtime::online_view::requested_label_size = 150;
         dkr::runtime::online_view::requested_labels = dkr::runtime::online_view::Labels::NameAndPosition;
