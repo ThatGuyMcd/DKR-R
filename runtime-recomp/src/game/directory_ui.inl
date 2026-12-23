@@ -138,7 +138,7 @@ static bool StartClassicCompanion() {
         verify("libexec/dkr-r/DKR-R-ModWorker.exe",
                "7c3a1f43f29b806bd1a33a73d9048f1fcb9f2a1b85aab2cfe0b10fe037d79d4c");
         verify("libexec/dkr-r/DKR-R-Runtime.exe",
-               "9be339e61e6a7741ffa34a45466a781cf53631ae5f71c064e0975bf76ceadf98");
+               "8c74f3b28d920e6198de6ad62ca68a6471573ce0e0dcb36c8e3db34f0e0f9069");
         verify("libexec/dkr-r/DKR-R-Updater.exe",
                "490290def8337268d2a5921f34707e2ce0d533ca505ddf199c5bbb292512ec37");
         verify("libexec/dkr-r/dxcompiler.dll",
@@ -159,9 +159,9 @@ static bool StartClassicCompanion() {
         dkr::updates::require_private_tree(root / "usr");
         dkr::updates::require_private_tree(root / "usr/bin");
 #if defined(__aarch64__)
-        verify("usr/bin/DKR-R", "76aa46c6fc51f6d1403f80467f952197ef29a66b11245a6cad32d10d61382897");
+        verify("usr/bin/DKR-R", "d9d5651fe75be77df5afae6e53074fa980695e181a58fa4fedb9917e808edf16");
 #else
-        verify("usr/bin/DKR-R", "68cf8946e6a0cc827d5f600189b2febee8e87699b14f14e393bc7df04e65a1e6");
+        verify("usr/bin/DKR-R", "214b1ae5368fc0d99cc3a6fc286ec50e0ea1ad3305fd6d586f004c4fb11194a2");
 #endif
 #endif
         dkr::runtime::classic::pending = exe;
@@ -304,7 +304,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             g_directory_website_lobby.empty()) {
             const dkr::online::Room* best = nullptr;
             for (const auto& row : entries) {
-                if (row.official && row.can_join && !row.locked && row.phase == "waiting" &&
+                if (row.official == 1 && row.can_join && !row.locked && row.phase == "waiting" &&
                     (row.revision.empty() || row.revision == revision) &&
                     row.compatibility == dkr::online::compatibility() &&
                     (!best || (row.classic_waiting && !best->classic_waiting) ||
@@ -350,6 +350,10 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             bool classic_secondary = false, show_next_race = false;
             if (lobby.official) {
                 room.note = lobby.region + "  |  " + (lobby.revision.empty() ? "Any supported US ROM" : lobby.revision);
+                if (lobby.kart_pack)
+                    room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
+                else if (lobby.official == 1)
+                    room.note = "No mods  |  " + room.note;
                 if (!lobby.track.empty())
                     room.note += "  |  " + lobby.track;
                 if (lobby.median_rtt_ms)

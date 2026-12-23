@@ -722,7 +722,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             world = make_owned_game_for_revision(
                 revision, bootstrap, bytes, epoch, shared.mailbox,
                 [&](ConfirmedAudio a, std::string& e) { return shared.audio.push(a.rate, a.pcm, e); }, message, false,
-                jointventure::session_magic_codes(std::uint32_t(lobby.view().room.manifest.magic_codes_hash), launch.adventure),
+                jointventure::session_magic_codes(std::uint32_t(lobby.view().room.manifest.magic_codes_hash),
+                                                  launch.adventure),
                 seed,
                 OwnedBootOptions{true, launch.player_count, launch.host_control, boot_music, mods,
                                  std::move(mod_bootstrap), mods ? mods->code() : nullptr, std::move(code_bootstrap),
@@ -935,8 +936,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         // message box closes on a fresh A press of any human:
                         // port 2 releases A for two frames in 24, so it presses
                         // A again and again while the lead only holds it.
-                        if (check_jv_door && local_port.load() == 0 && scene.level == 12 &&
-                            scene.race_type == 5 && age < 600)
+                        if (check_jv_door && local_port.load() == 0 && scene.level == 12 && scene.race_type == 5 &&
+                            age < 600)
                             sampled = {};
                         if (check_jv_lose && scene.race_type == 0 && age < 1800)
                             sampled = {};

@@ -126,6 +126,8 @@
 #include "mods/online_mod_runtime.hpp"
 #include "mods/online_library.hpp"
 #include "netplay/online_mod_sync_link.hpp"
+#include "netplay/session_chat/voice.hpp"
+#include "netplay/session_chat/race_faces.hpp"
 #include "runtime_enhancements.hpp"
 #include "enhanced_water_settings.hpp"
 #include "modern_camera.hpp"
@@ -9584,6 +9586,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                  static_cast<unsigned long long>(launcher_panel_cache.builds()),
                  static_cast<unsigned long long>(launcher_panel_cache.hits()));
     launcher_panel_cache.clear();
+    g_session_voice.close();
     ImGui_ImplSDLRenderer2_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
@@ -10043,6 +10046,8 @@ void dkr::runtime::ui::draw(RT64::Application& application) {
     DrawFpsOverlay(application);
     DrawNetworkOverlay();
     DrawSessionChatOverlay(show_overlay);
+    DrawRaceFaces();
+    g_session_voice.overlay(show_overlay);
     DrawControllerInputOverlay();
     DrawOnlineStartCountdown();
     DrawOnlineWaitingNotification(online_session_view);
@@ -10746,7 +10751,8 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     if (const char* full = std::getenv("DKR_OWNED_CHECK_FULL_DETAIL"); full && full[0] == '1' && !full[1])
         request.rules.full_detail = true;
     // DKR_OWNED_CHECK_ADVENTURE=1: the self-test host creates an Adventure lobby.
-    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE"); adventure && adventure[0] == '1' && !adventure[1])
+    if (const char* adventure = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
+        adventure && adventure[0] == '1' && !adventure[1])
         request.rules.adventure = true;
     request.save_mode = saves::OnlineSaveSeedMode::Fresh;
     // DKR_OWNED_CHECK_CLEARED=1: the disposable profile gets a save with every course cleared and the lobby

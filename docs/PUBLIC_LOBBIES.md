@@ -95,3 +95,19 @@ Approved preparation can outlast a directory reservation without restarting a
 long mod transfer. Real authorization changes, including locking, privacy or
 starting, can revoke unused/obsolete admission. Benign account refresh and
 roster notifications do not revoke approved work by themselves.
+
+### Room packs and race voice
+
+Public Lobby 1 stays stock. Public Lobbies 2 and 3 can list a curated
+vehicle pack in expanded mode. Choose a room, review its exact requirements
+and approve Sync with Host to download missing karts. If a pack changes
+while you are joining, refresh the list and check the new selection.
+For a race without mods, choose Public Lobby 1.
+
+Driver voice is opt-in for expanded races. See the
+[voice and vehicle options](ONLINE_MULTIPLAYER.md#race-voice).
+
+The bundled Classic runtime is based on v1.0.21 with the Library vehicle
+resolver from the release/v1.0.22-classic branch. For a release build,
+replace only the runtime in each platform's original Classic tree, record
+the binary and tree digests and verify both checks before signing.

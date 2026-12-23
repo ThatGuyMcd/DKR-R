@@ -216,12 +216,12 @@ def legal() -> tuple[tuple[str, Path], ...]:
     )
 
 
-# SHA-256 of the sorted file and link manifest for each unmodified
-# v1.0.21 release tree. Only the published Classic builds are admissible.
+# v1.0.21 release trees with only the Classic runtime replaced by the
+# release/v1.0.22-classic build. Pin the complete sorted file and link manifest.
 CLASSIC_TREES = {
-    "x86_64": "291875eb803f23b6d0bf3eb763ad71a57f8fc3accb6b8ceda1ae19fd2a63f55c",
-    "aarch64": "88292c9c46e6431e6d0cfd5fe70a1ea1aec7413fa3e213112b6a0a78fb66b877",
-    "windows": "eb60e495f15e709d15b58d1271690d02ac755fc8ba3468c1fd676af16e412e58"
+    "x86_64": "26ea0314ecb9246208c7f8856cda1b6854e640bd60734989a90b760ee38e24b6",
+    "aarch64": "0272b03d89a200209d2d9dd7648b543d3d78e471a9c396ae5147de4f6e53260a",
+    "windows": "a29a01a14aecc0cce6bbe053d6d0c5d832da7475f9263bd364d10d3738435c47"
 }
 
 
@@ -236,7 +236,7 @@ def classic(source: Path, target: Path, platform: str) -> None:
                 rows[key] = sha(path)
         encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
         if hashlib.sha256(encoded).hexdigest() != CLASSIC_TREES[platform]:
-            raise ValueError("Use the complete, unchanged v1.0.21 Classic tree for this architecture")
+            raise ValueError("Use the pinned v1.0.22 Classic companion tree for this architecture")
 
     verify(source)
     target.parent.mkdir(exist_ok=True, parents=True)
@@ -410,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
     p.add_argument("--runtime-image", type=Path, help="the AppImage runtime to reuse (Linux)")
     p.add_argument("--software-vulkan", type=Path, help="checked Lavapipe and Vulkan loader files (Windows)")
-    p.add_argument("--classic", type=Path, required=True, help="Unmodified v1.0.21 package tree for this platform")
+    p.add_argument("--classic", type=Path, required=True, help="Pinned v1.0.22 Classic companion tree for this platform")
     p.add_argument("--trophy", type=Path, required=True)
     a = p.parse_args(argv)
     if a.platform == "windows" and a.arch != "x86_64":

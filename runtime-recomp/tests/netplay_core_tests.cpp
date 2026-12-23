@@ -1070,7 +1070,8 @@ int main() {
         protocol::LobbyStatePayload adventure_decoded{};
         if (rollback_policy::supported(SynchronizationMode::ExperimentalRollback)) {
             assert(valid_rules(adventure_state.rules));
-            assert(protocol::decode_lobby_state(protocol::encode_lobby_state(adventure_state), adventure_decoded, error));
+            assert(
+                protocol::decode_lobby_state(protocol::encode_lobby_state(adventure_state), adventure_decoded, error));
             assert(adventure_decoded.rules.adventure && adventure_decoded.rules == adventure_state.rules);
         }
         auto legacy_adventure = state_payload.rules;

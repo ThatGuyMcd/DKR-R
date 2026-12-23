@@ -68,8 +68,8 @@ constexpr unsigned canonical_players(unsigned humans) {
 
 // What track_setup_racers must set up for a JOINTVENTURE level.
 struct Counts {
-    unsigned humans = 0;   // numPlayers: Settings.racers slots 0..humans-1 are human
-    unsigned racers = 0;   // gNumRacers
+    unsigned humans = 0;    // numPlayers: Settings.racers slots 0..humans-1 are human
+    unsigned racers = 0;    // gNumRacers
     unsigned viewports = 0; // gScenePlayerViewports (VIEWPORT_LAYOUT_n: players - 1)
 };
 constexpr Counts counts(Scene s, unsigned humans) {

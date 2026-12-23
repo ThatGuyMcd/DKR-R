@@ -138,16 +138,15 @@ void lobby_and_menus() {
     check(!lobby_allows(3, true, false), "three need Experimental Rollback");
     check(lobby_allows(8, true, true) && !lobby_allows(9, true, true), "up to eight");
     check(lobby_allows(5, false, false), "other lobbies are not this rule's");
-    check(session_magic_codes(0, true) == (1U << 24) &&
-              session_magic_codes(1U << 3, true) == ((1U << 3) | (1U << 24)),
+    check(session_magic_codes(0, true) == (1U << 24) && session_magic_codes(1U << 3, true) == ((1U << 3) | (1U << 24)),
           "an Adventure lobby adds JOINTVENTURE to the lobby's codes");
     check(session_magic_codes(0, false) == 0 && session_magic_codes(1U << 3, false) == (1U << 3),
           "a Tracks lobby keeps exactly its own codes");
     check(session_magic_codes(1U << 24, false) == (1U << 24), "a lobby that chose the code keeps it");
-    check(active_player_count(Scene::Race, 6) == 6 && active_player_count(Scene::Challenge, 6) == 4,
-          "pause buttons");
+    check(active_player_count(Scene::Race, 6) == 6 && active_player_count(Scene::Challenge, 6) == 4, "pause buttons");
     check(active_player_count(Scene::Hub, 6) == 0, "hubs keep retail");
-    check(game_select_exit(31, 2, 2) == GameSelectExit::Tracks && game_select_exit(31, 0, 2) == GameSelectExit::Adventure,
+    check(game_select_exit(31, 2, 2) == GameSelectExit::Tracks &&
+              game_select_exit(31, 0, 2) == GameSelectExit::Adventure,
           "game select choice");
     check(game_select_exit(-31, 0, 2) == GameSelectExit::Back && game_select_exit(5, 0, 2) == GameSelectExit::Stay,
           "game select back");

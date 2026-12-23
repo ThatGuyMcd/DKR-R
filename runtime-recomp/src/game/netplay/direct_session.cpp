@@ -1,5 +1,7 @@
 #include "setup_policy.hpp"
 #include "netplay/session_chat/chat.hpp"
+#include "netplay/session_chat/voice.hpp"
+#include "netplay/session_chat/race_faces.hpp"
 #include "netplay/session_chat/owner_glue.hpp"
 #include "netplay/session_chat/settings.hpp"
 #include "netplay/peer_relay/owner_glue.hpp"
@@ -222,6 +224,10 @@ void retire_directory_room(const void* session) {
 DirectSession::DirectSession()
     : transport_(dkr::relay::wrap(this, make_udp_session_transport())),
       network_worker_(&DirectSession::network_loop, this) {
+    // Register room destruction before this session completes construction.
+    // This also covers startup paths that never enter the online UI.
+    (void)dkr::faces::room_instance();
+    (void)dkr::voice::room_instance();
     auto party = dkr::runtime::spectators::party_link(this);
     std::scoped_lock lock(party->mutex);
     party->outbound_signal = receive_signal_;
@@ -1050,6 +1056,8 @@ void DirectSession::disconnect_locally(std::string_view reason, bool announce) {
         state_ = ConnectionState::Offline;
         is_host_ = false;
         // A retired transport will not pump the directory owner again.
+        dkr::faces::room.reset(match_id_);
+        dkr::voice::room.reset(match_id_);
         retire_directory_room(this);
         lobby_locked_ = false;
         launch_requested_ = false;
@@ -6053,6 +6061,7 @@ void DirectSession::service_chat_locked(dkr::runtime::spectators::PartyLink& par
         for (const auto& member : dkr::relay::view(this).lobby)
             roster.relay.push_back({member.endpoint, member.name});
     }
+#include "netplay/session_chat/network_voice.inl"
     auto messages = chat::channel(this);
     messages->configure(chat::build_context(roster));
     // Backpressure in the existing control channel takes precedence over chat.
@@ -6413,6 +6422,15 @@ void DirectSession::pump_locked() {
                 const bool admitted = is_host_ ? (party->enabled ? party->peer(packet_sender) != nullptr
                                                                  : peer_by_sender(packet_sender) != nullptr)
                                                : (packet_sender == host_sender_id_ && source == host_address_);
+                if (admitted && party->enabled && message.body.size() >= 6 && message.body[5] == dkr::faces::Kind) {
+                    dkr::faces::room.receive(packet_sender, message.body, dkr::faces::Clock::now());
+                    continue;
+                }
+                if (admitted && party->enabled && party->running && message.body.size() >= 6 &&
+                    message.body[5] == dkr::voice::Kind) {
+                    dkr::voice::room.receive(packet_sender, message.body, dkr::voice::Clock::now());
+                    continue;
+                }
                 if (admitted && message.body.size() >= 6 && message.body[5] == 4)
                     dkr::chat::channel(this)->receive(packet_sender, message.body);
                 else if ((admitted || (party->enabled && party->peer(packet_sender) &&
@@ -10357,6 +10375,8 @@ void DirectSession::fail_locked(std::string message) {
     // itself caused this failure, enqueue_outbound must not recurse back into
     // a second failure transition.
     state_ = ConnectionState::Failed;
+    dkr::faces::room.reset(match_id_);
+    dkr::voice::room.reset(match_id_);
     retire_directory_room(this);
     status_ = message;
     {

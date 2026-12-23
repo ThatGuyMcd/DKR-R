@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "dfcdcbfad84ab3277b98998462041939077e3029e0546e7893ac9daa51fa2c88",
-      "reason": "online identity changed to e67ed54195d2"
+      "sha256": "12b7214ae36310ef4d7cb58660b151634180c6be52940fb99443400c51099ac9",
+      "reason": "Merge of v1.0.22-dual ee596fe plus clang-format; race voice and pictures map Settings slots to ports for display only. jointventure-eight-v1 was never released"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "632c86fe319bf9b7faa230785efa77a326be53b7a514da2b75bca5b00b3f8e44",
-      "reason": "online identity changed to 5248689ff9a8"
+      "sha256": "dba72bae1c64e9cee815e91ab613f45af4bd2754c2ee78d94361f8421f5fded0",
+      "reason": "Read-only confirmed positions feed optional race voice. Wall-clock catch-up and picture skipping change presentation only. Simulation ticks, inputs, packets required to advance, checkpoints and winner controls stay identical."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "14974499b8f933691c1185facd49bae0de3e8772fa262f3a48844a0cea2526c7",
-      "reason": "online identity changed to e67ed54195d2"
+      "sha256": "9496372092facb3f456fb61ed801324a8713c7556a0702182f60914f8fc0b48a",
+      "reason": "Merge of v1.0.22-dual ee596fe plus clang-format; race voice and pictures map Settings slots to ports for display only. jointventure-eight-v1 was never released"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -620,8 +620,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "868786db2732a560bd2b95e2a0d67a830a0b46bfe025f1089db2e92a8392ea42",
-      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
+      "sha256": "9de830133b43c164a0a207fc29ed9c103e9492d017cc3dd571d27edd67fd326c",
+      "reason": "Merge of v1.0.22-dual ee596fe plus clang-format; race voice and pictures map Settings slots to ports for display only. jointventure-eight-v1 was never released"
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -692,12 +692,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_policies.cpp": {
-      "sha256": "02b881619f7979c8c76aa7da520bc595a550315ef8397bbf5ae7a07e423553bd",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "f7bed0ff199692b479d94f67c41f44722770c154348470f824734f683f849c46",
+      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "6c2a9e0b8ad805aed508be06c25354ba0b28b576251974cfb38d5f491682b05a",
-      "reason": "online identity changed to a63335bc737f"
+      "sha256": "a197cd6e41afb2f317645e69fbb0aedcb3f1bfa401b197f8404bc91352572edf",
+      "reason": "Merge of v1.0.22-dual ee596fe plus clang-format; race voice and pictures map Settings slots to ports for display only. jointventure-eight-v1 was never released"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",

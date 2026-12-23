@@ -119,8 +119,8 @@ std::uint32_t racer_object(std::uint8_t* rdram, unsigned index) {
     if (!guest_pointer(list, 10 * 4) || index >= 10)
         return 0;
     const auto object = word(rdram, list + index * 4);
-    return guest_pointer(object, 0x80) && static_cast<std::uint16_t>(MEM_HU(kObjBehaviour, guest(object))) ==
-                                              kBehaviourRacer
+    return guest_pointer(object, 0x80) &&
+                   static_cast<std::uint16_t>(MEM_HU(kObjBehaviour, guest(object))) == kBehaviourRacer
                ? object
                : 0U;
 }
@@ -378,7 +378,7 @@ bool door_check() {
 }
 enum DoorStage : std::int32_t { DoorIdle = 0, DoorFollowers = 1, DoorLead = 2, DoorOpen = 3, DoorDone = 4 };
 constexpr std::uint32_t kDoorID = 0x0E, kDoorType = 0x0F, kDoorRadius = 0x12, kDoorText = 0x13; // Object_Door
-constexpr std::uint32_t kCourseFlags = 0x04, kCourseId = 0x49;                                   // Settings
+constexpr std::uint32_t kCourseFlags = 0x04, kCourseId = 0x49;                                  // Settings
 constexpr std::uint16_t kBehaviourDoor = 14;
 constexpr std::uint32_t kLeadWaits = 600; // experimental_runtime.cpp's check_jv_door
 // A follower within a locked door's radius, as obj_loop_door sees it (its
@@ -458,8 +458,9 @@ void run_door_check(std::uint8_t* rdram, std::uint32_t tick) {
             }
         }
         if (box) {
-            std::fprintf(stderr, "[check][jointventure][door] FAIL: a message box opened while only followers "
-                                 "drove (tick %u)\n",
+            std::fprintf(stderr,
+                         "[check][jointventure][door] FAIL: a message box opened while only followers "
+                         "drove (tick %u)\n",
                          unsigned(since));
             begin(DoorDone);
         } else if (since + 30 >= kLeadWaits) {
@@ -485,8 +486,9 @@ void run_door_check(std::uint8_t* rdram, std::uint32_t tick) {
         return;
     case DoorOpen:
         if (!box) {
-            std::fprintf(stderr, "[check][jointventure][door] PASS: the box closed after %u ticks; racers drive "
-                                 "again\n",
+            std::fprintf(stderr,
+                         "[check][jointventure][door] PASS: the box closed after %u ticks; racers drive "
+                         "again\n",
                          unsigned(since));
             begin(DoorDone);
         } else if (since >= 600) {
@@ -725,8 +727,8 @@ extern "C" int dkr_probe_jv_racer_init(uint8_t* rdram, uint32_t object, uint32_t
     const auto data = racer_data(rdram, object);
     if (!data)
         return 1;
-    const int player = jv::decode_entry_player(static_cast<std::int16_t>(MEM_H(kEntryPlayer, guest(entry))),
-                                               humans(rdram));
+    const int player =
+        jv::decode_entry_player(static_cast<std::int16_t>(MEM_H(kEntryPlayer, guest(entry))), humans(rdram));
     MEM_H(kRacerPlayer, guest(data)) = static_cast<std::int16_t>(player);
     return 1;
 }
@@ -917,8 +919,8 @@ extern "C" void DKR_JV_NAME(finish_begin)(uint8_t* rdram) {
         MEM_W(DKR_EIGHT_JV_FINISH, block(0)) = MEM_W(0, guest(sym().race_finish_triggered));
 }
 extern "C" void DKR_JV_NAME(finish_end)(uint8_t* rdram) {
-    if (!adventure(rdram) || current_scene(rdram) == jv::Scene::None ||
-        MEM_W(DKR_EIGHT_JV_FINISH, block(0)) != 0 || MEM_W(0, guest(sym().race_finish_triggered)) == 0)
+    if (!adventure(rdram) || current_scene(rdram) == jv::Scene::None || MEM_W(DKR_EIGHT_JV_FINISH, block(0)) != 0 ||
+        MEM_W(0, guest(sym().race_finish_triggered)) == 0)
         return;
     MEM_W(DKR_EIGHT_JV_FINISH, block(0)) = 1;
     MEM_W(DKR_EIGHT_JV_PENDING, block(0)) = 1;
@@ -1086,14 +1088,13 @@ extern "C" int DKR_JV_NAME(silver_coin)(uint8_t* rdram, recomp_context* ctx, Gue
         if (row < DKR_EIGHT_JV_COIN_ROWS && guest_pointer(interact, 0x18) &&
             MEM_BU(kInteractDistance, guest(interact)) < 80) {
             const auto object = word(rdram, interact + kInteractObject);
-            const auto data = guest_pointer(object, 0x80) &&
-                                      MEM_HU(kObjBehaviour, guest(object)) == kBehaviourRacer
+            const auto data = guest_pointer(object, 0x80) && MEM_HU(kObjBehaviour, guest(object)) == kBehaviourRacer
                                   ? racer_data(rdram, object)
                                   : 0U;
             const int player = data ? static_cast<std::int16_t>(MEM_H(kRacerPlayer, guest(data))) : -1;
             const auto mask = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_COINS + row * 8 + 4, block(0)));
-            if (player >= 0 && player < static_cast<int>(jv::kMaxHumans) &&
-                MEM_B(kRacerFinished, guest(data)) == 0 && !(mask & (1U << player))) {
+            if (player >= 0 && player < static_cast<int>(jv::kMaxHumans) && MEM_B(kRacerFinished, guest(data)) == 0 &&
+                !(mask & (1U << player))) {
                 MEM_W(DKR_EIGHT_JV_COINS + row * 8, block(0)) = static_cast<std::int32_t>(coin);
                 MEM_W(DKR_EIGHT_JV_COINS + row * 8 + 4, block(0)) = static_cast<std::int32_t>(mask | (1U << player));
                 MEM_W(kObjProperties + 4, guest(coin)) = 16;
@@ -1256,7 +1257,8 @@ extern "C" void DKR_JV_NAME(results_end)(uint8_t* rdram, unsigned which) {
             return;
         const auto lead_row = s.race_order_elements + static_cast<std::uint32_t>(7 - place0) * kElement;
         for (unsigned slot = 1; slot < n; ++slot) {
-            const auto place = static_cast<std::int8_t>(MEM_B(kSettingsRacers + slot * kRacerBytes + kPlace, guest(base)));
+            const auto place =
+                static_cast<std::int8_t>(MEM_B(kSettingsRacers + slot * kRacerBytes + kPlace, guest(base)));
             if (place < 0 || place > 7)
                 continue;
             const auto row = s.race_order_elements + static_cast<std::uint32_t>(7 - place) * kElement;

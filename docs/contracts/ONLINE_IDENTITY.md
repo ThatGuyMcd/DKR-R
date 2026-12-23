@@ -66,8 +66,9 @@ racers, and its Adventure runs every human in the hubs, eight racers in races,
 four seats in challenges and everyone against the bosses, with the lead
 following the places. Two-player Adventure changes too (both drive the hubs and
 race the bosses), so this is a break for every JOINTVENTURE session; sessions
-without the code simulate as before. It ships in v1.0.22 together with the
-winner-track contracts below. The previous (winner-track) contracts were
+without the code simulate as before. It is meant for v1.0.22, on top of the
+winner-track contracts below, and **awaits both owners' approval** in its pull
+request. The previous (winner-track) contracts were
 `d7455fd29621b7c5f18c680c28e56720dacd5c6414f3dfb9fdf328908ca99c58` (v77) and
 `ba67597a0432c75dfb83446cd08950046c5630ef8f62b4fc39c79478c8326783` (v80).
 
@@ -190,3 +191,13 @@ merge without a conflict and `check` passes on the merge without re-running
 `update`. A conflict means both changed the same input, or both edited
 `identity`; resolve it by taking one side and running `update` again for
 your change.
+
+## 1.0.22 optional voice and scheduling
+
+The expanded winner-selection identity remains in force. Position samples
+are taken after a tick and consumed on confirmation. They are excluded
+from guest memory, input prediction, state hashes and replay data. A peer
+can ignore the optional party extension without affecting game progress.
+Catch-up changes the wall-clock budget for running outstanding ticks and
+the renderer can omit a presentation under load. All simulation steps
+still run. Classic uses its own runtime and original four-player identity.

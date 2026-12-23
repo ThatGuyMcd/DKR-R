@@ -2453,7 +2453,9 @@ struct PartyRuntime::Impl {
                 const bool budgeted = launch.player_count == RacingPorts && advance && phase == Phase::Running && !driver->correcting() &&
                                       !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
                                       !world.scene_view().menu && next().frame >= 3;
-                const bool omit = picture_budget.omit(budgeted, schedule_now >= next_tick + Tick / 3);
+                const bool late = schedule_now >= next_tick + Tick / 3;
+                const bool near_deadline = schedule_now >= next_tick + Tick / 6;
+                const bool omit = picture_budget.omit(budgeted, late || (near_deadline && picture_budget.expensive()));
                 dkr::runtime::online_presentation::PictureScope picture_scope(omit);
                 const auto began = Clock::now();
                 const auto result = driver->step(advance);
@@ -2531,7 +2533,11 @@ struct PartyRuntime::Impl {
                     period = direct ? peer_clock.direct_period(next().frame, schedule_now)
                                     : peer_clock.period(next().frame, schedule_now);
                 }
-                next_tick = std::max(next_tick + period, schedule_now - Tick * 2);
+                // Desktop and browser peers can briefly lose a timeslice under
+                // contention. Repay up to four ticks only during active eight-
+                // racer driving. Each tick still samples and confirms as usual.
+                const auto backlog = racing && launch.player_count == RacingPorts ? 4 : 2;
+                next_tick = std::max(next_tick + period, schedule_now - Tick * backlog);
                 if (!server() && racing && now >= clock_report_at) {
                     clock_report_at = now + std::chrono::seconds(5);
                     std::fprintf(

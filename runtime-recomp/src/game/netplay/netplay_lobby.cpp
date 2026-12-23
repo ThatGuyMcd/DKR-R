@@ -173,10 +173,10 @@ bool Lobby::can_start(std::string* reason) const {
     // JOINTVENTURE (the magic code or the host's Adventure rule): retail's
     // two-player Adventure. The owned rollback engine plays it with up to eight
     // racers (jointventure_policy.hpp); every other engine keeps the retail two.
-    if (!jointventure::lobby_allows(
-            static_cast<unsigned>(player_count()),
-            room_.rules.adventure || (room_.manifest.magic_codes_hash & (1ULL << jointventure::kMagicCodeBit)) != 0U,
-            room_.rules.synchronization == SynchronizationMode::ExperimentalRollback)) {
+    if (!jointventure::lobby_allows(static_cast<unsigned>(player_count()),
+                                    room_.rules.adventure ||
+                                        (room_.manifest.magic_codes_hash & (1ULL << jointventure::kMagicCodeBit)) != 0U,
+                                    room_.rules.synchronization == SynchronizationMode::ExperimentalRollback)) {
         return reject("Adventure (JOINTVENTURE) with more than two racers needs Experimental Rollback.");
     }
     for (const Player& player : room_.players) {
