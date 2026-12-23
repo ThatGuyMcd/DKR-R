@@ -4,13 +4,13 @@
 
 [Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)
 
-Desktop and Web support expanded public lobbies and four-player Classic Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
+Desktop and Web support expanded public lobbies and four-player Compatibility Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
 
 - All three public lobbies use one Join button. In expanded play, choose
   Adventure or Tracks after character select. All doors are unlocked.
   Personal Adventure files stay separate.
 - Each of the three public lobbies runs one race at a time. Older players
-  can join a Classic game without interrupting an expanded race in progress.
+  can join a four-player game without interrupting an expanded race in progress.
   Player-hosted races can be listed publicly or joined with a private code.
 - Thanks to leite-matheus, a player can now host an online JOINTVENTURE
   Adventure with two to eight drivers using matching expanded builds.
@@ -36,7 +36,7 @@ Desktop and Web support expanded public lobbies and four-player Classic Mode for
   or Proximity in Adventure. Voice starts off.
 - Public Lobby 1 stays stock. Expanded Lobbies 2 and 3 offer the approved
   13-kart pack for review. The Library checks this pack first and verifies
-  each selected kart. Classic uses stock rooms.
+  each selected kart. Compatibility Mode uses stock rooms.
 - Importing guest achievements needs your confirmation. A synced reset
   keeps your saves and blocks old device progress from returning.
 - Desktop skips obsolete framebuffer snapshots when changing scene size.
@@ -50,9 +50,9 @@ Desktop and Web support expanded public lobbies and four-player Classic Mode for
 - Added optional voice for drivers in expanded races. Choose Race chat or
   Proximity, listen only, hold a key or controller button to talk, or enable
   an open microphone. You can adjust the volume or mute individual racers.
-  Voice starts off. It stays out of replays and Classic sessions.
+  Voice starts off. It stays out of replays and four-player compatibility sessions.
 - Sync with Host now checks Library bundles for individual custom karts in
-  expanded and bundled Classic modes. Each selected kart and the prepared
+  expanded play and Compatibility Mode. Each selected kart and the prepared
   game resources must match. You can decline before downloading.
 - Public Lobby 1 stays stock. Lobbies 2 and 3 can offer a curated pack in
   expanded mode. Check the pack label before joining.
@@ -549,7 +549,7 @@ See the [release notes](docs/releases/1.0.17/RELEASE-NOTES.txt) for details.
   and renderer submission when checking online performance.
 - Fixed profile pictures flickering back to initials when the image cache fills.
   Ready pictures no longer draw the initial underneath, including when dimmed.
-  Classic client cards also resolve the right picture and friend controls.
+  Compatibility Mode client cards also resolve the right picture and friend controls.
 - Fixed client lobby cards staying on Checking Route. Route labels now use the
   host's current player slots when the lobby payload has no peer IDs.
 - Tidied the chat entry so the keyboard button sits beside the message box.

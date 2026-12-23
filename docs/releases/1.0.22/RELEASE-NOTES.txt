@@ -6,22 +6,22 @@ Select Join in any public lobby. In expanded play, choose your characters,
 then select Adventure or Tracks together on the in-game Game Select screen.
 Official Adventure starts fully unlocked
 and uses a disposable save. Personal saves are untouched. Choose a
-player-hosted Adventure to keep campaign progress. Classic uses Tracks.
+player-hosted Adventure to keep campaign progress. Compatibility Mode uses Tracks.
 
 Public Lobby 1, 2 and 3 each support up to eight racers and eight spectators
 in expanded mode. Use the same US ROM revision and matching gameplay mods.
 Desktop and Web follow the mode of the selected lobby. If a v1.0.20 or
-v1.0.21 racer is waiting, Classic Mode supports up to four racers. You can
-also choose Classic when the lobby is empty. An older player arriving
+v1.0.21 racer is waiting, Compatibility Mode supports up to four racers. You can
+also choose Compatibility Mode when the lobby is empty. An older player arriving
 during an expanded countdown or race waits for the next available round.
-The desktop launcher opens the matching bundled Classic lobby. Restart
+The desktop launcher opens the matching bundled four-player lobby. Restart
 v1.0.22 to return to expanded play.
 
 Player-hosted races are independent of the three official lobbies. Choose
 Public to appear in the list or Private to invite people with a code.
 Compatible racing hosts can allow eight drivers and eight spectators.
 For a campaign, enable Adventure before you create the lobby. This needs
-matching expanded builds for every participant. Classic is unchanged.
+matching expanded builds for every participant. Compatibility Mode is unchanged.
 
 Changes since v1.0.21
 
@@ -43,7 +43,7 @@ Changes since v1.0.21
   their Discord-linked account. Import earlier device badges only if
   they are yours. Use Reset synced achievements while online to clear
   the linked collection on all devices. Saves and guest badges stay put.
-  Classic on Web and replay playback do not earn new achievements.
+  Compatibility Mode on Web and replay playback do not earn new achievements.
 - The desktop renderer skips stale frame data when entering a larger
   scene, including the transition into an eight-player Adventure hub.
 - Thanks to leite-matheus, JOINTVENTURE supports two to eight online
@@ -60,7 +60,7 @@ Changes since v1.0.21
   or Proximity in Adventure. Voice starts off.
 - Public Lobby 1 stays stock. Expanded Lobbies 2 and 3 offer the approved
   13-kart pack for review. The Library checks this pack first and verifies
-  each selected kart. Classic uses stock rooms.
+  each selected kart. Compatibility Mode uses stock rooms.
 - Importing guest achievements needs your confirmation. A synced reset
   keeps your saves and blocks old device progress from returning.
 - With eight humans, the last-placed driver takes the boss vehicle. Battle,
@@ -69,7 +69,7 @@ Changes since v1.0.21
 - The separate Joint Venture Splitscreen code stays offline. Desktop has
   a new Modern graphics option for full detail in local split screen.
 - Expanded Adventure and Tracks use a new network identity. Everyone needs
-  a matching build. The four-racer Classic protocol remains unchanged.
+  a matching build. The four-racer protocol remains unchanged.
 - Sync with Host retries interrupted Library downloads. The client still
   checks the complete archive and the selected vehicle before joining.
 - If a selected viewer disconnects during a seat transfer, the session
@@ -81,9 +81,9 @@ Changes since v1.0.21
 - Added optional voice for drivers in expanded races. Choose Race chat or
   Proximity, listen only, hold a key or controller button to talk, or enable
   an open microphone. You can adjust the volume or mute individual racers.
-  Voice starts off. It stays out of replays and Classic sessions.
+  Voice starts off. It stays out of replays and four-player compatibility sessions.
 - Sync with Host now checks Library bundles for individual custom karts in
-  expanded and bundled Classic modes. Each selected kart and the prepared
+  expanded play and Compatibility Mode. Each selected kart and the prepared
   game resources must match. You can decline before downloading.
 - Public Lobby 1 stays stock. Lobbies 2 and 3 can offer a curated pack in
   expanded mode. Check the pack label before joining.

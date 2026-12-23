@@ -16,7 +16,7 @@ layout. No website frontend or new standalone account is required.
 Select **Join** in any of the three official rooms. After character
 selection, the group chooses **Adventure** or **Tracks** on the in-game
 Game Select screen. To start a four-racer session with older clients,
-check **Classic Mode** before joining an empty room. Classic uses Tracks.
+check **Compatibility Mode** before joining an empty room. Compatibility Mode uses Tracks.
 Official Adventure uses a fresh copy of the fully unlocked official save.
 It never loads a personal campaign or writes to it.
 
@@ -50,11 +50,11 @@ session-only installation, sign out and sign in once to save this device.
 ## Disconnected after the countdown
 
 Check the room mode and US ROM revision. Desktop v1.0.22 and Web support
-expanded rooms with eight racers and eight spectators. Classic Mode lets up
+expanded rooms with eight racers and eight spectators. Compatibility Mode lets up
 to four racers play with v1.0.20 and v1.0.21 clients. Each lobby number runs one race at a
-time. A Classic arrival waits during an expanded countdown or race. When a
-waiting group fits Classic, the launcher can follow it automatically. You
-can also select Classic in an empty room. On desktop the bundled launcher
+time. An older client waits during an expanded countdown or race. When a
+waiting group fits the four-player limit, the launcher can follow it automatically. You
+can also select Compatibility Mode in an empty room. On desktop the bundled launcher
 opens the selected lobby. Reopen v1.0.22 to return to expanded mode. Linux
 and Steam Deck AppImages include both modes.
 
@@ -124,7 +124,7 @@ For a race without mods, choose Public Lobby 1.
 Driver voice is opt-in for expanded races. See the
 [voice and vehicle options](ONLINE_MULTIPLAYER.md#race-voice).
 
-The bundled Classic runtime is based on v1.0.21 with the Library vehicle
+The bundled four-player runtime is based on v1.0.21 with the Library vehicle
 resolver from the release/v1.0.22-classic branch. For a release build,
-replace only the runtime in each platform's original Classic tree, record
+replace only the runtime in each platform's original `Classic` tree, record
 the binary and tree digests and verify both checks before signing.

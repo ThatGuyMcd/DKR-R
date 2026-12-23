@@ -3852,7 +3852,7 @@ void DrawOnlineGuideModal() {
         "Sign in with Discord to browse public lobbies or join with a code.",
         "Host a public or private lobby for up to 8 racers and 8 spectators. You approve requests and start the race.",
         "Select Ready to race. Official lobbies start automatically after all racers stay ready for 15 seconds. "
-        "Classic supports 4 racers. Spectators use separate slots in 8-player mode.",
+        "Compatibility Mode supports 4 racers. Spectators use separate slots in 8-player mode.",
         "Use the same ROM version. The host supplies online mods and a separate online save.",
         "Offline saves stay separate. Troubleshooting tools are available in About DKR-R.",
     }};
