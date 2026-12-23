@@ -79,6 +79,20 @@ int main() {
         }
     {
         using namespace links::menu_control;
+        for (unsigned taken = 0; taken < 255; ++taken) {
+            for (unsigned preferred = 0; preferred <= 8; ++preferred) {
+                const unsigned pick = vacant_character(preferred, taken);
+                check(pick < 8 && !(taken & (1U << pick)), "empty seats cannot take a confirmed character");
+            }
+        }
+        check(vacant_character(1, 255) == 8, "no available character fails closed");
+        {
+            PickerScope vacant(2, 1);
+            check(vacant_seats == 1, "confirmed reservation supplied to guest");
+            PickerScope ordinary(0, 1);
+            check(!vacant_seats, "ordinary parties do not have official reservations");
+        }
+        check(!vacant_seats, "no stale reservation on the next tick");
         check(!valid_picker(2, 2, 2), "one remaining racer cannot continue");
         check(!valid_picker(4, 12, 2), "disconnected seat cannot choose");
         check(!valid_picker(4, 31, 2), "reject unknown seat");

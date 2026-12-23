@@ -6,7 +6,9 @@ Select Join in any public lobby. In expanded play, each racer picks their
 character. The first racer to join chooses Adventure or Tracks in Game
 Select. If they disconnect before choosing, even after launch, control
 passes to the next racer in join order. At least two racers must remain.
-A lone racer returns to the lobby.
+A lone racer returns to the lobby. If someone leaves before confirming a
+character, the remaining racers pick first and the empty seat gets a free
+character.
 Spectators cannot make the choice. The winner still picks the next track
 in eight-player Tracks races.
 Official Adventure starts fully unlocked

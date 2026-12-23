@@ -388,7 +388,9 @@ class Component final : public SceneSimulation {
     }
     bool requires_confirmed_tick() const override {
         // Never speculate past a possible controller handoff at Game Select.
-        return menu_tick_active() && (!speculative_menus_ || (game_select_owner_ && menu_for_test() == 19));
+        return menu_tick_active() && (!speculative_menus_ ||
+                                      (game_select_owner_ && (!native_.assigned_ports_released ||
+                                                              menu_for_test() == 3 || menu_for_test() == 19)));
     }
     bool menu_tick_active() const {
         if (!DKR_PROBE_HAS_FULL_SCENES || !authored_cpu_)
@@ -427,8 +429,14 @@ class Component final : public SceneSimulation {
         speculative_menus_ = true;
     }
     unsigned exclusive_picker() const {
-        if (game_select_owner_ && menu_tick_active() && menu_for_test() == 19)
-            return dkr::runtime::netplay::links::menu_control::game_select_picker(game_select_owner_);
+        if (game_select_owner_ && menu_tick_active()) {
+            namespace menu = dkr::runtime::netplay::links::menu_control;
+            // An absent guide cannot dismiss the title screen. Character
+            // selection itself always keeps each driver's own controller.
+            if (menu_for_test() == 19 || (!native_.assigned_ports_released && menu_for_test() != 3 &&
+                                         (menu::vacant_seats & (1U << menu_owner_port_))))
+                return menu::game_select_picker(game_select_owner_);
+        }
         if (eight_humans_ != 8 || !menu_tick_active() || menu_for_test() != 15)
             return 0;
         return dkr::runtime::netplay::links::menu_control::track_picker(

@@ -15,6 +15,7 @@
 #include "eight_humans_symbols.hpp"
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
+#include "netplay/session_links/menu_control.hpp"
 #include "recomp.h"
 #include <array>
 #include <cstdint>
@@ -185,9 +186,22 @@ extern "C" int DKR_SELECT_NAME(join)(uint8_t* rdram) {
 extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, GuestFunction sound, GuestFunction stop,
                                       GuestFunction cheats) {
     const unsigned humans = choosing(rdram);
-    if (!humans)
-        return 0;
+    namespace menu = dkr::runtime::netplay::links::menu_control;
+    const auto vacancies = menu::vacant_seats;
     const auto& s = guest_symbols();
+    if (!humans) {
+        // Retail keeps distinct cursors. Let retail confirm the reserved
+        // character after all present players have made their selection.
+        if (vacancies && !MEM_W(0, guest(s.menu_ignore_input))) {
+            for (unsigned p = 0; p < kRetailPlayers; ++p)
+                if (!(vacancies & (1U << p)) && MEM_B(p, guest(s.select_active)) && !MEM_B(p, guest(s.select_status)))
+                    return 0;
+            for (unsigned p = 0; p < kRetailPlayers; ++p)
+                if ((vacancies & (1U << p)) && MEM_B(p, guest(s.select_active)) && !MEM_B(p, guest(s.select_status)))
+                    MEM_W(p * 4, guest(s.menu_buttons)) |= kA;
+        }
+        return 0;
+    }
     dkr::runtime::GuestCallContext codes(*ctx);
     cheats(rdram, codes.get());
     const bool shared = (static_cast<std::uint32_t>(codes->r2) & kSamePlayerCode) != 0;
@@ -230,6 +244,29 @@ extern "C" int DKR_SELECT_NAME(input)(uint8_t* rdram, recomp_context* ctx, Guest
         MEM_B(1, guest(s.menu_current_character)) = 20;
         MEM_H(2, guest(s.menu_current_character)) = 0;
         play(rdram, *ctx, sound, kMoved, 0);
+    }
+    if (vacancies && !MEM_W(0, guest(s.menu_ignore_input))) {
+        bool ready = true;
+        unsigned taken = 0;
+        for (unsigned p = 0; p < humans; ++p) {
+            if (!status(rdram, p)) {
+                if (!(vacancies & (1U << p)))
+                    ready = false;
+            } else if (identity(rdram, p) < 8) {
+                taken |= 1U << identity(rdram, p);
+            }
+        }
+        for (unsigned p = 0; ready && p < humans; ++p) {
+            if (!(vacancies & (1U << p)) || status(rdram, p))
+                continue;
+            const unsigned pick = menu::vacant_character(cursor(rdram, p), taken);
+            if (pick >= 8)
+                continue;
+            taken |= 1U << pick;
+            MEM_B(DKR_EIGHT_SELECT_CHARS + p, block(0)) = static_cast<std::int8_t>(pick);
+            MEM_H(DKR_EIGHT_SELECT_IDENTITY + p * 2, block(0)) = static_cast<std::int16_t>(pick);
+            MEM_B(DKR_EIGHT_SELECT_STATUS + p, block(0)) = 1;
+        }
     }
     publish(rdram, humans);
     return 1;

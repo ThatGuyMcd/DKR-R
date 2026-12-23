@@ -30,16 +30,18 @@ inline unsigned creating_port() {
 }
 // A confirmed controller boundary may replace the initial picker. Bind the
 // exact port to the current simulation call, including spectator catch-up.
-inline thread_local unsigned confirmed_picker = 0;
+inline thread_local unsigned confirmed_picker = 0, vacant_seats = 0;
 class PickerScope final {
-    unsigned previous_ = confirmed_picker;
+    unsigned previous_ = confirmed_picker, previous_vacancies_ = vacant_seats;
 
   public:
-    explicit PickerScope(unsigned port) {
+    explicit PickerScope(unsigned port, unsigned vacancies = 0) {
+        vacant_seats = port ? vacancies : 0;
         confirmed_picker = port;
     }
     ~PickerScope() {
         confirmed_picker = previous_;
+        vacant_seats = previous_vacancies_;
     }
     PickerScope(const PickerScope&) = delete;
     PickerScope& operator=(const PickerScope&) = delete;
@@ -50,6 +52,17 @@ inline unsigned game_select_picker(unsigned original) {
 constexpr bool valid_picker(unsigned count, unsigned active, unsigned picker) {
     return count >= 2 && count <= 8 && !(active >> count) && (active & (active - 1U)) &&
            picker && picker <= count && (active & (1U << (picker - 1U)));
+}
+
+// A vacant seat never confirms before the active players. Keep its cursor
+// when available, otherwise use a free row from the original eight characters.
+constexpr unsigned vacant_character(unsigned preferred, unsigned taken) {
+    if (preferred < 8 && !(taken & (1U << preferred)))
+        return preferred;
+    for (unsigned i = 0; i < 8; ++i)
+        if (!(taken & (1U << i)))
+            return i;
+    return 8;
 }
 
 // A result is authoritative only when it contains each finishing position
