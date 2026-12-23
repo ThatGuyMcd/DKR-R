@@ -1,5 +1,6 @@
 #pragma once
 #include "../mod_store.hpp"
+#include "../vehicle_package.hpp"
 #include "../mod_store_install.hpp"
 #include "online_library_sync.hpp"
 #include "online_mod_cache.hpp"
@@ -107,6 +108,75 @@ inline void materialize(const Release& release, const Payload& expected, Bytes b
     check_cancelled(stop);
     verified.publish(directory / expected.digest);
 }
+// A vehicle ZIP is a release, but the host identifies the enabled karts
+// inside it. Scan each candidate once for all missing karts, after direct
+// downloads finish. Never install a pack or credit an unrequested member.
+template <typename Receive>
+void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, const std::filesystem::path& directory,
+                           std::vector<std::string>& errors, std::stop_token stop, Receive receive,
+                           const std::function<void(std::uint64_t)>& credit) {
+    std::map<std::string, std::size_t> wanted;
+    for (std::size_t i = 0; i < manifest.payloads.size(); ++i)
+        if (manifest.payloads[i].kind == CarPayload && !errors[i].empty())
+            wanted.emplace(manifest.payloads[i].digest, i);
+    if (wanted.empty())
+        return;
+    std::set<std::string> tried;
+    std::uint64_t remaining = 64 * MiB;
+    for (const auto& item : catalogue) {
+        const auto category = item.value("category", "");
+        if ((category != "vehicles" && category != "legacy") || !item.contains("releases") ||
+            !item["releases"].is_array())
+            continue;
+        for (const auto& entry : item["releases"]) {
+            check_cancelled(stop);
+            if (wanted.empty() || tried.size() >= 12)
+                return;
+            if (entry.value("format", "") != ".zip" || !entry.contains("size") ||
+                !entry["size"].is_number_unsigned())
+                continue;
+            Release release{entry.value("id", ""), entry.value("sha256", ""), entry["size"].get<std::uint64_t>()};
+            if (release.id.empty() || !valid_digest(release.digest) || !release.size ||
+                release.size > vehicles::MaxPackageBytes || release.size > remaining ||
+                !tried.insert(release.digest).second)
+                continue;
+            remaining -= release.size;
+            try {
+                Scratch scratch(directory);
+                const auto archive = scratch.dir / "vehicles.zip";
+                {
+                    const auto data = receive(release);
+                    check_cancelled(stop);
+                    if (data.size() != release.size || sha256(data) != release.digest)
+                        continue;
+                    write_new_file(archive, data);
+                }
+                for (auto& member : vehicles::read_inputs(archive)) {
+                    check_cancelled(stop);
+                    if (member.type != vehicles::Type::Car)
+                        continue;
+                    const auto found = wanted.find(sha256(member.bytes));
+                    if (found == wanted.end())
+                        continue;
+                    const auto i = found->second;
+                    const auto& payload = manifest.payloads[i];
+                    if (member.bytes.size() != payload.size)
+                        continue;
+                    materialize({release.id, payload.digest, payload.size}, payload, std::move(member.bytes),
+                                directory, stop);
+                    wanted.erase(found);
+                    errors[i].clear();
+                    credit(payload.size);
+                }
+            } catch (const std::exception&) {
+                check_cancelled(stop);
+                // A malformed or unavailable release cannot credit other members.
+            }
+        }
+    }
+    for (const auto& [digest, i] : wanted)
+        errors[i] = "No verified copy in the available vehicle packs. Check the host's pack version.";
+}
 inline std::string title_for(const Manifest& manifest, const Payload& p) {
     for (const auto& item : manifest.content)
         if (item.payload == p.digest)
@@ -199,6 +269,18 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
             parallel.emplace_back(fetch);
         fetch();
     }
+    library::resolve_vehicle_packs(
+        catalogue, manifest, directory, errors, stop,
+        [&](const library::Release& release) {
+            return store.sync_release(release.id, release.digest, release.size, stop, [&](std::size_t bytes) {
+                transferred += bytes;
+                progress(resolved, transferred);
+            });
+        },
+        [&](std::uint64_t size) {
+            resolved += size;
+            progress(resolved, transferred);
+        });
     const auto ms = [](Clock::duration d) {
         return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(d).count());
     };
