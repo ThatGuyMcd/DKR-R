@@ -10,6 +10,8 @@ US revision its author patched. Keep your profile and backups. For a portable
 install, keep portable.txt and dkr-runtime-data with the application.
 
 To join an official race, open **DKR-R Online > Open lobbies > Public**.
+Select **Join**. In expanded play, choose **Adventure** or **Tracks** on
+the in-game menu after character select.
 When two or more racers are ready and nobody is waiting to ready up, the
 countdown starts automatically. Official games use a completed save. Host
 your own lobby to continue an Online Adventure or choose a custom mod set.

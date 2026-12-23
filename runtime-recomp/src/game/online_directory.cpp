@@ -184,12 +184,6 @@ void append_rooms(State& s, const Json& data, bool replace, bool official_only =
                     r.classic_can_queue = j.value("classicCanQueue", false);
                 }
                 const bool curated = number > 1 && r.max_racers == 8;
-                const auto game = string(j, "gameMode", 16);
-                r.official_adventure = r.max_racers == 8 && game == "adventure";
-                r.game_selectable = r.official_adventure && !r.classic_waiting && !r.classic_next &&
-                                    r.phase == "waiting" && !r.racers && !r.spectators && !j.value("queued", 0U) &&
-                                    j.value("occupied", 1U) == 0 &&
-                                    !j.value("countdownMs", 0U) && !j.value("autoModeBlocked", false);
                 r.kart_pack = curated && j.contains("roomPolicy") && j["roomPolicy"] == 1 &&
                               string(j, "contentPolicy", 16) == "curated" &&
                               string(j, "activePack", 64) ==
@@ -894,7 +888,7 @@ std::string compatibility() {
     return s.compatible;
 }
 void request_join(std::string room, std::string code, bool watch, std::string friend_admission,
-                  std::string official_revision, bool start_tracks) {
+                  std::string official_revision) {
     auto& s = state();
     std::lock_guard lock(s.mutex);
     if (!s.ui.connected || !s.ui.signed_in) {
@@ -936,8 +930,6 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
                     {"friendAdmission", friend_admission}};
     if (!official_revision.empty()) {
         message["romRevision"] = std::move(official_revision);
-        if (start_tracks && !watch && code.empty())
-            message["startTracks"] = true;
         if (code.empty() && (room == "official-2" || room == "official-3")) {
             for (const auto& entry : s.ui.rooms) {
                 if (entry.id == room && entry.official && entry.kart_pack && !entry.locked) {

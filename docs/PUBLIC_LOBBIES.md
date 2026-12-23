@@ -13,9 +13,10 @@ layout. No website frontend or new standalone account is required.
    racers are present and all racers are ready, the countdown starts.
    Stay connected through route selection and game preparation.
 
-All three expanded rooms default to Adventure. The first racer can choose
-**Start in Tracks instead** in an empty room. Later racers and spectators
-follow the existing mode until the room empties. Classic uses Tracks.
+Select **Join** in any of the three official rooms. After character
+selection, the group chooses **Adventure** or **Tracks** on the in-game
+Game Select screen. To start a four-racer session with older clients,
+check **Classic Mode** before joining an empty room. Classic uses Tracks.
 Official Adventure uses a fresh copy of the fully unlocked official save.
 It never loads a personal campaign or writes to it.
 

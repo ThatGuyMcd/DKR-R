@@ -6,8 +6,8 @@
 
 Desktop and Web support expanded public lobbies and four-player Classic Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
 
-- All three expanded lobbies default to Adventure with the official
-  unlocked save. The first racer can choose Tracks in an empty room.
+- All three public lobbies use one Join button. In expanded play, choose
+  Adventure or Tracks after character select. All doors are unlocked.
   Personal Adventure files stay separate.
 - Each of the three public lobbies runs one race at a time. Older players
   can join a Classic game without interrupting an expanded race in progress.

@@ -2,9 +2,9 @@ DKR-R v1.0.22
 Eight-player online racing
 
 Online compatibility
-Public Lobbies 1, 2 and 3 start in Adventure in expanded mode. The first
-racer can choose Tracks instead before anyone joins. The group keeps its
-choice until the room empties. Official Adventure starts fully unlocked
+Select Join in any public lobby. In expanded play, choose your characters,
+then select Adventure or Tracks together on the in-game Game Select screen.
+Official Adventure starts fully unlocked
 and uses a disposable save. Personal saves are untouched. Choose a
 player-hosted Adventure to keep campaign progress. Classic uses Tracks.
 

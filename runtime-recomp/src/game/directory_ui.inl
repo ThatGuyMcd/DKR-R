@@ -282,7 +282,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             });
         return;
     }
-    DrawOlFeature(width, "Public lobbies", "Expanded rooms start in Adventure. The first racer can choose Tracks or Classic.",
+    DrawOlFeature(width, "Public lobbies", "Choose Adventure or Tracks in game after character select.",
                   [&](float inner) {
         if (!snapshot->connected) {
             OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
@@ -372,8 +372,21 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             room.action_disabled = !can_join || (!lobby.can_join && !lobby.can_spectate);
             if (can_join && lobby.can_join && lobby.can_spectate)
                 room.secondary = "Spectate";
-            const bool classic_primary = lobby.official && lobby.classic_waiting;
-            bool classic_secondary = false;
+            // Classic chooses the legacy protocol. Expanded sessions leave
+            // Adventure and Tracks to the synchronised Game Select screen.
+            const bool can_choose_classic =
+                lobby.official && !lobby.classic_waiting && !lobby.classic_next && lobby.classic_selectable &&
+                lobby.classic_can_join && !lobby.locked && lobby.can_join && lobby.phase == "waiting" &&
+                !lobby.racers && !lobby.queued && !lobby.spectators && !revision.empty() &&
+                (lobby.classic_revision.empty() || lobby.classic_revision == revision);
+            ImGui::PushID(lobby.id.c_str());
+            const auto classic_key = ImGui::GetID("classic_protocol");
+            auto* storage = ImGui::GetStateStorage();
+            bool classic = can_choose_classic && storage->GetBool(classic_key);
+            if (!can_choose_classic && storage->GetBool(classic_key))
+                storage->SetBool(classic_key, false);
+            ImGui::PopID();
+            const bool classic_primary = lobby.official && (lobby.classic_waiting || classic);
             if (classic_primary) {
                 room.tag = DirectoryPhase(lobby.classic_phase);
                 room.summary = "Classic  |  " + std::to_string(lobby.classic_occupied) + " / 4 seats";
@@ -384,7 +397,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                                       (!lobby.classic_revision.empty() && lobby.classic_revision != revision);
                 if (mismatch && compatible)
                     room.error = "Select a matching US ROM to enter this race.";
-                room.action = lobby.classic_can_join ? "Join Classic"
+                room.action = lobby.classic_can_join ? "Join"
                               : lobby.classic_can_queue ? "Join Classic queue" : "Unavailable";
                 room.action_disabled = !can_join || mismatch || (!lobby.classic_can_join && !lobby.classic_can_queue);
                 room.secondary = nullptr;
@@ -394,7 +407,6 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
                 else if (lobby.official == 1)
                     room.note = "No mods  |  " + room.note;
-                room.note = (lobby.official_adventure ? "Adventure  |  " : "Tracks  |  ") + room.note;
                 if (!lobby.track.empty())
                     room.note += "  |  " + lobby.track;
                 if (lobby.classic_next)
@@ -409,29 +421,23 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 const bool view = lobby.phase == "racing" && lobby.can_spectate && can_join &&
                                   !mismatch && !lobby.locked;
                 room.secondary = view ? "Spectate" : nullptr;
-                room.action = lobby.classic_next ? "Classic next race" : lobby.can_join ? (lobby.official_adventure ? "Join Adventure" : "Join Tracks")
+                room.action = lobby.classic_next ? "Classic next race" : lobby.can_join ? "Join"
                                                                        : lobby.can_queue ? "Join queue" : "Unavailable";
                 room.action_disabled = !can_join || mismatch || lobby.locked || (!lobby.can_join && !lobby.can_queue);
-                if (!view && can_join && lobby.classic_selectable && lobby.classic_can_join && !revision.empty() &&
-                    (lobby.classic_revision.empty() || lobby.classic_revision == revision)) {
-                    classic_secondary = true;
-                    room.secondary = "Classic (4 players)";
-                }
             }
             PaddockGap(16.F);
             const auto pressed = DrawOlRoom(room, inner);
-            if ((classic_primary && pressed == OlRoomPress::Action) ||
-                (classic_secondary && pressed == OlRoomPress::Secondary)) {
+            if (classic_primary && pressed == OlRoomPress::Action) {
+                storage->SetBool(classic_key, false);
                 OpenClassicLobby(lobby.official);
             } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary)
                 dkr::online::request_join(lobby.id, {}, (!lobby.official && watch) ||
                                                            (!classic_primary && pressed == OlRoomPress::Secondary),
                                           {}, lobby.official ? revision : std::string{});
-            if (lobby.official && !classic_primary && lobby.game_selectable && can_join && lobby.can_join &&
-                !lobby.locked && !revision.empty() && (lobby.revision.empty() || lobby.revision == revision)) {
+            if (can_choose_classic && can_join) {
                 ImGui::PushID(lobby.id.c_str());
-                if (OlButton("Start in Tracks instead"))
-                    dkr::online::request_join(lobby.id, {}, false, {}, revision, true);
+                if (ImGui::Checkbox("Classic Mode (4 racers)", &classic))
+                    storage->SetBool(classic_key, classic);
                 ImGui::PopID();
             }
         }
