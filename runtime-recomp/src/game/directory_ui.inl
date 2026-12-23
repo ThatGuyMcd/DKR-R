@@ -1,6 +1,8 @@
 // Uses the retained launcher's native controls, cards, fonts and focus handling.
 bool g_directory_friends_view = false;
 std::string g_directory_website_lobby;
+unsigned g_classic_requested_lobby = 0;
+dkr::online::Clock::time_point g_classic_request_deadline{};
 const char* DirectoryPhase(const std::string& phase) {
     if (phase == "offline")
         return "Unavailable";
@@ -106,6 +108,49 @@ void DrawOlDirectoryVisibility(float width, bool disabled) {
 }
 void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     const auto snapshot = dkr::online::view();
+    // The expanded launcher sends only a number. Re-resolve it in this
+    // directory and use the same racer request as the normal lobby card.
+    if (!frame.launcher || frame.active || frame.busy || snapshot->joining)
+        g_classic_requested_lobby = 0;
+    if (g_classic_requested_lobby) {
+        const auto title = "Classic Mode  |  Public Lobby " + std::to_string(g_classic_requested_lobby);
+        if (dkr::online::Clock::now() >= g_classic_request_deadline) {
+            g_classic_requested_lobby = 0;
+            OlNotify(title + " timed out. Choose a lobby to try again.");
+        } else if (!snapshot->signed_in || !snapshot->connected || !frame.rom_ready ||
+                   g_online_mod_selected_rom.empty() || snapshot->rooms.empty()) {
+            DrawOlFeature(width, title.c_str(), "Up to 4 racers", [&](float inner) {
+                const char* hint = "Checking the Classic lobby...";
+                if (!snapshot->signed_in)
+                    hint = "Sign in with Discord to continue.";
+                else if (!snapshot->connected)
+                    hint = "Connect to DKR-R Online to continue.";
+                else if (!frame.rom_ready || g_online_mod_selected_rom.empty())
+                    hint = "Select a supported US ROM to continue.";
+                OlParagraph(hint, 15.F, kOlSoft, inner);
+                if (OlButton("Cancel join", OlTone::Plain, inner))
+                    g_classic_requested_lobby = 0;
+            });
+            return;
+        } else {
+            const unsigned number = std::exchange(g_classic_requested_lobby, 0U);
+            const auto room = std::find_if(snapshot->rooms.begin(), snapshot->rooms.end(),
+                                           [number](const auto& entry) { return entry.official == number; });
+            const auto id = dkr::runtime::rom::revision_id(g_online_mod_identity.revision);
+            if (room == snapshot->rooms.end() || room->id != "official-" + std::to_string(number) ||
+                room->max_racers != 4 || room->locked || room->phase == "offline" ||
+                room->compatibility != dkr::online::compatibility() ||
+                (!(room->can_join && room->phase == "waiting" && room->racers < 4) && !room->can_queue)) {
+                OlNotify(title + " is unavailable. Choose another lobby.");
+            } else if ((id != "dkr.us.v77" && id != "dkr.us.v80") ||
+                       (!room->revision.empty() && room->revision != id.substr(4))) {
+                OlNotify(title + " requires a matching US ROM.");
+            } else {
+                dkr::online::request_join(room->id, {}, false, {}, std::string(id.substr(4)));
+                return;
+            }
+        }
+    }
     if (snapshot->joining && snapshot->official_grid) {
         const auto& grid = *snapshot->official_grid;
         DrawOlFeature(
@@ -137,7 +182,9 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 const auto profile = dkr::runtime::platform::online_input_profile();
                 const bool input = dkr::runtime::platform::player_controller_status(profile).connected ||
                                    dkr::runtime::input::keyboard_player() == static_cast<int>(profile);
-                if (!ready && !input)
+                if (grid.next_race)
+                    OlParagraph("Your Classic race starts after the current race ends.", 15.F, kOlAmber, inner);
+                else if (!ready && !input)
                     OlParagraph("Connect a controller or assign a keyboard before readying.", 15.F, kOlError, inner);
                 else if (remaining > 0)
                     OlParagraph("Starting in " + std::to_string((remaining + 999) / 1000) + " s", 15.F, kOlAmber,

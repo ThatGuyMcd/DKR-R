@@ -468,6 +468,7 @@ struct LaunchOptions {
     std::filesystem::path config_directory;
     unsigned timeout_seconds = 0;
     bool online_host = false;
+    unsigned classic_lobby = 0;
     std::string online_join;
     dkr::runtime::time_trial::Mode time_trial = dkr::runtime::time_trial::Mode::None;
     std::filesystem::path replay_path;
@@ -626,6 +627,13 @@ bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::stri
                 error = "--timeout requires a non-negative whole number.";
                 return false;
             }
+        } else if (argument == "--classic-lobby") {
+            if (argc != 3 || index != 1 || std::string_view(argv[2]).size() != 1 || argv[2][0] < '1' ||
+                argv[2][0] > '3') {
+                error = "Supply only --classic-lobby and a public lobby number from 1 to 3.";
+                return false;
+            }
+            options.classic_lobby = static_cast<unsigned>(argv[++index][0] - '0');
         } else if (argument == "--online-invite") {
             if (argc != 3 || index != 1 || (options.online_join = dkr::library_ui::invites::parse(argv[2])).empty()) {
                 error = "Invalid or expired invitation. Ask for a new link.";
@@ -969,6 +977,12 @@ int DkrMain(int argc, char** argv) {
                      rom_error.c_str());
         return 2;
     }
+    if (launch.classic_lobby) {
+        // A later update or launcher restart must not repeat the join.
+        argc = 1;
+        argv[1] = nullptr;
+        dkr::updates::remember_arguments(argc, argv);
+    }
 #if DKR_RUNTIME_HAS_RT64 && (defined(__x86_64__) || defined(_M_X64))
     // The generated x86-64 RSP calls the SIMD vector implementation before
     // there is a game frame. Check its actual CPU requirements before boot.
@@ -1180,6 +1194,8 @@ int DkrMain(int argc, char** argv) {
         dkr::runtime::startup_performance::ScopedPhase phase("ui-configure");
         dkr::runtime::ui::configure(config_directory);
     }
+    if (launch.classic_lobby)
+        dkr::runtime::ui::queue_classic_lobby(launch.classic_lobby);
     if (launch.online_host || !launch.online_join.empty()) {
         // Launcher only: the same CREATE LOBBY / REQUEST TO JOIN a player would press.
         if (!launch.rom_path.empty() || (launch.online_host && !launch.online_join.empty()) ||

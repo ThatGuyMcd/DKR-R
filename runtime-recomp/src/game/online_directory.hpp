@@ -51,6 +51,7 @@ struct OfficialGrid {
     std::vector<Player> players;
     Clock::time_point deadline{};
     bool placing = false;
+    bool next_race = false;
 };
 struct View {
     bool signed_in = false, connected = false, feature_enabled = false, enabled = true, joining = false;

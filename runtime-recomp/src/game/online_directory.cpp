@@ -210,6 +210,7 @@ bool receive_grid(State& s, const Json& item, Clock::time_point now) {
     OfficialGrid grid;
     grid.id = s.joining_id;
     grid.placing = item["placing"].get<bool>();
+    grid.next_race = !grid.placing && item.value("nextRace", false);
     if (s.ui.official_grid && s.ui.official_grid->placing && !grid.placing)
         return false;
     const auto remaining = item["remaining"].get<unsigned>();

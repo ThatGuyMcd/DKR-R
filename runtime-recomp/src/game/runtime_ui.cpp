@@ -9168,6 +9168,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 page = requested;
                 sidebar_selection = dkr::library_ui::sidebar_parent(page);
             }
+            if (page != kPageOnlineMp || g_online_page.section != OlSection::Lobbies || g_directory_friends_view)
+                g_classic_requested_lobby = 0;
 #if defined(__ANDROID__) || defined(DKR_IOS)
             dkr::runtime::mobile::menu(page, false, request_restart_popup, request_quit_popup);
             dkr::runtime::mobile::begin_content();
@@ -10292,6 +10294,16 @@ std::shared_ptr<const dkr::mods::online::RuntimeResources> dkr::runtime::ui::onl
         !proof.profile || !proof.runtime || proof.profile->digest != digest)
         throw dkr::mods::Error("The accepted lobby's mod resources are not locally verified. Rejoin the lobby.");
     return std::static_pointer_cast<const dkr::mods::online::RuntimeResources>(proof.runtime);
+}
+
+void dkr::runtime::ui::queue_classic_lobby(unsigned number) {
+    if (number < 1 || number > 3)
+        return;
+    g_page_navigation_request = kPageOnlineMp;
+    g_online_page.section = OlSection::Lobbies;
+    g_directory_friends_view = false;
+    g_classic_requested_lobby = number;
+    g_classic_request_deadline = dkr::online::Clock::now() + std::chrono::seconds(60);
 }
 
 bool dkr::runtime::ui::queue_online_launch(bool host, std::string_view join_code) {

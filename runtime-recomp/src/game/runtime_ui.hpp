@@ -83,6 +83,7 @@ void report_online_game_end(std::string message, bool lobby_retained);
 // copy the new lobby code) or REQUEST TO JOIN once the launcher could do it by hand.
 // False for an invalid code.
 bool queue_online_launch(bool host, std::string_view join_code);
+void queue_classic_lobby(unsigned number);
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
 // Isolated diagnostic entry: same manifest/save/host actions as the real UI.
 bool configure_owned_online_check(const rom::Identity& identity, const std::filesystem::path& rom, bool host,
