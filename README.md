@@ -5,7 +5,7 @@
 <h1 align="center">Diddy Kong Racing Recompiled</h1>
 
 <p align="center">
-  <a href="#downloads"><img src="docs/images/button-download.png" width="140" alt="Download for Windows and Linux"></a>
+  <a href="#downloads"><img src="docs/images/button-desktop.svg" width="140" alt="Download for Windows, Linux, Steam Deck or macOS"></a>
   <a href="https://positron-portal.com/dkr-r/play/"><img src="docs/images/button-play.png" width="140" alt="Play in Browser"></a>
   <a href="https://positron-portal.com/dkr-r/#library"><img src="docs/images/button-library.png" width="140" alt="Mod Library"></a>
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
@@ -29,16 +29,19 @@
 
 <h2 align="center"><a name="downloads"></a>Downloads</h2>
 
-**[Download the latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)** and choose the file for your platform under **Assets**.
+**[Get the latest public release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)**. The direct links below go live when v1.0.22 is published.
 
-| Windows | Linux x64 | Linux ARM64 | Steam Deck |
-| :---: | :---: | :---: | :---: |
-| `Windows-x64.zip` | `Linux-x86_64.AppImage` | `Linux-aarch64.AppImage` | `SteamDeck-x86_64.AppImage` |
-| Extract the entire ZIP and open **DKR-R.exe**. | Make the AppImage executable and run it. | For 64-bit ARM Linux. Make the AppImage executable and run it. | Make it executable in Desktop Mode, then add it to Steam as a non-Steam game. |
+| Platform | Download v1.0.22 | Getting started |
+| --- | :---: | --- |
+| Windows x64 | [ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-Windows-x64.zip) | Extract the entire ZIP and open **DKR-R.exe**. |
+| macOS 12+ · Apple silicon | [Mac ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | Unzip the download and drag **DKR-R.app** to **Applications**. |
+| Linux x64 | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-Version1.0.22-Linux-x86_64.AppImage) | Make the AppImage executable and run it. |
+| Linux ARM64 | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-Version1.0.22-Linux-aarch64.AppImage) | For 64-bit ARM Linux. Make the AppImage executable and run it. |
+| Steam Deck | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-Version1.0.22-SteamDeck-x86_64.AppImage) | In Desktop Mode, make it executable and add it to Steam as a non-Steam game. |
 
-The Steam Deck download uses the same build as Linux x64. Already playing? Choose **Check for updates** in Play. If you installed through Quiver Launcher, update through Quiver.
+**Already playing?** On Windows, Linux and Steam Deck, choose **Play → Check for updates**. If you installed through Quiver Launcher, update through Quiver. On Mac, use the **Mac ZIP** above for manual installs and download future releases from GitHub. The separate `-updater.zip` is for the in-game updater.
 
-[Latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest) · [Checksums](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
+[v1.0.22 checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
 
 <h2 align="center">Getting Started</h2>
 
@@ -118,8 +121,8 @@ Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for com
 
 - **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
 - **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
-- **Track Lab** imports `.dkrmap` courses. The Blender add-on includes collision tools to help you spot invisible walls before you race.
-- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
+- **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
+- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
 
 [Modding Bible](modding/MODDERS-GUIDE.txt) · [Track Lab for Blender](tools/blender/README.md) · [Custom Soundtracks](docs/SOUND.md#custom-soundtracks) · [Texture packs](docs/TEXTURE_PACKS.md) · [Vehicles](docs/VEHICLES.md) · [Legacy mods](docs/LEGACY-MODS-BETA.md)
 
@@ -143,7 +146,7 @@ Just practising? Race your best ghost, watch your inputs in Replay Theatre or pa
 | **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
 | **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
 
-Desktop downloads for v1.0.22 cover Windows x64, Linux x64, Linux ARM64 and Steam Deck. There are no new Android, macOS or iOS packages in this release.
+The [Mac download](#downloads) requires Apple silicon and macOS 12 or later. There are no Intel Mac, Android or iOS packages for v1.0.22.
 
 **About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
 

@@ -127,6 +127,13 @@ receipts. Linux ELF inspection and packaged helper probes are separate checks.
 ARM64 checks use QEMU with a target sysroot; they do not qualify a physical GPU,
 desktop portal or controller. Platform exclusions remain in [Platforms](docs/PLATFORMS.md).
 
+The separately supplied v1.0.22 Apple silicon build targets macOS 12 or later.
+The manual ZIP and the updater ZIP contain the same signed app. Checks covered
+the executable signature and code pages, resource hashes, file modes, both
+symbolic links and extraction of all 49 entries with the native updater under
+Linux. macOS launch and Gatekeeper checks still require a Mac. The shipped
+app lacks the updater helper, so future installs are manual.
+
 Fresh Release host runs passed all 172 tests on Windows and all 172 on Linux.
 Guard/tooling, metadata, source-asset checks, installed hooks and
 document links must all pass before the source is frozen. Final outcomes,

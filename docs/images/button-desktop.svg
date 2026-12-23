@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="320" viewBox="0 0 576 320" role="img" aria-labelledby="title">
+  <title id="title">Download DKR-R for Windows, Linux, Steam Deck and macOS</title>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#12668a"/>
+      <stop offset="1" stop-color="#0c4566"/>
+    </linearGradient>
+    <path id="d" fill-rule="evenodd" d="M4 1Q31 2 36 20T0 53ZM14 18L13 39Q31 21 14 18Z"/>
+    <path id="o" fill-rule="evenodd" d="M20 1C1 2 -11 53 18 52C45 52 45 3 20 1ZM19 12C8 12 7 39 19 38C31 37 30 12 19 12Z"/>
+  </defs>
+  <path d="M32 2H510A64 64 0 0 1 574 66V286A32 32 0 0 1 542 318H34A32 32 0 0 1 2 286V32A30 30 0 0 1 32 2Z" fill="url(#blue)" stroke="#4798b1" stroke-width="4"/>
+  <path d="M288 50V90M271 73L288 90L305 73M261 90V103Q261 110 268 110H308Q315 110 315 103V90" fill="none" stroke="#ffd174" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(119 144)" fill="#fff4ce">
+    <use href="#d"/>
+    <use href="#o" x="37"/>
+    <path d="M79 7L91 0L97 28L111 1L121 29L129 1L140 6L122 54L110 26L92 53Z"/>
+    <path d="M141 49L141 0L166 26L166 2L177 2L177 53L152 26L152 51Z"/>
+    <path d="M185 1L195 1L198 39L216 37L215 50L188 52Z"/>
+    <use href="#o" x="215"/>
+    <path fill-rule="evenodd" d="M250 48L273 0L296 42L286 51L280 39L267 39L262 52ZM273 21L269 31H277Z"/>
+    <use href="#d" x="301"/>
+  </g>
+  <text x="288" y="267" fill="#c6e2ee" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="39">Windows · Linux · macOS</text>
+</svg>

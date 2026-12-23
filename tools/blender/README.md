@@ -67,7 +67,13 @@ git push https://github.com/leite-matheus/track-lab.git track-lab-mirror:main
 
 ## Install
 
-Download `track_lab.zip` from the Track Lab releases, or build it:
+Download [Track Lab 0.2.1 for Blender](https://github.com/leite-matheus/track-lab/releases/download/v0.2.1/track_lab.zip)
+from the [Track Lab releases](https://github.com/leite-matheus/track-lab/releases)
+or get the same `track_lab.zip` from [DKR-R v1.0.22](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/track_lab.zip).
+This add-on requires Blender 4.2 or later and DKR-R v1.0.18 or later.
+Keep the ZIP intact for installation.
+
+To build the ZIP from source instead:
 
 ```
 python tools/blender/generate_catalog.py     # needs the decomp checked out
@@ -76,7 +82,7 @@ python tools/blender/package_addon.py
 ```
 
 Then in Blender: **Edit > Preferences > Add-ons > Install from Disk**, pick
-`tools/blender/track_lab.zip`, and enable *Track Lab*. The panels
+`track_lab.zip`, and enable *Track Lab*. The panels
 appear in the 3D viewport sidebar (`N`) under a **Track Lab** tab.
 
 **Give it the game's assets.** Object artwork, retail textures and retail

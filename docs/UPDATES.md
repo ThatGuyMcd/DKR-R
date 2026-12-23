@@ -7,10 +7,17 @@ then **Install update and restart** after playing. Startup checks can be turned
 off, a version can be skipped, and beta/playtest releases are optional. Stable
 releases are the default. A failed check does not stop offline play.
 
-v1.0.22 supports Windows x64, Linux x86_64 and Linux ARM64 updates. Steam
-Deck uses the Linux x86_64 package. Android, macOS and iOS are excluded from
-this release. Android releases are no longer supported. Older installations
-on excluded platforms must not be pointed at a different platform's download.
+The v1.0.22 update manifest covers Windows x64, Linux x86_64, Linux ARM64
+and macOS on Apple silicon. Steam Deck uses the Linux x86_64 package.
+This release has no Intel Mac, Android or iOS package.
+
+**On a Mac with Apple silicon and macOS 12 or later**, download the
+[Mac ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip),
+quit DKR-R, unzip the archive and drag **DKR-R.app** to **Applications**.
+The separate `-updater.zip` contains the same app at the archive root for
+compatible in-game updaters. The v1.0.22 Mac app lacks the installer helper,
+so use the [release page](https://github.com/ThatGuyMcd/DKR-R/releases/latest)
+to install future versions manually.
 
 Finish imports and leave Online before installing. Downloads stop when the
 game starts. Partial downloads can resume if the server supports it, and
@@ -63,8 +70,7 @@ DKR-R-Updater --recover <that-folder/request.json>
 
 Recovery checks the signed manifest and the exact recorded backup. It does
 not search other folders or delete user data. Do not remove the only backup.
-Older Android/Apple builds retain their own installer and distribution rules;
-there is no new APK, app bundle or IPA in the v1.0.22 set.
+Older Android and iOS builds retain their own installer and distribution rules.
 
 ## Preparing the release update files
 
@@ -73,10 +79,16 @@ both beside the final downloads. The stable tag is **Version1.0.22**, and must
 match the manifest. The source commit must contain the reviewed first-party source, pinned build inputs and final release metadata.
 
 The manifest records each package's version, size, SHA256, platform and minimum
-OS requirements. Windows also has a complete file table and the package's
-assets/updates/install.json ownership receipt. Steam Deck uses linux-x86_64;
-it does not need a separate manifest entry. Linux requires glibc 2.38, with
+OS requirements. Windows and macOS have file tables. Windows also has an
+`assets/updates/install.json` ownership receipt. Steam Deck shares the
+`linux-x86_64` entry. Linux requires glibc 2.38, with
 GLIBCXX_3.4.32 and a compatible Vulkan driver also needed by these packages.
+
+The wrapper below signs the Windows and Linux packages only. For a release
+with a Mac build, use `scripts/update_release.py sign` with all four platform
+artifacts, including `macos-arm64` with `DKR-R.app` at the ZIP root.
+Verify the signature and stage the Mac app with the native extractor.
+Include both Mac ZIPs and the creator tools in `SHA256SUMS.txt`.
 
 ```text
 python -B scripts/release/update_assets.py sign --packages <finished-release-folder> --commit <full-source-commit> --private-key <protected-original-key.pem> --output <fresh-signing-folder>

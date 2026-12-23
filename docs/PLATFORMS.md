@@ -10,7 +10,7 @@ actually built, tested under emulation and checked on hardware.
 | Linux x86_64 | `DKR-R-Version1.0.22-Linux-x86_64.AppImage` | Compatible Vulkan driver and the recorded glibc/C++ runtime floors. Make the AppImage executable. |
 | Steam Deck | `DKR-R-Version1.0.22-SteamDeck-x86_64.AppImage` | Identical application payload to Linux x86_64. Test Gaming Mode and Desktop Mode separately. |
 | Linux ARM64 | `DKR-R-Version1.0.22-Linux-aarch64.AppImage` | 64-bit ARM Linux, Vulkan and the recorded system-library floors. QEMU CPU tests do not qualify a physical GPU. |
-| macOS Apple Silicon | No v1.0.22 download | Source and host checks are separate from packaging and device acceptance. Older signed/notarised releases retain their original scope. |
+| macOS · Apple silicon | [DKR-R-1.0.22-macOS-arm64-notarized.zip](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | macOS 12 or later. Extract the ZIP and move **DKR-R.app** to **Applications**. Use the release page for future updates. |
 | macOS Intel | No v1.0.22 download | Host checks are separate from a complete game build and public packaging qualification. |
 | iOS ARM64 | No v1.0.22 download | Device-adapter compilation is separate from a signed, runnable and device-tested IPA. |
 | Android ARM64 | No v1.0.22 download | Current Android releases remain unsupported because performance is not good enough across devices. Historical APKs keep their original version/signing identity. |

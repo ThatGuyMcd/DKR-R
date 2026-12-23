@@ -81,11 +81,10 @@ Start here for DKR-R v1.0.22. See the [release notes](releases/1.0.22/RELEASE-NO
 - [Third-party credits](../THIRD_PARTY.md), [project licence](../LICENSE.md)
   and [runtime licensing notice](../runtime-recomp/COPYING-NOTICE.md).
 
-v1.0.15 includes Windows x64, Linux x86_64/ARM64 AppImages and Steam Deck.
-Android releases are no longer supported. macOS and iOS are skipped in this
-release; their older downloads keep their own version numbers. See the platform guide and validation
-record for exact coverage. Hardware ray tracing and unqualified online graphics
-experiments must not be inferred from a successful desktop compile.
+[v1.0.22 downloads](../README.md#downloads) cover Windows x64, Linux x86_64
+and ARM64, Steam Deck and Apple silicon Macs running macOS 12 or later.
+See [Platforms](PLATFORMS.md) for requirements and
+[Updates](UPDATES.md) for Mac installation instructions.
 
 ## Current code-mod API
 
