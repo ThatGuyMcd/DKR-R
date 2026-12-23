@@ -1,6 +1,7 @@
 // Keep voice capture separate from both the game's audio and replay output.
 // The launcher and overlay run this on the UI thread. No device work occurs on
 // the transport owner or rollback thread.
+#include "netplay/session_chat/microphone.inl"
 struct SessionVoiceUi {
     SDL_AudioDeviceID microphone = 0, speaker = 0;
     dkr::voice::Id cookie = 0;
@@ -22,12 +23,14 @@ struct SessionVoiceUi {
         last_mix = {};
     }
     static SDL_AudioDeviceID device(bool record) {
+        if (record)
+            return OpenVoiceMicrophone();
         SDL_AudioSpec spec{};
         spec.freq = dkr::voice::Rate;
         spec.channels = 1;
         spec.samples = 128;
         spec.format = AUDIO_S16SYS;
-        SDL_AudioDeviceID id = SDL_OpenAudioDevice(nullptr, record, &spec, nullptr, 0);
+        SDL_AudioDeviceID id = SDL_OpenAudioDevice(nullptr, 0, &spec, nullptr, 0);
         if (id)
             SDL_PauseAudioDevice(id, 0);
         return id;
@@ -70,6 +73,7 @@ struct SessionVoiceUi {
         namespace voice = dkr::voice;
         const auto now = voice::Clock::now();
         const auto v = voice::room.view(now);
+        g_voice_test.finish_frame(now, v);
         const bool changed = cookie != v.cookie;
         cookie = v.cookie;
         auto disable = [&](const char* reason) {
@@ -127,7 +131,7 @@ struct SessionVoiceUi {
                 if (!microphone) {
                     if (!voice::room.settings(cookie, v.mode, voice::Listen, v.volume, v.muted))
                         disable("Microphone unavailable. Choose a mode to rejoin.");
-                    notice = "Microphone unavailable. Listening only.";
+                    notice = "Listening only. Check your microphone in Sound.";
                     return;
                 }
             }
