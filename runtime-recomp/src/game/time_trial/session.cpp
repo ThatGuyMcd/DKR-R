@@ -1918,12 +1918,9 @@ extern "C" void dkr_time_trial_input(std::uint8_t* rdram, unsigned revision) {
         (MEM_BU(0, guest(a.IsPaused)) || (MEM_HU(0, guest(pad.pressed)) & 0x1000U)))
         return; // Solo pause input belongs to the native menu, outside race sampling.
     PackedInput input{};
-    if (race_finish) {
-        if (!playback() && mode != Mode::Takeover)
-            append_word(inputs, 0);
-    } else if (playback() || practice == PracticePhase::Approach) {
+    if (!race_finish && (playback() || practice == PracticePhase::Approach)) {
         input = netplay::input_from_bits(word_at(inputs, update * 4));
-    } else {
+    } else if (!race_finish) {
         if (mode == Mode::SelfTest) {
             const auto drivers = netplay::experimental::capture_autopilot_observations(rdram, 8U * mods::MiB, revision);
             input = netplay::experimental::check_autopilot_steer(drivers[0], update, autopilot);
@@ -2214,6 +2211,10 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
         return;
     }
     if (race_finish) {
+        // A quit can interrupt the neutral outro between sampling and frame end.
+        // Commit its input only when the corresponding tick has completed.
+        if (!playback() && mode != Mode::Takeover)
+            append_word(inputs, 0);
         {
             std::scoped_lock lock(progress_mutex);
             current_progress.updates = update;
