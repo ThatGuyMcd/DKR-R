@@ -30,6 +30,51 @@ namespace {
 using Bytes = std::vector<std::uint8_t>;
 using Lane = net::TransportTrafficClass;
 constexpr auto Tick = std::chrono::nanoseconds(1000000000 / 30);
+
+// Confirmation can arrive in batches. Timestamp each advance at observation
+// time and report the slowest real 300-frame window, including time stalled.
+// A menu, new epoch or seat release starts a separate series.
+struct ConfirmedPace {
+    using Time = std::chrono::steady_clock::time_point;
+    std::array<Time, 301> times{};
+    std::uint32_t last = 0, count = 0;
+    Time report_at{};
+    double slowest = 0.;
+    void reset() {
+        count = 0;
+        slowest = 0.;
+    }
+    void observe(std::uint64_t epoch, std::uint32_t frame, Time now) {
+        if (!count || frame < last || frame - last > 300) {
+            last = frame;
+            count = 1;
+            times[last % times.size()] = now;
+            slowest = 0.;
+            report_at = now;
+            return;
+        }
+        if (last == frame)
+            return;
+        while (last < frame) {
+            ++last;
+            times[last % times.size()] = now;
+            if (count < times.size())
+                ++count;
+            if (count < times.size())
+                continue;
+            const double elapsed = std::chrono::duration<double>(now - times[(last - 300) % times.size()]).count();
+            if (elapsed <= 0.)
+                continue;
+            const double hz = 300. / elapsed;
+            slowest = slowest > 0. ? std::min(slowest, hz) : hz;
+            if (now >= report_at && last == frame) {
+                std::fprintf(stderr, "[party][official-pace] epoch=%llu frame=%u confirmed-300-hz=%.3f min-hz=%.3f\n",
+                             static_cast<unsigned long long>(epoch), last, hz, slowest);
+                report_at = now + std::chrono::seconds(5);
+            }
+        }
+    }
+};
 enum class Msg : std::uint8_t {
     Hello = 1,
     Offer,
@@ -274,6 +319,11 @@ struct PartyRuntime::Impl {
     ex::Step last_step = ex::Step::WaitingForLocalInput;
     unsigned delay_fill = 0;
     dkr::runtime::online_presentation::PictureBudget picture_budget;
+    dkr::runtime::online_presentation::OfficialDrawBudget official_draw;
+    ConfirmedPace confirmed_pace;
+    bool official_eight() const {
+        return local_admission && launch.player_count == RacingPorts && race_clock.has_value();
+    }
     std::optional<Cursor> deferred_picture;
     std::shared_ptr<PartyLink> hub;
     MemberId local = 0, host = 0;
@@ -667,6 +717,8 @@ struct PartyRuntime::Impl {
         authored = at.frame;
         deferred_picture.reset();
         picture_budget = {};
+        official_draw = {};
+        confirmed_pace.reset();
         inputs.clear();
         local_history.clear();
         received_next.fill(base);
@@ -2245,7 +2297,10 @@ struct PartyRuntime::Impl {
                 error.clear();
                 return false;
             }
-            latest = hub->party.snapshot();
+            // The transport publishes a new generation on every roster edit.
+            // Avoid copying sixteen member names and handover lists every poll.
+            if (!official_eight() || hub->party.snapshot().generation > roster.snapshot().generation)
+                latest = hub->party.snapshot();
             request = std::exchange(hub->requested_swap, {});
             approval = std::exchange(hub->approved_swap, {});
             cancel = std::exchange(hub->cancel_swap, false);
@@ -2495,13 +2550,18 @@ struct PartyRuntime::Impl {
         const auto was_confirmed = confirmed();
         bool replayed = false;
         bool omitted_picture = false;
+        const bool official = official_eight();
+        bool measure_picture = false;
+        Clock::time_point picture_started{};
         if (phase == Phase::Running || phase == Phase::Freeze) {
-            const bool dynamic = dkr::online_stability::control(key)->identity().dynamic;
+            const bool ordinary_dynamic = !official && dkr::online_stability::control(key)->identity().dynamic;
             live_delay.local_owner(port());
             live_delay.pulse(cursor.epoch, controls, next().frame,
                              phase != Phase::Running || driver->scene_boundary_pending(), delay_network_wait, now,
                              driver->missing_input_mask(),
                              world.requires_confirmed_tick() || last_step == ex::Step::WaitingForConfirmedInput);
+            // pulse already obtained the current route snapshot under the lock.
+            const bool dynamic = official ? live_delay.dynamic() : ordinary_dynamic;
             if (const auto clock = live_delay.take_host_clock())
                 peer_clock.observe_frontier(clock->frame, clock->rtt_ms, schedule_now - (now - clock->received));
             if (!live_delay.capture(
@@ -2515,7 +2575,7 @@ struct PartyRuntime::Impl {
             // This only advances the send deadline. Never advance the
             // simulation early, add lead to manual timing or rewrite a sample.
             const bool responsive = dynamic && !lead && phase == Phase::Running && !world.requires_confirmed_tick() &&
-                                    !world.scene_view().menu;
+                                    !(official ? world.in_menu() : world.scene_view().menu);
             // An observer host also forwards all racing inputs. Use the same
             // bounded transmit margin as a coordinator on these two-hop routes.
             const bool via_authority = local_admission || (roster.find(host) && !roster.find(host)->port);
@@ -2550,10 +2610,20 @@ struct PartyRuntime::Impl {
                 // Preserve the last picture before the vote even when late.
                 const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) && !driver->correcting() &&
                                       !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
-                                      !world.scene_view().menu && next().frame >= 3;
+                                      !(official ? world.in_menu() : world.scene_view().menu) && next().frame >= 3;
                 const bool late = schedule_now >= next_tick + Tick / 3;
                 const bool near_deadline = schedule_now >= next_tick + Tick / 6;
-                const bool omit = picture_budget.omit(budgeted, late || (near_deadline && picture_budget.expensive()));
+                bool omit = picture_budget.omit(budgeted, late || (near_deadline && picture_budget.expensive()));
+                if (official && budgeted) {
+                    // Packet handling and a preceding correction can consume the
+                    // deadline after schedule_now was sampled. Include both.
+                    picture_started = Clock::now();
+                    const auto due = schedule_now + (std::max(picture_started, now) - now);
+                    const auto behind = std::chrono::duration_cast<std::chrono::microseconds>(due - next_tick).count();
+                    const auto gap = peer_clock.error(next().frame, due);
+                    const bool trailing = gap && *gap > 2.5 && peer_clock.age_ms(due) <= 600;
+                    omit = official_draw.omit(std::uint64_t(std::max<std::int64_t>(0, behind)), trailing);
+                }
                 dkr::runtime::online_presentation::PictureScope picture_scope(omit);
                 const auto began = Clock::now();
                 const auto result = driver->step(advance);
@@ -2562,6 +2632,7 @@ struct PartyRuntime::Impl {
                 live_delay.work(cost, result == ex::Step::Replayed, next().frame ? next().frame - 1 : 0,
                                 result == ex::Step::Replayed || result == ex::Step::Advanced);
                 if (result == ex::Step::Advanced) {
+                    measure_picture = official && budgeted;
                     omitted_picture = omit;
                     picture_budget.advanced(budgeted, omit, cost);
                     if (picture_budget.samples >= 180) {
@@ -2589,7 +2660,7 @@ struct PartyRuntime::Impl {
             // or use a wall-clock reading on a supplied simulation timeline.
             if (replayed && responsive && !launch.development && !driver->correcting() &&
                 !driver->scene_boundary_pending() && next().frame < freeze && next().frame <= authored &&
-                port() < launch.player_count && !world.requires_confirmed_tick() && !world.scene_view().menu) {
+                port() < launch.player_count && !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu)) {
                 if (!advance && race_clock) {
                     const auto finished = Clock::now();
                     if (race_clock->crossed(schedule_now, next_tick, now, finished)) {
@@ -2624,7 +2695,7 @@ struct PartyRuntime::Impl {
             state_check_pulse(now);
             if (step == ex::Step::Advanced) {
                 const bool racing =
-                    phase == Phase::Running && !world.requires_confirmed_tick() && !world.scene_view().menu;
+                    phase == Phase::Running && !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu);
                 auto period = Tick;
                 if (!server() && racing) {
                     const bool direct = responsive && !local_admission && !live_delay.host_lead();
@@ -2734,7 +2805,7 @@ struct PartyRuntime::Impl {
             bool publish = stable && !omitted_picture && (after != before || replayed);
             if (publish && replayed && phase == Phase::Running) {
                 const auto finished = schedule_now + ((std::max)(Clock::now(), now) - now);
-                const bool racing = !world.requires_confirmed_tick() && !world.scene_view().menu;
+                const bool racing = !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu);
                 const bool imminent = finished + (after == before ? Tick / 2 : Tick / 8) >= next_tick;
                 if ((after == before && imminent) ||
                     (racing && (imminent || box.already_submitted(after.epoch, after.frame - 1)))) {
@@ -2752,6 +2823,15 @@ struct PartyRuntime::Impl {
                     throw std::runtime_error(error);
                 dkr::online_stability::response::reached(after.epoch, after.frame - 1,
                                                          dkr::online_stability::response::Stage::Publish);
+            }
+            if (measure_picture) {
+                const auto finished = Clock::now();
+                const auto us = std::chrono::duration_cast<std::chrono::microseconds>(finished - picture_started);
+                official_draw.advanced(omitted_picture, std::uint64_t(us.count()));
+                confirmed_pace.observe(after.epoch, confirmed(), finished);
+            } else if (official && (phase != Phase::Running || last_step == ex::Step::Advanced)) {
+                official_draw = {};
+                confirmed_pace.reset();
             }
             const auto trim = confirmed() > 96 ? confirmed() - 96 : 0;
             const auto redundant = authored > 8 ? authored - 8 : base;

@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "ab8941eabd9cdd9efa8502d9a59f9f424ae1fefc2baf82012cece9753af4bc16",
-      "reason": "online identity changed to 73cd96c00f2e"
+      "sha256": "dbf15fdb39547b341900959bb7a5ae8eaa28851a355fc761cda754344b15b1b6",
+      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "fa19487524973590177453ef801141e379ab31a316fe4411583e33fbd6665033",
-      "reason": "OfficialRollbackVersion 4 gates official finish-order handoff, seat generations and spectator metadata before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
+      "sha256": "00195a50d4d5bf1ad376d87d108d14fd9a18ee2cd090abefe1eb21743177a130",
+      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -536,8 +536,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "69381187aa694424c9f2d14f54fdbe4308f007353d78af100f16aded7b7ad106",
-      "reason": "Both owners approved the expanded JOINTVENTURE identities for US v77 and v80. Enforce the selected Adventure rule and checkpoint mode, map cameras and achievement samples to the correct owners, and restrict diagnostic automation to isolated profiles. Classic is unchanged."
+      "sha256": "0d7c75241e9c04e7e9c66a93250f1c25a766b0e5ebf63dc9a3db4e97cb0306dc",
+      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "03bcaf077fa2ced8207f04fe7413f0567668595505ef97c6fe93edcc0e56027e",
-      "reason": "OfficialRollbackVersion 4 gates official finish-order handoff, seat generations and spectator metadata before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
+      "sha256": "c9ee335a1f4c0f6a53622c725628ea0396488d6518c7765eb1a4a25a6380d508",
+      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -720,8 +720,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_select.cpp": {
-      "sha256": "1281253d5c576ee44509cdaf0e5b89d1761bc7113f1b5de53e5418502eaf90a3",
-      "reason": "OfficialRollbackVersion 4 gates official finish-order handoff, seat generations and spectator metadata before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
+      "sha256": "2ac3daf7d97f20ba541c2658747bc99dfb591abd77f313a5c1063c0b3da8fd61",
+      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
     },
     "runtime-recomp/tests/replay_probe/probe_service_shims.cpp": {
       "sha256": "31e3ee096f4ea16f5189298852854aa2ae1f77d4e48393ee3062aa9cd48f4639",

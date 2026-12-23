@@ -44,6 +44,27 @@ void bounded_picture_budget() {
     check(budget.drawn == 6 && budget.samples == 18, "minimum forward picture cadence");
     budget.advanced(false, false, 0);
     check(!budget.omit(true, false), "resume ordinary drawing on a fresh scene");
+
+    dkr::runtime::online_presentation::OfficialDrawBudget official;
+    check(!official.omit(0, false), "full picture cadence before observing pressure");
+    official.advanced(false, 29000);
+    check(!official.omit(2000, false), "ordinary timing jitter keeps the picture");
+    check(official.omit(6000, false), "packet processing counts against the deadline");
+    check(official.omit(0, true), "a busy driver can recover toward the host clock");
+    for (unsigned i = 0; i < 18; ++i) {
+        const bool omit = official.omit(12500, true);
+        check(omit == (i % 3 != 2), "even a saturated driver draws at least once in three ticks");
+        official.advanced(omit, 60000);
+    }
+    for (unsigned i = 0; i < 8; ++i)
+        official.advanced(official.omit(0, false), 12500);
+    check(!official.omit(0, false) && !official.debt_us, "pressure decays when spare CPU returns");
+    official = {};
+    official.advanced(false, 32000);
+    check(!official.omit(0, false), "one marginal overrun does not halve camera cadence");
+    for (unsigned i = 0; i < 18; ++i)
+        official.advanced(false, 32000);
+    check(official.omit(0, false), "repeated excess cost earns a recovery tick");
 }
 void voluntary_rotation() {
     Fixture f(false, true, true);

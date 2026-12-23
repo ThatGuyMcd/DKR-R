@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 namespace dkr::runtime::online_presentation {
@@ -42,6 +43,37 @@ struct PictureBudget {
             else if (cost_us < 25500 && pressure)
                 --pressure;
         }
+    }
+};
+
+// Only official eight-seat racers use this deadline. Forecast the work of a
+// drawn tick (including snapshot publication) and a bare tick independently.
+// Spreading optional draws avoids alternating long stalls and bursts of frames.
+struct OfficialDrawBudget {
+    std::uint64_t drawn_us = 0, bare_us = 0;
+    unsigned since_draw = 0;
+    std::uint64_t debt_us = 0;
+    bool omit(std::uint64_t late_us, bool trailing) const {
+        // Never omit more than two consecutive eligible pictures. A single
+        // outlier or slow network on a fast machine must not halve its rate.
+        if (since_draw >= 2)
+            return false;
+        const bool at_risk = late_us >= 10500 || (late_us >= 2500 && drawn_us + late_us > 34500);
+        if (at_risk || (trailing && drawn_us > 26000))
+            return true;
+        // Charge only work above the 31.3 ms allowance. Repay the
+        // accumulated debt with a cheaper tick rather than switching
+        // abruptly from 30 to 15 pictures/s for a marginal overrun.
+        const auto saving = drawn_us > bare_us ? drawn_us - bare_us : 0;
+        return debt_us >= std::clamp<std::uint64_t>(saving, 3500, 12000);
+    }
+    void advanced(bool omitted, std::uint64_t elapsed_us) {
+        auto& estimate = omitted ? bare_us : drawn_us;
+        const auto sample = std::min<std::uint64_t>(50000, elapsed_us);
+        estimate = estimate ? (estimate * 3 + sample) / 4 : sample;
+        const auto total = debt_us + sample;
+        debt_us = total > 31333 ? std::min<std::uint64_t>(24000, total - 31333) : 0;
+        since_draw = omitted ? since_draw + 1 : 0;
     }
 };
 

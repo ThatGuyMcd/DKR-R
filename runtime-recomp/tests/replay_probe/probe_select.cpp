@@ -16,6 +16,7 @@
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
 #include "netplay/session_links/menu_control.hpp"
+#include "netplay/session_chat/race_faces.hpp"
 #include "recomp.h"
 #include <array>
 #include <cstdint>
@@ -612,6 +613,9 @@ extern "C" void DKR_SELECT_NAME(setup_draw)(uint8_t* rdram, recomp_context* ctx,
     set_font(0); // ASSET_FONTS_FUNFONT
     for (unsigned p = 0; p < humans; ++p) {
         const int x = p < 4 ? 90 : 230, y = 112 + static_cast<int>(p % 4) * 14;
+        if (humans == 8 && dkr::runtime::netplay::links::menu_control::confirmed_picker &&
+            !dkr_eight_word(rdram, DKR_EIGHT_PICKER))
+            dkr::faces::vehicle_badges[p] = {float(x - 69 - 160), float(y - 120), true};
         const bool confirmed = setup_confirmed(rdram, p);
         const int vehicle = setup_vehicle(rdram, p);
         if (confirmed)

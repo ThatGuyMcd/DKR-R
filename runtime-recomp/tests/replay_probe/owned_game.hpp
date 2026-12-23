@@ -98,6 +98,10 @@ class OwnedGame : public SceneSimulation {
     virtual std::span<const std::uint8_t> confirmed_records() const {
         return {};
     }
+    // A pacing poll only needs the mode, not observations for eight racers.
+    virtual bool in_menu() const {
+        return scene_view().menu;
+    }
 };
 // Production registry contains only linked, isolated full-scene engines.
 bool owned_adapter_available(dkr::runtime::rom::Revision revision);

@@ -283,6 +283,9 @@ class ObservedOwnedGame final : public OwnedGame {
     OwnedSceneView scene_view() const override {
         return game_->scene_view();
     }
+    bool in_menu() const override {
+        return game_->in_menu();
+    }
     bool publish_current(std::uint64_t epoch, std::uint32_t frame, std::string& error) override {
         OwnerActivity::Scope stage(activity_, OwnerStage::Publish);
         return game_->publish_current(epoch, frame, error);

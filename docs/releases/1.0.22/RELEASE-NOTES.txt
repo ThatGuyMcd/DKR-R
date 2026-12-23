@@ -110,6 +110,12 @@ Changes since v1.0.21
   Empty seats no longer hold up vehicle confirmation after a disconnect.
 - All eight human racers can finish before the results screen. The separate
   display camera and reduced copying keep simulation work off the display path.
+- In official eight-racer sessions, the optional camera pass now accounts for
+  time spent on network messages, corrections and the previous frame. Under
+  pressure it can draw fewer pictures while preserving every simulation tick.
+  The runtime log shows the confirmed rate over 300 frames and its lowest value.
+- Track Select shows profile badges beside occupied vehicle choices in official
+  eight-racer rooms, including the custom kart picker.
 - Spectators can watch an ongoing expanded session and request an open seat.
   A seat change waits for a safe handover. It does not restart the race.
 - Sync with Host checks vehicle packs for the exact enabled cars. A pack

@@ -849,6 +849,8 @@ class Component final : public SceneSimulation {
         dkr_probe_menu_preview_configure(menu_tick && scene_sessions_ && independent_restore_);
         dkr_probe_effects_begin();
         dkr::faces::observations = {};
+        if (game_select_owner_ && eight_humans_ == 8)
+            dkr::faces::vehicle_badges = {};
         dkr_probe_draw_begin();
         if (input_phases_) {
             if (!save_.begin_frame(frame) || !paks_.begin_frame(frame) || !magic_.begin_frame(frame))
@@ -1163,6 +1165,16 @@ class Component final : public SceneSimulation {
                 for (unsigned port = 0; port < count; ++port)
                     if (active == (1U << port))
                         badges.dots[port] = {-143.f, -101.f, true};
+            }
+            if (official_track_menu()) {
+                // Menu coordinates never inherit the previous split-screen map offset.
+                badges.personal = true;
+                if (dkr_eight_word(ram_.data(), DKR_EIGHT_SETUP)) {
+                    const auto empty = dkr::runtime::netplay::links::menu_control::vacant_seats;
+                    for (unsigned p = 0; p < 8; ++p)
+                        if (!(empty & (1U << p)))
+                            badges.dots[p] = dkr::faces::vehicle_badges[p];
+                }
             }
             if (menu_for_test() == 17 && count >= 2 && count <= 8) {
                 const auto spec = dkr::runtime::eight_humans::rankings_layout(count);
@@ -2339,6 +2351,9 @@ class OwnedAdapter final : public OwnedGame {
     ~OwnedAdapter() {
         dkr::runtime::spectators::unregister_owned_observer(static_cast<OwnedGame*>(this));
         dkr_probe_rom(nullptr, 0);
+    }
+    bool in_menu() const override {
+        return std::this_thread::get_id() == owner_ && world_.menu_tick_active();
     }
     OwnedSceneView scene_view() const override {
         // This view is copied by the simulation owner before passing UI status

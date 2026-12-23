@@ -158,6 +158,8 @@ inline Portraits& room = room_instance();
 inline std::mutex layout_lock;
 inline Layout current;
 inline thread_local Layout observations;
+// Set by the actual menu draw calls. No rows are emitted for cups or cutscenes.
+inline thread_local std::array<Dot, Slots> vehicle_badges{};
 inline void publish(Layout layout) {
     layout.at=Clock::now();
     std::lock_guard guard(layout_lock);

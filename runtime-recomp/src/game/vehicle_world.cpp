@@ -2,6 +2,7 @@
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
 #include "netplay/session_links/menu_control.hpp"
+#include "netplay/session_chat/race_faces.hpp"
 #include "online_presentation/local_pass.hpp"
 #include "vehicle_symbols.hpp"
 #include "legacy_character_menu.hpp"
@@ -761,6 +762,8 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
         const unsigned down = rows ? p / 4 * 62 : 0;
         const float centre = column * (float(rows ? p % 4 : p) + .5F);
         const float centre_y = rows ? 128.F + float(down) : 173.F;
+        if (players_ == 8 && dkr::runtime::netplay::links::menu_control::confirmed_picker)
+            dkr::faces::vehicle_badges[p] = {centre + span * .5F - 160.F, centre_y - span * .5F + 5.F - 120.F, true};
         const unsigned status_y = rows ? 108 + down : 135, name_y = rows ? 150 + down : 211;
         const std::string status_tag = rows ? "P" + std::to_string(p + 1) + "  " : "";
         const unsigned tag = players_ == 1 ? 4 : p;
