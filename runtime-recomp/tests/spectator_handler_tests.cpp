@@ -97,6 +97,41 @@ void voluntary_rotation() {
     ack(3, 300, r.controls);
     check(r.viewer_proof == r.signature(baseline) && !r.frozen.contains(3), "admission is not a racing vote");
 }
+void game_select_handoff() {
+    Fixture racer(false, false, true, 0, 20, 8, 2);
+    racer.initial();
+    auto& owner = *racer.runtime;
+    owner.local_admission = true;
+    owner.picker = 8;
+    auto send = [&](Msg type, unsigned port, unsigned picker, MemberId sender) {
+        Write packet;
+        packet.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(type), 1).n(owner.match).n(99);
+        packet.at({91, 0}).n(port, 1).n(owner.roster.snapshot().controls[port].generation);
+        if (type == Msg::NeutralCommit)
+            packet.n(123).n(picker, 1);
+        owner.message(sender, packet.b, Clock::now());
+    };
+    send(Msg::NeutralProposal, 7, 0, 3);
+    check(!owner.vote, "a fellow racer cannot redirect the menu");
+    auto depart = [&](unsigned port, unsigned next) {
+        const auto prior = owner.picker;
+        send(Msg::NeutralProposal, port, 0, 1);
+        check(owner.vote && owner.picker == prior, "a proposal alone cannot change the picker");
+        owner.vote->proof = 123;
+        bool rejected = false;
+        try {
+            send(Msg::NeutralCommit, port, port + 1U, 1);
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        check(rejected && owner.picker == prior && !owner.neutral[port], "cannot pass control to the departed racer");
+        send(Msg::NeutralCommit, port, next, 1);
+        check(owner.picker == next && owner.neutral[port], "the agreed successor controls Game Select");
+    };
+    depart(7, 6);
+    depart(2, 6);
+    depart(5, 4);
+}
 void replacement_input() {
     // A real PartyRuntime with the project's deterministic synthetic world.
     // The departing racer was already neutralised by the quorum.
@@ -126,7 +161,8 @@ void replacement_input() {
     owner.swap = {{7, 9}};
     racer.world.committed = at.frame;
     owner.held = racer.baseline(at);
-    for (unsigned bad = 0; bad < 5; ++bad) {
+    owner.frozen[owner.local] = owner.signature(*owner.held);
+    for (unsigned bad = 0; bad < 6; ++bad) {
         auto invalid = state;
         if (bad == 0)
             invalid.controls[7].starts.frame++;
@@ -136,6 +172,8 @@ void replacement_input() {
             owner.held.reset();
         if (bad == 3)
             owner.swap.reset();
+        if (bad == 5)
+            owner.frozen.clear();
         bool rejected = false;
         try {
             racer.go(at, issued + (bad == 4 ? 2 : 1), 1, invalid);
@@ -145,6 +183,7 @@ void replacement_input() {
         check(rejected && owner.neutral[7] && owner.controls == issued &&
                   owner.roster.snapshot().controls[7] == old, "bad cutover must not change ownership");
         owner.held = racer.baseline(at);
+        owner.frozen[owner.local] = owner.signature(*owner.held);
         owner.swap = {{7, 9}};
     }
     racer.go(at, issued + 1, 1, state);
@@ -223,6 +262,7 @@ int main() {
     try {
         bounded_picture_budget();
         voluntary_rotation();
+        game_select_handoff();
         replacement_input();
         bounded_failure();
         recovery_and_progress();

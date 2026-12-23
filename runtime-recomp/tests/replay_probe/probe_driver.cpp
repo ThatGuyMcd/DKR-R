@@ -387,7 +387,8 @@ class Component final : public SceneSimulation {
         return presentation_->submissions_drained() ? RestoreStep::Ready : RestoreStep::Pending;
     }
     bool requires_confirmed_tick() const override {
-        return menu_tick_active() && !speculative_menus_;
+        // Never speculate past a possible controller handoff at Game Select.
+        return menu_tick_active() && (!speculative_menus_ || (game_select_owner_ && menu_for_test() == 19));
     }
     bool menu_tick_active() const {
         if (!DKR_PROBE_HAS_FULL_SCENES || !authored_cpu_)
@@ -427,7 +428,7 @@ class Component final : public SceneSimulation {
     }
     unsigned exclusive_picker() const {
         if (game_select_owner_ && menu_tick_active() && menu_for_test() == 19)
-            return game_select_owner_;
+            return dkr::runtime::netplay::links::menu_control::game_select_picker(game_select_owner_);
         if (eight_humans_ != 8 || !menu_tick_active() || menu_for_test() != 15)
             return 0;
         return dkr::runtime::netplay::links::menu_control::track_picker(

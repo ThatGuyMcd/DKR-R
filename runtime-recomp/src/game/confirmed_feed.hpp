@@ -19,6 +19,7 @@ struct ConfirmedFrame {
     std::array<PortInput, RacingPorts> inputs{};
     std::vector<std::uint8_t> command;
     bool scene_boundary = false;
+    std::uint8_t game_select_owner = 0; // Official only, captured with this confirmed frame.
     bool operator==(const ConfirmedFrame&) const = default;
 };
 struct Baseline {

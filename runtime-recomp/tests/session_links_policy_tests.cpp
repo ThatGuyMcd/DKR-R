@@ -78,6 +78,23 @@ int main() {
                   "unassigned racing ports remain neutral");
         }
     {
+        using namespace links::menu_control;
+        check(!valid_picker(2, 2, 2), "one remaining racer cannot continue");
+        check(!valid_picker(4, 12, 2), "disconnected seat cannot choose");
+        check(!valid_picker(4, 31, 2), "reject unknown seat");
+        check(!valid_picker(8, 255, 0), "reject missing picker");
+        for (unsigned first = 1; first <= 8; ++first) {
+            const unsigned mask = 255U ^ (1U << (first - 1U));
+            for (unsigned next = 1; next <= 8; ++next) {
+                check(valid_picker(8, mask, next) == (first != next), "only present racers can take over");
+                if (first == next)
+                    continue;
+                PickerScope handoff(next);
+                check(game_select_picker(first) == next, "confirmed successor selects the mode");
+                check(!game_select_picker(0), "player-hosted games retain their controls");
+            }
+            check(game_select_picker(first) == first, "handoff is scoped to this frame");
+        }
         links::menu_control::CreationPort outer(2, 8);
         check(links::menu_control::creating_game_select_owner() == 8, "Game Select can belong to racer eight");
         check(links::menu_control::creating_port() == 2, "owned construction captures the host port");

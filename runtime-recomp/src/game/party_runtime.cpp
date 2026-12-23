@@ -9,6 +9,7 @@
 #include "netplay/authoritative_state_codec.hpp"
 #include "netplay/experimental_checkpoint_hash.hpp"
 #include "netplay/legacy_identity.hpp"
+#include "netplay/session_links/menu_control.hpp"
 #include "netplay/failure_recorder.hpp"
 #include "netplay/state_cross_check.hpp"
 #include "mods/sdk2_bridge.hpp"
@@ -136,12 +137,15 @@ Bytes command_bytes(const dkr::sdk2::Command& c) {
 }
 // Rebase only the driver's relative history cursor. Guest clocks, sidecar
 // cursors, SDK commands and irreversible effects keep their actual frame.
+namespace menu_pad = dkr::runtime::netplay::links::menu_control;
 class OffsetWorld final : public ex::Simulation {
     ex::OwnedGame& w_;
     std::uint32_t base_;
+    const std::uint8_t& picker_;
 
   public:
-    OffsetWorld(ex::OwnedGame& w, std::uint32_t base) : w_(w), base_(base) {}
+    OffsetWorld(ex::OwnedGame& w, std::uint32_t base, const std::uint8_t& picker)
+        : w_(w), base_(base), picker_(picker) {}
     ex::SimulationContract contract() const override {
         return w_.contract();
     }
@@ -149,6 +153,7 @@ class OffsetWorld final : public ex::Simulation {
         return w_.requires_confirmed_tick();
     }
     std::uint8_t input_dependencies() const override {
+        menu_pad::PickerScope scope(picker_);
         return w_.input_dependencies();
     }
     ex::RestoreStep prepare_tick(std::uint64_t e, std::uint32_t f, bool agreed, std::string& s) override {
@@ -174,6 +179,7 @@ class OffsetWorld final : public ex::Simulation {
         return w_.development_command(e, base_ + f, c, s);
     }
     bool tick(std::uint32_t f, const net::FrameInputs& i, ex::TickOutput& o, std::string& s) override {
+        menu_pad::PickerScope scope(picker_);
         return w_.tick(base_ + f, i, o, s);
     }
     bool commit(std::uint64_t e, std::uint32_t f, std::span<const std::uint8_t> b, bool boundary,
@@ -207,6 +213,7 @@ class WatchingWorld final : public ObserverWorld {
                                                   : Work::Failed;
     }
     bool tick_and_commit(const ConfirmedFrame& f, std::string& e) override {
+        menu_pad::PickerScope scope(f.game_select_owner);
         net::FrameInputs inputs{};
         for (unsigned i = 0; i < RacingPorts; ++i)
             inputs[i] = packed(f.inputs[i]);
@@ -234,6 +241,7 @@ struct PartyRuntime::Impl {
     ex::OwnedGame& world;
     ex::PresentationMailbox& box;
     net::LaunchDescriptor launch;
+    std::uint8_t picker = launch.game_select_owner;
     HashState hash;
     dkr::online_stability::LiveDelay live_delay;
     bool delay_network_wait = false;
@@ -609,6 +617,7 @@ struct PartyRuntime::Impl {
             if (!server() && !providing)
                 return;
             f.cursor.frame += base;
+            f.game_select_owner = picker;
             if (feed.current()) {
                 const auto result = feed.append(f);
                 if (result != FeedResult::Accepted && result != FeedResult::Duplicate) {
@@ -649,7 +658,7 @@ struct PartyRuntime::Impl {
         have_live.fill(false);
         owned_observer_read_only(&world, watching());
         if (simulating()) {
-            offset = std::make_unique<OffsetWorld>(world, base);
+            offset = std::make_unique<OffsetWorld>(world, base, picker);
             driver = std::make_unique<ex::Driver>(*offset);
             const auto bytes = world.contract().state_bytes;
             const auto budget = std::clamp<std::size_t>(bytes * (std::size_t(launch.rollback_window) + 2) + 65536U,
@@ -1149,10 +1158,21 @@ struct PartyRuntime::Impl {
                 break;
             }
             const auto proof = r.n();
+            const auto next_picker = picker ? std::uint8_t(r.n(1)) : std::uint8_t{};
             r.end();
             if (!vote || vote->at != at || vote->owner != p || vote->lease != lease || vote->proof != proof ||
                 confirmed() != at.frame)
                 throw std::runtime_error("Racers disagreed on the disconnected seat.");
+            if (picker) {
+                unsigned active = 0;
+                for (unsigned i = 0; i < launch.player_count; ++i)
+                    if (i != p && !neutral[i])
+                        active |= 1U << i;
+                if (!menu_pad::valid_picker(launch.player_count, active, next_picker) ||
+                    (picker != p + 1U && next_picker != picker))
+                    throw std::runtime_error("Invalid Game Select handoff.");
+                picker = next_picker;
+            }
             neutral[p] = true;
             neutral_next[p] = at.frame;
             vote.reset();
@@ -1378,6 +1398,10 @@ struct PartyRuntime::Impl {
                              static_cast<unsigned long long>(generation));
                 return;
             }
+            const auto active = picker ? unsigned(r.n(1)) : 0U;
+            const auto next_picker = picker ? unsigned(r.n(1)) : 0U;
+            if (picker && !menu_pad::valid_picker(launch.player_count, active, next_picker))
+                throw std::runtime_error("Invalid official Game Select roster.");
             if (!wire::roster(r.rest(), state, e) || state.host != host)
                 throw std::runtime_error(e);
             // Both a voluntary exchange and a vacant-seat transfer require
@@ -1434,6 +1458,13 @@ struct PartyRuntime::Impl {
                 coordinator_viewer = false;
                 local_admission = true;
                 state_check = true;
+            }
+            if (picker) {
+                if (local_admission && (port() >= launch.player_count || !(active & (1U << port()))))
+                    throw std::runtime_error("Missing local racer in official release.");
+                picker = std::uint8_t(next_picker);
+                for (unsigned i = 0; i < launch.player_count; ++i)
+                    neutral[i] = !(active & (1U << i));
             }
             update_hub();
             activate(at);

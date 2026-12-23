@@ -240,7 +240,9 @@ std::vector<std::uint8_t> frames(std::span<const ConfirmedFrame> values) {
         w.cursor(f.cursor);
         for (auto p : f.inputs)
             input(w, p);
-        w.word(f.scene_boundary ? 1 : 0, 1);
+        if (f.game_select_owner > RacingPorts)
+            throw std::runtime_error("Invalid spectator Game Select owner.");
+        w.word((f.game_select_owner << 1U) | unsigned(f.scene_boundary), 1);
         w.word(f.command.size(), 2);
         if (f.command.size() > MaximumPacket - w.bytes.size())
             throw std::runtime_error("Spectator frame packet is too large.");
@@ -265,9 +267,10 @@ bool frames(std::span<const std::uint8_t> bytes, std::vector<ConfirmedFrame>& ou
             for (auto& p : f.inputs)
                 p = input(r);
             const auto scene = r.word(1);
-            if (scene > 1)
-                throw std::runtime_error("Invalid scene-boundary flag.");
-            f.scene_boundary = scene != 0;
+            if ((scene >> 1U) > RacingPorts)
+                throw std::runtime_error("Invalid spectator Game Select owner.");
+            f.scene_boundary = (scene & 1U) != 0;
+            f.game_select_owner = std::uint8_t(scene >> 1U);
             const auto n = r.word(2);
             if (n > ConfirmedFeed::MaximumCommand || n > bytes.size() - r.at)
                 throw std::runtime_error("Invalid spectator command size.");

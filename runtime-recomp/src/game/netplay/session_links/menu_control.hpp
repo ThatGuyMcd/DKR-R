@@ -28,6 +28,30 @@ inline unsigned creating_game_select_owner() {
 inline unsigned creating_port() {
     return construction_port;
 }
+// A confirmed controller boundary may replace the initial picker. Bind the
+// exact port to the current simulation call, including spectator catch-up.
+inline thread_local unsigned confirmed_picker = 0;
+class PickerScope final {
+    unsigned previous_ = confirmed_picker;
+
+  public:
+    explicit PickerScope(unsigned port) {
+        confirmed_picker = port;
+    }
+    ~PickerScope() {
+        confirmed_picker = previous_;
+    }
+    PickerScope(const PickerScope&) = delete;
+    PickerScope& operator=(const PickerScope&) = delete;
+};
+inline unsigned game_select_picker(unsigned original) {
+    return original && confirmed_picker ? confirmed_picker : original;
+}
+constexpr bool valid_picker(unsigned count, unsigned active, unsigned picker) {
+    return count >= 2 && count <= 8 && !(active >> count) && (active & (active - 1U)) &&
+           picker && picker <= count && (active & (1U << (picker - 1U)));
+}
+
 // A result is authoritative only when it contains each finishing position
 // exactly once. Store a one-based port so a zeroed lobby has no winner.
 template <class Place>

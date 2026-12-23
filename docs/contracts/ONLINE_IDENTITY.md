@@ -33,7 +33,11 @@ builds made before the change.
 
 The official-lobby protocol has a separate version check
 (`OfficialRollbackVersion` in `legacy_identity.hpp`). It covers agreement
-on neutral input for a departed racer. It leaves the shared US simulation
+on neutral input for a departed racer. Version 2 carries the official Game
+Select successor at the agreed disconnect frame, the active seats and owner
+on each release, and the owner with each spectator frame. Game Select waits
+for confirmed inputs. With one driver left the session closes. Ordinary
+parties keep owner zero and their existing packet format. This leaves the shared US simulation
 identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |

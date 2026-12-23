@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "40f2d76b36a91e8a03e1584b6657b45cb589f395c4f8afb6319da483670afdf2",
-      "reason": "online identity changed to b092827963cc"
+      "sha256": "04d6894d3c8ae2e592eba663d0e56753b7803db48d476a8c3339b4fd391439af",
+      "reason": "OfficialRollbackVersion 2 gates the first-racer handoff before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "b8cde3ce202caee2f2b39cfdaadd90e38f89c0ec9c3244ac09a7008de463a150",
-      "reason": "online identity changed to 73cd96c00f2e"
+      "sha256": "5a4900a82e3ca686dfd29a28881aa7621332dbce630950f6b42c28194537e241",
+      "reason": "OfficialRollbackVersion 2 gates the first-racer handoff before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",

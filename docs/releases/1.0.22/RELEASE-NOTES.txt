@@ -4,7 +4,9 @@ Eight-player online racing
 Online compatibility
 Select Join in any public lobby. In expanded play, each racer picks their
 character. The first racer to join chooses Adventure or Tracks in Game
-Select. If they leave before launch, the next racer in join order chooses.
+Select. If they disconnect before choosing, even after launch, control
+passes to the next racer in join order. At least two racers must remain.
+A lone racer returns to the lobby.
 Spectators cannot make the choice. The winner still picks the next track
 in eight-player Tracks races.
 Official Adventure starts fully unlocked
