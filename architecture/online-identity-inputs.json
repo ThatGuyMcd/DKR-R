@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "b092827963ccfa4b49fe1fb811eb67b3241a39d74e2602b78cfce76b6330de79",
+  "identity": "73cd96c00f2e625b1e003ada538a2882a90121de7c4fce3a49cd672879fabcb0",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "91714a9d8fa777072a415c0675d3c7a61ba11005c1c6e0d8dca23d8e7c0a2fe0",
-      "reason": "Approved expanded JOINTVENTURE for v77 and v80. Preserve complete validated display lists in the local image, associate player pictures with physical controls through slot changes and allow isolated presentation fixtures."
+      "sha256": "ab8941eabd9cdd9efa8502d9a59f9f424ae1fefc2baf82012cece9753af4bc16",
+      "reason": "online identity changed to 73cd96c00f2e"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -352,20 +352,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.cpp": {
-      "sha256": "40899fc9932098774128f666b24f18e9092bd4df78f18060d055f5ace0beb86d",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "4dc8c2eaf0e05beaa931de94d374c6e65f7f282f09b6826866eb070424019e68",
+      "reason": "online identity changed to 73cd96c00f2e"
     },
     "runtime-recomp/src/game/netplay/netplay_protocol.hpp": {
       "sha256": "a5e1db505df426e2b1e9b039f3386abf678fb64b9052361299a92802d3f36e42",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/netplay_types.cpp": {
-      "sha256": "0d245ebd02795fdab47938fa65169de9afa4eec7e0dd83815b1efb0535b8f0ff",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "68697170e562e75dcc95ff5a6badc6d571a1bbd5feca4f273186c87eba7cc81d",
+      "reason": "online identity changed to 73cd96c00f2e"
     },
     "runtime-recomp/src/game/netplay/netplay_types.hpp": {
-      "sha256": "b7fc11093719ad2e26c1aab9ebc82ef68c0d85bb2d9fa6e42edf5e0ccce4e505",
-      "reason": "online identity changed to e67ed54195d2"
+      "sha256": "c046059ea741a5d75b470c06779fca71331874e3807dfea208641ec81225bda9",
+      "reason": "online identity changed to 73cd96c00f2e"
     },
     "runtime-recomp/src/game/netplay/owned_menu_policy.h": {
       "sha256": "745468f00416d280be1a23e42668c15d117c7b0740a805afd9a6479195455572",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "e5bd2010fa1889f08572a8af653d2d343476bbaf31bb8b66c812cf17c3c24bfe",
-      "reason": "Local playback and microphone session only. Carry opt-in across committed Adventure scene loads for unchanged seats. No simulation or wire change."
+      "sha256": "b8cde3ce202caee2f2b39cfdaadd90e38f89c0ec9c3244ac09a7008de463a150",
+      "reason": "online identity changed to 73cd96c00f2e"
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",

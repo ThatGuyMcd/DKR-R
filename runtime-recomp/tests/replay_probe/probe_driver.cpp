@@ -425,7 +425,9 @@ class Component final : public SceneSimulation {
     void enable_menu_prediction_for_test() {
         speculative_menus_ = true;
     }
-    unsigned track_picker() const {
+    unsigned exclusive_picker() const {
+        if (game_select_owner_ && menu_tick_active() && menu_for_test() == 19)
+            return game_select_owner_;
         if (eight_humans_ != 8 || !menu_tick_active() || menu_for_test() != 15)
             return 0;
         return dkr::runtime::netplay::links::menu_control::track_picker(
@@ -433,7 +435,7 @@ class Component final : public SceneSimulation {
             dkr_eight_word(ram_.data(), DKR_EIGHT_SETUP) != 0);
     }
     std::uint8_t input_dependencies() const override {
-        if (const unsigned picker = track_picker())
+        if (const unsigned picker = exclusive_picker())
             return static_cast<std::uint8_t>(1U << (picker - 1));
         const bool host_only =
             menu_tick_active() && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
@@ -787,7 +789,7 @@ class Component final : public SceneSimulation {
         }
         prepared_menu_tick_.reset();
         preparing_tick_.reset();
-        const unsigned picker = track_picker();
+        const unsigned picker = exclusive_picker();
         const bool host_only =
             picker || (menu_tick && host_control_ != unsigned(HostControlPolicy::EveryAssignedPort) &&
                        (!native_.assigned_ports_released ||
@@ -2207,6 +2209,7 @@ class Component final : public SceneSimulation {
     unsigned block_humans_ = 0; // Racers when the eight-racer block is constructed (eight or JOINTVENTURE), else 0.
     bool jointventure_launch_ = false; // Construction policy, independent of the changing scene/seat order.
     std::uint32_t host_control_ = 0;
+    unsigned game_select_owner_ = dkr::runtime::netplay::links::menu_control::creating_game_select_owner();
     unsigned menu_owner_port_ = dkr::runtime::netplay::links::menu_control::creating_port();
     std::vector<std::vector<std::uint8_t>> commits_;
     std::vector<dkr_owned_draw_event> draw_events_; // Derived anew by each completed tick, never a live registry.

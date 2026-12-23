@@ -19,6 +19,8 @@ bool valid_launch_descriptor(const LaunchDescriptor& descriptor) {
         (descriptor.development && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
         (descriptor.full_detail && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
         (descriptor.adventure && descriptor.synchronization != SynchronizationMode::ExperimentalRollback) ||
+        (descriptor.game_select_owner &&
+         (!descriptor.adventure || descriptor.game_select_owner > descriptor.player_count)) ||
         descriptor.host_control > HostControlPolicy::EveryAssignedPort || (descriptor.occupied_mask & 1U) == 0U) {
         return false;
     }

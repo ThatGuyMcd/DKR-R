@@ -729,7 +729,7 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 throw std::runtime_error("Party presentation epoch refused.");
             const auto revision =
                 lobby.view().room.manifest.revision == Revision::UsV80 ? rom::Revision::UsV80 : rom::Revision::UsV77;
-            dkr::runtime::netplay::links::menu_control::CreationPort menu_controls(menu_owner_port);
+            dkr::runtime::netplay::links::menu_control::CreationPort menu_controls(menu_owner_port, launch.game_select_owner);
             const bool boot_music = enhancements::party_boot_multiplayer_music(
                 initial.host, enhancements::presentation_profile(), enhancements::multiplayer_race_music_requested());
             world = make_owned_game_for_revision(
@@ -1289,6 +1289,7 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                 lobby.view().room.manifest.revision == Revision::UsV80 ? rom::Revision::UsV80 : rom::Revision::UsV77;
             {
                 OwnerActivity::Scope stage(shared.simulation_activity, OwnerStage::Construct);
+                dkr::runtime::netplay::links::menu_control::CreationPort controls(0, launch->game_select_owner);
                 world = make_owned_game_for_revision(
                     revision, bootstrap, rom_bytes, epoch, shared.mailbox,
                     [&](ConfirmedAudio audio, std::string& e) { return shared.audio.push(audio.rate, audio.pcm, e); },

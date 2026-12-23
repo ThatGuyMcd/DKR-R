@@ -2,8 +2,11 @@ DKR-R v1.0.22
 Eight-player online racing
 
 Online compatibility
-Select Join in any public lobby. In expanded play, choose your characters,
-then select Adventure or Tracks together on the in-game Game Select screen.
+Select Join in any public lobby. In expanded play, each racer picks their
+character. The first racer to join chooses Adventure or Tracks in Game
+Select. If they leave before launch, the next racer in join order chooses.
+Spectators cannot make the choice. The winner still picks the next track
+in eight-player Tracks races.
 Official Adventure starts fully unlocked
 and uses a disposable save. Personal saves are untouched. Choose a
 player-hosted Adventure to keep campaign progress. Compatibility Mode uses Tracks.

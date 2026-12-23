@@ -6991,6 +6991,11 @@ void DirectSession::pump_locked() {
                             launch.development = room_view_.rules.development;
                             launch.full_detail = room_view_.rules.full_detail;
                             launch.adventure = room_view_.rules.adventure;
+                            if (party->coordinator && launch.adventure && party->official_menu_racer) {
+                                const auto* first = party->party.find(party->official_menu_racer);
+                                // A departure between ready and launch must reopen the gate.
+                                launch.game_select_owner = first && first->port ? std::uint8_t(*first->port + 1U) : 0xffU;
+                            }
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {
                                 const auto retired = gate->retired;

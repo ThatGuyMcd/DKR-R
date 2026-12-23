@@ -1232,6 +1232,7 @@ bool decode_start(std::span<const std::uint8_t> bytes, StartPayload& payload, st
     }
     payload.descriptor.development = (bytes[cursor] & kLaunchPolicyDevelopment) != 0;
     payload.descriptor.full_detail = (bytes[cursor] & kLaunchPolicyFullDetail) != 0;
+    payload.descriptor.game_select_owner = (bytes[cursor] & kGameSelectMask) >> kGameSelectShift;
     payload.descriptor.adventure = (bytes[cursor++] & kLaunchPolicyAdventure) != 0;
     if (!Take64(bytes, cursor, payload.descriptor_hash) || cursor != bytes.size() ||
         !valid_launch_descriptor(payload.descriptor) ||

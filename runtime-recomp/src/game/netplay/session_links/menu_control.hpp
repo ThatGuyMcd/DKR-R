@@ -5,19 +5,26 @@ namespace dkr::runtime::netplay::links::menu_control {
 // Construction context only. Each owned world retains this agreed port; tick
 // and replay never consult a live lobby or another thread's UI state.
 inline thread_local unsigned construction_port = 0;
+inline thread_local unsigned construction_game_select_owner = 0;
 class CreationPort final {
-    unsigned previous_;
+    unsigned previous_, previous_game_select_;
 
   public:
-    explicit CreationPort(unsigned port) : previous_(construction_port) {
+    explicit CreationPort(unsigned port, unsigned owner = 0)
+        : previous_(construction_port), previous_game_select_(construction_game_select_owner) {
+        construction_game_select_owner = owner <= 8 ? owner : 0;
         construction_port = port < 8 ? port : 0; // Any racer may own the host-only menu pad.
     }
     ~CreationPort() {
         construction_port = previous_;
+        construction_game_select_owner = previous_game_select_;
     }
     CreationPort(const CreationPort&) = delete;
     CreationPort& operator=(const CreationPort&) = delete;
 };
+inline unsigned creating_game_select_owner() {
+    return construction_game_select_owner;
+}
 inline unsigned creating_port() {
     return construction_port;
 }

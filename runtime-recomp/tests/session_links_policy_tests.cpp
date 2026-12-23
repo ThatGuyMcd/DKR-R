@@ -78,12 +78,15 @@ int main() {
                   "unassigned racing ports remain neutral");
         }
     {
-        links::menu_control::CreationPort outer(2);
+        links::menu_control::CreationPort outer(2, 8);
+        check(links::menu_control::creating_game_select_owner() == 8, "Game Select can belong to racer eight");
         check(links::menu_control::creating_port() == 2, "owned construction captures the host port");
         {
             links::menu_control::CreationPort inner(3);
+            check(!links::menu_control::creating_game_select_owner(), "ordinary world has independent controls");
             check(links::menu_control::creating_port() == 3, "nested construction is scoped");
         }
+        check(links::menu_control::creating_game_select_owner() == 8, "Game Select owner restored");
         check(links::menu_control::creating_port() == 2, "nested construction restores its caller");
     }
     check(links::menu_control::creating_port() == 0, "ordinary world construction retains its original menu owner");

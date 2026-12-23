@@ -97,6 +97,7 @@ struct PartyLink {
          ready_value = false;
     bool launch_sent = false, stop_requested = false;
     MemberId local = 0, authority = 0;
+    MemberId official_menu_racer = 0; // Set under the party mutex by the coordinator before launch.
     std::uint64_t room_id = 0, launch_serial = 0;
     Party party;
     std::map<MemberId, bool> ready;

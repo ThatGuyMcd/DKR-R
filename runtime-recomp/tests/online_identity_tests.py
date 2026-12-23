@@ -17,8 +17,8 @@ DOC = ROOT / "docs/contracts/ONLINE_IDENTITY.md"
 # sha256("<eight-racers-winner-track-v1 value>|jointventure-eight-finish-all-v2"); the earlier
 # values and the derivation are in docs/contracts/ONLINE_IDENTITY.md.
 CONTRACTS = {
-    "77": "509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc",
-    "80": "3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc",
+    "77": "826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849",
+    "80": "2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50",
 }
 # The digests v1.0.15 appended to the owned adapter identity, in order
 # (experimental_runtime.cpp runtime_engine_identity).

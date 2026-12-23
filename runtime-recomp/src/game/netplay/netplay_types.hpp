@@ -203,6 +203,9 @@ struct LaunchDescriptor {
     bool full_detail = false;
     bool adventure = false;
 
+    // One-based official Game Select port agreed at launch. Zero uses normal controls.
+    std::uint8_t game_select_owner = 0;
+
     constexpr bool occupied(std::size_t slot) const {
         return slot < kMaximumPlayers && (occupied_mask & static_cast<std::uint8_t>(1U << slot)) != 0U;
     }
@@ -211,18 +214,19 @@ struct LaunchDescriptor {
 };
 
 // The start descriptor's policy byte: bit 0 development, bit 1 full detail,
-// bit 2 Adventure. Builds before full detail accept only 0 and 1, builds before
-// Adventure only 0 to 3, so such a launch is refused by them ("Invalid
-// development-lobby flag.") instead of desyncing.
+// bit 2 Adventure, bits 3 to 6 Game Select owner, bit 7 reserved.
 inline constexpr std::uint8_t kLaunchPolicyDevelopment = 1U;
 inline constexpr std::uint8_t kLaunchPolicyFullDetail = 2U;
 inline constexpr std::uint8_t kLaunchPolicyAdventure = 4U;
+inline constexpr unsigned kGameSelectShift = 3U;
+inline constexpr std::uint8_t kGameSelectMask = 0x78U;
 inline constexpr std::uint8_t kLaunchPolicyMask =
-    kLaunchPolicyDevelopment | kLaunchPolicyFullDetail | kLaunchPolicyAdventure;
+    kLaunchPolicyDevelopment | kLaunchPolicyFullDetail | kLaunchPolicyAdventure | kGameSelectMask;
 constexpr std::uint8_t launch_policy_byte(const LaunchDescriptor& descriptor) {
     return static_cast<std::uint8_t>((descriptor.development ? kLaunchPolicyDevelopment : 0U) |
                                      (descriptor.full_detail ? kLaunchPolicyFullDetail : 0U) |
-                                     (descriptor.adventure ? kLaunchPolicyAdventure : 0U));
+                                     (descriptor.adventure ? kLaunchPolicyAdventure : 0U) |
+                                     (descriptor.game_select_owner << kGameSelectShift));
 }
 
 bool valid_launch_descriptor(const LaunchDescriptor& descriptor);

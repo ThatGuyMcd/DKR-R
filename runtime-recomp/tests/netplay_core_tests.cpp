@@ -1159,6 +1159,25 @@ int main() {
         assert(launch_descriptor_hash(adventure) != launch_descriptor_hash(development));
         const auto adventure_start = protocol::encode_start({0U, adventure, launch_descriptor_hash(adventure)});
         assert(adventure_start[policy_offset] == 5U);
+        LaunchDescriptor official = adventure;
+        official.occupied_mask = 0xff;
+        official.player_count = 8;
+        for (std::uint8_t port = 1; port <= 8; ++port) {
+            const auto previous = launch_descriptor_hash(official);
+            official.game_select_owner = port;
+            assert(valid_launch_descriptor(official) && launch_descriptor_hash(official) != previous);
+            auto packet = protocol::encode_start({0U, official, launch_descriptor_hash(official)});
+            protocol::StartPayload roundtrip{};
+            assert(packet.size() == 40 && protocol::decode_start(packet, roundtrip, error));
+            assert(roundtrip.descriptor == official);
+            packet[policy_offset] |= 0x80U;
+            assert(!protocol::decode_start(packet, roundtrip, error));
+        }
+        official.game_select_owner = 9;
+        assert(!valid_launch_descriptor(official));
+        official.game_select_owner = 1;
+        official.adventure = false;
+        assert(!valid_launch_descriptor(official));
         protocol::StartPayload adventure_decoded{};
         assert(protocol::decode_start(adventure_start, adventure_decoded, error));
         assert(adventure_decoded.descriptor == adventure && adventure_decoded.descriptor.adventure);

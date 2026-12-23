@@ -282,7 +282,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             });
         return;
     }
-    DrawOlFeature(width, "Public lobbies", "Choose Adventure or Tracks in game after character select.",
+    DrawOlFeature(width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
                   [&](float inner) {
         if (!snapshot->connected) {
             OlParagraph(snapshot->status, 15.F, kOlSoft, inner);

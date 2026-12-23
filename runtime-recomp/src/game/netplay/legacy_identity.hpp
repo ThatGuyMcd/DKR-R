@@ -27,8 +27,8 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 1;
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc"
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

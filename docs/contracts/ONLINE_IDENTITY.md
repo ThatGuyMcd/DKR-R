@@ -38,8 +38,15 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50` |
+
+Both owners approved first-racer control of Game Select for the three official
+rooms. The launch policy includes the first remaining racer's one-based port.
+Only Game Select uses this port. Character selection and track winner rules
+remain independent. The previous v77 and v80 contracts were
+509d1dc18c69e4308d3b576fd8346fe45b6190c15a44e211962bfd0da9c964fc and
+3228c2c71043b7091c1f32d65040b3d5117fcc529f2b3c5c63730f1a2e16e8dc.
 
 ## Where they live
 
@@ -65,7 +72,14 @@ Adventure test build on both ROM revisions.
 
 ## Provenance
 
-The contracts are `sha256("<previous contract>|jointventure-eight-finish-all-v2")` for each
+For each revision the current contract is
+`sha256("<previous contract>|official-game-select-first-racer-v1")`.
+Use the lowercase hexadecimal string from the previous build. Bits 3 through
+6 in the launch policy encode the one-based port. Zero preserves ordinary
+controls in player-hosted games. The same policy byte is included in the
+launch hash for racers, spectators and rollback.
+
+The preceding contracts were `sha256("<previous contract>|jointventure-eight-finish-all-v2")` for each
 revision. `jointventure-eight-finish-all-v2` is JOINTVENTURE (magic code 24) for 2 to 8
 online racers ([design note](../notes/2026-12-21-jointventure-eight.md)): a
 launch with the code constructs the eight-racer guest block for any number of
