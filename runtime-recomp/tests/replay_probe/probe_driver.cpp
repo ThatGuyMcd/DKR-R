@@ -428,6 +428,9 @@ class Component final : public SceneSimulation {
     void enable_menu_prediction_for_test() {
         speculative_menus_ = true;
     }
+    bool official_track_menu() const {
+        return game_select_owner_ && eight_humans_ == 8 && menu_tick_active() && menu_for_test() == 15;
+    }
     unsigned exclusive_picker() const {
         if (game_select_owner_ && menu_tick_active()) {
             namespace menu = dkr::runtime::netplay::links::menu_control;
@@ -439,9 +442,18 @@ class Component final : public SceneSimulation {
         }
         if (eight_humans_ != 8 || !menu_tick_active() || menu_for_test() != 15)
             return 0;
-        return dkr::runtime::netplay::links::menu_control::track_picker(
-            eight_humans_, dkr_eight_word(ram_.data(), DKR_EIGHT_TRACK_PICKER), true,
-            dkr_eight_word(ram_.data(), DKR_EIGHT_SETUP) != 0);
+        namespace menu = dkr::runtime::netplay::links::menu_control;
+        if (dkr_eight_word(ram_.data(), DKR_EIGHT_SETUP))
+            return 0; // Everyone chooses their own vehicle.
+        if (!game_select_owner_)
+            return menu::track_picker(eight_humans_, dkr_eight_word(ram_.data(), DKR_EIGHT_TRACK_PICKER), true, false);
+        return menu::next_finisher(dkr_eight_word(ram_.data(), DKR_EIGHT_TRACK_ORDER), menu::vacant_seats,
+                                   menu::game_select_picker(game_select_owner_), [&](unsigned p) {
+            const auto at = DKR_EIGHT_TRACK_LEASES + p * 8U;
+            const auto earned = std::uint64_t(dkr_eight_word(ram_.data(), at)) |
+                                (std::uint64_t(dkr_eight_word(ram_.data(), at + 4)) << 32U);
+            return earned && earned == menu::seat_leases[p];
+        });
     }
     std::uint8_t input_dependencies() const override {
         if (const unsigned picker = exclusive_picker())
@@ -2339,7 +2351,9 @@ class OwnedAdapter final : public OwnedGame {
         return world_.contract();
     }
     bool requires_confirmed_tick() const override {
-        return false;
+        // A neutral-seat commit can change both the sole input dependency
+        // and who must confirm a vehicle. Never predict across that boundary.
+        return world_.official_track_menu();
     }
     std::uint8_t input_dependencies() const override {
         return world_.input_dependencies();

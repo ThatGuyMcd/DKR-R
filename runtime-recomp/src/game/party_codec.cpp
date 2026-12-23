@@ -243,8 +243,18 @@ std::vector<std::uint8_t> frames(std::span<const ConfirmedFrame> values) {
         if (f.game_select_owner > RacingPorts)
             throw std::runtime_error("Invalid spectator Game Select owner.");
         w.word((f.game_select_owner << 1U) | unsigned(f.scene_boundary), 1);
-        if (f.game_select_owner)
+        if (f.game_select_owner) {
             w.word(f.vacant_seats, 1);
+            // Generation one is the original driver. Most frames need only the mask.
+            unsigned changed = 0;
+            for (unsigned p = 0; p < RacingPorts; ++p)
+                if (f.seat_leases[p] != 1)
+                    changed |= 1U << p;
+            w.word(changed, 1);
+            for (unsigned p = 0; p < RacingPorts; ++p)
+                if (changed & (1U << p))
+                    w.word(f.seat_leases[p], 8);
+        }
         w.word(f.command.size(), 2);
         if (f.command.size() > MaximumPacket - w.bytes.size())
             throw std::runtime_error("Spectator frame packet is too large.");
@@ -275,6 +285,9 @@ bool frames(std::span<const std::uint8_t> bytes, std::vector<ConfirmedFrame>& ou
             f.game_select_owner = std::uint8_t(scene >> 1U);
             if (f.game_select_owner) {
                 f.vacant_seats = std::uint8_t(r.word(1));
+                const auto changed = r.word(1);
+                for (unsigned p = 0; p < RacingPorts; ++p)
+                    f.seat_leases[p] = (changed & (1U << p)) ? r.word(8) : 1;
                 if (f.vacant_seats & (1U << (f.game_select_owner - 1U)))
                     throw std::runtime_error("Spectator picker is no longer racing.");
             }

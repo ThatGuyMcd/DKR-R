@@ -104,9 +104,18 @@ extern "C" void DKR_RANKINGS_NAME(forget)(uint8_t* rdram) {
 // race, four in a minigame that the others watched (probe_modes.cpp). The level
 // behind the RANKINGS screen clears kActive, so it has to be noted here.
 extern "C" void DKR_RANKINGS_NAME(finished)(uint8_t* rdram) {
-    if (const unsigned humans = racers(rdram))
-        MEM_W(DKR_EIGHT_RESULTS_RACED, block(0)) =
-            static_cast<std::int32_t>(MEM_W(kActive, block(0)) ? humans : kRetailPlayers);
+    namespace menu = dkr::runtime::netplay::links::menu_control;
+    if (const unsigned humans = racers(rdram)) {
+        const auto raced = MEM_W(kActive, block(0)) ? humans : kRetailPlayers;
+        MEM_W(DKR_EIGHT_RESULTS_RACED, block(0)) = static_cast<std::int32_t>(raced);
+        if (raced == 8 && menu::confirmed_picker) {
+            for (unsigned p = 0; p < 8; ++p) {
+                const auto at = DKR_EIGHT_FINISH_LEASES + p * 8U;
+                dkr_eight_set_word(rdram, at, std::uint32_t(menu::seat_leases[p]));
+                dkr_eight_set_word(rdram, at + 4, std::uint32_t(menu::seat_leases[p] >> 32U));
+            }
+        }
+    }
 }
 
 // menu_results_init returns: count this race for every player who was in it.
@@ -121,10 +130,17 @@ extern "C" void DKR_RANKINGS_NAME(open)(uint8_t* rdram) {
     // Do not award the choice on menu entry, a repeated results screen, or
     // a four-player minigame. The value rolls back with the standings.
     if (base && humans == 8 && raced == 8) {
-        const unsigned winner = dkr::runtime::netplay::links::menu_control::track_winner(
-            raced, [&](unsigned p) { return last_place(rdram, base, p); });
-        if (winner)
-            MEM_W(DKR_EIGHT_TRACK_PICKER, block(0)) = static_cast<std::int32_t>(winner);
+        namespace menu = dkr::runtime::netplay::links::menu_control;
+        const auto order = menu::finish_order(raced, [&](unsigned p) { return last_place(rdram, base, p); });
+        if (order) {
+            dkr_eight_set_word(rdram, DKR_EIGHT_TRACK_PICKER, order & 15U);
+            if (menu::confirmed_picker) {
+                dkr_eight_set_word(rdram, DKR_EIGHT_TRACK_ORDER, order);
+                for (unsigned i = 0; i < 8 * 8; i += 4)
+                    dkr_eight_set_word(rdram, DKR_EIGHT_TRACK_LEASES + i,
+                                       dkr_eight_word(rdram, DKR_EIGHT_FINISH_LEASES + i));
+            }
+        }
     }
     if (!raced || raced > humans)
         raced = humans;

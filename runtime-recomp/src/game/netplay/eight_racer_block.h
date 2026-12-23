@@ -43,6 +43,11 @@
 /* Last complete eight-human race, port + 1. Zero keeps startup controls. */
 #define DKR_EIGHT_TRACK_PICKER 0x260CU
 #define DKR_EIGHT_RESULTS_PLACES 0x2610U /* u16[8][8] how often each player finished 1st to 8th */
+/* Official eight-racer results. Freeze controller generations at the finish,
+ * before a spectator can replace a racer during the results transition. */
+#define DKR_EIGHT_TRACK_ORDER 0x2690U   /* u32 eight one-based ports, first in low nibble */
+#define DKR_EIGHT_FINISH_LEASES 0x2698U /* u32[8][2] pending low/high words by port */
+#define DKR_EIGHT_TRACK_LEASES 0x26D8U  /* u32[8][2] last valid race */
 /* Minigames, where racers 5 to 8 watch (tests/replay_probe/probe_modes.cpp). */
 #define DKR_EIGHT_GRID_KEPT 0x3000U   /* u32 1 while DKR_EIGHT_GRID waits for the next race */
 #define DKR_EIGHT_GRID 0x3004U        /* s8[8] starting places from before the minigame */

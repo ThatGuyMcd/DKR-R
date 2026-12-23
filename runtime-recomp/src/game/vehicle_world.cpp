@@ -1,6 +1,7 @@
 #include "vehicle_world.hpp"
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
+#include "netplay/session_links/menu_control.hpp"
 #include "online_presentation/local_pass.hpp"
 #include "vehicle_symbols.hpp"
 #include "legacy_character_menu.hpp"
@@ -320,9 +321,11 @@ bool World::menu(std::span<std::uint8_t> ram, recomp_context& ctx, unsigned even
         sound(0xeb);
     else if (confirm)
         sound(0xef);
+    const auto vacancies = players_ == 8 ? dkr::runtime::netplay::links::menu_control::vacant_seats : 0U;
     bool done = true;
     for (unsigned p = 0; p < players_; ++p)
-        done &= ready_[p];
+        if (!(vacancies & (1U << p)))
+            done &= ready_[p];
     if (done) {
         for (unsigned p = 0; p < MaxPlayers; ++p)
             committed_[p] = active_[p] ? selected_[p] : 0;

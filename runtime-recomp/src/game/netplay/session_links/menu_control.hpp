@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <cstdint>
 #include <type_traits>
 
 namespace dkr::runtime::netplay::links::menu_control {
@@ -31,17 +33,22 @@ inline unsigned creating_port() {
 // A confirmed controller boundary may replace the initial picker. Bind the
 // exact port to the current simulation call, including spectator catch-up.
 inline thread_local unsigned confirmed_picker = 0, vacant_seats = 0;
+using SeatLeases = std::array<std::uint64_t, 8>;
+inline thread_local SeatLeases seat_leases{};
 class PickerScope final {
+    SeatLeases previous_leases_ = seat_leases;
     unsigned previous_ = confirmed_picker, previous_vacancies_ = vacant_seats;
 
   public:
-    explicit PickerScope(unsigned port, unsigned vacancies = 0) {
+    explicit PickerScope(unsigned port, unsigned vacancies = 0, const SeatLeases& leases = {}) {
+        seat_leases = port ? leases : SeatLeases{};
         vacant_seats = port ? vacancies : 0;
         confirmed_picker = port;
     }
     ~PickerScope() {
         confirmed_picker = previous_;
         vacant_seats = previous_vacancies_;
+        seat_leases = previous_leases_;
     }
     PickerScope(const PickerScope&) = delete;
     PickerScope& operator=(const PickerScope&) = delete;
@@ -66,21 +73,39 @@ constexpr unsigned vacant_character(unsigned preferred, unsigned taken) {
 }
 
 // A result is authoritative only when it contains each finishing position
-// exactly once. Store a one-based port so a zeroed lobby has no winner.
+// exactly once. Pack one-based ports from first to last, low nibble first.
 template <class Place>
-constexpr unsigned track_winner(unsigned raced, Place place) {
+constexpr std::uint32_t finish_order(unsigned raced, Place place) {
     if (raced != 8)
         return 0;
-    unsigned seen = 0, first = 0;
+    unsigned seen = 0;
+    std::uint32_t order = 0;
     for (unsigned p = 0; p < 8; ++p) {
         const auto position = static_cast<unsigned>(place(p));
         if (position >= 8 || (seen & (1U << position)))
             return 0;
         seen |= 1U << position;
-        if (!position)
-            first = p + 1;
+        order |= (p + 1U) << (position * 4U);
     }
-    return first;
+    return order;
+}
+template <class Place>
+constexpr unsigned track_winner(unsigned raced, Place place) {
+    return finish_order(raced, place) & 15U;
+}
+
+// A replacement controls the kart but did not earn its previous result.
+// If the entire field has rotated out, defer to the current official guide.
+template <class SameDriver>
+constexpr unsigned next_finisher(std::uint32_t order, unsigned vacant, unsigned guide, SameDriver same_driver) {
+    if (!order)
+        return 0;
+    for (; order; order >>= 4U) {
+        const unsigned seat = order & 15U;
+        if (seat >= 1 && seat <= 8 && !(vacant & (1U << (seat - 1))) && same_driver(seat - 1))
+            return seat;
+    }
+    return guide >= 1 && guide <= 8 && !(vacant & (1U << (guide - 1))) ? guide : 0;
 }
 constexpr unsigned track_picker(unsigned players, unsigned winner, bool tracks, bool choosing_vehicles) {
     return players == 8 && tracks && !choosing_vehicles && winner >= 1 && winner <= 8 ? winner : 0;

@@ -7,7 +7,7 @@
 // Opt-in only. Ordinary parties still use the existing DPR2 checkpoint
 // exchange. A coordinator must negotiate this version before local admission.
 namespace dkr::runtime::netplay {
-inline constexpr std::uint32_t OfficialRollbackVersion = 3;
+inline constexpr std::uint32_t OfficialRollbackVersion = 4;
 }
 // Online identity: the owned rollback contracts peers compare before they
 // admit each other. v1.0.15 shipped e5c8df41... (v77) and a9a0d18f... (v80);

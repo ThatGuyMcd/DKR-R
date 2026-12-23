@@ -9,8 +9,10 @@ passes to the next racer in join order. At least two racers must remain.
 A lone racer returns to the lobby. If someone leaves before confirming a
 character, the remaining racers pick first and the empty seat gets a free
 character.
-Spectators cannot make the choice. The winner still picks the next track
-in eight-player Tracks races.
+Spectators cannot make the choice. In eight-player Tracks races the winner
+picks the next track. If they leave an official room before choosing, the
+runner-up takes over, then third place and so on. A substitute does not
+inherit the previous driver's result.
 Official Adventure starts fully unlocked
 and uses a disposable save. Personal saves are untouched. Choose a
 player-hosted Adventure to keep campaign progress. Compatibility Mode uses Tracks.
@@ -102,7 +104,10 @@ Changes since v1.0.21
 - Added an optional Top Four portrait display for offline racing (#233).
 - Updated renderer build support, including the CMake prerequisite in #226.
 - In a full eight-racer field, the last race winner controls the next track
-  choice. The first selection and each driver's vehicle controls are unchanged.
+  choice. In official rooms the choice passes down the finishing order
+  if a driver leaves. If the entire field changes, the current lobby guide
+  picks. The first track and individual vehicle choices work as before.
+  Empty seats no longer hold up vehicle confirmation after a disconnect.
 - All eight human racers can finish before the results screen. The separate
   display camera and reduced copying keep simulation work off the display path.
 - Spectators can watch an ongoing expanded session and request an open seat.

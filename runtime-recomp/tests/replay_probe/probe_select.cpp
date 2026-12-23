@@ -534,6 +534,23 @@ extern "C" void DKR_SELECT_NAME(setup_input)(uint8_t* rdram, recomp_context* ctx
     }
     if (back || confirmed || moved)
         play(rdram, *ctx, sound, back ? kBack : confirmed ? kConfirmed : kPicked, 0);
+    // Keep B available when nobody is ready. Once someone confirms, an
+    // absent driver must not block the transition after the track handoff.
+    const auto vacancies = dkr::runtime::netplay::links::menu_control::vacant_seats;
+    if (humans == 8 && vacancies) {
+        bool any_ready = false;
+        for (unsigned p = 0; p < humans; ++p)
+            if (!(vacancies & (1U << p)) && setup_confirmed(rdram, p))
+                any_ready = true;
+        for (unsigned p = 0; p < humans; ++p) {
+            if (!(vacancies & (1U << p)))
+                continue;
+            if (p < kRetailPlayers)
+                MEM_B(p, guest(s.vehicle_confirm)) = any_ready;
+            else
+                MEM_B(DKR_EIGHT_SETUP_CONFIRM + p - kRetailPlayers, block(0)) = any_ready;
+        }
+    }
     const unsigned ready = setup_count(rdram, humans), retail = setup_count(rdram, kRetailPlayers);
     const bool waiting = ready - retail < humans - kRetailPlayers;
     if (waiting && stage > 0) // Player 5 to 8 took the confirmation back.

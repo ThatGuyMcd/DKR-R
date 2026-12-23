@@ -3,6 +3,7 @@
 #include "netplay/session_links/registry.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include "start_gate.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -49,6 +50,23 @@ int main() {
         using namespace links::menu_control;
         const std::array<unsigned, 8> controls{11, 22, 33, 44, 55, 66, 77, 88};
         check(!track_picker(8, 0, true, false), "fresh lobby uses original controls");
+        const auto same = [](unsigned) { return true; };
+        check(!next_finisher(0, 0, 5, same), "no guide override on the first track");
+        std::array<unsigned, 8> places{0, 1, 2, 3, 4, 5, 6, 7};
+        do {
+            const auto order = finish_order(8, [&](unsigned p) { return places[p]; });
+            unsigned gone = 0;
+            for (unsigned rank = 0; rank < 8; ++rank) {
+                const auto p = unsigned(std::find(places.begin(), places.end(), rank) - places.begin());
+                check(next_finisher(order, gone, 5, same) == p + 1, "next present finisher gets control");
+                check(next_finisher(order, 0, 5, [&](unsigned i) { return !(gone & (1U << i)); }) == p + 1,
+                      "a replacement does not inherit a result");
+                gone |= 1U << p;
+            }
+            check(next_finisher(order, 0, 5, [](unsigned) { return false; }) == 5, "all seats rotated");
+        } while (std::next_permutation(places.begin(), places.end()));
+        check(next_finisher(0x14257368U, 0x81U, 4, [](unsigned p) { return p != 5; }) == 3,
+              "P8 left, P6 replaced, P3 chooses even when a lower finisher also left");
         check(!track_picker(8, 9, true, false), "invalid winner ignored");
         check(!track_winner(8, [](unsigned) { return 0; }), "ambiguous results ignored");
         check(!track_winner(4, [](unsigned port) { return port; }), "minigames do not assign a winner");

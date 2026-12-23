@@ -145,16 +145,23 @@ unsigned vacancy_mask(const std::array<bool, RacingPorts>& neutral) {
             mask |= 1U << i;
     return mask;
 }
+menu_pad::SeatLeases seat_leases(const Party& roster) {
+    menu_pad::SeatLeases result{};
+    for (unsigned p = 0; p < RacingPorts; ++p)
+        result[p] = roster.snapshot().controls[p].generation;
+    return result;
+}
 class OffsetWorld final : public ex::Simulation {
     ex::OwnedGame& w_;
     std::uint32_t base_;
     const std::uint8_t& picker_;
+    const Party& roster_;
     const std::array<bool, RacingPorts>& neutral_;
 
   public:
     OffsetWorld(ex::OwnedGame& w, std::uint32_t base, const std::uint8_t& picker,
-                const std::array<bool, RacingPorts>& neutral)
-        : w_(w), base_(base), picker_(picker), neutral_(neutral) {}
+                const std::array<bool, RacingPorts>& neutral, const Party& roster)
+        : w_(w), base_(base), picker_(picker), roster_(roster), neutral_(neutral) {}
     ex::SimulationContract contract() const override {
         return w_.contract();
     }
@@ -162,7 +169,7 @@ class OffsetWorld final : public ex::Simulation {
         return w_.requires_confirmed_tick();
     }
     std::uint8_t input_dependencies() const override {
-        menu_pad::PickerScope scope(picker_, vacancy_mask(neutral_));
+        menu_pad::PickerScope scope(picker_, vacancy_mask(neutral_), seat_leases(roster_));
         return w_.input_dependencies();
     }
     ex::RestoreStep prepare_tick(std::uint64_t e, std::uint32_t f, bool agreed, std::string& s) override {
@@ -188,7 +195,7 @@ class OffsetWorld final : public ex::Simulation {
         return w_.development_command(e, base_ + f, c, s);
     }
     bool tick(std::uint32_t f, const net::FrameInputs& i, ex::TickOutput& o, std::string& s) override {
-        menu_pad::PickerScope scope(picker_, vacancy_mask(neutral_));
+        menu_pad::PickerScope scope(picker_, vacancy_mask(neutral_), seat_leases(roster_));
         return w_.tick(base_ + f, i, o, s);
     }
     bool commit(std::uint64_t e, std::uint32_t f, std::span<const std::uint8_t> b, bool boundary,
@@ -222,7 +229,7 @@ class WatchingWorld final : public ObserverWorld {
                                                   : Work::Failed;
     }
     bool tick_and_commit(const ConfirmedFrame& f, std::string& e) override {
-        menu_pad::PickerScope scope(f.game_select_owner, f.vacant_seats);
+        menu_pad::PickerScope scope(f.game_select_owner, f.vacant_seats, f.seat_leases);
         net::FrameInputs inputs{};
         for (unsigned i = 0; i < RacingPorts; ++i)
             inputs[i] = packed(f.inputs[i]);
@@ -627,6 +634,8 @@ struct PartyRuntime::Impl {
                 return;
             f.cursor.frame += base;
             f.game_select_owner = picker;
+            if (picker)
+                f.seat_leases = seat_leases(roster);
             f.vacant_seats = picker ? std::uint8_t(vacancy_mask(neutral)) : 0;
             if (feed.current()) {
                 const auto result = feed.append(f);
@@ -668,7 +677,7 @@ struct PartyRuntime::Impl {
         have_live.fill(false);
         owned_observer_read_only(&world, watching());
         if (simulating()) {
-            offset = std::make_unique<OffsetWorld>(world, base, picker, neutral);
+            offset = std::make_unique<OffsetWorld>(world, base, picker, neutral, roster);
             driver = std::make_unique<ex::Driver>(*offset);
             const auto bytes = world.contract().state_bytes;
             const auto budget = std::clamp<std::size_t>(bytes * (std::size_t(launch.rollback_window) + 2) + 65536U,

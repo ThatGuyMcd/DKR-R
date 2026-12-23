@@ -21,6 +21,7 @@ struct ConfirmedFrame {
     bool scene_boundary = false;
     std::uint8_t game_select_owner = 0; // Official only, captured with this confirmed frame.
     std::uint8_t vacant_seats = 0;
+    std::array<std::uint64_t, RacingPorts> seat_leases{}; // Official controller generations at this frame.
     bool operator==(const ConfirmedFrame&) const = default;
 };
 struct Baseline {
