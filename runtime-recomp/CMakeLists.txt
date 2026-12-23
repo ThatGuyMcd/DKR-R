@@ -2069,7 +2069,11 @@ if(TARGET DKRPortGame AND DKR_RUNTIME_BUILD_RT64 AND NOT APPLE)
             set(DKR_INTERACTIVE_SOURCE src/game/netplay/experimental_race_frontend.cpp)
             set(DKR_PRIVATE_PRESENTATION_SOURCES ${DKR_PRESENTATION_PROBE_SOURCES})
             # Match the late additions to the production presentation sources.
-            list(APPEND DKR_PRIVATE_PRESENTATION_SOURCES src/game/local_model_rt64.cpp src/game/mod_store/overlay_images.cpp)
+            list(
+                APPEND DKR_PRIVATE_PRESENTATION_SOURCES
+                src/game/local_model_rt64.cpp
+                src/game/mod_store/overlay_images.cpp
+            )
             if(TARGET file_to_c)
                 list(APPEND DKR_PRIVATE_PRESENTATION_SOURCES "${preview_blob}.c")
             endif()

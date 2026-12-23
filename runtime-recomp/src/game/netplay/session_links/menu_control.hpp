@@ -57,8 +57,8 @@ inline unsigned game_select_picker(unsigned original) {
     return original && confirmed_picker ? confirmed_picker : original;
 }
 constexpr bool valid_picker(unsigned count, unsigned active, unsigned picker) {
-    return count >= 2 && count <= 8 && !(active >> count) && (active & (active - 1U)) &&
-           picker && picker <= count && (active & (1U << (picker - 1U)));
+    return count >= 2 && count <= 8 && !(active >> count) && (active & (active - 1U)) && picker && picker <= count &&
+           (active & (1U << (picker - 1U)));
 }
 
 // A vacant seat never confirms before the active players. Keep its cursor
@@ -74,8 +74,7 @@ constexpr unsigned vacant_character(unsigned preferred, unsigned taken) {
 
 // A result is authoritative only when it contains each finishing position
 // exactly once. Pack one-based ports from first to last, low nibble first.
-template <class Place>
-constexpr std::uint32_t finish_order(unsigned raced, Place place) {
+template <class Place> constexpr std::uint32_t finish_order(unsigned raced, Place place) {
     if (raced != 8)
         return 0;
     unsigned seen = 0;
@@ -89,8 +88,7 @@ constexpr std::uint32_t finish_order(unsigned raced, Place place) {
     }
     return order;
 }
-template <class Place>
-constexpr unsigned track_winner(unsigned raced, Place place) {
+template <class Place> constexpr unsigned track_winner(unsigned raced, Place place) {
     return finish_order(raced, place) & 15U;
 }
 

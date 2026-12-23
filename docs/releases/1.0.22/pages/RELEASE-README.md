@@ -21,10 +21,11 @@ Choose Compatibility Mode to race with v1.0.20 and v1.0.21 players (four racers)
 Select the same lobby number when Compatibility Mode opens. Reopen v1.0.22 for expanded
 play. Keep the Windows installation folders together, including the Classic folder.
 On Linux and Steam Deck both modes are inside the same AppImage.
-Minigames take four active racers and Adventure takes two.
+Expanded Adventure and Tracks support two to eight racers. Minigames use four active seats.
 
 Public Lobby 1 stays stock. Check the pack listed for Lobbies 2 and 3.
 Both expanded play and Compatibility Mode can find karts in Library bundles.
+Use **Sound > Microphone** to choose and test your input device.
 Voice for expanded races starts off. Choose Race chat or Proximity to
 listen. Only enable your microphone when you want to speak.
 

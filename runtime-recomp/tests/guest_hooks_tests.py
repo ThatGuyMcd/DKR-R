@@ -466,9 +466,7 @@ int main(void) {
                     self.assertEqual(len(selected[0].edits), 1)
                     before, after = selected[0].edits[0]
                     self.assertEqual(before, "ctx->r15 = ADD32(ctx->r24, -0X1);")
-                    self.assertEqual(
-                        after, "ctx->r15 = ADD32(ctx->r24, (ctx->r25 == 8 && ctx->r24 == 8) ? 0 : -0X1);"
-                    )
+                    self.assertEqual(after, "ctx->r15 = ADD32(ctx->r24, (ctx->r25 == 8 && ctx->r24 == 8) ? 0 : -0X1);")
 
     def test_spec_loads_for_every_payload_and_revision(self):
         spec = ROOT / "runtime-recomp/guest-hooks/hooks.toml"

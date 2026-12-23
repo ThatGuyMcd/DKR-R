@@ -738,6 +738,8 @@ std::uint64_t g_online_development_room = 0;
 int g_online_save_seed_mode = static_cast<int>(dkr::runtime::saves::OnlineSaveSeedMode::ContinuePreviousSession);
 bool g_shared_online_policy_loaded = false;
 int g_online_input_profile = 0;
+// A local capture device name. An empty setting follows the system default.
+std::string g_voice_input_device;
 std::string g_online_action_status;
 std::string g_online_error_notification;
 std::string g_last_online_error;
@@ -1907,6 +1909,8 @@ void SaveSettings() {
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
         output << "online_input_profile=" << g_online_input_profile << '\n';
+        if (!g_voice_input_device.empty())
+            output << "voice_input_device=" << g_voice_input_device << '\n';
         output << "friend_online_notifications=" << (g_friend_online_notifications ? 1 : 0) << '\n';
         output << "friend_online_notification_position=" << g_friend_online_notification_position << '\n';
         output << "online_guide_acknowledged_version=" << g_online_guide_acknowledged_version << '\n';
@@ -2046,6 +2050,7 @@ bool LoadLegacyBindingSetting(const std::string& key, int number) {
 }
 
 void LoadSettings() {
+    g_voice_input_device.clear();
     dkr::library_ui::skip_launcher = false;
     dkr::runtime::speedrunning::options.reset();
     dkr::localisation::detect_system_language();
@@ -2091,6 +2096,11 @@ void LoadSettings() {
         }
         const std::string key = line.substr(0, separator);
         const std::string value = line.substr(separator + 1);
+        if (key == "voice_input_device") {
+            if (value.find_first_of("\r\n\0", 0, 3) == std::string::npos)
+                g_voice_input_device = value;
+            continue;
+        }
         if (key == "skip_launcher") {
             dkr::library_ui::skip_launcher = dkr::library_ui::parse_skip_launcher(value);
             continue;
@@ -9582,6 +9592,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                  static_cast<unsigned long long>(launcher_panel_cache.builds()),
                  static_cast<unsigned long long>(launcher_panel_cache.hits()));
     launcher_panel_cache.clear();
+    g_voice_test.stop();
     g_session_voice.close();
     ImGui_ImplSDLRenderer2_Shutdown();
     ImGui_ImplSDL2_Shutdown();
@@ -10082,8 +10093,8 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         DrawRankedPodium();
     DrawSpeedrunningRestartConfirmation();
     dkr::store::overlay::end();
-    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code &&
-        !show_mipmap_loading && !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code && !show_mipmap_loading &&
+        !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         // Inspector::newFrame owns frameMutex until endFrame. Finalize once
         // while it is held. ImGui::Render is idempotent for this frame.
         ImGui::Render();
@@ -10670,8 +10681,7 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             config.ar_option = ultramodern::renderer::AspectRatio::Expand;
             dkr::runtime::online_view::requested_layout = dkr::runtime::online_view::Layout::MyRacer;
         }
-        if (const char* match = std::getenv("DKR_OWNED_CHECK_MATCH_WINDOW");
-            match && std::string_view(match) == "1") {
+        if (const char* match = std::getenv("DKR_OWNED_CHECK_MATCH_WINDOW"); match && std::string_view(match) == "1") {
             dkr::display::preference = {dkr::display::Aspect::Window, 0, 1};
             dkr::display::publish();
             dkr::runtime::hud::set_mode(dkr::runtime::hud::LayoutMode::FitToViewport);
@@ -10744,8 +10754,8 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     if (const char* local = std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL");
         badge && local && std::string_view(local) == "1") {
         constexpr unsigned digits[] = {0, 0x24, 0x5d, 0x6d, 0x2e, 0x6b, 0x7b, 0x25, 0x7f};
-        constexpr unsigned colours[] = {0, 0xb72035, 0x2457bc, 0x037860, 0xb74d06,
-                                         0x7533c3, 0x006981, 0xa22079, 0x282d47};
+        constexpr unsigned colours[] = {0,        0xb72035, 0x2457bc, 0x037860, 0xb74d06,
+                                        0x7533c3, 0x006981, 0xa22079, 0x282d47};
         dkr::faces::Image mark{};
         const unsigned colour = colours[badge];
         mark.fill(dkr::faces::pixel((colour >> 16) & 255, (colour >> 8) & 255, colour & 255));

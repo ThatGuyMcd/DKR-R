@@ -308,16 +308,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "fffd0a88a03ba6e80cbe28d030ee9c209ae43e27635a23022d9aad89facef866",
-      "reason": "Share the optional camera budget across eight-player desktop and Web. No simulation ticks or inputs are removed."
+      "sha256": "db21413f087238e834c1909e7b6d70c5428515779919c3812ac93d8d119b0a18",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
       "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "dbf15fdb39547b341900959bb7a5ae8eaa28851a355fc761cda754344b15b1b6",
-      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
+      "sha256": "6e287c5cf1887ecfc67736ea7fc5a2527306325630c211484e4ff16f74e77845",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "00195a50d4d5bf1ad376d87d108d14fd9a18ee2cd090abefe1eb21743177a130",
-      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
+      "sha256": "058b4c2f56c271a062933dc5288159d0d9d1293dd2f2b0769622de85492a436b",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "c9ee335a1f4c0f6a53622c725628ea0396488d6518c7765eb1a4a25a6380d508",
-      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
+      "sha256": "9907bb37a31146c88ce59264876b4e71daddafd36704f6619b7ba4dfac0c4cfb",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -596,8 +596,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "ab775a37d49abf26c167d84a171bb957008944e1da414e3fe90c2b133e2354da",
-      "reason": "Approved expanded JOINTVENTURE for v77 and v80. Preserve complete validated display lists in the local image, associate player pictures with physical controls through slot changes and allow isolated presentation fixtures."
+      "sha256": "22aced22fe342923c68bd4fc168992651a5b8707a099a097e7ce1892cffbbee7",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
       "sha256": "3b94e3f626796a7e2bc245e2ef5102cc03431258ec45a13bf40236711e52c03e",
@@ -696,8 +696,8 @@
       "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "95689aa7d1caddfcb8743de305c5058e1edec9dcef66adbf52a02e00d94fbe58",
-      "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. Use authored marker coordinates for shared views and apply the map transform only in the renderer. No simulation or protocol change."
+      "sha256": "0d2993f505afd4e74761359c49f6fc04ba9628ec7e691a3ce95e93830f9b70be",
+      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",

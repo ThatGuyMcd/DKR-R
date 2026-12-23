@@ -8,8 +8,8 @@ explains discovery and player activity on the portal.
 Player-hosted races and Adventure support up to eight racers. Minigames use four active seats. A spectator-capable lobby can also have eight spectators. Everyone
 needs a complete installation, the same supported ROM revision, compatible
 gameplay rules and verified session mods. The expanded protocol requires compatible builds.
-Use Classic Mode for v1.0.20 or v1.0.21 racers. It supports four racers.
-Desktop opens the included Classic launcher. Choose the same public lobby
+Use Compatibility Mode for v1.0.20 or v1.0.21 racers. It supports four racers.
+Desktop opens the included compatibility launcher. Choose the same public lobby
 number there. Web selects the engine when you choose the room.
 
 In an eight-racer field, the last winner alone picks the next track.
@@ -347,7 +347,7 @@ The three official lobbies continue to offer track racing.
 - With three or more humans, Adventure uses flat water. The separate
   Joint Venture Splitscreen mod stays out of online sessions.
 
-Keep Adventure off for normal Tracks play. Classic stays on the previous
+Keep Adventure off for normal Tracks play. Compatibility Mode stays on the previous
 network format. Local multiplayer retains its existing Adventure rules.
 
 ## Local view and presentation
@@ -382,6 +382,13 @@ change. The HUD layout option also applies to each personal camera.
 
 ### Race voice
 
+On desktop, open **Sound > Microphone** to pick a device or use the system
+default. Select **Test microphone** and speak. The meter runs for ten seconds
+or until you stop it, leave Sound or switch away from the launcher. Test audio
+stays on your device and is discarded. Switch to **Listen only** or turn voice
+off before testing. Use **Refresh devices** after connecting a headset.
+If a saved microphone is missing, select another device before speaking.
+
 Race chat and Proximity work in expanded Adventure hubs and races.
 Voice pauses during a scene change. A disconnect, a lost microphone or
 a change of account can require you to enable your microphone again.
@@ -396,7 +403,7 @@ drivers exchange audio, during the race. The room forwards short voice
 packets to eligible drivers. A busy connection drops audio before adding
 more voice traffic. Changing seats or leaving disconnects voice. Check the
 microphone indicator after a focus change or a race ends. Game recordings
-exclude voice. Classic clients use the original four-player protocol.
+exclude voice. Compatibility Mode uses the original four-player protocol.
 
 ### Vehicle bundles
 
@@ -453,7 +460,7 @@ use it with voice off. Pictures stay out of replay data.
 
 Public Lobby 1, Public Lobby 2 and Public Lobby 3 keep their numbers across
 mode changes. Each runs one race at a time. Desktop v1.0.22 and Web follow
-a waiting Classic group when the combined group fits and the ROM revisions
+a waiting Compatibility Mode group when the combined group fits and the ROM revisions
 match. Once a countdown starts, older clients wait until the current group
 releases the lobby. A full group never loses seats to a mode change.
 

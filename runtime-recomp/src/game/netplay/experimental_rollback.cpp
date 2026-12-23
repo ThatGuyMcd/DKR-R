@@ -430,11 +430,11 @@ bool Driver::confirm() {
         std::array<dkr::runtime::spectators::PortInput, dkr::runtime::spectators::RacingPorts> observed{};
         for (std::size_t slot = 0; slot < configuration_.players; ++slot) {
             const auto& input = frame->actual[slot];
-            observed[slot] = {input.buttons, input.stick_x, input.stick_y, input.accelerator, input.brake,
-                              input.driving_flags};
+            observed[slot] = {input.buttons,     input.stick_x, input.stick_y,
+                              input.accelerator, input.brake,   input.driving_flags};
         }
-        dkr::runtime::spectators::observe_confirmed(configuration_.epoch, frame->number, observed, frame->actual_command.words,
-                                      frame->output.scene_boundary);
+        dkr::runtime::spectators::observe_confirmed(configuration_.epoch, frame->number, observed,
+                                                    frame->actual_command.words, frame->output.scene_boundary);
         trace.mark("observer", frame->number);
         confirmed_inputs_ = frame->actual;
         ++statistics_.confirmed_frames;

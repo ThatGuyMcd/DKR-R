@@ -6994,7 +6994,8 @@ void DirectSession::pump_locked() {
                             if (party->coordinator && launch.adventure && party->official_menu_racer) {
                                 const auto* first = party->party.find(party->official_menu_racer);
                                 // A departure between ready and launch must reopen the gate.
-                                launch.game_select_owner = first && first->port ? std::uint8_t(*first->port + 1U) : 0xffU;
+                                launch.game_select_owner =
+                                    first && first->port ? std::uint8_t(*first->port + 1U) : 0xffU;
                             }
                             if (valid_launch_descriptor(launch) &&
                                 !protocol::encode_start({0, launch, launch_descriptor_hash(launch)}).empty()) {

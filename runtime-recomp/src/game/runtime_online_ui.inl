@@ -1253,7 +1253,7 @@ struct OlRoom {
 
 enum class OlRoomPress { None, Action, Secondary };
 
-OlRoomPress DrawOlRoom(const OlRoom& room, float width) {
+OlRoomPress DrawOlRoom(const OlRoom& room, float width, bool* compatibility = nullptr) {
     OlRoomPress pressed = OlRoomPress::None;
     ImGui::PushID(room.id.c_str());
     OlPanelLook look;
@@ -1281,6 +1281,16 @@ OlRoomPress DrawOlRoom(const OlRoom& room, float width) {
         if (room.action != nullptr) {
             PaddockGap(12.0F);
             const ImVec2 row = ImGui::GetCursorScreenPos();
+            constexpr const char* mode_label = "Compatibility Mode (4 racers)";
+            const float mode_width =
+                compatibility ? std::min(inner, 40.F + std::ceil(PaddockMeasure(OlRead(15.F, true, 1.5F),
+                                                                                dkr::localisation::source(mode_label))))
+                              : 0.F;
+            const bool beside =
+                compatibility && !room.secondary && OlButtonWidth(room.action, OlTone::Go) + 16.F + mode_width <= inner;
+            // Centre the 40px action beside the 68px switch row.
+            if (beside)
+                PaddockGap(14.F);
             {
                 const OlDisabled disabled(room.action_disabled);
                 if (OlButton(room.action, OlTone::Go))
@@ -1292,6 +1302,13 @@ OlRoomPress DrawOlRoom(const OlRoom& room, float width) {
                                                : ImVec2{row.x + OlButtonWidth(room.action) + 8.F, row.y});
                 if (OlButton(room.secondary))
                     pressed = OlRoomPress::Secondary;
+            }
+            if (compatibility) {
+                if (beside)
+                    ImGui::SetCursorScreenPos({row.x + inner - mode_width, row.y});
+                else
+                    PaddockGap(8.F);
+                OlSwitchRow("##compatibility", mode_label, "", compatibility, beside ? mode_width : inner, false);
             }
         }
     });
@@ -1987,8 +2004,7 @@ void DrawOlHostSettings(float width) {
         const char* watching = directory->connected && directory->running_spectators
                                    ? "Up to 8 spectators can join before or during a race."
                                    : "Up to 8 spectators can join before a race.";
-        changed |= OlSwitchRow("##spectators", "Allow spectators", watching,
-                               &g_online_allow_spectators, inner, false);
+        changed |= OlSwitchRow("##spectators", "Allow spectators", watching, &g_online_allow_spectators, inner, false);
         static const std::vector<std::string> ownership{"Host until character select", "Host for shared menus",
                                                         "All players"};
         static const std::vector<std::string> racers{"2", "3", "4", "5", "6", "7", "8"};

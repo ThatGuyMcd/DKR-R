@@ -16,15 +16,13 @@ inline void pack_passive_hud(ImDrawData* data, float aspect, const ImDrawList* s
     const float canvas = std::min(data->DisplaySize.x, data->DisplaySize.y * aspect);
     const float origin = data->DisplayPos.x + (data->DisplaySize.x - canvas) * .5F;
     const float half = canvas * .5F;
-    const auto x = [&](float value) {
-        return origin + (value - data->DisplayPos.x) * half / data->DisplaySize.x;
-    };
+    const auto x = [&](float value) { return origin + (value - data->DisplayPos.x) * half / data->DisplaySize.x; };
     for (int i = 0; i < data->CmdListsCount; ++i) {
         auto* list = data->CmdLists[i];
         const std::string_view owner = list->_OwnerName ? list->_OwnerName : "";
-        if (owner != "Time Trial HUD" && owner != "##dkr-r-fps-overlay" &&
-            owner != "Pinned achievement##dkr" && owner != "Achievement unlocked##dkr-toast" &&
-            owner != "##dkr-r-controller-input-overlay" && list != saving_only)
+        if (owner != "Time Trial HUD" && owner != "##dkr-r-fps-overlay" && owner != "Pinned achievement##dkr" &&
+            owner != "Achievement unlocked##dkr-toast" && owner != "##dkr-r-controller-input-overlay" &&
+            list != saving_only)
             continue;
         const int nv = list->VtxBuffer.Size, ni = list->IdxBuffer.Size, nc = list->CmdBuffer.Size;
         if (!nv || !ni || !nc || nv > 1000000 || ni > 3000000 || nc > 10000 ||

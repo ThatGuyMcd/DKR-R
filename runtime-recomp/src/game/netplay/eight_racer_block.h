@@ -38,8 +38,8 @@
 #define DKR_EIGHT_SIGN_VIEWS 0x6000U /* [4][4][4] of 0x60 bytes, up to 0x7800 */
 #define DKR_EIGHT_SIGN_VIEW_BYTES 0x60U
 /* Results, from 0x2600 to 0x2FFF (tests/replay_probe/probe_rankings.cpp). */
-#define DKR_EIGHT_RESULTS_RACED 0x2600U  /* u32 players of the event that just finished, 0 once counted */
-#define DKR_EIGHT_RESULTS_STICK 0x2604U  /* s8[4][2] players 5..8: y, repeat delay */
+#define DKR_EIGHT_RESULTS_RACED 0x2600U /* u32 players of the event that just finished, 0 once counted */
+#define DKR_EIGHT_RESULTS_STICK 0x2604U /* s8[4][2] players 5..8: y, repeat delay */
 /* Last complete eight-human race, port + 1. Zero keeps startup controls. */
 #define DKR_EIGHT_TRACK_PICKER 0x260CU
 #define DKR_EIGHT_RESULTS_PLACES 0x2610U /* u16[8][8] how often each player finished 1st to 8th */

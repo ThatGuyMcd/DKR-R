@@ -266,7 +266,8 @@ void DrawAchievementPreferences(float width, const ach::View& state) {
             g_reset_collection_epoch = state.epoch;
             g_achievement_cloud_reset = true;
         }
-        if (state.sync_ready && !state.resetting && state.device_progress && SettingsButton("Import device achievements")) {
+        if (state.sync_ready && !state.resetting && state.device_progress &&
+            SettingsButton("Import device achievements")) {
             g_achievement_import_generation = state.generation;
             g_achievement_import_epoch = state.epoch;
             g_achievement_import = true;
@@ -624,7 +625,8 @@ void DrawAchievementsPage(float width) {
     if (BeginPaddockModalWindow("Reset synced achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
         DetailText("Clear all badges and progress for this Discord profile on every device? Offline devices will "
                    "clear their old progress when they reconnect. This requires a connection and cannot be undone. "
-                   "Game saves and signed-out achievements stay on this device.", confirmation_width);
+                   "Game saves and signed-out achievements stay on this device.",
+                   confirmation_width);
         DumpActionRow actions(confirmation_width);
         if (actions.Button("Cancel"))
             ImGui::CloseCurrentPopup();
@@ -636,7 +638,8 @@ void DrawAchievementsPage(float width) {
     }
     if (BeginPaddockModalWindow("Import device achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
         DetailText("Merge new signed-out progress from this device into this Discord profile? Only import your own "
-                   "badges. Each badge or progress increase can be imported once. The signed-out copy stays here.", confirmation_width);
+                   "badges. Each badge or progress increase can be imported once. The signed-out copy stays here.",
+                   confirmation_width);
         DumpActionRow actions(confirmation_width);
         if (actions.Button("Merge my progress")) {
             ach::import_device(g_achievement_import_generation, g_achievement_import_epoch);

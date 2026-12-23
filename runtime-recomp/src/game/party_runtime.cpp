@@ -795,11 +795,12 @@ struct PartyRuntime::Impl {
         draining_previous_scene = false;
         if (at.frame)
             std::fprintf(stderr, "[rotation] release epoch=%llu frame=%u seat=%u viewer=%u authority=%u\n",
-                         static_cast<unsigned long long>(at.epoch), at.frame, port(), unsigned(watching()), unsigned(server()));
+                         static_cast<unsigned long long>(at.epoch), at.frame, port(), unsigned(watching()),
+                         unsigned(server()));
         owned_observer_read_only(&world, watching());
         if (!simulating()) {
-            if (driver && swap && phase == Phase::Freeze && at == Cursor{cursor.epoch, freeze} &&
-                held && held->next == at && frozen.contains(local) && frozen.at(local) == signature(*held)) {
+            if (driver && swap && phase == Phase::Freeze && at == Cursor{cursor.epoch, freeze} && held &&
+                held->next == at && frozen.contains(local) && frozen.at(local) == signature(*held)) {
                 active_transfer = ~controls;
                 held->control_generation = controls;
                 admitted_at = at;
@@ -995,8 +996,8 @@ struct PartyRuntime::Impl {
                     continue;
             }
             const unsigned total_budget = phase == Phase::Admission ? 16 : 4;
-            for (unsigned peer_chunks = 0;
-                 !d.continuing && d.accepted && chunks < total_budget && peer_chunks < (phase == Phase::Admission ? 4U : 1U);
+            for (unsigned peer_chunks = 0; !d.continuing && d.accepted && chunks < total_budget &&
+                                           peer_chunks < (phase == Phase::Admission ? 4U : 1U);
                  ++peer_chunks) {
                 const auto chunk = d.sender.next_chunk();
                 if (!chunk)
@@ -1369,8 +1370,8 @@ struct PartyRuntime::Impl {
                 throw std::runtime_error(e);
             const bool first = receiver.received_bytes() == 0;
             const auto result = receiver.receive(chunk, now, e);
-            if (coordinator_viewer && (result == CheckpointReceiver::Result::Accepted ||
-                                       result == CheckpointReceiver::Result::Duplicate)) {
+            if (coordinator_viewer &&
+                (result == CheckpointReceiver::Result::Accepted || result == CheckpointReceiver::Result::Duplicate)) {
                 Write receipt;
                 receipt.n(chunk.transfer).n(chunk.offset, 4);
                 send(host, Msg::OfferAck, receipt.b);
@@ -1479,8 +1480,8 @@ struct PartyRuntime::Impl {
             // the exact local proof sent for this one control boundary.
             std::optional<unsigned> resume;
             bool relinquishing = false;
-            const bool taking_seat = coordinator_viewer && std::any_of(
-                state.members.begin(), state.members.end(), [&](const Member& m) {
+            const bool taking_seat =
+                coordinator_viewer && std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
                     return m.id == local && m.role == Role::Racer;
                 });
             if (local_admission || taking_seat) {
@@ -1498,9 +1499,10 @@ struct PartyRuntime::Impl {
                         world.confirmed_count() != at.frame || (taking_seat && incoming.member != local))
                         throw std::runtime_error("Unconfirmed controller transfer.");
                     if (!taking_seat && !neutral[p]) {
-                        const bool remains = std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
-                            return m.id == prior.member && m.connected && m.role == Role::Spectator && !m.port;
-                        });
+                        const bool remains =
+                            std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
+                                return m.id == prior.member && m.connected && m.role == Role::Spectator && !m.port;
+                            });
                         if (!remains)
                             throw std::runtime_error("Missing outgoing racer in a voluntary exchange.");
                         relinquishing = prior.member == local;
@@ -1662,8 +1664,8 @@ struct PartyRuntime::Impl {
         case Msg::Freeze: {
             if (!from_host || server())
                 return;
-            const bool admitted_viewer = !simulating() && phase == Phase::Admission && admitted_at &&
-                                         admitted_at->epoch == cursor.epoch;
+            const bool admitted_viewer =
+                !simulating() && phase == Phase::Admission && admitted_at && admitted_at->epoch == cursor.epoch;
             if (phase != Phase::Running && phase != Phase::Freeze && !admitted_viewer)
                 return;
             const auto at = r.at();
@@ -1763,10 +1765,10 @@ struct PartyRuntime::Impl {
             const auto at = r.at();
             r.end();
             if (server() || (providing && from_host))
-                if (auto d = deliveries.find(source);
-                    d != deliveries.end() && d->second.stream() == transfer && d->second.admitted &&
-                    at.epoch == d->second.sent.epoch && at.frame >= d->second.sent.frame &&
-                    at.frame <= d->second.queued.frame && feed.covers(at)) {
+                if (auto d = deliveries.find(source); d != deliveries.end() && d->second.stream() == transfer &&
+                                                      d->second.admitted && at.epoch == d->second.sent.epoch &&
+                                                      at.frame >= d->second.sent.frame &&
+                                                      at.frame <= d->second.queued.frame && feed.covers(at)) {
                     d->second.awaiting_ack = false;
                     d->second.sent = at;
                 }
@@ -2214,7 +2216,8 @@ struct PartyRuntime::Impl {
                 full_transfer = true;
                 needing.insert(swap->second);
                 encode(*held);
-                std::fprintf(stderr, "[rotation] full admission required frame=%u proof-received=%u\n", freeze, unsigned(bool(viewer_proof)));
+                std::fprintf(stderr, "[rotation] full admission required frame=%u proof-received=%u\n", freeze,
+                             unsigned(bool(viewer_proof)));
             }
         }
         if (phase == Phase::SwapReady && server() && prepared.contains(swap->second)) {
@@ -2336,7 +2339,8 @@ struct PartyRuntime::Impl {
                         break;
                     party_request_swap(key, test_seat, m.id);
                     asked = true;
-                    std::fprintf(stderr, "[rotation] test request viewer=%u frame=%u\n", unsigned(watching()), confirmed());
+                    std::fprintf(stderr, "[rotation] test request viewer=%u frame=%u\n", unsigned(watching()),
+                                 confirmed());
                     break;
                 }
             }
@@ -2608,8 +2612,9 @@ struct PartyRuntime::Impl {
             bool advance = schedule_now >= next_tick && next().frame < freeze;
             const auto run_step = [&] {
                 // Preserve the last picture before the vote even when late.
-                const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) && !driver->correcting() &&
-                                      !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
+                const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) &&
+                                      !driver->correcting() && !driver->scene_boundary_pending() &&
+                                      !world.requires_confirmed_tick() &&
                                       !(official ? world.in_menu() : world.scene_view().menu) && next().frame >= 3;
                 const bool late = schedule_now >= next_tick + Tick / 3;
                 const bool near_deadline = schedule_now >= next_tick + Tick / 6;
@@ -2660,7 +2665,8 @@ struct PartyRuntime::Impl {
             // or use a wall-clock reading on a supplied simulation timeline.
             if (replayed && responsive && !launch.development && !driver->correcting() &&
                 !driver->scene_boundary_pending() && next().frame < freeze && next().frame <= authored &&
-                port() < launch.player_count && !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu)) {
+                port() < launch.player_count && !world.requires_confirmed_tick() &&
+                !(official ? world.in_menu() : world.scene_view().menu)) {
                 if (!advance && race_clock) {
                     const auto finished = Clock::now();
                     if (race_clock->crossed(schedule_now, next_tick, now, finished)) {
@@ -2694,8 +2700,8 @@ struct PartyRuntime::Impl {
                 throw std::runtime_error(driver->error());
             state_check_pulse(now);
             if (step == ex::Step::Advanced) {
-                const bool racing =
-                    phase == Phase::Running && !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu);
+                const bool racing = phase == Phase::Running && !world.requires_confirmed_tick() &&
+                                    !(official ? world.in_menu() : world.scene_view().menu);
                 auto period = Tick;
                 if (!server() && racing) {
                     const bool direct = responsive && !local_admission && !live_delay.host_lead();
@@ -2751,8 +2757,8 @@ struct PartyRuntime::Impl {
                     send(host, Msg::Scene, w.b);
                 }
             }
-            if ((server() || providing) && !needing.empty() && !encoding.valid() && !current_checkpoint() && phase == Phase::Running &&
-                !driver->correcting() && !driver->scene_boundary_pending()) {
+            if ((server() || providing) && !needing.empty() && !encoding.valid() && !current_checkpoint() &&
+                phase == Phase::Running && !driver->correcting() && !driver->scene_boundary_pending()) {
                 const Cursor at{cursor.epoch, confirmed()};
                 if (at == next())
                     encode(capture(at), true);
@@ -2805,7 +2811,8 @@ struct PartyRuntime::Impl {
             bool publish = stable && !omitted_picture && (after != before || replayed);
             if (publish && replayed && phase == Phase::Running) {
                 const auto finished = schedule_now + ((std::max)(Clock::now(), now) - now);
-                const bool racing = !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu);
+                const bool racing =
+                    !world.requires_confirmed_tick() && !(official ? world.in_menu() : world.scene_view().menu);
                 const bool imminent = finished + (after == before ? Tick / 2 : Tick / 8) >= next_tick;
                 if ((after == before && imminent) ||
                     (racing && (imminent || box.already_submitted(after.epoch, after.frame - 1)))) {
@@ -2846,8 +2853,7 @@ struct PartyRuntime::Impl {
             while (!input_times.empty() && input_times.begin()->first.first < time_trim)
                 input_times.erase(input_times.begin());
             // The repair key is destination-first, so it still needs a scan.
-            std::erase_if(repair_times,
-                          [&](const auto& item) { return std::get<2>(item.first) < time_trim; });
+            std::erase_if(repair_times, [&](const auto& item) { return std::get<2>(item.first) < time_trim; });
             if (local_history.size() > 128 || inputs.size() > RacingPorts * 160 ||
                 repair_times.size() > RacingPorts * RacingPorts * 160)
                 throw std::runtime_error("Racing receipt history exceeded its bounded window.");

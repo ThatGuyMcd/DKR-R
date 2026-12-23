@@ -10,19 +10,22 @@ US revision its author patched. Keep your profile and backups. For a portable
 install, keep portable.txt and dkr-runtime-data with the application.
 
 To join an official race, open **DKR-R Online > Open lobbies > Public**.
+Select **Join**. After character selection, the first racer to join
+chooses **Adventure** or **Tracks** in expanded play.
 When two or more racers are ready and nobody is waiting to ready up, the
 countdown starts automatically. Official games use a completed save. Host
 your own lobby to continue an Online Adventure or choose a custom mod set.
 Online racers need compatible builds and the same supported US ROM revision.
 Public lobbies support eight racers and eight spectators in expanded mode.
-Choose Classic Mode to race with v1.0.20 and v1.0.21 players (four racers).
-Select the same lobby number when Classic opens. Reopen v1.0.22 for expanded
-play. On Windows keep the Classic folder inside your DKR-R installation.
+Choose Compatibility Mode to race with v1.0.20 and v1.0.21 players (four racers).
+Select the same lobby number when Compatibility Mode opens. Reopen v1.0.22
+for expanded play. On Windows keep the Classic folder inside DKR-R.
 On Linux and Steam Deck both modes are inside the same AppImage.
-Minigames take four active racers and Adventure takes two.
+Expanded Adventure and Tracks support two to eight racers. Minigames use four active seats.
 
 Public Lobby 1 stays stock. Check the pack listed for Lobbies 2 and 3.
-Both expanded and bundled Classic modes can find karts in Library bundles.
+Both expanded play and Compatibility Mode can find karts in Library bundles.
+Use **Sound > Microphone** to choose and test your input device.
 Voice for expanded races starts off. Choose Race chat or Proximity to
 listen. Only enable your microphone when you want to speak.
 

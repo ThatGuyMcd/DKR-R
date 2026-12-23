@@ -202,8 +202,9 @@ class Service {
             if (f == doc["entries"].end())
                 continue;
             auto& e = state_.entries[i];
-            e = combine(e, {f->value("unlocked", false), f->value("restored", false),
-                            f->value("modded", false), f->value("when", std::int64_t(0)), f->value("progress", 0)},
+            e = combine(e,
+                        {f->value("unlocked", false), f->value("restored", false), f->value("modded", false),
+                         f->value("when", std::int64_t(0)), f->value("progress", 0)},
                         catalogue()[i].target);
         }
     }
@@ -589,12 +590,14 @@ class Service {
             const int progress = unlocked ? badge.target : std::min(item->value("progress", 0), badge.target);
             const bool resume = prior.value("pending", "") == state_.account &&
                                 prior.value("epoch", std::uint64_t{}) == state_.epoch &&
-                                prior.value("unlocked", false) == unlocked &&
-                                prior.value("progress", 0) == progress;
+                                prior.value("unlocked", false) == unlocked && prior.value("progress", 0) == progress;
             if (!resume && (prior.value("unlocked", false) || (!unlocked && progress <= prior.value("progress", 0))))
                 continue;
-            delta[id] = {{"unlocked", unlocked}, {"progress", progress}, {"when", item->value("when", std::int64_t{})},
-                         {"restored", item->value("restored", false)}, {"modded", item->value("modded", false)}};
+            delta[id] = {{"unlocked", unlocked},
+                         {"progress", progress},
+                         {"when", item->value("when", std::int64_t{})},
+                         {"restored", item->value("restored", false)},
+                         {"modded", item->value("modded", false)}};
         }
         return delta;
     }

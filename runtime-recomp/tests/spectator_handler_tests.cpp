@@ -201,8 +201,8 @@ void replacement_input() {
         } catch (const std::runtime_error&) {
             rejected = true;
         }
-        check(rejected && owner.neutral[7] && owner.controls == issued &&
-                  owner.roster.snapshot().controls[7] == old, "bad cutover must not change ownership");
+        check(rejected && owner.neutral[7] && owner.controls == issued && owner.roster.snapshot().controls[7] == old,
+              "bad cutover must not change ownership");
         owner.held = racer.baseline(at);
         owner.frozen[owner.local] = owner.signature(*owner.held);
         owner.swap = {{7, 9}};

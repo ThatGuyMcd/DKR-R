@@ -732,7 +732,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 throw std::runtime_error("Party presentation epoch refused.");
             const auto revision =
                 lobby.view().room.manifest.revision == Revision::UsV80 ? rom::Revision::UsV80 : rom::Revision::UsV77;
-            dkr::runtime::netplay::links::menu_control::CreationPort menu_controls(menu_owner_port, launch.game_select_owner);
+            dkr::runtime::netplay::links::menu_control::CreationPort menu_controls(menu_owner_port,
+                                                                                   launch.game_select_owner);
             const bool boot_music = enhancements::party_boot_multiplayer_music(
                 initial.host, enhancements::presentation_profile(), enhancements::multiplayer_race_music_requested());
             world = make_owned_game_for_revision(
@@ -777,8 +778,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             if (!runtime.begin(message))
                 throw std::runtime_error(message);
             std::fprintf(stderr, "[party][boot] checkpoint admission started\n");
-            const bool follows_order = launch.adventure ||
-                (lobby.view().room.manifest.magic_codes_hash & (1U << jointventure::kMagicCodeBit)) != 0;
+            const bool follows_order = launch.adventure || (lobby.view().room.manifest.magic_codes_hash &
+                                                            (1U << jointventure::kMagicCodeBit)) != 0;
             bool prior_watching = true;
             unsigned prior_port = 4;
             auto next_save = Network::Clock::now() + std::chrono::seconds(5);

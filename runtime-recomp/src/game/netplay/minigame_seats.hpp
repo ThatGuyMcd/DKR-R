@@ -31,8 +31,7 @@ template <class Session> unsigned arrange_camera(Session& session, const CameraP
     return ports[session.owner];
 }
 inline constexpr const char* kWatchingNotice = "Minigames have 4 players. You are watching this one.";
-inline constexpr const char* kLobbyNotice =
-    "Minigames have 4 seats. Other racers watch until the next event.";
+inline constexpr const char* kLobbyNotice = "Minigames have 4 seats. Other racers watch until the next event.";
 
 // LevelHeader.race_type: 64 battle, 65 bananas, 66 eggs.
 constexpr bool is_minigame(int race_type) {

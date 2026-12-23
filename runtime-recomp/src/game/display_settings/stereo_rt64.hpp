@@ -143,8 +143,8 @@ class StereoPair final {
         const auto key = RT64::RenderTargetKey(address, fb->width, fb->siz, type).hash();
         auto& targets = maps.renderTargetManager;
         const auto it = targets.targetMap.find(key);
-        if (it == targets.targetMap.end() || targets.overrideMap.count(key) || !it->second ||
-            it->second->isEmpty() || it->second->type != type)
+        if (it == targets.targetMap.end() || targets.overrideMap.count(key) || !it->second || it->second->isEmpty() ||
+            it->second->type != type)
             return nullptr;
         return it->second.get();
     }
@@ -152,10 +152,9 @@ class StereoPair final {
         using namespace plume;
         auto* list = a.framebufferGraphicsWorker->commandList.get();
         auto& copy = a.shaderLibrary->textureCopy;
-        RenderTextureBarrier barriers[] = {
-            {images_.eyes[0].texture.get(), RenderTextureLayout::SHADER_READ},
-            {images_.eyes[1].texture.get(), RenderTextureLayout::SHADER_READ},
-            {dst.getResolvedTexture(), RenderTextureLayout::COLOR_WRITE}};
+        RenderTextureBarrier barriers[] = {{images_.eyes[0].texture.get(), RenderTextureLayout::SHADER_READ},
+                                           {images_.eyes[1].texture.get(), RenderTextureLayout::SHADER_READ},
+                                           {dst.getResolvedTexture(), RenderTextureLayout::COLOR_WRITE}};
         list->barriers(RenderBarrierStage::GRAPHICS, barriers, 3);
         list->setFramebuffer(dst.usesResolve() ? dst.resolveFramebuffer.get() : dst.textureFramebuffer.get());
         list->setGraphicsPipelineLayout(copy.pipelineLayout.get());
@@ -315,7 +314,9 @@ class StereoPair final {
         // GPU result. No offline capture callback or replay work is armed.
         struct ExactImage {
             RT64::State& state;
-            ~ExactImage() { state.offlineCaptureVI = nullptr; }
+            ~ExactImage() {
+                state.offlineCaptureVI = nullptr;
+            }
         } exact{*app.state};
         app.state->offlineCaptureVI = &*vi;
         app.state->updateScreen(*vi, true);
