@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "632c86fe319bf9b7faa230785efa77a326be53b7a514da2b75bca5b00b3f8e44",
-      "reason": "online identity changed to 5248689ff9a8"
+      "sha256": "dba72bae1c64e9cee815e91ab613f45af4bd2754c2ee78d94361f8421f5fded0",
+      "reason": "Read-only confirmed positions feed optional race voice. Wall-clock catch-up and picture skipping change presentation only. Simulation ticks, inputs, packets required to advance, checkpoints and winner controls stay identical."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -576,8 +576,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "cbeff07548d2e03f12b67d88c242e0a8d88236996786ac5d0272187f56e99e06",
-      "reason": "online identity changed to 5248689ff9a8"
+      "sha256": "fd8991e6aee0cd89a365c1df06625a873718f5c39c259787f5f477499f0b56a5",
+      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -684,12 +684,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_policies.cpp": {
-      "sha256": "02b881619f7979c8c76aa7da520bc595a550315ef8397bbf5ae7a07e423553bd",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "f7bed0ff199692b479d94f67c41f44722770c154348470f824734f683f849c46",
+      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "f9ad5b73fcfa87fc51a681f3418b6ac0a3ccc4d8251ccb89391b3e488e026cce",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "fea8f5dc6fc27b2c101087679164e4525a865b95991d0d5d5d82dbb3cb1f68a4",
+      "reason": "Observe existing HUD draws for presentation on the minimap and rankings. No input remapping, RDRAM writes, checkpoint, timing or required protocol changes. Picture sharing is an optional party extension."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",

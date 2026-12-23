@@ -165,6 +165,14 @@ void append_rooms(State& s, const Json& data, bool replace) {
             if (number >= 1 && number <= 3 && r.id == "official-" + std::to_string(number)) {
                 r.official = static_cast<unsigned>(number);
                 r.classic_waiting = j.value("classicWaiting", false);
+                const auto pack = string(j, "activePack", 64);
+                r.kart_pack = number > 1 && pack == "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
+                if (j.contains("activePack") &&
+                    (!j["activePack"].is_string() || (!j["activePack"].empty() && !r.kart_pack &&
+                                                     j["activePack"] != ""))) {
+                    r.locked = true;
+                    r.can_join = r.can_spectate = false;
+                }
                 r.region = string(j, "region", 40);
                 r.revision = string(j, "romRevision", 16);
                 r.track = string(j, "track", 64);
@@ -877,6 +885,16 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
                     {"friendAdmission", friend_admission}};
     if (!official_revision.empty()) {
         message["romRevision"] = std::move(official_revision);
+        if (code.empty() && (room == "official-2" || room == "official-3")) {
+            for (const auto& entry : s.ui.rooms) {
+                if (entry.id == room && entry.official && entry.kart_pack && !entry.locked) {
+                    message["roomPolicy"] = 1;
+                    message["activePack"] = "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
+                    message["intent"] = "selected";
+                    break;
+                }
+            }
+        }
         if (watch && code.empty() && (room == "official-1" || room == "official-2" || room == "official-3"))
             message["viewerProtocol"] = 1;
         s.group_ready =

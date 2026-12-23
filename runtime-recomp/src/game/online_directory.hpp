@@ -39,6 +39,7 @@ struct Room {
     std::string region, revision, track;
     unsigned median_rtt_ms = 0;
     bool classic_waiting = false;
+    bool kart_pack = false;
 };
 struct SocialMember {
     std::string sender, public_key, identity, friend_code, avatar;

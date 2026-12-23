@@ -353,7 +353,29 @@ other racers. See [Graphics](GRAPHICS.md) and [Sound](SOUND.md).
 The website API provides worldwide discovery, account presence and bounded
 admission. PeerJS/STUN still establishes the existing direct WebRTC connection;
 Rollback carries the match. The website does not relay gameplay frames. There
-is no bundled TURN service, voice chat or universal NAT traversal.
+is no bundled TURN service or universal NAT traversal.
+
+### Race voice
+
+Voice starts off in every expanded room. Choose Race chat or Proximity to
+listen. You can mute individual drivers, change volume, or select push to talk
+or an open microphone. Use headphones to reduce echo. The Web Launcher asks
+for microphone permission only when you choose to speak.
+
+Proximity fades with distance if either driver selects it. Only current
+drivers exchange audio, during the race. The room forwards short voice
+packets to eligible drivers. A busy connection drops audio before adding
+more voice traffic. Changing seats or leaving disconnects voice. Check the
+microphone indicator after a focus change or a race ends. Game recordings
+exclude voice. Classic clients use the original four-player protocol.
+
+### Vehicle bundles
+
+After you approve a lobby's mod list, the launcher can download a Library
+vehicle ZIP once and match individual karts by size and digest. It checks
+each required member and the prepared game resources before joining.
+A failed check keeps the driver out of the race. Public Lobby 1 stays
+stock. Check the room's pack label before joining Public Lobby 2 or 3.
 Restrictive firewalls/mobile networks can still block a direct route, and peers
 can see each other's public network addresses.
 
@@ -383,3 +405,17 @@ an invented completion percentage. Open Launcher or Escape/B uses the ordinary
 stop/end-match path. Later course transitions keep their existing presentation.
 Renderer creation can still cause a brief native window transition before the
 UI can draw. See [Launcher](LAUNCHER.md).
+
+### Driver pictures
+
+In expanded races, an available shared profile picture marks each human
+driver on the minimap. The same picture appears at the top right of that
+driver's character portrait on the Rankings screen. A gold ring marks
+your own driver. Unavailable or hidden pictures leave the game artwork
+visible. The thumbnail follows the driver occupying the seat, including
+a spectator who takes over.
+
+The launcher sends a small copy to the room, including spectators. You
+can disable profile picture sharing in your online profile. The Web
+Launcher also has a sharing control in the race voice panel. You can
+use it with voice off. Pictures stay out of replay data.

@@ -21,6 +21,11 @@ play. On Windows keep the Classic folder inside your DKR-R installation.
 On Linux and Steam Deck both modes are inside the same AppImage.
 Minigames take four active racers and Adventure takes two.
 
+Public Lobby 1 stays stock. Check the pack listed for Lobbies 2 and 3.
+Both expanded and bundled Classic modes can find karts in Library bundles.
+Voice for expanded races starts off. Choose Race chat or Proximity to
+listen. Only enable your microphone when you want to speak.
+
 Use Sync with Host to review the required mods. Missing public releases
 come from the Mod Library. Install matching private mods locally before
 joining. Use Copy code if an invite link cannot open the launcher.

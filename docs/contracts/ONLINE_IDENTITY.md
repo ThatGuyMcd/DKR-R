@@ -177,3 +177,13 @@ merge without a conflict and `check` passes on the merge without re-running
 `update`. A conflict means both changed the same input, or both edited
 `identity`; resolve it by taking one side and running `update` again for
 your change.
+
+## 1.0.22 optional voice and scheduling
+
+The expanded winner-selection identity remains in force. Position samples
+are taken after a tick and consumed on confirmation. They are excluded
+from guest memory, input prediction, state hashes and replay data. A peer
+can ignore the optional party extension without affecting game progress.
+Catch-up changes the wall-clock budget for running outstanding ticks and
+the renderer can omit a presentation under load. All simulation steps
+still run. Classic uses its own runtime and original four-player identity.

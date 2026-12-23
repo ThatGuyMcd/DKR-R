@@ -21,6 +21,9 @@ void install(legacy::ModWorld&, std::uint8_t*);
 #include "probe_eight.h"
 #include "online_presentation/local_pass.hpp"
 #include "eight_humans/policy.hpp"
+#include "voice_positions.hpp"
+#include "netplay/session_chat/race_faces.hpp"
+#include "eight_humans/rankings_layout.hpp"
 #include "probe_input.h"
 #include "probe_pak.h"
 #include "probe_magic.h"
@@ -784,6 +787,7 @@ class Component final : public SceneSimulation {
         dkr_probe_menu_prediction_configure(menu_tick && !prepared_menu_agreed_);
         dkr_probe_menu_preview_configure(menu_tick && scene_sessions_ && independent_restore_);
         dkr_probe_effects_begin();
+        dkr::faces::observations = {};
         dkr_probe_draw_begin();
         if (input_phases_) {
             if (!save_.begin_frame(frame) || !paks_.begin_frame(frame) || !magic_.begin_frame(frame))
@@ -1079,6 +1083,28 @@ class Component final : public SceneSimulation {
             if (achievement_frames_.size() > 1024)
                 achievement_frames_.erase(achievement_frames_.begin());
         }
+        // A separate display-only mailbox. No profile, renderer or picture
+        // choice ever enters the guest's draw events, checkpoint or inputs.
+        auto badges = dkr::faces::observations;
+        if (menu_tick_active()) {
+            badges = {};
+            const unsigned count = owner_count_for_test();
+            if (menu_for_test() == 17 && count >= 2 && count <= 8) {
+                const auto spec = dkr::runtime::eight_humans::rankings_layout(count);
+                const int pitch = count > 4 ? spec.spacing : (count == 4 && DKR_PROBE_REVISION == 80 ? 56 : 64);
+                const int start = count > 4 ? spec.first : 160 - int(count-1)*pitch/2;
+                const int right = (count > 4 ? spec.portrait : 40)/2 - 2;
+                const int top = count > 4 ? spec.portraits : 54;
+                for (unsigned i=0;i<count;++i)
+                    badges.dots[i] = {float(start+int(i)*pitch+right-160),float(top+2-120),true};
+                badges.rankings = true;
+            }
+        }
+        dkr::faces::publish(badges);
+        if (dkr::voice::room.wants_positions.load(std::memory_order_relaxed))
+            voice_samples_[frame % voice_samples_.size()] =
+                dkr::voice::snapshot<DKR_PROBE_REVISION == 80>(ram_, current_epoch_, frame,
+                                                              !menu_tick_active() && !observer_read_only_);
         return true;
     }
     bool commit(std::uint64_t epoch, std::uint32_t frame, std::span<const std::uint8_t> effects, bool boundary,
@@ -1245,6 +1271,11 @@ class Component final : public SceneSimulation {
             magic_ = std::move(staged_magic);
         }
         confirmed_records_.assign(course_records.begin(), course_records.end());
+        if (dkr::voice::room.wants_positions.load(std::memory_order_relaxed)) {
+            const auto& sample = voice_samples_[frame % voice_samples_.size()];
+            if (sample.frame == frame && sample.epoch == epoch)
+                dkr::voice::room.confirm(boundary ? dkr::voice::Picture{} : sample, dkr::voice::Clock::now());
+        }
         ++confirmed_count_;
         if (const auto observation = achievement_frames_.find(frame); observation != achievement_frames_.end()) {
             if (scene_sessions_ && !observer_read_only_)
@@ -2077,6 +2108,7 @@ class Component final : public SceneSimulation {
     std::uint32_t reported_scenery_scene_ = UINT32_MAX;
     bool observer_read_only_ = false, observer_epoch_advanced_ = false;
     std::optional<dkr::runtime::spectators::Cursor> observer_retired_;
+    std::array<dkr::voice::Picture, 32> voice_samples_{};
     std::uint32_t confirmed_count_ = 0;         // Non-rewinding, independent of test proof retention.
     std::uint32_t published_preview_loads_ = 0; // Presentation-only cursor; never captured or used for CPU admission.
     bool retain_proofs_ = true;

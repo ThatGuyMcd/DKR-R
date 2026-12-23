@@ -6,6 +6,20 @@
 
 Desktop and Web support expanded public lobbies and four-player Classic Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
 
+- Shared driver pictures appear on the minimap in expanded races and as
+  small bubbles on the upper right of the Rankings portraits. Your own
+  picture has a gold ring. Hidden or unavailable pictures use game artwork.
+- Added optional voice for drivers in expanded races. Choose Race chat or
+  Proximity, listen only, hold a key or controller button to talk, or enable
+  an open microphone. You can adjust the volume or mute individual racers.
+  Voice starts off. It stays out of replays and Classic sessions.
+- Sync with Host now checks Library bundles for individual custom karts in
+  expanded and bundled Classic modes. Each selected kart and the prepared
+  game resources must match. You can decline before downloading.
+- Public Lobby 1 stays stock. Lobbies 2 and 3 can offer a curated pack in
+  expanded mode. Check the pack label before joining.
+- During busy frames, the launcher can skip a picture to give the simulation
+  time to catch up. It still processes each game update.
 - Improved validation of stock minimap markers during online play (#231).
 - Imported music can keep its pitch when the final lap speeds up in offline
   races. The mixer falls back if a recording cannot be prepared (#232).

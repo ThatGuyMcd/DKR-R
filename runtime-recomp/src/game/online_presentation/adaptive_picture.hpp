@@ -9,6 +9,9 @@ struct PictureBudget {
     unsigned skipped = 0, pressure = 0, samples = 0, drawn = 0;
     std::uint64_t draw_us = 0, plain_us = 0;
 
+    std::uint64_t recent_us = 0;
+
+    bool expensive() const { return recent_us >= 22000; }
     bool omit(bool racing, bool late) const {
         if (!racing)
             return false;
@@ -21,6 +24,7 @@ struct PictureBudget {
     void advanced(bool racing, bool omitted, std::uint64_t cost_us) {
         if (!racing) {
             skipped = pressure = 0;
+            recent_us = 0;
             return;
         }
         ++samples;
@@ -31,6 +35,8 @@ struct PictureBudget {
             skipped = 0;
             ++drawn;
             draw_us += cost_us;
+            const auto sample = cost_us > 50000 ? 50000 : cost_us;
+            recent_us = recent_us ? (recent_us * 3 + sample) / 4 : sample;
             if (cost_us > 28500)
                 pressure += pressure < 5;
             else if (cost_us < 25500 && pressure)

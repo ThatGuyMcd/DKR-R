@@ -1,4 +1,6 @@
 // Drawn by the existing launcher/RT64 overlay owner. Network work stays in Channel.
+#include "netplay/session_chat/voice_ui.inl"
+#include "netplay/session_chat/faces_ui.inl"
 struct SessionChatUi {
     dkr::chat::Id room = 0, read = 0;
     bool collapsed = false, editor = false, focus = false;
@@ -10,6 +12,8 @@ SessionChatUi g_session_chat;
 void DrawOlGrid(float, const OnlineFrame&);
 
 void PumpSessionChatUi() {
+    g_session_voice.tick();
+    UpdateRaceFace();
     const auto view = dkr::chat::channel(&dkr::runtime::netplay::session())->view(dkr::chat::Clock::now(), 0);
     if (view.room != g_session_chat.room || !view.active) {
         if (g_session_chat.room || g_session_chat.editor) {
@@ -196,6 +200,7 @@ void DrawSessionChatLobby(float width, const OnlineFrame& frame) {
         PaddockGap(14.F);
     ImGui::BeginGroup();
     DrawSessionChatPanel(chat_width);
+    g_session_voice.controls();
     ImGui::EndGroup();
     const float chat_height = ImGui::GetItemRectSize().y;
     ImGui::SetCursorScreenPos(at);

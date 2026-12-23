@@ -5,6 +5,12 @@
 #include "../../src/game/camera_clearance_metadata.h"
 #include <string.h>
 #include <math.h>
+#if DKR_PROBE_REVISION == 77
+#define DKR_MAP_OBSERVE dkr_map_observe_77
+#else
+#define DKR_MAP_OBSERVE dkr_map_observe_80
+#endif
+extern void DKR_MAP_OBSERVE(unsigned port, float x, float y);
 
 /* Patch Pipeline hook adapter. Observations are private/checkpoint-owned;
    no local setting, native submission registry, scheduler or device is read. */
@@ -854,6 +860,21 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
         if (!valid(raw, 32, 4))
             return 1;
         hud_element = element_index(rdram, raw, &hud_owner);
+        // The retail minimap loop keeps its current object pointer in
+        // *s0 on both US revisions. Resolve the driver's controller port,
+        // never the marker order, colour, character, or watching camera.
+        if (hud_general && hud_element == 15 && valid((uint32_t)ctx->r16, 4, 4)) {
+            const uint32_t kart = read32(rdram, (uint32_t)ctx->r16);
+            if (valid(kart, 0x68, 4) && (read32(rdram, kart + 0x48) >> 16) == 1) {
+                const uint32_t racer = read32(rdram, kart + 0x64);
+                if (valid(racer, 4, 4)) {
+                    const unsigned port = read32(rdram, racer) >> 16;
+                    if (port < 8)
+                        DKR_MAP_OBSERVE(port, online_real(rdram, raw + 12) + (online_map_active ? online_map.x : 0),
+                            -online_real(rdram, raw + 16) + (online_map_active ? online_map.y : 0));
+                }
+            }
+        }
         uint32_t f[4];
         dkr_probe_hud_element(hud_element, f);
         hud_widget = f[0];
