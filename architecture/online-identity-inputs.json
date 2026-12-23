@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "dba72bae1c64e9cee815e91ab613f45af4bd2754c2ee78d94361f8421f5fded0",
-      "reason": "Read-only confirmed positions feed optional race voice. Wall-clock catch-up and picture skipping change presentation only. Simulation ticks, inputs, packets required to advance, checkpoints and winner controls stay identical."
+      "sha256": "35b5d0e8fa268dda85069f0f55e9eda4f1faef1acd479bd8f3e650d62ba5a779",
+      "reason": "Preserve the existing eight-seat protocol and input rules. The launcher selects a compatible lobby before connection. A disconnected candidate cancels a pending transfer before voting. Optional display work remains bounded during spectator catch-up. No tick, simulation or packet format change."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",

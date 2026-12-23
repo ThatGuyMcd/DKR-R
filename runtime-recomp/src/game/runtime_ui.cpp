@@ -705,7 +705,8 @@ std::atomic<bool> g_online_code_keyboard_cancel_requested{false};
 // The frame the Online lobby panel drew the start countdown itself.
 int g_online_countdown_panel_frame = -1;
 int g_online_host_control = static_cast<int>(dkr::runtime::netplay::HostControlPolicy::GuidedUntilCharacterSelect);
-int g_online_maximum_players = dkr::runtime::netplay::rollback_policy::maximum_players;
+constexpr int kDefaultHostRacers = static_cast<int>(dkr::runtime::netplay::kSupportedOnlinePlayers);
+int g_online_maximum_players = kDefaultHostRacers;
 int g_online_synchronization = static_cast<int>(dkr::runtime::netplay::SynchronizationMode::Rollback);
 bool g_online_experimental_rollback = true;
 bool g_online_automatic_backend = false;
@@ -2386,9 +2387,7 @@ void LoadSettings() {
             } else if (key == "online_host_control") {
                 g_online_host_control = number >= 0 && number <= 2 ? number : 0;
             } else if (key == "online_maximum_players") {
-                g_online_maximum_players = number >= 2 && number <= int(dkr::runtime::netplay::kSupportedOnlinePlayers)
-                                               ? number
-                                               : dkr::runtime::netplay::rollback_policy::maximum_players;
+                g_online_maximum_players = number >= 2 && number <= kDefaultHostRacers ? number : kDefaultHostRacers;
             } else if (key == "online_synchronization") {
                 g_online_synchronization = std::clamp(number, 0, 1);
                 has_legacy_backend_setting = true;

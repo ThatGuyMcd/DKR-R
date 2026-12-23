@@ -1454,7 +1454,7 @@ bool DirectSession::approve_join_locked(std::uint64_t request_id, std::string& e
                     break;
                 }
             if (!port) {
-                error = "All four racing places are occupied. Join as a spectator instead.";
+                error = "All racing places are occupied. Ask the host about spectator slots.";
                 return false;
             }
         }

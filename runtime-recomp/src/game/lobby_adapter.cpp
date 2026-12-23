@@ -19,7 +19,7 @@ Snapshot snapshot(const void* session) {
     out.link = {p->enabled,          p->host,  p->admitted, p->running, p->stopping, p->local,
                 p->party.snapshot(), p->ready, p->status,   p->camera,  p->target,   p->swap_requests};
     out.room = p->room_id;
-    out.maximum_racers = std::clamp(p->maximum_racers, 2U, 4U);
+    out.maximum_racers = std::clamp(p->maximum_racers, 2U, spectators::RacingPorts);
     out.launching = bool(p->launch);
     out.host_rtt = p->rtt_ms;
     out.save_ready = p->enabled && p->admitted && !p->stopping && p->seed.size() == 512 && p->save_generation != 0;

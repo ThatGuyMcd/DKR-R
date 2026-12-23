@@ -11,7 +11,7 @@ struct Snapshot {
     spectators::LinkView link;
     std::uint64_t room = 0;
     bool save_ready = false, launching = false;
-    unsigned maximum_racers = 4;
+    unsigned maximum_racers = spectators::RacingPorts;
     std::uint16_t host_rtt = 0;
     std::vector<Metric> metrics;
     std::unordered_map<spectators::MemberId, bool> pending_watch;

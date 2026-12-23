@@ -82,6 +82,7 @@ void close_socket(State& s) {
         s.inbox.clear();
         retire_join(s);
         s.ui.connected = false;
+        s.ui.running_spectators = false;
         s.ui.count_available = false;
         s.ui.public_listed = false;
         s.ui.updating = false;
@@ -118,6 +119,8 @@ void send(State& s, Json j) {
         if (s.pending.size() >= 256)
             throw std::runtime_error("Too many unanswered directory requests.");
         s.pending[id] = string(j, "type", 32);
+        if (s.pending[id] == "list" && !j.contains("cursor"))
+            s.pending[id] = "official_list";
     }
     {
         std::lock_guard lock(s.mutex);
@@ -141,11 +144,13 @@ void send(State& s, Json j) {
     if (!socket->send(body))
         throw std::runtime_error("The online connection is busy. Reconnecting.");
 }
-void append_rooms(State& s, const Json& data, bool replace) {
+void append_rooms(State& s, const Json& data, bool replace, bool official_only = false) {
     if (!data.contains("rooms") || !data["rooms"].is_array() || data["rooms"].size() > 50)
         return;
     if (replace)
         s.ui.rooms.clear();
+    else if (official_only)
+        std::erase_if(s.ui.rooms, [](const Room& room) { return room.official != 0; });
     for (const auto& j : data["rooms"]) {
         Room r;
         r.id = string(j, "id", 80);
@@ -165,6 +170,19 @@ void append_rooms(State& s, const Json& data, bool replace) {
             if (number >= 1 && number <= 3 && r.id == "official-" + std::to_string(number)) {
                 r.official = static_cast<unsigned>(number);
                 r.classic_waiting = j.value("classicWaiting", false);
+                r.classic_next = !r.classic_waiting && j.value("classicNext", false);
+                r.classic_selectable = !r.classic_waiting && !r.classic_next && j.value("classicSelectable", false);
+                r.classic_racers = j.value("classicRacers", 0U);
+                r.classic_occupied = j.value("classicOccupied", 0U);
+                r.classic_queued = j.value("classicQueued", 0U);
+                r.classic_phase = string(j, "classicPhase", 24);
+                r.classic_revision = string(j, "classicRevision", 16);
+                if (r.classic_occupied <= 4 && r.classic_racers <= r.classic_occupied &&
+                    !r.classic_phase.empty() && r.classic_phase != "offline") {
+                    r.classic_can_join = r.classic_phase == "waiting" && r.classic_occupied < 4 &&
+                                         j.value("classicCanJoin", false);
+                    r.classic_can_queue = j.value("classicCanQueue", false);
+                }
                 const auto pack = string(j, "activePack", 64);
                 r.kart_pack = number > 1 && pack == "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
                 if (j.contains("activePack") &&
@@ -183,9 +201,14 @@ void append_rooms(State& s, const Json& data, bool replace) {
                 }
                 r.queued = std::min(64U, j.value("queued", 0U));
                 r.can_queue = j.value("canQueue", false);
+                if (r.classic_next)
+                    r.can_join = r.can_queue = false; // Existing spectator slots still belong to the current race.
             }
         }
-        if (r.id.empty() || r.racers > 8 || r.max_racers > 8 || r.spectators > 8 || r.max_spectators > 8)
+        if (!r.official && r.phase == "racing" && !s.ui.running_spectators)
+            r.can_spectate = false;
+        if ((official_only && !r.official) || r.id.empty() || r.racers > 8 || r.max_racers > 8 ||
+            r.spectators > 8 || r.max_spectators > 8)
             continue;
         auto found = std::find_if(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const auto& x) { return x.id == r.id; });
         if (found != s.ui.rooms.end())
@@ -196,6 +219,8 @@ void append_rooms(State& s, const Json& data, bool replace) {
     std::stable_sort(s.ui.rooms.begin(), s.ui.rooms.end(), [](const Room& a, const Room& b) {
         return (a.official ? a.official : 4U) < (b.official ? b.official : 4U);
     });
+    if (official_only)
+        return;
     s.ui.online = data.value("online", std::uint64_t(0));
     s.ui.revision = data.value("revision", std::uint64_t(0));
     s.ui.count_available = data.contains("online");
@@ -219,7 +244,7 @@ bool receive_grid(State& s, const Json& item, Clock::time_point now) {
     OfficialGrid grid;
     grid.id = s.joining_id;
     grid.placing = item["placing"].get<bool>();
-    grid.classic_available = !grid.placing && item.value("classicAvailable", false);
+    grid.classic_available = !grid.placing && item["remaining"] == 0 && item.value("classicAvailable", false);
     if (s.ui.official_grid && s.ui.official_grid->placing && !grid.placing)
         return false;
     const auto remaining = item["remaining"].get<unsigned>();
@@ -384,6 +409,7 @@ void run(std::stop_token stop) {
                             if (channel == s.channel) {
                                 retire_join(s);
                                 s.ui.connected = false;
+                                s.ui.running_spectators = false;
                                 s.ui.public_listed = false;
                                 s.ui.rooms.clear();
                                 s.update();
@@ -404,7 +430,7 @@ void run(std::stop_token stop) {
                             connection_name = identity.name;
                             s.ui.connection_generation = channel;
                             s.ui.feature_enabled = true;
-                            s.ui.running_spectators = capabilities.value("runningSpectators", false);
+                            s.ui.running_spectators = false; // Only the authenticated snapshot can enable this.
                             s.ui.social_profiles = capabilities.value("socialProfiles", false);
                             s.ui.host_handover = capabilities.value("hostHandover", false);
                             s.ui.status = "Connecting to DKR-R Online...";
@@ -471,6 +497,12 @@ void run(std::stop_token stop) {
                             std::string cursor;
                             {
                                 std::lock_guard lock(s.mutex);
+                                const auto features = item.find("capabilities");
+                                s.ui.running_spectators = s.ui.enabled && s.ui.connected && s.ui.signed_in &&
+                                                          features != item.end() && features->is_object() &&
+                                                          features->contains("runningSpectators") &&
+                                                          features->at("runningSpectators").is_boolean() &&
+                                                          features->at("runningSpectators").get<bool>();
                                 append_rooms(s, item, true);
                                 cursor = string(item, "nextCursor", 80);
                                 s.update();
@@ -586,8 +618,9 @@ void run(std::stop_token stop) {
                                     std::string cursor;
                                     {
                                         std::lock_guard lock(s.mutex);
-                                        append_rooms(s, data, false);
-                                        cursor = string(data, "nextCursor", 80);
+                                        append_rooms(s, data, false, operation == "official_list");
+                                        if (operation != "official_list")
+                                            cursor = string(data, "nextCursor", 80);
                                         s.update();
                                     }
                                     if (!cursor.empty())
@@ -806,8 +839,10 @@ void connect(bool enabled) {
     s.ui.enabled = enabled;
     s.ui.error.clear();
     s.retry_now = enabled;
-    if (!enabled)
+    if (!enabled) {
+        s.ui.running_spectators = false;
         retire_join(s);
+    }
     s.update();
     s.cv.notify_all();
     try {
@@ -923,6 +958,31 @@ void official_ready(const std::string& grid, bool ready) {
     }
     s.update();
     s.cv.notify_all();
+}
+void refresh_official_rooms() {
+    auto& s = state();
+    std::lock_guard lock(s.mutex);
+    if (!s.ui.connected || !s.ui.enabled || !s.ui.signed_in || s.ui.joining || s.outbox.size() >= 64 ||
+        std::any_of(s.pending.begin(), s.pending.end(), [](const auto& p) { return p.second == "official_list"; }))
+        return;
+    s.outbox.push_back({{"type", "list"}});
+    s.cv.notify_all();
+}
+bool take_classic_handoff(const View& offer, unsigned number) {
+    auto& s = state();
+    std::lock_guard lock(s.mutex);
+    // A render snapshot may outlive a cancellation, account switch or the start of placement.
+    if (!s.ui.connected || !s.ui.enabled || !s.ui.signed_in || !s.ui.joining || !s.group_ready || s.watch ||
+        s.ui.connection_generation != offer.connection_generation || s.ui.account_generation != offer.account_generation ||
+        !offer.official_grid || !s.ui.official_grid || !s.ui.official_grid->classic_available ||
+        s.ui.official_grid->placing || s.bootstrap.is_object() || s.joining_id != offer.official_grid->id ||
+        s.ui.official_room != offer.official_room || number < 1 || number > 3 ||
+        s.ui.official_room != "official-" + std::to_string(number))
+        return false;
+    retire_join(s);
+    s.update();
+    s.cv.notify_all();
+    return true;
 }
 void cancel_join() {
     auto& s = state();

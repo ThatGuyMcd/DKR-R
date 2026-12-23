@@ -406,6 +406,16 @@ struct PartyRuntime::Impl {
     Cursor next() const {
         return driver ? Cursor{cursor.epoch, base + driver->statistics().next_frame} : playback.view().next;
     }
+    bool live_pacing(std::uint32_t reserved_ticks = 0) const {
+        if (phase == Phase::Running)
+            return true;
+        // Freeze is announced up to 480 ticks before the vote. Only the
+        // racing approach is eligible. Never repoll at the boundary itself.
+        if (phase != Phase::Freeze || !swap || !driver || launch.player_count != RacingPorts)
+            return false;
+        const auto frame = next().frame;
+        return frame < freeze && freeze - frame > reserved_ticks;
+    }
     std::uint32_t confirmed() const {
         return driver ? base + driver->statistics().confirmed_frames : playback.view().next.frame;
     }
@@ -2170,6 +2180,13 @@ struct PartyRuntime::Impl {
             if (lost)
                 cancel_swap();
         }
+        // A departed viewer can disappear before propose() creates a
+        // handover. The verified roster already knows that the target left.
+        // Release the approach without waiting for the now useless vote.
+        if (server() && phase == Phase::Freeze && swap && !roster.find(swap->second)) {
+            std::fprintf(stderr, "[rotation] incoming viewer left seat=%u target=%u\n", swap->first, freeze);
+            cancel_swap();
+        }
 #ifdef DKR_ISOLATED_ROTATION_TEST
         // QA clients use the ordinary request packet. No synthetic votes, state, or acknowledgements.
         if (!server() && std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL") && std::getenv("QA_ROTATE") &&
@@ -2450,7 +2467,8 @@ struct PartyRuntime::Impl {
             service_neutral(now);
             bool advance = schedule_now >= next_tick && next().frame < freeze;
             const auto run_step = [&] {
-                const bool budgeted = launch.player_count == RacingPorts && advance && phase == Phase::Running && !driver->correcting() &&
+                // Preserve the last picture before the vote even when late.
+                const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) && !driver->correcting() &&
                                       !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
                                       !world.scene_view().menu && next().frame >= 3;
                 const bool late = schedule_now >= next_tick + Tick / 3;
@@ -2756,7 +2774,7 @@ dkr::online_stability::StartProgress PartyRuntime::start_progress() const {
     return impl_->start_progress();
 }
 bool PartyRuntime::replay_ready() const {
-    if (impl_->phase != Impl::Phase::Running || !impl_->driver || impl_->last_step != ex::Step::Replayed)
+    if (!impl_->driver || impl_->last_step != ex::Step::Replayed || !impl_->live_pacing())
         return false;
     // If the last replay tick used up the remaining time and input is not
     // authored yet, poll controls again instead of parking for a millisecond.
@@ -2765,8 +2783,7 @@ bool PartyRuntime::replay_ready() const {
             impl_->race_clock->crossed(impl_->schedule_now, impl_->next_tick, impl_->observed_now, Clock::now()));
 }
 bool PartyRuntime::forward_due() const {
-    return impl_->phase == Impl::Phase::Running && impl_->driver && impl_->race_clock &&
-           impl_->last_step == ex::Step::Advanced &&
+    return impl_->driver && impl_->race_clock && impl_->last_step == ex::Step::Advanced && impl_->live_pacing() &&
            impl_->race_clock->crossed(impl_->schedule_now, impl_->next_tick, impl_->observed_now, Clock::now());
 }
 dkr::online_stability::Pause PartyRuntime::pause_reason() const {

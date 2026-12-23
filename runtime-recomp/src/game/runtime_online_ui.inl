@@ -1476,8 +1476,9 @@ float OlChoiceTextWidth(float inner) {
 }
 
 std::string OlHostInvitation() {
-    const int friends = std::max(g_online_maximum_players - 1, 1);
-    return "Share a 5-character code with up to " + std::to_string(friends) + (friends == 1 ? " friend." : " friends.");
+    return "Host up to " + std::to_string(g_online_maximum_players) + " racers" +
+           (g_online_allow_spectators ? " and 8 spectators." : ". Spectating is off.") +
+           " Choose your limits in Host settings.";
 }
 
 float OlHostNaturalHeight(float inner, bool previous_save) {
@@ -1982,7 +1983,11 @@ void DrawOlHostSettings(float width) {
     }
     DrawOlFeature(width, "Host settings", "Applies to the next lobby you create.", [&](float inner) {
         bool changed = false;
-        changed |= OlSwitchRow("##spectators", "Spectator-capable lobby", "Allow up to eight spectators.",
+        const auto directory = dkr::online::view();
+        const char* watching = directory->connected && directory->running_spectators
+                                   ? "Up to 8 spectators can join before or during a race."
+                                   : "Up to 8 spectators can join before a race.";
+        changed |= OlSwitchRow("##spectators", "Allow spectators", watching,
                                &g_online_allow_spectators, inner, false);
         static const std::vector<std::string> ownership{"Host until character select", "Host for shared menus",
                                                         "All players"};
@@ -1991,7 +1996,7 @@ void DrawOlHostSettings(float width) {
         changed |= OlSelect("menu-ownership", "Who controls the menus?", &g_online_host_control, ownership, inner);
         PaddockGap(16.F);
         int racer_option = g_online_maximum_players - 2;
-        if (OlSelect("maximum-racers", "Maximum players", &racer_option, racers, inner)) {
+        if (OlSelect("maximum-racers", "Maximum racers", &racer_option, racers, inner)) {
             g_online_maximum_players = racer_option + 2;
             changed = true;
         }
@@ -3840,9 +3845,9 @@ void DrawOnlineGuideModal() {
     }
     constexpr std::array<const char*, 5> paragraphs{{
         "Sign in with Discord to browse public lobbies or join with a code.",
-        "Choose Public or Private when hosting. The host approves joining players.",
-        "Select Ready to race. Official lobbies launch automatically after all 2 to 4 racers stay ready for 15 seconds. "
-        "In player-hosted lobbies the host starts the race. Spectators do not need a racing slot.",
+        "Host a public or private lobby for up to 8 racers and 8 spectators. You approve requests and start the race.",
+        "Select Ready to race. Official lobbies start automatically after all racers stay ready for 15 seconds. "
+        "Classic supports 4 racers. Spectators use separate slots in 8-player mode.",
         "Use the same ROM version. The host supplies online mods and a separate online save.",
         "Offline saves stay separate. Troubleshooting tools are available in About DKR-R.",
     }};

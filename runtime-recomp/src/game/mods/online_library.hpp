@@ -54,7 +54,9 @@ inline std::vector<Release> candidates(const Json& catalogue, const Payload& wan
             if (wrapped.size() < 3 && !name.empty() && (format == ".zip" || format == ".dkrmap") &&
                 (category == "tracks" ||
                  ((category == "characters" || category == "vehicles") && wanted.kind == PayloadKind::Xdelta)) &&
-                wanted.kind != PayloadKind::Code && match)
+                wanted.kind != PayloadKind::Code && match &&
+                std::none_of(wrapped.begin(), wrapped.end(),
+                             [&](const Release& other) { return other.digest == candidate.digest; }))
                 wrapped.push_back(candidate);
         }
     }
@@ -269,6 +271,7 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
             parallel.emplace_back(fetch);
         fetch();
     }
+    library::check_cancelled(stop);
     library::resolve_vehicle_packs(
         catalogue, manifest, directory, errors, stop,
         [&](const library::Release& release) {

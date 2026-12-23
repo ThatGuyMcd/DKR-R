@@ -2344,7 +2344,26 @@ std::vector<std::uint8_t> Service::sync_release(std::string id, std::string dige
                                                 const std::function<void(std::size_t)>& received) {
     if (!identifier(id) || !hash_string(digest) || size == 0 || size > dkr::mods::MaxStaged)
         throw Error("Invalid Library release.");
-    const auto info = impl_->get("/v1/launcher/releases/" + id, stop);
+    // A join resolves each release independently. Retry only its interrupted
+    // read, leaving completed downloads and permanent failures untouched.
+    const auto transient = [](unsigned status) {
+        return status == 408 || status == 502 || status == 503 || status == 504;
+    };
+    Json info;
+    for (int attempt = 0;; ++attempt) {
+        if (stop.stop_requested())
+            throw Error("Mod Library sync cancelled.");
+        try {
+            info = impl_->get("/v1/launcher/releases/" + id, stop);
+            break;
+        } catch (const Error& error) {
+            if (attempt || stop.stop_requested() ||
+                (!dynamic_cast<const TransportFailure*>(&error) && !transient(error.status)))
+                throw;
+        }
+    }
+    if (stop.stop_requested())
+        throw Error("Mod Library sync cancelled.");
     const auto url = text(info, "url", 2048);
     if (!trusted_url(url) || text(info, "sha256", 64) != digest || !info.contains("bytes") ||
         !info["bytes"].is_number_unsigned() || info["bytes"].get<std::uint64_t>() != size)
@@ -2380,6 +2399,8 @@ std::vector<std::uint8_t> Service::sync_release(std::string id, std::string dige
                 if (received)
                     received(count);
             });
+            if (!attempt && transient(response.status) && !stop.stop_requested())
+                continue;
             if (response.status != 200 && response.status != 206)
                 throw Error("Library download unavailable.");
             if (bytes.size() == size)
@@ -2393,6 +2414,8 @@ std::vector<std::uint8_t> Service::sync_release(std::string id, std::string dige
         throw Error("Library download incomplete.");
     if (dkr::mods::sha256(bytes) != digest)
         throw Error("Library archive checksum mismatch.");
+    if (stop.stop_requested())
+        throw Error("Mod Library sync cancelled.");
     return bytes;
 }
 

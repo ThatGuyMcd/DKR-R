@@ -114,7 +114,7 @@ struct PartyLink {
     WatchCamera camera = WatchCamera::Follow;
     unsigned target = 0;
     std::string status;
-    unsigned maximum_racers = 4;
+    unsigned maximum_racers = RacingPorts;
     bool allow_spectators = true;
     std::vector<std::pair<unsigned, MemberId>> swap_requests;
     std::optional<std::pair<unsigned, MemberId>> requested_swap, approved_swap;

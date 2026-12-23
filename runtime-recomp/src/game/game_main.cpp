@@ -2442,7 +2442,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     const auto& classic = dkr::runtime::classic::pending;
     if (!status && !classic.empty()) {
         try {
-            dkr::updates::Child next(classic, {}, classic.parent_path(), false, true);
+            const auto lobby = std::to_string(dkr::runtime::classic::lobby);
+            dkr::updates::Child next(classic, {"--classic-lobby", lobby}, classic.parent_path(), false, true);
         } catch (const std::exception& error) {
             std::fprintf(stderr, "[classic] %s\n", error.what());
             return 6;
@@ -2463,7 +2464,8 @@ int main(int argc, char** argv) {
         unsetenv("DKR_UPDATE_DATA");
         if (setenv("APPDIR", root.c_str(), 1) != 0 || chdir(root.c_str()) != 0)
             return 6;
-        execl(classic.c_str(), classic.c_str(), static_cast<char*>(nullptr));
+        const auto lobby = std::to_string(dkr::runtime::classic::lobby);
+        execl(classic.c_str(), classic.c_str(), "--classic-lobby", lobby.c_str(), static_cast<char*>(nullptr));
         std::perror("[classic] launch");
         return 6;
     }

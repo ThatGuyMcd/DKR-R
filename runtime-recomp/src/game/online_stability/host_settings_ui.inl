@@ -40,7 +40,7 @@ void DrawOlActiveHostSettings(float width, const dkr::online_stability::HostSett
         if (OlSelect("menu-ownership", "Who controls the menus?", &menu, ownership, inner))
             draft.menu_control = unsigned(menu);
         PaddockGap(16.F);
-        if (OlSelect("maximum-racers", "Maximum players", &maximum, racers, inner))
+        if (OlSelect("maximum-racers", "Maximum racers", &maximum, racers, inner))
             draft.maximum_players = unsigned(maximum + 2);
         PaddockGap(16.F);
         OlParagraph("Online mode: Rollback", 15.F, kOlCream, inner);

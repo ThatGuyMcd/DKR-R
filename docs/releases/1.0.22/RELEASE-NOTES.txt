@@ -4,12 +4,24 @@ Eight-player online racing
 Online compatibility
 Public Lobby 1, 2 and 3 each support up to eight racers and eight spectators
 in expanded mode. Use the same US ROM revision and matching gameplay mods.
-To play with v1.0.20 and v1.0.21 racers, select Classic Mode (four racers).
-On desktop, select the same lobby number in the bundled Classic launcher.
-Reopen v1.0.22 for expanded play. Web picks the engine for the chosen room.
-A late Classic arrival will not interrupt an expanded race in progress.
+Desktop and Web follow the mode of the selected lobby. If a v1.0.20 or
+v1.0.21 racer is waiting, Classic Mode supports up to four racers. You can
+also choose Classic when the lobby is empty. An older player arriving
+during an expanded countdown or race waits for the next available round.
+The desktop launcher opens the matching bundled Classic lobby. Restart
+v1.0.22 to return to expanded play.
+
+Player-hosted races are independent of the three official lobbies. Choose
+Public to appear in the list or Private to invite people with a code.
+Compatible racing hosts can allow eight drivers and eight spectators.
+Adventure and minigame limits still apply.
 
 Changes since v1.0.21
+- Sync with Host retries interrupted Library downloads. The client still
+  checks the complete archive and the selected vehicle before joining.
+- If a selected viewer disconnects during a seat transfer, the session
+  cancels the transfer. During catch-up, the game can skip optional draws
+  to keep simulation work on time. A stalled transfer still times out.
 - Shared driver pictures appear on the minimap in expanded races and as
   small bubbles on the upper right of the Rankings portraits. Your own
   picture has a gold ring. Hidden or unavailable pictures use game artwork.

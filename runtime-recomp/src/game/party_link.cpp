@@ -162,7 +162,7 @@ void PartyLink::reset_connection() {
     requested_swap.reset();
     approved_swap.reset();
     cancel_swap = false;
-    maximum_racers = 4;
+    maximum_racers = RacingPorts;
     allow_spectators = true;
     ping_window = {};
     ping_token = 0;

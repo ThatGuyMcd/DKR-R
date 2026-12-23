@@ -419,3 +419,17 @@ The launcher sends a small copy to the room, including spectators. You
 can disable profile picture sharing in your online profile. The Web
 Launcher also has a sharing control in the race voice panel. You can
 use it with voice off. Pictures stay out of replay data.
+
+### Public lobbies and player-hosted races
+
+Public Lobby 1, Public Lobby 2 and Public Lobby 3 keep their numbers across
+mode changes. Each runs one race at a time. Desktop v1.0.22 and Web follow
+a waiting Classic group when the combined group fits and the ROM revisions
+match. Once a countdown starts, older clients wait until the current group
+releases the lobby. A full group never loses seats to a mode change.
+
+Player-hosted races use the host's connection. Choose **Public** for a
+listing or **Private** for code-only access. Set the number of racers and
+enable spectators before starting. Expanded racing supports up to eight
+racers and eight viewers. These sessions end when the host leaves. They
+do not use one of the three official slots.

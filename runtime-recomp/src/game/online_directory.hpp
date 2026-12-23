@@ -38,7 +38,10 @@ struct Room {
     bool can_queue = false;
     std::string region, revision, track;
     unsigned median_rtt_ms = 0;
-    bool classic_waiting = false;
+    bool classic_waiting = false, classic_selectable = false, classic_can_join = false, classic_can_queue = false;
+    bool classic_next = false;
+    unsigned classic_racers = 0, classic_occupied = 0, classic_queued = 0;
+    std::string classic_phase, classic_revision;
     bool kart_pack = false;
 };
 struct SocialMember {
@@ -80,6 +83,8 @@ void hidden(bool value);
 void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {},
                   std::string official_revision = {});
 void cancel_join();
+void refresh_official_rooms();
+bool take_classic_handoff(const View& offer, unsigned number);
 void official_ready(const std::string& grid, bool ready);
 bool official_ready_pending(const void* owner);
 bool take_official_ready(const void* owner, const secure::Key& client);

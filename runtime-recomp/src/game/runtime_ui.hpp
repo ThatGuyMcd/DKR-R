@@ -9,6 +9,7 @@
 // The launcher requests a handoff. Main performs it only after shutdown.
 namespace dkr::runtime::classic {
 inline std::filesystem::path pending;
+inline unsigned lobby = 0;
 }
 
 namespace dkr::mods {

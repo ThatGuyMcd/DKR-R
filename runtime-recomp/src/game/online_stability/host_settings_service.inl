@@ -33,7 +33,7 @@
             if (!party->enabled || (role != party->pending_watch.end() && !role->second))
                 ++context.occupied_ports;
         }
-    context.occupied_ports = std::min(context.occupied_ports, 4U);
+    context.occupied_ports = std::min(context.occupied_ports, watch::RacingPorts);
     auto request = extension->take_host_settings();
     const auto previous = extension->host_settings();
     if (!request && !context.playing && !context.transition && previous.queued)

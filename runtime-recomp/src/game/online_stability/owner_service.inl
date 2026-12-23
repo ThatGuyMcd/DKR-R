@@ -65,7 +65,7 @@
     }
     const auto missing = extension->identity().room == identity.room ? extension->delay().stalled_owners : 0;
     for (const auto& route : identity.routes)
-        if (route.owner < 4 && (missing & (1U << route.owner)))
+        if (route.owner < watch::RacingPorts && (missing & (1U << route.owner)))
             dkr::relay::recover(this, route.id);
     extension->configure(std::move(identity));
 #include "host_settings_service.inl"
