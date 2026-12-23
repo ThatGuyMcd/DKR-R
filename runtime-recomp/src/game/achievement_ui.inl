@@ -3,7 +3,11 @@ int g_achievement_filter = 0, g_achievement_sort = 0;
 std::string g_achievement_category, g_achievement_detail;
 std::array<char, 161> g_achievement_search{};
 bool g_achievement_reset_scroll = false;
+bool g_achievement_import = false, g_achievement_cloud_reset = false;
+std::uint64_t g_reset_account_generation = 0, g_reset_collection_epoch = 0;
+std::uint64_t g_achievement_import_generation = 0, g_achievement_import_epoch = 0;
 bool g_achievement_settings = false, g_achievement_reset = false, g_achievement_recognise = false;
+ach::CollectionRef g_achievement_reset_target, g_achievement_restore_target;
 std::string g_achievement_focus_row;
 ach::Toast g_achievement_toast;
 double g_achievement_toast_started = 0;
@@ -166,20 +170,20 @@ void DrawAchievementToast() {
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(2);
 }
-void AchievementFileDialog(bool importing) {
-    StartDialogJob([importing]() -> std::function<void()> {
+void AchievementFileDialog(bool importing, ach::CollectionRef selection) {
+    StartDialogJob([importing, selection]() -> std::function<void()> {
         // The established native folder picker keeps Android/Linux/Windows
         // path handling outside the ImGui frame. Backups have one fixed name.
         std::filesystem::path folder;
         std::string error;
         const bool chosen = PickFolder(folder, error);
-        return [folder, chosen, error, importing] {
+        return [folder, chosen, error, importing, selection] {
             if (chosen) {
                 const auto path = folder / "DKR-R-Achievements.json";
                 if (importing)
-                    ach::import_progress(path);
+                    ach::import_progress(path, selection);
                 else
-                    ach::export_progress(path);
+                    ach::export_progress(path, selection);
             } else if (!error.empty())
                 g_support_action_status = error;
         };
@@ -239,15 +243,35 @@ void DrawAchievementPreferences(float width, const ach::View& state) {
     DetailText("Achievements stay separate from your game saves. Starting another adventure will not erase them.",
                inner);
     DumpActionRow files(inner);
+    const ach::CollectionRef selection{state.generation, state.epoch};
     if (files.Button("Export backup"))
-        AchievementFileDialog(false);
+        AchievementFileDialog(false, selection);
     if (files.Button("Import backup"))
-        AchievementFileDialog(true);
-    if (files.Button("Recognise existing progress"))
+        AchievementFileDialog(true, selection);
+    if (files.Button("Recognise existing progress")) {
+        g_achievement_restore_target = selection;
         g_achievement_recognise = true;
+    }
     PaddockGap(16.F);
-    if (SettingsButton("Reset achievement collection"))
-        g_achievement_reset = true;
+    if (state.account.empty()) {
+        DetailText("Sign in with Discord to sync a personal collection across devices.", inner);
+        if (SettingsButton("Reset achievement collection")) {
+            g_achievement_reset_target = selection;
+            g_achievement_reset = true;
+        }
+    } else {
+        DetailText(state.sync, inner);
+        if (state.sync_ready && !state.resetting && SettingsButton("Reset synced achievements")) {
+            g_reset_account_generation = state.generation;
+            g_reset_collection_epoch = state.epoch;
+            g_achievement_cloud_reset = true;
+        }
+        if (state.sync_ready && !state.resetting && state.device_progress && SettingsButton("Import device achievements")) {
+            g_achievement_import_generation = state.generation;
+            g_achievement_import_epoch = state.epoch;
+            g_achievement_import = true;
+        }
+    }
     collection.End(paint);
     ImGui::SetCursorScreenPos({top.x, std::max(top.y + left_height, ImGui::GetItemRectMax().y)});
     ImGui::Dummy({width, 0.F});
@@ -505,6 +529,8 @@ void DrawAchievementsPage(float width) {
                 PaddockPanel(draw, min, max, {PaddockRound(10.F), PaddockRgb(0x0C293A), PaddockRgb(kSetBorder), 1.F});
             });
         }
+        if (!state->sync.empty())
+            DetailText(state->sync, width, kSetMuted);
         if (!state->error.empty())
             DetailText(state->error, width, 0xFFAB72);
         else if (state->status != "Saved on this device")
@@ -578,6 +604,14 @@ void DrawAchievementsPage(float width) {
         DrawAchievementGallery(width, *state, definitions);
     }
     ImGui::PopStyleVar();
+    if (g_achievement_cloud_reset) {
+        ImGui::OpenPopup("Reset synced achievements##confirm");
+        g_achievement_cloud_reset = false;
+    }
+    if (g_achievement_import) {
+        ImGui::OpenPopup("Import device achievements##confirm");
+        g_achievement_import = false;
+    }
     if (g_achievement_reset) {
         ImGui::OpenPopup("Reset achievements##confirm");
         g_achievement_reset = false;
@@ -587,12 +621,37 @@ void DrawAchievementsPage(float width) {
         g_achievement_recognise = false;
     }
     const float confirmation_width = std::max(140.F, std::min(520.F, ImGui::GetMainViewport()->WorkSize.x - 80.F));
+    if (BeginPaddockModalWindow("Reset synced achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
+        DetailText("Clear all badges and progress for this Discord profile on every device? Offline devices will "
+                   "clear their old progress when they reconnect. This requires a connection and cannot be undone. "
+                   "Game saves and signed-out achievements stay on this device.", confirmation_width);
+        DumpActionRow actions(confirmation_width);
+        if (actions.Button("Cancel"))
+            ImGui::CloseCurrentPopup();
+        if (actions.Button("Reset on all devices")) {
+            ach::request_reset(g_reset_account_generation, g_reset_collection_epoch);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (BeginPaddockModalWindow("Import device achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
+        DetailText("Merge new signed-out progress from this device into this Discord profile? Only import your own "
+                   "badges. Each badge or progress increase can be imported once. The signed-out copy stays here.", confirmation_width);
+        DumpActionRow actions(confirmation_width);
+        if (actions.Button("Merge my progress")) {
+            ach::import_device(g_achievement_import_generation, g_achievement_import_epoch);
+            ImGui::CloseCurrentPopup();
+        }
+        if (actions.Button("Cancel"))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
     if (BeginPaddockModalWindow("Reset achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
         DetailText("Reset this achievement collection? Your game saves will not change. A backup is kept.",
                    confirmation_width);
         DumpActionRow actions(confirmation_width);
         if (actions.Button("Reset collection")) {
-            ach::reset_collection();
+            ach::reset_collection(g_achievement_reset_target);
             ImGui::CloseCurrentPopup();
         }
         if (actions.Button("Cancel"))
@@ -605,7 +664,7 @@ void DrawAchievementsPage(float width) {
             confirmation_width);
         DumpActionRow actions(confirmation_width);
         if (actions.Button("Recognise progress")) {
-            ach::restore_progress();
+            ach::restore_progress(g_achievement_restore_target);
             ImGui::CloseCurrentPopup();
         }
         if (actions.Button("Cancel"))

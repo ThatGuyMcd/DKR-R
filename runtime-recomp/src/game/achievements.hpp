@@ -50,6 +50,7 @@ struct Entry {
     bool unlocked = false, restored = false, modded = false;
     std::int64_t when = 0;
     int progress = 0;
+    bool operator==(const Entry&) const = default;
 };
 struct Preferences {
     bool notifications = true, sound = true, reduced_motion = false;
@@ -61,6 +62,10 @@ struct View {
     Preferences preferences;
     std::string pinned, error, status = "Saved on this device";
     unsigned unlocked = 0;
+    std::string account, sync;
+    std::uint64_t revision = 0, generation = 0;
+    bool device_progress = false, resetting = false, sync_ready = false;
+    std::uint64_t epoch = 0, reset_id = 0;
 };
 struct Toast {
     std::string id, title;
@@ -69,15 +74,27 @@ struct Toast {
 const std::vector<Definition>& catalogue();
 Sample capture(const std::uint8_t* ram, std::size_t bytes, unsigned revision) noexcept;
 void configure(const std::filesystem::path& root);
+void select_profile(std::string account, std::uint64_t generation);
+void import_device(std::uint64_t generation, std::uint64_t epoch);
+void request_reset(std::uint64_t generation, std::uint64_t epoch);
+void synced(std::uint64_t generation, std::uint64_t revision, std::uint64_t epoch, std::array<Entry, 94> entries);
+void sync_failed(std::uint64_t generation, std::uint64_t reset_id);
 void begin(bool online, unsigned local_owner = 0, bool modded = false, bool development = false) noexcept;
 void submit(const Sample&, std::uint64_t epoch = 0, std::uint32_t frame = 0) noexcept;
 std::shared_ptr<const View> view();
 void preferences(Preferences);
 void pin(std::string id);
-void restore_progress();
-void reset_collection();
-void export_progress(const std::filesystem::path&);
-void import_progress(const std::filesystem::path&);
+struct CollectionRef {
+    std::uint64_t generation = 0, epoch = 0;
+};
+inline CollectionRef current_collection() {
+    const auto active = view();
+    return {active->generation, active->epoch};
+}
+void restore_progress(CollectionRef selection = current_collection());
+void reset_collection(CollectionRef selection = current_collection());
+void export_progress(const std::filesystem::path&, CollectionRef selection = current_collection());
+void import_progress(const std::filesystem::path&, CollectionRef selection = current_collection());
 void preview();
 bool next_toast(Toast&);
 bool notification_active();

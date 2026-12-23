@@ -656,6 +656,14 @@ if(DKR_RUNTIME_BUILD_RT64)
         src/hle/rt64_framebuffer.cpp
         src/render/rt64_render_worker.cpp
     )
+    dkr_stage_patch(
+        rt64
+        "${CMAKE_BINARY_DIR}/generated/performance-measurements"
+        framebuffer-snapshot-extent
+        "${DKRPORT_ROOT}/patches/rt64/staged/0018-framebuffer-snapshot-extent.patch"
+        src/hle/rt64_framebuffer.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
     if(ANDROID)
         set(DKR_VULKAN_MEASURE_SOURCE "${CMAKE_BINARY_DIR}/generated/android-vulkan-descriptors")
     else()
@@ -3496,6 +3504,11 @@ if(BUILD_TESTING)
     add_executable(DKRCountdownTonePolicyTests tests/countdown_tone_policy_tests.cpp)
     target_include_directories(DKRCountdownTonePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRCountdownTonePolicy COMMAND DKRCountdownTonePolicyTests)
+
+    add_executable(DKRAchievementAccountTests tests/achievement_account_tests.cpp)
+    target_compile_features(DKRAchievementAccountTests PRIVATE cxx_std_20)
+    target_include_directories(DKRAchievementAccountTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
+    add_test(NAME DKRAchievementAccount COMMAND DKRAchievementAccountTests)
 
     add_executable(DKRRendererSnapshotTests tests/renderer_snapshot_tests.cpp src/game/renderer_snapshot.cpp)
     target_include_directories(DKRRendererSnapshotTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")

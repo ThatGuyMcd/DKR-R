@@ -649,7 +649,6 @@ char g_friend_search_edit[64]{};
 char g_friend_nickname[25]{};
 enum class TextEntryTarget {
     None,
-    RacerName,
     LobbyName,
     OnlineProfileName,
     FriendNickname,
@@ -4558,10 +4557,6 @@ TextEntrySpec GetTextEntrySpec(TextEntryTarget target) {
     switch (target) {
     case TextEntryTarget::HudPresetName:
         return {g_hud_preset_name, sizeof(g_hud_preset_name), "NAME HUD PRESET", "PRESET NAME", "SAVE PRESET", false};
-    case TextEntryTarget::RacerName:
-        return {g_online_player_name, sizeof(g_online_player_name),
-                "ENTER RACER NAME",   "RACER NAME",
-                "USE RACER NAME",     false};
     case TextEntryTarget::LobbyName:
         return {g_online_room_name, sizeof(g_online_room_name), "ENTER LOBBY NAME",
                 "LOBBY NAME",       "USE LOBBY NAME",           false};
@@ -4655,7 +4650,7 @@ void CommitTextEntry() {
         } else {
             g_online_action_status = "Friend nickname saved.";
         }
-    } else if (target == TextEntryTarget::RacerName || target == TextEntryTarget::LobbyName) {
+    } else if (target == TextEntryTarget::LobbyName) {
         SaveSettings();
     }
 }

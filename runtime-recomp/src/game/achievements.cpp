@@ -1,4 +1,5 @@
 #include "achievements.hpp"
+#include "achievement_account.hpp"
 #include "atomic_snapshot.hpp"
 #include "achievement_symbols.hpp"
 #include <json/json.hpp>
@@ -187,6 +188,7 @@ class Service {
     std::uint64_t last_epoch_ = ~0ULL;
     std::uint32_t last_frame_ = ~0U;
     Json retained_ = Json::object();
+    Json device_offer_ = Json::object();
     void publish() {
         state_.unlocked =
             unsigned(std::count_if(state_.entries.begin(), state_.entries.end(), [](auto& e) { return e.unlocked; }));
@@ -200,15 +202,16 @@ class Service {
             if (f == doc["entries"].end())
                 continue;
             auto& e = state_.entries[i];
-            e.progress = std::max(e.progress, std::clamp(f->value("progress", 0), 0, catalogue()[i].target));
-            if (f->value("unlocked", false) && !e.unlocked)
-                e = {true, f->value("restored", false), f->value("modded", false), f->value("when", std::int64_t(0)),
-                     e.progress};
+            e = combine(e, {f->value("unlocked", false), f->value("restored", false),
+                            f->value("modded", false), f->value("when", std::int64_t(0)), f->value("progress", 0)},
+                        catalogue()[i].target);
         }
     }
     Json document() {
         auto doc = retained_;
         doc["schema"] = 1;
+        if (!state_.account.empty())
+            doc["epoch"] = state_.epoch;
         doc["catalogue"] = "dkr-r-94-v1";
         doc["entries"] = doc.value("entries", Json::object());
         for (unsigned i = 0; i < catalogue().size(); ++i) {
@@ -226,17 +229,44 @@ class Service {
         doc["pinned"] = state_.pinned;
         return doc;
     }
-    void persist(bool union_existing = true) {
+    void new_epoch(std::uint64_t epoch) {
+        state_.epoch = epoch;
+        state_.entries = {};
+        state_.resetting = false;
+        state_.status = "Synced collection reset. Game saves are unchanged.";
+        retained_ = Json::object();
+        baseline_ = false;
+        latest_ = previous_ = {};
+        adventure_human_ = {};
+        driver_.fill(0);
+        for (auto& totals : earned_balloon_totals_)
+            totals.clear();
+        std::lock_guard lock(mutex_);
+        toasts_.clear();
+    }
+    void persist(bool union_existing = true, bool changed = true) {
         if (path_.empty())
             return;
         FileLease lease(path_.parent_path() / "progress.lock");
+        persist_locked(union_existing, changed);
+    }
+    void persist_locked(bool union_existing, bool changed) {
         if (union_existing) {
             const auto existing = read(path_);
-            merge(existing);
-            if (!existing.empty())
+            // A parallel Classic or Desktop instance may already have seen a reset.
+            const auto epoch = state_.account.empty() ? 0 : existing.value("epoch", std::uint64_t{});
+            if (epoch > state_.epoch)
+                new_epoch(epoch);
+            if (epoch == state_.epoch && !existing.empty()) {
+                merge(existing);
                 retained_ = existing;
+            }
         }
         atomic_write(path_, document());
+        if (changed && !state_.account.empty()) {
+            ++state_.revision;
+            state_.sync = "Saved locally. Discord sync pending.";
+        }
         state_.error.clear();
     }
     void award(unsigned i, bool restored, bool modded) {
@@ -356,8 +386,8 @@ class Service {
                 break;
             case Kind::Driver:
                 if (adventure) {
-                    progress = driver_[d.argument];
-                    earned = balloon && progress >= 5;
+                    progress = std::max(progress, driver_[d.argument]);
+                    earned = balloon && driver_[d.argument] >= 5;
                 }
                 break;
             case Kind::Silver:
@@ -458,45 +488,201 @@ class Service {
     std::shared_ptr<const View> snapshot() {
         return published_.load();
     }
+    void select(std::string account, std::uint64_t generation) {
+        post([this, account = std::move(account), generation] {
+            if (path_.empty() || generation <= state_.generation)
+                return;
+            const auto folder = path_.parent_path();
+            state_ = {};
+            state_.generation = generation;
+            state_.account = account;
+            retained_ = Json::object();
+            baseline_ = false;
+            latest_ = previous_ = {};
+            adventure_human_ = {};
+            driver_.fill(0);
+            for (auto& totals : earned_balloon_totals_)
+                totals.clear();
+            last_epoch_ = ~0ULL;
+            last_frame_ = ~0U;
+            {
+                std::lock_guard lock(mutex_);
+                toasts_.clear();
+            }
+            open_collection(folder);
+        });
+    }
     void configure(const std::filesystem::path& root) {
         post([this, root] {
             if (!path_.empty())
                 return;
-            path_ = root / "achievements" / "progress-v1.json";
-            std::filesystem::create_directories(path_.parent_path());
-            FileLease lease(path_.parent_path() / "progress.lock");
-            Json doc;
-            try {
-                doc = read(path_);
-            } catch (...) {
-                auto backup = path_;
-                backup += ".backup";
-                doc = read(backup);
-                if (doc.empty())
-                    throw;
-                auto corrupt = path_;
-                corrupt += ".corrupt-" + std::to_string(now());
-                std::filesystem::copy_file(path_, corrupt);
-                atomic_write(path_, doc, false);
-                state_.status = "Recovered achievement progress from backup";
+            open_collection(root / "achievements");
+        });
+    }
+    void open_collection(const std::filesystem::path& folder) {
+        path_ = folder / collection_file(state_.account);
+        std::filesystem::create_directories(path_.parent_path());
+        FileLease lease(path_.parent_path() / "progress.lock");
+        Json doc;
+        try {
+            doc = read(path_);
+        } catch (...) {
+            auto backup = path_;
+            backup += ".backup";
+            doc = read(backup);
+            if (doc.empty())
+                throw;
+            auto corrupt = path_;
+            corrupt += ".corrupt-" + std::to_string(now());
+            std::filesystem::copy_file(path_, corrupt);
+            atomic_write(path_, doc, false);
+            state_.status = "Recovered achievement progress from backup";
+        }
+        if (!doc.empty()) {
+            retained_ = doc;
+            if (!state_.account.empty())
+                state_.epoch = doc.value("epoch", std::uint64_t{});
+            merge(doc);
+            state_.pinned = doc.value("pinned", std::string{});
+            if (doc.contains("preferences")) {
+                const auto& j = doc["preferences"];
+                auto& p = state_.preferences;
+                p.notifications = j.value("notifications", true);
+                p.sound = j.value("sound", true);
+                p.reduced_motion = j.value("reduced_motion", false);
+                p.position = std::clamp(j.value("position", 0), 0, 2);
+                p.scale = std::clamp(j.value("scale", 1.F), .7F, 1.6F);
+                p.duration = std::clamp(j.value("duration", 5.F), 2.F, 10.F);
             }
-            if (!doc.empty()) {
-                retained_ = doc;
-                merge(doc);
-                state_.pinned = doc.value("pinned", std::string{});
-                if (doc.contains("preferences")) {
-                    const auto& j = doc["preferences"];
-                    auto& p = state_.preferences;
-                    p.notifications = j.value("notifications", true);
-                    p.sound = j.value("sound", true);
-                    p.reduced_motion = j.value("reduced_motion", false);
-                    p.position = std::clamp(j.value("position", 0), 0, 2);
-                    p.scale = std::clamp(j.value("scale", 1.F), .7F, 1.6F);
-                    p.duration = std::clamp(j.value("duration", 5.F), 2.F, 10.F);
-                }
+        }
+        if (!state_.account.empty()) {
+            state_.sync = "Syncing with Discord...";
+            refresh_device();
+        }
+        publish();
+    }
+    // Remember each accepted badge independently of account collections. Clearing
+    // an account or selecting another one must never offer those badges again.
+    // A pending write can resume only for its original account and reset epoch.
+    Json device_delta(const Json& claims) const {
+        const auto guest = read(path_.parent_path() / collection_file(""));
+        Json delta = Json::object();
+        if (guest.empty())
+            return delta;
+        const auto used = claims.value("entries", Json::object());
+        for (const auto& badge : catalogue()) {
+            const auto& id = badge.id;
+            const auto item = guest.at("entries").find(id);
+            if (item == guest.at("entries").end())
+                continue;
+            const auto prior = used.value(id, Json::object());
+            const bool unlocked = item->value("unlocked", false);
+            const int progress = unlocked ? badge.target : std::min(item->value("progress", 0), badge.target);
+            const bool resume = prior.value("pending", "") == state_.account &&
+                                prior.value("epoch", std::uint64_t{}) == state_.epoch &&
+                                prior.value("unlocked", false) == unlocked &&
+                                prior.value("progress", 0) == progress;
+            if (!resume && (prior.value("unlocked", false) || (!unlocked && progress <= prior.value("progress", 0))))
+                continue;
+            delta[id] = {{"unlocked", unlocked}, {"progress", progress}, {"when", item->value("when", std::int64_t{})},
+                         {"restored", item->value("restored", false)}, {"modded", item->value("modded", false)}};
+        }
+        return delta;
+    }
+    void refresh_device() {
+        device_offer_ = Json::object();
+        state_.device_progress = false;
+        try {
+            device_offer_ = device_delta(read(path_.parent_path() / "device-import-v1.json"));
+            state_.device_progress = !device_offer_.empty();
+        } catch (...) {
+            // A broken guest collection must not block a signed-in collection.
+        }
+    }
+    void take_device(std::uint64_t generation, std::uint64_t epoch) {
+        post([this, generation, epoch] {
+            if (generation != state_.generation || epoch != state_.epoch || state_.account.empty() ||
+                !state_.device_progress || state_.resetting || !state_.sync_ready)
+                return;
+            const auto folder = path_.parent_path();
+            FileLease lease(folder / "progress.lock");
+            const auto claim_path = folder / "device-import-v1.json";
+            auto claims = read(claim_path);
+            if (claims.empty())
+                claims = {{"schema", 1}, {"entries", Json::object()}};
+            const auto delta = device_delta(claims);
+            if (delta != device_offer_ || read(path_).value("epoch", std::uint64_t{}) > epoch) {
+                refresh_device();
+                state_.status = "Achievement progress changed. Check your collection before importing.";
+                publish();
+                return;
+            }
+            auto settled = claims;
+            for (const auto& [id, item] : delta.items()) {
+                auto& entry = claims["entries"][id];
+                entry = {{"unlocked", item.at("unlocked")}, {"progress", item.at("progress")}};
+                settled["entries"][id] = entry;
+                entry["pending"] = state_.account;
+                entry["epoch"] = epoch;
+            }
+            atomic_write(claim_path, claims, false);
+            merge({{"entries", delta}});
+            persist_locked(true, true);
+            atomic_write(claim_path, settled, false);
+            state_.device_progress = false;
+            state_.status = "New device achievements merged. The signed-out collection is unchanged.";
+            publish();
+        });
+    }
+    void request_reset(std::uint64_t generation, std::uint64_t epoch) {
+        post([this, generation, epoch] {
+            if (generation != state_.generation || epoch != state_.epoch || state_.account.empty() ||
+                state_.resetting || !state_.sync_ready)
+                return;
+            ++state_.reset_id;
+            state_.resetting = true;
+            state_.sync = "Waiting for Discord profile reset...";
+            publish();
+        });
+    }
+    void received(std::uint64_t generation, std::uint64_t revision, std::uint64_t epoch,
+                  std::array<Entry, 94> entries) {
+        post([this, generation, revision, epoch, entries] {
+            if (generation != state_.generation || state_.account.empty() || epoch < state_.epoch)
+                return;
+            const bool reset = epoch > state_.epoch;
+            if (reset)
+                new_epoch(epoch);
+            if (!state_.sync_ready || reset)
+                refresh_device();
+            state_.sync_ready = true;
+            auto before = state_.entries;
+            for (unsigned i = 0; i < entries.size(); ++i) {
+                auto& e = state_.entries[i];
+                e = combine(e, entries[i], catalogue()[i].target);
+                if (e.unlocked && state_.pinned == catalogue()[i].id)
+                    state_.pinned.clear();
+            }
+            if (reset || before != state_.entries || !state_.error.empty())
+                persist(true, false);
+            if (state_.entries != entries && revision == state_.revision)
+                ++state_.revision;
+            state_.sync = revision == state_.revision ? "Synced with Discord" : "Saved locally. Discord sync pending.";
+            publish();
+        });
+    }
+    void unavailable(std::uint64_t generation, std::uint64_t reset_id) {
+        post([this, generation, reset_id] {
+            if (generation != state_.generation || state_.account.empty())
+                return;
+            if (state_.resetting && state_.reset_id == reset_id) {
+                state_.resetting = false;
+                state_.sync_ready = false;
+                state_.sync = "Reset unconfirmed. Reconnect and sync before trying again.";
+            } else {
+                state_.sync = "Discord sync unavailable. Retrying automatically.";
             }
             publish();
-            std::fprintf(stderr, "[achievements] collection=94 local-only v1; native-event observer ready\n");
         });
     }
     void sample(Event event) {
@@ -527,8 +713,19 @@ class Service {
             publish();
         });
     }
-    void restore() {
-        post([this] {
+    // Folder pickers and confirmation windows may outlive the active profile.
+    // Check inside the worker as an identity change can already be queued.
+    bool selected(CollectionRef selection) {
+        if (selection.generation == state_.generation && selection.epoch == state_.epoch && !state_.resetting)
+            return true;
+        state_.status = "The achievement collection changed. Please choose the action again.";
+        publish();
+        return false;
+    }
+    void restore(CollectionRef selection) {
+        post([this, selection] {
+            if (!selected(selection))
+                return;
             const auto& s = latest_;
             if (!s.valid || s.tracks || s.custom)
                 throw std::runtime_error("Open a normal adventure before recognising its saved progress.");
@@ -567,8 +764,10 @@ class Service {
             publish();
         });
     }
-    void reset() {
-        post([this] {
+    void reset(CollectionRef selection) {
+        post([this, selection] {
+            if (!selected(selection) || !state_.account.empty())
+                return;
             state_.entries = {};
             state_.pinned.clear();
             baseline_ = false;
@@ -581,15 +780,19 @@ class Service {
             publish();
         });
     }
-    void export_to(std::filesystem::path path) {
-        post([this, path = std::move(path)] {
+    void export_to(std::filesystem::path path, CollectionRef selection) {
+        post([this, path = std::move(path), selection] {
+            if (!selected(selection))
+                return;
             atomic_write(path, document());
             state_.status = "Achievement backup exported";
             publish();
         });
     }
-    void import_from(std::filesystem::path path) {
-        post([this, path = std::move(path)] {
+    void import_from(std::filesystem::path path, CollectionRef selection) {
+        post([this, path = std::move(path), selection] {
+            if (!selected(selection))
+                return;
             const auto doc = read(path);
             if (doc.empty())
                 throw std::runtime_error("The achievement backup is empty.");
@@ -706,6 +909,21 @@ Sample capture(const std::uint8_t* ram, std::size_t bytes, unsigned revision) no
 void configure(const std::filesystem::path& root) {
     service().configure(root);
 }
+void select_profile(std::string account, std::uint64_t generation) {
+    service().select(valid_account(account) ? std::move(account) : std::string{}, generation);
+}
+void import_device(std::uint64_t generation, std::uint64_t epoch) {
+    service().take_device(generation, epoch);
+}
+void request_reset(std::uint64_t generation, std::uint64_t epoch) {
+    service().request_reset(generation, epoch);
+}
+void synced(std::uint64_t generation, std::uint64_t revision, std::uint64_t epoch, std::array<Entry, 94> entries) {
+    service().received(generation, revision, epoch, entries);
+}
+void sync_failed(std::uint64_t generation, std::uint64_t reset_id) {
+    service().unavailable(generation, reset_id);
+}
 void begin(bool is_online, unsigned local, bool modded, bool developer) noexcept {
     online = is_online;
     owner = local;
@@ -738,17 +956,17 @@ void preferences(Preferences p) {
 void pin(std::string id) {
     service().pinned(std::move(id));
 }
-void restore_progress() {
-    service().restore();
+void restore_progress(CollectionRef selection) {
+    service().restore(selection);
 }
-void reset_collection() {
-    service().reset();
+void reset_collection(CollectionRef selection) {
+    service().reset(selection);
 }
-void export_progress(const std::filesystem::path& path) {
-    service().export_to(path);
+void export_progress(const std::filesystem::path& path, CollectionRef selection) {
+    service().export_to(path, selection);
 }
-void import_progress(const std::filesystem::path& path) {
-    service().import_from(path);
+void import_progress(const std::filesystem::path& path, CollectionRef selection) {
+    service().import_from(path, selection);
 }
 void preview() {
     service().toast_preview();

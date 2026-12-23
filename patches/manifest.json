@@ -802,6 +802,10 @@
       "sha256": "468f54f25b14ddb3ab79bb4ee90f7a09444c2a1a1d68c170c716180e0ef401b5"
     },
     {
+      "path": "patches/rt64/staged/0018-framebuffer-snapshot-extent.patch",
+      "sha256": "1e1cb5994c980aab9842caa585f8fe2f7a959dd837c6def90173e02e8f8c5996"
+    },
+    {
       "path": "patches/rt64/texture-layer-mip-cache.patch",
       "sha256": "78f925d234f30d66b35e8cf74de2b7f162f58b2ffb4fd4aa7baf7fe3000a0ad5"
     },
