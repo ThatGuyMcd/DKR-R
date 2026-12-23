@@ -11,12 +11,15 @@ def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 
+def draw_before_return():
+    ui = read("runtime-recomp/src/game/runtime_ui.cpp")
+    body = ui.split("void dkr::runtime::ui::draw(", 1)[1].split("{", 1)[1]
+    return body.split("return;", 1)[0]
+
+
 class LiveLodPipelineTests(unittest.TestCase):
     def test_ui_publishes_before_hidden_overlay_early_return(self):
-        draw = read("runtime-recomp/src/game/runtime_ui.cpp").split(
-            "void dkr::runtime::ui::draw(RT64::Application& application) {", 1
-        )[1]
-        before_return = draw.split("return;", 1)[0]
+        before_return = draw_before_return()
         self.assertIn("RT64::setDefaultSamplerMipLODBias(", before_return)
         self.assertIn("dkr::runtime::enhancements::effective_texture_lod_bias()", before_return)
 
@@ -63,7 +66,7 @@ class GeneratedMipmapPipelineTests(unittest.TestCase):
         )
         ui = read("runtime-recomp/src/game/runtime_ui.cpp")
         self.assertNotIn("beginGeneratedMipSession", ui)
-        draw = ui.split("void dkr::runtime::ui::draw(RT64::Application& application) {", 1)[1].split("return;", 1)[0]
+        draw = draw_before_return()
         self.assertIn("RT64::setGeneratedMipSampling", draw)
         self.assertEqual(ui.count('"modern_generate_texture_mipmaps'), 2)
         self.assertIn("g_generated_mipmaps_requested{false}", read("runtime-recomp/src/game/runtime_enhancements.cpp"))
