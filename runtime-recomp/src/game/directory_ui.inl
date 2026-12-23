@@ -136,26 +136,17 @@ static bool StartClassicCompanion(unsigned lobby) {
         dkr::updates::require_private_tree(root / "libexec");
         dkr::updates::require_private_tree(root / "libexec/dkr-r");
         dkr::updates::require_private_tree(root / "libexec/dkr-r/software-vulkan");
-        verify("DKR-R.exe",
-               "a0efe44205677343d78ff692eaeaaf7d1e2bec2a0e7bb286332ea89c787a89e1");
+        verify("DKR-R.exe", "a0efe44205677343d78ff692eaeaaf7d1e2bec2a0e7bb286332ea89c787a89e1");
         verify("libexec/dkr-r/DKR-R-FilePicker.exe",
                "81cda1c0ffa293fef36d83937370fc42b6e7fb2b6080d5d26e29783765ae03d1");
-        verify("libexec/dkr-r/DKR-R-InputHost.exe",
-               "63e872d19ed8bc09c6524d3e3bcf88d36db4d69c72d150fff0f28f43f40e3ece");
-        verify("libexec/dkr-r/DKR-R-ModWorker.exe",
-               "7c3a1f43f29b806bd1a33a73d9048f1fcb9f2a1b85aab2cfe0b10fe037d79d4c");
-        verify("libexec/dkr-r/DKR-R-Runtime.exe",
-               "19b79ae01b34ba846f9745378069df721c50ed3ea925098312f6da549b3a7d45");
-        verify("libexec/dkr-r/DKR-R-Updater.exe",
-               "490290def8337268d2a5921f34707e2ce0d533ca505ddf199c5bbb292512ec37");
-        verify("libexec/dkr-r/dxcompiler.dll",
-               "15304a82c8a61db615a83961d8967a5c468ae7ce77b86d8e9b3dec60f7ae2166");
-        verify("libexec/dkr-r/dxil.dll",
-               "2c70d034d38b06c6a1161efb9246cce296be248ff52eff6c1b587ce150e5f36d");
-        verify("libexec/dkr-r/SDL2.dll",
-               "0dd1ea6a6bf86a01a9ef0cff4247c446760f955e276e874a9db8e51ab8afe99f");
-        verify("libexec/dkr-r/SDL3.dll",
-               "776f167327710ec3a09ab31389e13358149dd59946c81942f9ae44f0c8679a92");
+        verify("libexec/dkr-r/DKR-R-InputHost.exe", "63e872d19ed8bc09c6524d3e3bcf88d36db4d69c72d150fff0f28f43f40e3ece");
+        verify("libexec/dkr-r/DKR-R-ModWorker.exe", "7c3a1f43f29b806bd1a33a73d9048f1fcb9f2a1b85aab2cfe0b10fe037d79d4c");
+        verify("libexec/dkr-r/DKR-R-Runtime.exe", "19b79ae01b34ba846f9745378069df721c50ed3ea925098312f6da549b3a7d45");
+        verify("libexec/dkr-r/DKR-R-Updater.exe", "490290def8337268d2a5921f34707e2ce0d533ca505ddf199c5bbb292512ec37");
+        verify("libexec/dkr-r/dxcompiler.dll", "15304a82c8a61db615a83961d8967a5c468ae7ce77b86d8e9b3dec60f7ae2166");
+        verify("libexec/dkr-r/dxil.dll", "2c70d034d38b06c6a1161efb9246cce296be248ff52eff6c1b587ce150e5f36d");
+        verify("libexec/dkr-r/SDL2.dll", "0dd1ea6a6bf86a01a9ef0cff4247c446760f955e276e874a9db8e51ab8afe99f");
+        verify("libexec/dkr-r/SDL3.dll", "776f167327710ec3a09ab31389e13358149dd59946c81942f9ae44f0c8679a92");
         verify("libexec/dkr-r/software-vulkan/vulkan-1.dll",
                "8ab7041f22ae4d71f2388373c560beb1816d2e124f3afe10cdfd66b6d0aec2b1");
         verify("libexec/dkr-r/software-vulkan/vulkan_lvp.dll",
@@ -282,164 +273,173 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             });
         return;
     }
-    DrawOlFeature(width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
-                  [&](float inner) {
-        if (!snapshot->connected) {
-            OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
-            return;
-        }
-        if (OlButton("Find lobby from website")) {
-            constexpr std::string_view prefix = "https://positron-portal.com/dkr-r/#lobby=";
-            const char* clipboard = ImGui::GetClipboardText();
-            const std::string_view link = clipboard != nullptr ? clipboard : "";
-            const auto id = link.starts_with(prefix) ? link.substr(prefix.size()) : std::string_view{};
-            const bool valid = id.size() == 32 && std::all_of(id.begin(), id.end(), [](char ch) {
-                                   return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
-                               });
-            if (valid)
-                g_directory_website_lobby = id;
-            else
-                OlNotify("Copy a public lobby link from the DKR-R website first.");
-        }
-        if (!g_directory_website_lobby.empty()) {
-            if (OlButton("Show all public lobbies"))
-                g_directory_website_lobby.clear();
-            const bool found = std::any_of(snapshot->rooms.begin(), snapshot->rooms.end(),
-                                           [](const auto& room) { return room.id == g_directory_website_lobby; });
-            if (!g_directory_website_lobby.empty() && !found) {
-                PaddockGap(8.F);
-                OlParagraph("This lobby is no longer public or available.", 15.F, kOlSoft, inner);
+    DrawOlFeature(
+        width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
+        [&](float inner) {
+            if (!snapshot->connected) {
+                OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
                 return;
             }
-        }
-        if (snapshot->rooms.empty()) {
-            OlParagraph("No public lobbies are available. Create a lobby and choose Public to host one.", 15.F, kOlSoft,
-                        inner);
-            return;
-        }
-        const auto& entries = snapshot->rooms;
-        const bool official = !entries.empty() && entries.front().official;
-        std::string revision;
-        if (official && frame.rom_ready && !g_online_mod_selected_rom.empty()) {
-            const auto id =
-                dkr::runtime::rom::revision_id(dkr::runtime::rom::inspect(g_online_mod_selected_rom).revision);
-            if (id == "dkr.us.v77" || id == "dkr.us.v80")
-                revision = id.substr(4);
-        }
-        if (official && frame.launcher && !revision.empty() && !frame.active && !snapshot->joining &&
-            g_directory_website_lobby.empty()) {
-            const dkr::online::Room* best = nullptr;
-            for (const auto& row : entries) {
-                const auto& required = row.classic_waiting ? row.classic_revision : row.revision;
-                const bool available = row.classic_waiting ? row.classic_can_join
-                                                            : row.can_join && !row.locked && row.phase == "waiting";
-                if (row.official == 1 && available && (required.empty() || required == revision) &&
-                    row.compatibility == dkr::online::compatibility())
-                    best = &row;
-            }
-            if (best && OlButton(best->classic_waiting ? "Quick Race (Compatibility Mode)" : "Quick Race", OlTone::Go, inner)) {
-                if (best->classic_waiting)
-                    OpenClassicLobby(best->official);
+            if (OlButton("Find lobby from website")) {
+                constexpr std::string_view prefix = "https://positron-portal.com/dkr-r/#lobby=";
+                const char* clipboard = ImGui::GetClipboardText();
+                const std::string_view link = clipboard != nullptr ? clipboard : "";
+                const auto id = link.starts_with(prefix) ? link.substr(prefix.size()) : std::string_view{};
+                const bool valid = id.size() == 32 && std::all_of(id.begin(), id.end(), [](char ch) {
+                                       return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
+                                   });
+                if (valid)
+                    g_directory_website_lobby = id;
                 else
-                    dkr::online::request_join(best->id, {}, false, {}, revision);
+                    OlNotify("Copy a public lobby link from the DKR-R website first.");
             }
-        }
-        for (const auto& lobby : entries) {
-            if (!g_directory_website_lobby.empty() && lobby.id != g_directory_website_lobby)
-                continue;
-            const bool compatible = lobby.compatibility == dkr::online::compatibility();
-            const bool can_join =
-                frame.launcher && frame.rom_ready && !frame.active && !snapshot->joining && compatible;
-            OlRoom room;
-            room.id = "public-" + lobby.id;
-            room.title = lobby.title;
-            room.tag = DirectoryPhase(lobby.phase);
-            room.summary = std::to_string(lobby.racers) + " / " + std::to_string(lobby.max_racers) + " racers";
-            if (lobby.max_spectators)
-                room.summary += "  |  " + std::to_string(lobby.spectators) + " / " +
-                                std::to_string(lobby.max_spectators) + " spectators";
-            room.note = "Player-hosted  |  " + lobby.host;
-            if (!compatible)
-                room.error = "A different DKR-R network build is required.";
-            else if (lobby.locked)
-                room.note += ". The lobby is locked.";
-            else if (lobby.phase == "racing" && lobby.can_spectate)
-                room.note += ". Spectator places are available.";
-            else if (lobby.phase != "waiting")
-                room.note += ". Joining is paused while the lobby changes state.";
-            const bool watch = !lobby.can_join && lobby.can_spectate;
-            room.action = watch ? "Spectate" : "Request to join";
-            room.action_disabled = !can_join || (!lobby.can_join && !lobby.can_spectate);
-            if (can_join && lobby.can_join && lobby.can_spectate)
-                room.secondary = "Spectate";
-            // Compatibility Mode chooses the legacy protocol. Expanded sessions leave
-            // Adventure and Tracks to the synchronised Game Select screen.
-            const bool can_choose_classic =
-                lobby.official && !lobby.classic_waiting && !lobby.classic_next && lobby.classic_selectable &&
-                lobby.classic_can_join && !lobby.locked && lobby.can_join && lobby.phase == "waiting" &&
-                !lobby.racers && !lobby.queued && !lobby.spectators && !revision.empty() &&
-                (lobby.classic_revision.empty() || lobby.classic_revision == revision);
-            ImGui::PushID(lobby.id.c_str());
-            const auto classic_key = ImGui::GetID("classic_protocol");
-            auto* storage = ImGui::GetStateStorage();
-            bool classic = can_choose_classic && storage->GetBool(classic_key);
-            if (!can_choose_classic && storage->GetBool(classic_key))
-                storage->SetBool(classic_key, false);
-            ImGui::PopID();
-            const bool classic_primary = lobby.official && (lobby.classic_waiting || classic);
-            if (classic_primary) {
-                room.tag = DirectoryPhase(lobby.classic_phase);
-                room.summary = "Compatibility Mode  |  " + std::to_string(lobby.classic_occupied) + " / 4 seats";
-                if (lobby.classic_queued)
-                    room.summary += "  |  " + std::to_string(lobby.classic_queued) + " queued";
-                room.note = lobby.classic_revision.empty() ? "Any supported US ROM" : lobby.classic_revision;
-                const bool mismatch = revision.empty() ||
-                                      (!lobby.classic_revision.empty() && lobby.classic_revision != revision);
-                if (mismatch && compatible)
-                    room.error = "Select a matching US ROM to enter this race.";
-                room.action = lobby.classic_can_join ? "Join"
-                              : lobby.classic_can_queue ? "Join queue" : "Unavailable";
-                room.action_disabled = !can_join || mismatch || (!lobby.classic_can_join && !lobby.classic_can_queue);
-                room.secondary = nullptr;
-            } else if (lobby.official) {
-                room.note = lobby.region + "  |  " + (lobby.revision.empty() ? "Any supported US ROM" : lobby.revision);
-                if (lobby.kart_pack)
-                    room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
-                else if (lobby.official == 1)
-                    room.note = "No mods  |  " + room.note;
-                if (!lobby.track.empty())
-                    room.note += "  |  " + lobby.track;
-                if (lobby.classic_next)
-                    room.note += "  |  Players are waiting for Compatibility Mode next race.";
-                if (lobby.median_rtt_ms)
-                    room.note += "  |  Racers' median ping " + std::to_string(lobby.median_rtt_ms) + " ms";
-                if (lobby.queued)
-                    room.summary += "  |  " + std::to_string(lobby.queued) + " queued";
-                const bool mismatch = revision.empty() || (!lobby.revision.empty() && revision != lobby.revision);
-                if (mismatch && compatible)
-                    room.error = "Select a matching US ROM to enter this race.";
-                const bool view = lobby.phase == "racing" && lobby.can_spectate && can_join &&
-                                  !mismatch && !lobby.locked;
-                room.secondary = view ? "Spectate" : nullptr;
-                room.action = lobby.classic_next ? "Compatibility Mode next" : lobby.can_join ? "Join"
-                                                                       : lobby.can_queue ? "Join queue" : "Unavailable";
-                room.action_disabled = !can_join || mismatch || lobby.locked || (!lobby.can_join && !lobby.can_queue);
+            if (!g_directory_website_lobby.empty()) {
+                if (OlButton("Show all public lobbies"))
+                    g_directory_website_lobby.clear();
+                const bool found = std::any_of(snapshot->rooms.begin(), snapshot->rooms.end(),
+                                               [](const auto& room) { return room.id == g_directory_website_lobby; });
+                if (!g_directory_website_lobby.empty() && !found) {
+                    PaddockGap(8.F);
+                    OlParagraph("This lobby is no longer public or available.", 15.F, kOlSoft, inner);
+                    return;
+                }
             }
-            PaddockGap(16.F);
-            const auto pressed = DrawOlRoom(room, inner);
-            if (classic_primary && pressed == OlRoomPress::Action) {
-                storage->SetBool(classic_key, false);
-                OpenClassicLobby(lobby.official);
-            } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary)
-                dkr::online::request_join(lobby.id, {}, (!lobby.official && watch) ||
-                                                           (!classic_primary && pressed == OlRoomPress::Secondary),
-                                          {}, lobby.official ? revision : std::string{});
-            if (can_choose_classic && can_join) {
+            if (snapshot->rooms.empty()) {
+                OlParagraph("No public lobbies are available. Create a lobby and choose Public to host one.", 15.F,
+                            kOlSoft, inner);
+                return;
+            }
+            const auto& entries = snapshot->rooms;
+            const bool official = !entries.empty() && entries.front().official;
+            std::string revision;
+            if (official && frame.rom_ready && !g_online_mod_selected_rom.empty()) {
+                const auto id =
+                    dkr::runtime::rom::revision_id(dkr::runtime::rom::inspect(g_online_mod_selected_rom).revision);
+                if (id == "dkr.us.v77" || id == "dkr.us.v80")
+                    revision = id.substr(4);
+            }
+            if (official && frame.launcher && !revision.empty() && !frame.active && !snapshot->joining &&
+                g_directory_website_lobby.empty()) {
+                const dkr::online::Room* best = nullptr;
+                for (const auto& row : entries) {
+                    const auto& required = row.classic_waiting ? row.classic_revision : row.revision;
+                    const bool available = row.classic_waiting ? row.classic_can_join
+                                                               : row.can_join && !row.locked && row.phase == "waiting";
+                    if (row.official == 1 && available && (required.empty() || required == revision) &&
+                        row.compatibility == dkr::online::compatibility())
+                        best = &row;
+                }
+                if (best && OlButton(best->classic_waiting ? "Quick Race (Compatibility Mode)" : "Quick Race",
+                                     OlTone::Go, inner)) {
+                    if (best->classic_waiting)
+                        OpenClassicLobby(best->official);
+                    else
+                        dkr::online::request_join(best->id, {}, false, {}, revision);
+                }
+            }
+            for (const auto& lobby : entries) {
+                if (!g_directory_website_lobby.empty() && lobby.id != g_directory_website_lobby)
+                    continue;
+                const bool compatible = lobby.compatibility == dkr::online::compatibility();
+                const bool can_join =
+                    frame.launcher && frame.rom_ready && !frame.active && !snapshot->joining && compatible;
+                OlRoom room;
+                room.id = "public-" + lobby.id;
+                room.title = lobby.title;
+                room.tag = DirectoryPhase(lobby.phase);
+                room.summary = std::to_string(lobby.racers) + " / " + std::to_string(lobby.max_racers) + " racers";
+                if (lobby.max_spectators)
+                    room.summary += "  |  " + std::to_string(lobby.spectators) + " / " +
+                                    std::to_string(lobby.max_spectators) + " spectators";
+                room.note = "Player-hosted  |  " + lobby.host;
+                if (!compatible)
+                    room.error = "A different DKR-R network build is required.";
+                else if (lobby.locked)
+                    room.note += ". The lobby is locked.";
+                else if (lobby.phase == "racing" && lobby.can_spectate)
+                    room.note += ". Spectator places are available.";
+                else if (lobby.phase != "waiting")
+                    room.note += ". Joining is paused while the lobby changes state.";
+                const bool watch = !lobby.can_join && lobby.can_spectate;
+                room.action = watch ? "Spectate" : "Request to join";
+                room.action_disabled = !can_join || (!lobby.can_join && !lobby.can_spectate);
+                if (can_join && lobby.can_join && lobby.can_spectate)
+                    room.secondary = "Spectate";
+                // Compatibility Mode chooses the legacy protocol. Expanded sessions leave
+                // Adventure and Tracks to the synchronised Game Select screen.
+                const bool can_choose_classic = lobby.official && !lobby.classic_waiting && !lobby.classic_next &&
+                                                lobby.classic_selectable && lobby.classic_can_join && !lobby.locked &&
+                                                lobby.can_join && lobby.phase == "waiting" && !lobby.racers &&
+                                                !lobby.queued && !lobby.spectators && !revision.empty() &&
+                                                (lobby.classic_revision.empty() || lobby.classic_revision == revision);
                 ImGui::PushID(lobby.id.c_str());
-                if (ImGui::Checkbox("Compatibility Mode (4 racers)", &classic))
-                    storage->SetBool(classic_key, classic);
+                const auto classic_key = ImGui::GetID("classic_protocol");
+                auto* storage = ImGui::GetStateStorage();
+                bool classic = can_choose_classic && storage->GetBool(classic_key);
+                if (!can_choose_classic && storage->GetBool(classic_key))
+                    storage->SetBool(classic_key, false);
                 ImGui::PopID();
+                const bool classic_primary = lobby.official && (lobby.classic_waiting || classic);
+                if (classic_primary) {
+                    room.tag = DirectoryPhase(lobby.classic_phase);
+                    room.summary = "Compatibility Mode  |  " + std::to_string(lobby.classic_occupied) + " / 4 seats";
+                    if (lobby.classic_queued)
+                        room.summary += "  |  " + std::to_string(lobby.classic_queued) + " queued";
+                    room.note = lobby.classic_revision.empty() ? "Any supported US ROM" : lobby.classic_revision;
+                    const bool mismatch =
+                        revision.empty() || (!lobby.classic_revision.empty() && lobby.classic_revision != revision);
+                    if (mismatch && compatible)
+                        room.error = "Select a matching US ROM to enter this race.";
+                    room.action = lobby.classic_can_join    ? "Join"
+                                  : lobby.classic_can_queue ? "Join queue"
+                                                            : "Unavailable";
+                    room.action_disabled =
+                        !can_join || mismatch || (!lobby.classic_can_join && !lobby.classic_can_queue);
+                    room.secondary = nullptr;
+                } else if (lobby.official) {
+                    room.note =
+                        lobby.region + "  |  " + (lobby.revision.empty() ? "Any supported US ROM" : lobby.revision);
+                    if (lobby.kart_pack)
+                        room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
+                    else if (lobby.official == 1)
+                        room.note = "No mods  |  " + room.note;
+                    if (!lobby.track.empty())
+                        room.note += "  |  " + lobby.track;
+                    if (lobby.classic_next)
+                        room.note += "  |  Players are waiting for Compatibility Mode next race.";
+                    if (lobby.median_rtt_ms)
+                        room.note += "  |  Racers' median ping " + std::to_string(lobby.median_rtt_ms) + " ms";
+                    if (lobby.queued)
+                        room.summary += "  |  " + std::to_string(lobby.queued) + " queued";
+                    const bool mismatch = revision.empty() || (!lobby.revision.empty() && revision != lobby.revision);
+                    if (mismatch && compatible)
+                        room.error = "Select a matching US ROM to enter this race.";
+                    const bool view =
+                        lobby.phase == "racing" && lobby.can_spectate && can_join && !mismatch && !lobby.locked;
+                    room.secondary = view ? "Spectate" : nullptr;
+                    room.action = lobby.classic_next ? "Compatibility Mode next"
+                                  : lobby.can_join   ? "Join"
+                                  : lobby.can_queue  ? "Join queue"
+                                                     : "Unavailable";
+                    room.action_disabled =
+                        !can_join || mismatch || lobby.locked || (!lobby.can_join && !lobby.can_queue);
+                }
+                PaddockGap(16.F);
+                const auto pressed = DrawOlRoom(room, inner);
+                if (classic_primary && pressed == OlRoomPress::Action) {
+                    storage->SetBool(classic_key, false);
+                    OpenClassicLobby(lobby.official);
+                } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary)
+                    dkr::online::request_join(lobby.id, {},
+                                              (!lobby.official && watch) ||
+                                                  (!classic_primary && pressed == OlRoomPress::Secondary),
+                                              {}, lobby.official ? revision : std::string{});
+                if (can_choose_classic && can_join) {
+                    ImGui::PushID(lobby.id.c_str());
+                    if (ImGui::Checkbox("Compatibility Mode (4 racers)", &classic))
+                        storage->SetBool(classic_key, classic);
+                    ImGui::PopID();
+                }
             }
-        }
-    });
+        });
 }

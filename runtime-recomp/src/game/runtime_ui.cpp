@@ -10082,8 +10082,8 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         DrawRankedPodium();
     DrawSpeedrunningRestartConfirmation();
     dkr::store::overlay::end();
-    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code &&
-        !show_mipmap_loading && !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code && !show_mipmap_loading &&
+        !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         // Inspector::newFrame owns frameMutex until endFrame. Finalize once
         // while it is held. ImGui::Render is idempotent for this frame.
         ImGui::Render();
@@ -10670,8 +10670,7 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
             config.ar_option = ultramodern::renderer::AspectRatio::Expand;
             dkr::runtime::online_view::requested_layout = dkr::runtime::online_view::Layout::MyRacer;
         }
-        if (const char* match = std::getenv("DKR_OWNED_CHECK_MATCH_WINDOW");
-            match && std::string_view(match) == "1") {
+        if (const char* match = std::getenv("DKR_OWNED_CHECK_MATCH_WINDOW"); match && std::string_view(match) == "1") {
             dkr::display::preference = {dkr::display::Aspect::Window, 0, 1};
             dkr::display::publish();
             dkr::runtime::hud::set_mode(dkr::runtime::hud::LayoutMode::FitToViewport);
@@ -10744,8 +10743,8 @@ bool dkr::runtime::ui::configure_owned_online_check(const rom::Identity& identit
     if (const char* local = std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL");
         badge && local && std::string_view(local) == "1") {
         constexpr unsigned digits[] = {0, 0x24, 0x5d, 0x6d, 0x2e, 0x6b, 0x7b, 0x25, 0x7f};
-        constexpr unsigned colours[] = {0, 0xb72035, 0x2457bc, 0x037860, 0xb74d06,
-                                         0x7533c3, 0x006981, 0xa22079, 0x282d47};
+        constexpr unsigned colours[] = {0,        0xb72035, 0x2457bc, 0x037860, 0xb74d06,
+                                        0x7533c3, 0x006981, 0xa22079, 0x282d47};
         dkr::faces::Image mark{};
         const unsigned colour = colours[badge];
         mark.fill(dkr::faces::pixel((colour >> 16) & 255, (colour >> 8) & 255, colour & 255));

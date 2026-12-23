@@ -59,7 +59,7 @@ namespace addresses = revision_addresses;
 using speedrunning::Option;
 using speedrunning::options;
 
-constexpr unsigned TailUpdates = 210; // Seven seconds of neutral input at 30 Hz.
+constexpr unsigned TailUpdates = 210;           // Seven seconds of neutral input at 30 Hz.
 constexpr unsigned AdventureMovieTail = 5 * 30; // Presentation only, after a verified finish.
 constexpr unsigned BootSeed = 0x444B5252;
 constexpr unsigned LogicRate = 2; // NTSC clock units per 30 Hz simulation update.
@@ -1507,8 +1507,8 @@ bool uses_uninitialised_adventure_save() {
 bool supports_legacy_scenery_verification() {
     if (expected.contains("graphics"))
         return false;
-    return (mode == Mode::Verify || (mode == Mode::Watch && exporting_video())) &&
-           adventure_goal != Adventure::None && use_completed_save_rules;
+    return (mode == Mode::Verify || (mode == Mode::Watch && exporting_video())) && adventure_goal != Adventure::None &&
+           use_completed_save_rules;
 }
 
 bool uses_completed_adventure_save() {
@@ -2246,7 +2246,8 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
     }
     if (!in_rdram(racer, 0x1D9) || MEM_W(0, guest(race.map)) != selected_level || !MEM_B(0, guest(race.enabled)) ||
         MEM_B(0, guest(a.IsPaused)) || MEM_H(0, guest(racer)) != 0 || MEM_BU(3, guest(racer)) != racer_choice) {
-        std::fprintf(stderr, "[time-trial] solo state changed valid=%u map=%u enabled=%u paused=%u player=%u racer=%u\n",
+        std::fprintf(stderr,
+                     "[time-trial] solo state changed valid=%u map=%u enabled=%u paused=%u player=%u racer=%u\n",
                      unsigned(in_rdram(racer, 0x1D9)), unsigned(MEM_W(0, guest(race.map)) == selected_level),
                      unsigned(MEM_B(0, guest(race.enabled))), unsigned(MEM_B(0, guest(a.IsPaused))),
                      unsigned(in_rdram(racer, 0x1D9) && MEM_H(0, guest(racer)) == 0),
@@ -2260,8 +2261,8 @@ extern "C" void dkr_time_trial_frame_end(std::uint8_t* rdram, unsigned revision)
                              (selected_course->id == "walrus-cove" || selected_course->id == "darkmoon-caverns");
     const bool standalone_car = !custom_track_id.empty() && selected_vehicle == Vehicle::Car;
     if (!permitted_vehicle(vehicle, MEM_BU(0x1D7, guest(racer)), expected_vehicle, retail_loop, standalone_car)) {
-        std::fprintf(stderr, "[time-trial] solo vehicle changed current=%u previous=%u selected=%u\n",
-                     vehicle, unsigned(MEM_BU(0x1D7, guest(racer))), expected_vehicle);
+        std::fprintf(stderr, "[time-trial] solo vehicle changed current=%u previous=%u selected=%u\n", vehicle,
+                     unsigned(MEM_BU(0x1D7, guest(racer))), expected_vehicle);
         stop(false, "The simulation left the permitted solo Time Trial.");
         return;
     }

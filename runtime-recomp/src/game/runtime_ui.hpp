@@ -10,7 +10,7 @@
 namespace dkr::runtime::classic {
 inline std::filesystem::path pending;
 inline unsigned lobby = 0;
-}
+} // namespace dkr::runtime::classic
 
 namespace dkr::mods {
 struct PreparedModLaunch;

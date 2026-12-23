@@ -2,9 +2,8 @@
 using namespace dkr::runtime::achievements;
 
 int main() {
-    if (!valid_account("usr_0123456789_X") || valid_account("usr_../../../other") ||
-        valid_account("") || valid_account("usr_short") ||
-        collection_file("usr_0123456789_X") == collection_file("usr_0123456789_x") ||
+    if (!valid_account("usr_0123456789_X") || valid_account("usr_../../../other") || valid_account("") ||
+        valid_account("usr_short") || collection_file("usr_0123456789_X") == collection_file("usr_0123456789_x") ||
         collection_file("") != "progress-v1.json")
         return 1;
     constexpr Entry a{true, false, true, 123, 10}, b{true, true, false, 456, 10}, c{true, false, false, 123, 10};

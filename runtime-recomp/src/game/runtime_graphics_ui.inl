@@ -286,24 +286,26 @@ void DrawGraphicsPage(float available_width, bool live) {
             int stereo_mode = int(stereo.mode);
             fields.Begin();
             bool edited = SettingsDropdown(
-                "display-stereo", "Stereoscopic 3D", &stereo_mode, {"Off", "Side by side", "Red/cyan"},
-                fields.column, false,
-                "Two views for local single-player driving. Uses hardware graphics at the game frame rate.");
+                "display-stereo", "Stereoscopic 3D", &stereo_mode, {"Off", "Side by side", "Red/cyan"}, fields.column,
+                false, "Two views for local single-player driving. Uses hardware graphics at the game frame rate.");
             fields.End();
             stereo.mode = StereoMode(stereo_mode);
             if (stereo.mode != StereoMode::Off) {
                 fields.Begin();
-                edited |= SettingsRange("##eye-distance", "Eye separation", &stereo.separation, 0, 12, fields.column,
+                edited |= SettingsRange(
+                    "##eye-distance", "Eye separation", &stereo.separation, 0, 12, fields.column,
                     [](int n) { return SettingsRangeValue{std::to_string(n), "units"}; },
                     "Lower values reduce the depth effect. Zero aligns the two eyes.");
                 fields.End();
                 fields.Begin();
-                edited |= SettingsRange("##eye-focus", "Convergence", &stereo.convergence, 128, 2048, fields.column,
+                edited |= SettingsRange(
+                    "##eye-focus", "Convergence", &stereo.convergence, 128, 2048, fields.column,
                     [](int n) { return SettingsRangeValue{std::to_string(n), "units"}; },
                     "Objects at this distance appear on the screen plane.");
                 SettingsHelp(stereo.mode == StereoMode::SideBySide
-                    ? "Use half-width side-by-side mode on your display. Left eye first."
-                    : "Wear red/cyan glasses with red over the left eye.", fields.column);
+                                 ? "Use half-width side-by-side mode on your display. Left eye first."
+                                 : "Wear red/cyan glasses with red over the left eye.",
+                             fields.column);
                 fields.End();
             }
             if (edited) {

@@ -51,9 +51,11 @@ void sync_collection(std::stop_token stop) {
             for (unsigned i = 0; i < view->entries.size(); ++i) {
                 const auto& e = view->entries[i];
                 if (!reset && (e.unlocked || e.progress))
-                    entries[definitions.at(i).id] = {{"unlocked", e.unlocked}, {"when", e.when},
-                                                      {"restored", e.restored}, {"modded", e.modded},
-                                                      {"progress", e.progress}};
+                    entries[definitions.at(i).id] = {{"unlocked", e.unlocked},
+                                                     {"when", e.when},
+                                                     {"restored", e.restored},
+                                                     {"modded", e.modded},
+                                                     {"progress", e.progress}};
             }
             Json query = {{"schema", 1}, {"accountId", view->account}, {"entries", std::move(entries)}};
             query["epoch"] = view->epoch;
@@ -63,8 +65,8 @@ void sync_collection(std::stop_token stop) {
             request.limit = 64 * 1024;
             const auto reply = document(request, stop);
             const auto& records = reply.at("entries");
-            if (reply.at("accountId") != view->account || reply.at("schema") != 1 ||
-                !records.is_object() || records.size() > 256)
+            if (reply.at("accountId") != view->account || reply.at("schema") != 1 || !records.is_object() ||
+                records.size() > 256)
                 throw Error("Unexpected achievement collection.");
             const auto& epoch = reply.at("epoch");
             if (!epoch.is_number_unsigned() || epoch < view->epoch || epoch > 9007199254740991ULL ||
@@ -81,9 +83,8 @@ void sync_collection(std::stop_token stop) {
                     item->at("progress") < 0 || item->at("progress") > badge.target || item->at("when") < 0 ||
                     item->at("when") > 253402300799LL)
                     throw Error("Invalid achievement data.");
-                e = {item->at("unlocked").get<bool>(), item->at("restored").get<bool>(),
-                     item->at("modded").get<bool>(), item->at("when").get<std::int64_t>(),
-                     item->at("progress").get<int>()};
+                e = {item->at("unlocked").get<bool>(), item->at("restored").get<bool>(), item->at("modded").get<bool>(),
+                     item->at("when").get<std::int64_t>(), item->at("progress").get<int>()};
             }
             std::lock_guard fence(mutex);
             if (seen != collection_generation || credential != token || stop.stop_requested())

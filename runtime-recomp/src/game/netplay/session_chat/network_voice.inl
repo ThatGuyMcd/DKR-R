@@ -14,21 +14,23 @@
     }
     voice::room.configure(party.enabled && roster.connected ? match_id_ : 0, sender_id_,
                           is_host_ ? sender_id_ : host_sender_id_, drivers, party.running && !party.stopping);
-    std::array<voice::Id,16> destinations{};
+    std::array<voice::Id, 16> destinations{};
     if (party.enabled && !party.stopping && roster.connected) {
-        if(is_host_) {
-            unsigned n=0;
-            for(const auto& peer:party.peers)
-                if(peer.id && n<destinations.size())destinations[n++]=peer.id;
-        } else destinations[0]=host_sender_id_;
+        if (is_host_) {
+            unsigned n = 0;
+            for (const auto& peer : party.peers)
+                if (peer.id && n < destinations.size())
+                    destinations[n++] = peer.id;
+        } else
+            destinations[0] = host_sender_id_;
     }
     dkr::faces::room.configure(party.enabled && roster.connected ? match_id_ : 0, sender_id_,
-                              is_host_ ? sender_id_ : host_sender_id_,drivers,destinations);
-    if(party.enabled && !party.stopping && party.outgoing_bytes<1024 &&
-       transport_->buffered_bytes(TransportTrafficClass::Realtime)<1024) {
-        auto picture=dkr::faces::room.poll(now);
-        if(picture.target && (!is_host_ || party.peer(picture.target)))
-            (void)party.enqueue({picture.target,watch::LinkKind::Extension,TransportTrafficClass::Realtime,
+                               is_host_ ? sender_id_ : host_sender_id_, drivers, destinations);
+    if (party.enabled && !party.stopping && party.outgoing_bytes < 1024 &&
+        transport_->buffered_bytes(TransportTrafficClass::Realtime) < 1024) {
+        auto picture = dkr::faces::room.poll(now);
+        if (picture.target && (!is_host_ || party.peer(picture.target)))
+            (void)party.enqueue({picture.target, watch::LinkKind::Extension, TransportTrafficClass::Realtime,
                                  std::move(picture.message)});
     }
     for (auto& packet : voice::room.poll(now)) {
@@ -36,7 +38,7 @@
             break;
         if ((is_host_ && !party.peer(packet.to)) || (!is_host_ && packet.to != host_sender_id_))
             continue;
-        (void)party.enqueue({packet.to, watch::LinkKind::Extension, TransportTrafficClass::Realtime,
-                             std::move(packet.data)});
+        (void)party.enqueue(
+            {packet.to, watch::LinkKind::Extension, TransportTrafficClass::Realtime, std::move(packet.data)});
     }
 }

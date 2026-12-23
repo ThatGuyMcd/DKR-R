@@ -388,9 +388,9 @@ class Component final : public SceneSimulation {
     }
     bool requires_confirmed_tick() const override {
         // Never speculate past a possible controller handoff at Game Select.
-        return menu_tick_active() && (!speculative_menus_ ||
-                                      (game_select_owner_ && (!native_.assigned_ports_released ||
-                                                              menu_for_test() == 3 || menu_for_test() == 19)));
+        return menu_tick_active() &&
+               (!speculative_menus_ || (game_select_owner_ && (!native_.assigned_ports_released ||
+                                                               menu_for_test() == 3 || menu_for_test() == 19)));
     }
     bool menu_tick_active() const {
         if (!DKR_PROBE_HAS_FULL_SCENES || !authored_cpu_)
@@ -437,7 +437,7 @@ class Component final : public SceneSimulation {
             // An absent guide cannot dismiss the title screen. Character
             // selection itself always keeps each driver's own controller.
             if (menu_for_test() == 19 || (!native_.assigned_ports_released && menu_for_test() != 3 &&
-                                         (menu::vacant_seats & (1U << menu_owner_port_))))
+                                          (menu::vacant_seats & (1U << menu_owner_port_))))
                 return menu::game_select_picker(game_select_owner_);
         }
         if (eight_humans_ != 8 || !menu_tick_active() || menu_for_test() != 15)
@@ -449,11 +449,11 @@ class Component final : public SceneSimulation {
             return menu::track_picker(eight_humans_, dkr_eight_word(ram_.data(), DKR_EIGHT_TRACK_PICKER), true, false);
         return menu::next_finisher(dkr_eight_word(ram_.data(), DKR_EIGHT_TRACK_ORDER), menu::vacant_seats,
                                    menu::game_select_picker(game_select_owner_), [&](unsigned p) {
-            const auto at = DKR_EIGHT_TRACK_LEASES + p * 8U;
-            const auto earned = std::uint64_t(dkr_eight_word(ram_.data(), at)) |
-                                (std::uint64_t(dkr_eight_word(ram_.data(), at + 4)) << 32U);
-            return earned && earned == menu::seat_leases[p];
-        });
+                                       const auto at = DKR_EIGHT_TRACK_LEASES + p * 8U;
+                                       const auto earned = std::uint64_t(dkr_eight_word(ram_.data(), at)) |
+                                                           (std::uint64_t(dkr_eight_word(ram_.data(), at + 4)) << 32U);
+                                       return earned && earned == menu::seat_leases[p];
+                                   });
     }
     std::uint8_t input_dependencies() const override {
         if (const unsigned picker = exclusive_picker())
@@ -820,8 +820,8 @@ class Component final : public SceneSimulation {
             // Filter at the logical simulation frame, never during hardware
             // sampling. Replay uses the SAME captured menu/release state and
             // immutable owner-final inputs; no local clock/input reinterpretation.
-            const auto routed =
-                dkr::runtime::netplay::links::menu_control::input(inputs, picker ? picker - 1 : menu_owner_port_, p, host_only, owner_mask_);
+            const auto routed = dkr::runtime::netplay::links::menu_control::input(
+                inputs, picker ? picker - 1 : menu_owner_port_, p, host_only, owner_mask_);
             pads[p] = {routed.buttons, routed.stick_x, routed.stick_y};
             // A JOINTVENTURE challenge may leave a retail port without a seat:
             // it watches, and its controller must not reach the guest.
@@ -1133,8 +1133,7 @@ class Component final : public SceneSimulation {
         if (authored_cpu_ && !sdk2_idle) {
             const auto seats = minigame_seats();
             const unsigned players = seats || !eight_humans_ ? 4U : eight_humans_;
-            auto observed =
-                dkr::runtime::achievements::capture(ram_.data(), ram_.size(), DKR_PROBE_REVISION, players);
+            auto observed = dkr::runtime::achievements::capture(ram_.data(), ram_.size(), DKR_PROBE_REVISION, players);
             observed.seats = seats;
             if (dkr_probe_jv_scene(ram_.data()))
                 observed.assign_ports([&](unsigned slot) { return dkr_probe_jv_slot_port(ram_.data(), slot); });
@@ -1179,11 +1178,11 @@ class Component final : public SceneSimulation {
             if (menu_for_test() == 17 && count >= 2 && count <= 8) {
                 const auto spec = dkr::runtime::eight_humans::rankings_layout(count);
                 const int pitch = count > 4 ? spec.spacing : (count == 4 && DKR_PROBE_REVISION == 80 ? 56 : 64);
-                const int start = count > 4 ? spec.first : 160 - int(count-1)*pitch/2;
-                const int right = (count > 4 ? spec.portrait : 40)/2 - 2;
+                const int start = count > 4 ? spec.first : 160 - int(count - 1) * pitch / 2;
+                const int right = (count > 4 ? spec.portrait : 40) / 2 - 2;
                 const int top = count > 4 ? spec.portraits : 54;
-                for (unsigned i=0;i<count;++i)
-                    badges.dots[i] = {float(start+int(i)*pitch+right-160),float(top+2-120),true};
+                for (unsigned i = 0; i < count; ++i)
+                    badges.dots[i] = {float(start + int(i) * pitch + right - 160), float(top + 2 - 120), true};
                 badges.rankings = true;
             }
         } else {
@@ -1196,13 +1195,13 @@ class Component final : public SceneSimulation {
             const auto scene = static_cast<jv::Scene>(dkr_probe_jv_scene(ram_.data()));
             const bool menu = menu_tick_active();
             const bool transition = menu || (scene == jv::Scene::None && dkr_probe_jv_active(ram_.data()) &&
-                (race_type() == jv::kRaceCutscene1 || race_type() == jv::kRaceCutscene2));
+                                             (race_type() == jv::kRaceCutscene1 || race_type() == jv::kRaceCutscene2));
             auto& sample = voice_samples_[frame % voice_samples_.size()];
             sample = dkr::voice::snapshot<DKR_PROBE_REVISION == 80>(ram_, current_epoch_, frame,
                                                                     !transition && !observer_read_only_);
             sample.session = session;
             sample.adventure = !observer_read_only_ && dkr_probe_jv_active(ram_.data()) &&
-                              (transition || scene == jv::Scene::Hub || scene == jv::Scene::Race);
+                               (transition || scene == jv::Scene::Hub || scene == jv::Scene::Race);
             by_port(sample.locations);
         }
         return true;
@@ -1544,16 +1543,16 @@ class Component final : public SceneSimulation {
             const auto start = word(base + slot * 4), end = word(base + 8);
             const auto valid_tail = [&](const std::uint8_t* bytes) {
                 const std::uint32_t expected[] = {0xe9000000U, 0U, 0xb8000000U, 0U};
-                return bytes && end >= 0x80000010U && end <= 0x80800000U &&
-                       ram_.size() >= end - 0x80000000U &&
+                return bytes && end >= 0x80000010U && end <= 0x80800000U && ram_.size() >= end - 0x80000000U &&
                        std::memcmp(bytes + (end - 0x80000010U), expected, sizeof(expected)) == 0;
             };
             const auto invalid = std::find_if(draw_events_.begin(), draw_events_.end(),
                                               [](const auto& e) { return !dkr_owned_draw_event_valid(&e); });
             dkr::runtime::session_log::write(
                 "[online][picture-check] slot=%u commands=%u other=%08x local=%u live-tail=%u published-tail=%u invalid-kind=%d\n",
-                slot, end > start ? (end - start) / 8U : 0U, word(base + next_slot * 4), unsigned(local_image != nullptr),
-                unsigned(valid_tail(ram_.data())), unsigned(valid_tail(local_image ? local_image : ram_.data())),
+                slot, end > start ? (end - start) / 8U : 0U, word(base + next_slot * 4),
+                unsigned(local_image != nullptr), unsigned(valid_tail(ram_.data())),
+                unsigned(valid_tail(local_image ? local_image : ram_.data())),
                 invalid == draw_events_.end() ? -1 : int(invalid->kind));
         }
         return published;

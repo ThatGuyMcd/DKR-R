@@ -120,12 +120,12 @@ struct SessionVoiceUi {
                 return;
             }
         }
-        voice::room.push(cookie,hold,now);
+        voice::room.push(cookie, hold, now);
         if (v.input == voice::Open || (v.input == voice::Hold && hold)) {
             if (!microphone) {
                 microphone = device(true);
                 if (!microphone) {
-                    if (!voice::room.settings(cookie,v.mode,voice::Listen,v.volume,v.muted))
+                    if (!voice::room.settings(cookie, v.mode, voice::Listen, v.volume, v.muted))
                         disable("Microphone unavailable. Choose a mode to rejoin.");
                     notice = "Microphone unavailable. Listening only.";
                     return;
@@ -140,15 +140,15 @@ struct SessionVoiceUi {
                 SDL_ClearQueuedAudio(microphone);
             for (unsigned i = 0; i < 2 && SDL_GetQueuedAudioSize(microphone) >= sizeof(block); ++i) {
                 if (SDL_DequeueAudio(microphone, block.data(), sizeof(block)) == sizeof(block))
-                    voice::room.push(cookie,hold,now,&block);
+                    voice::room.push(cookie, hold, now, &block);
             }
         } else {
             release(microphone);
         }
         if (SDL_GetQueuedAudioSize(speaker) < sizeof(voice::Audio) * 2) {
             voice::Audio out{};
-            if (voice::room.mix(cookie,now,out))
-                SDL_QueueAudio(speaker,out.data(),sizeof(out));
+            if (voice::room.mix(cookie, now, out))
+                SDL_QueueAudio(speaker, out.data(), sizeof(out));
         }
     }
     void controls() {
@@ -158,65 +158,77 @@ struct SessionVoiceUi {
             return;
         ImGui::PushID("race-voice");
         ImGui::TextUnformatted("Race voice");
-        ImGui::TextWrapped("Opt in for this room, including Adventure races and hubs. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
-        int mode=int(v.mode), input=int(v.input), volume=int(v.volume);
+        ImGui::TextWrapped(
+            "Opt in for this room, including Adventure races and hubs. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
+        int mode = int(v.mode), input = int(v.input), volume = int(v.volume);
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::Combo("##voice-mode",&mode,"Off\0Race chat\0Proximity\0"))
-            input=voice::Listen;
+        if (ImGui::Combo("##voice-mode", &mode, "Off\0Race chat\0Proximity\0"))
+            input = voice::Listen;
         if (mode) {
             ImGui::TextWrapped("Choose who can hear your microphone before speaking. Audio is separate from replays.");
             ImGui::SetNextItemWidth(-1);
-            ImGui::Combo("##voice-mic",&input,"Listen only\0Push to talk\0Open microphone\0");
-            if (input==voice::Hold) {
-                if(ImGui::Button(capture_key?"Press a key":SDL_GetScancodeName(SDL_Scancode(key)))) {
-                    capture_key=true;
-                    capture_pad=false;
+            ImGui::Combo("##voice-mic", &input, "Listen only\0Push to talk\0Open microphone\0");
+            if (input == voice::Hold) {
+                if (ImGui::Button(capture_key ? "Press a key" : SDL_GetScancodeName(SDL_Scancode(key)))) {
+                    capture_key = true;
+                    capture_pad = false;
                 }
                 ImGui::SameLine();
-                if(ImGui::Button(capture_pad?"Press a button":SDL_GameControllerGetStringForButton(SDL_GameControllerButton(pad)))) {
-                    capture_pad=true;
-                    capture_key=false;
+                if (ImGui::Button(capture_pad ? "Press a button"
+                                              : SDL_GameControllerGetStringForButton(SDL_GameControllerButton(pad)))) {
+                    capture_pad = true;
+                    capture_key = false;
                 }
             }
             ImGui::TextUnformatted("Voice volume");
             ImGui::SetNextItemWidth(-1);
-            ImGui::SliderInt("##voice-volume",&volume,0,100,"%d%%");
-            for (unsigned i=0;i<voice::Seats;++i) {
-                if(i==v.local || !(v.present & (1U<<i)))continue;
-                bool muted=(v.muted & (1U<<i))!=0;
-                std::string label="Mute P"+std::to_string(i+1);
-                if (v.speaking&(1U<<i))label+="  Speaking";
-                if(ImGui::Checkbox(label.c_str(),&muted))
-                    v.muted^=1U<<i;
+            ImGui::SliderInt("##voice-volume", &volume, 0, 100, "%d%%");
+            for (unsigned i = 0; i < voice::Seats; ++i) {
+                if (i == v.local || !(v.present & (1U << i)))
+                    continue;
+                bool muted = (v.muted & (1U << i)) != 0;
+                std::string label = "Mute P" + std::to_string(i + 1);
+                if (v.speaking & (1U << i))
+                    label += "  Speaking";
+                if (ImGui::Checkbox(label.c_str(), &muted))
+                    v.muted ^= 1U << i;
             }
         }
-        if(mode!=int(v.mode)||input!=int(v.input)||volume!=int(v.volume)||
-           v.muted!=voice::room.view(voice::Clock::now()).muted) {
+        if (mode != int(v.mode) || input != int(v.input) || volume != int(v.volume) ||
+            v.muted != voice::room.view(voice::Clock::now()).muted) {
             notice.clear();
-            if(mode!=int(v.mode)||input!=int(v.input)||v.muted!=voice::room.view(voice::Clock::now()).muted)
+            if (mode != int(v.mode) || input != int(v.input) || v.muted != voice::room.view(voice::Clock::now()).muted)
                 close();
-            if (!voice::room.settings(v.cookie,mode,input,volume,v.muted) && input != int(v.input))
-                voice::room.settings(v.cookie,voice::Off,voice::Listen,v.volume,v.muted);
+            if (!voice::room.settings(v.cookie, mode, input, volume, v.muted) && input != int(v.input))
+                voice::room.settings(v.cookie, voice::Off, voice::Listen, v.volume, v.muted);
         }
-        if(!notice.empty())ImGui::TextWrapped("%s",notice.c_str());
+        if (!notice.empty())
+            ImGui::TextWrapped("%s", notice.c_str());
         ImGui::PopID();
     }
     void overlay(bool settings) {
-        namespace voice=dkr::voice;
-        auto v=voice::room.view(voice::Clock::now());
-        if(v.local>=voice::Seats)return;
-        if(settings) {
-            ImGui::SetNextWindowPos({ImGui::GetIO().DisplaySize.x - 22.F,64.F},ImGuiCond_FirstUseEver,{1.F,0.F});
-            ImGui::SetNextWindowSize({296.F,0.F},ImGuiCond_Always);
-            if(ImGui::Begin("Race voice settings",nullptr,ImGuiWindowFlags_NoSavedSettings))
+        namespace voice = dkr::voice;
+        auto v = voice::room.view(voice::Clock::now());
+        if (v.local >= voice::Seats)
+            return;
+        if (settings) {
+            ImGui::SetNextWindowPos({ImGui::GetIO().DisplaySize.x - 22.F, 64.F}, ImGuiCond_FirstUseEver, {1.F, 0.F});
+            ImGui::SetNextWindowSize({296.F, 0.F}, ImGuiCond_Always);
+            if (ImGui::Begin("Race voice settings", nullptr, ImGuiWindowFlags_NoSavedSettings))
                 controls();
             ImGui::End();
-        } else if(v.mode && v.racing) {
-            ImGui::SetNextWindowPos({ImGui::GetIO().DisplaySize.x*.5F,12.F},ImGuiCond_Always,{.5F,0.F});
-            if(ImGui::Begin("##voice-indicator",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoInputs|
-                            ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoSavedSettings)) {
-                ImGui::Text("%s  %s",v.mode==voice::Nearby?"Proximity":"Race chat",v.transmitting?"MIC LIVE":"Listening");
-                for(unsigned i=0;i<voice::Seats;++i)if(v.speaking&(1U<<i)){ImGui::SameLine(); ImGui::Text("P%u",i+1);}
+        } else if (v.mode && v.racing) {
+            ImGui::SetNextWindowPos({ImGui::GetIO().DisplaySize.x * .5F, 12.F}, ImGuiCond_Always, {.5F, 0.F});
+            if (ImGui::Begin("##voice-indicator", nullptr,
+                             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
+                                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+                ImGui::Text("%s  %s", v.mode == voice::Nearby ? "Proximity" : "Race chat",
+                            v.transmitting ? "MIC LIVE" : "Listening");
+                for (unsigned i = 0; i < voice::Seats; ++i)
+                    if (v.speaking & (1U << i)) {
+                        ImGui::SameLine();
+                        ImGui::Text("P%u", i + 1);
+                    }
             }
             ImGui::End();
         }

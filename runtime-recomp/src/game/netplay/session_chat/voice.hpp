@@ -25,7 +25,10 @@ constexpr std::uint8_t Kind = 9;
 enum Mode : unsigned { Off, Race, Nearby };
 enum Input : unsigned { Listen, Hold, Open };
 using Audio = std::array<std::int16_t, Samples>;
-struct Point { float x = 0, y = 0, z = 0; bool valid = false; };
+struct Point {
+    float x = 0, y = 0, z = 0;
+    bool valid = false;
+};
 struct Picture {
     std::array<Point, Seats> locations{};
     Id epoch = 0;
@@ -75,14 +78,22 @@ inline void put(Bytes& b, Id n, unsigned count) {
     for (unsigned i = 0; i < count; ++i)
         b.push_back(std::uint8_t(n >> (8 * i)));
 }
-struct Block { Audio pcm{}; Time at{}; };
+struct Block {
+    Audio pcm{};
+    Time at{};
+};
 struct Talker {
     unsigned mode = Off, mask = 0, sequence = 0;
     Time heard{}, last{}, speech{};
     std::deque<Block> queue;
-    bool subscribed(Time t) const { return mode && t - heard < 1600ms; }
+    bool subscribed(Time t) const {
+        return mode && t - heard < 1600ms;
+    }
 };
-struct Outbound { Id to; Bytes data; };
+struct Outbound {
+    Id to;
+    Bytes data;
+};
 class Room {
     std::mutex mutex_;
     Id room_ = 0, self_ = 0, owner_ = 0, generation_ = 0;
@@ -120,8 +131,7 @@ class Room {
         announce_ = {};
     }
     float level(unsigned p, Time t) const {
-        if (p >= Seats || p == view_.local || !view_.mode || !active(t) || !ids_[p] ||
-            (view_.muted & (1U << p)))
+        if (p >= Seats || p == view_.local || !view_.mode || !active(t) || !ids_[p] || (view_.muted & (1U << p)))
             return 0;
         return gain(scene_.locations[view_.local], scene_.locations[p],
                     view_.mode == Nearby || peers_[p].mode == Nearby);
@@ -135,7 +145,7 @@ class Room {
             peer.queue.clear();
             return;
         }
-        if (data.size() == Header || !level(p,t) || number(data,24,8) != scene_.epoch)
+        if (data.size() == Header || !level(p, t) || number(data, 24, 8) != scene_.epoch)
             return;
         Block block;
         block.at = t;
@@ -159,10 +169,9 @@ class Room {
             // for the full 8 x 7 fan-out even if their clocks are aligned.
             if (self_ != owner_ || pending_.size() >= (audio ? 32 : Seats * (Seats - 1)))
                 continue;
-            if (audio && (!(bytes[8] & (1U << i)) || !peers_[i].subscribed(t) ||
-                          !(peers_[i].mask & (1U << p))))
+            if (audio && (!(bytes[8] & (1U << i)) || !peers_[i].subscribed(t) || !(peers_[i].mask & (1U << p))))
                 continue;
-            pending_.push_back({ids_[i],bytes});
+            pending_.push_back({ids_[i], bytes});
         }
     }
     void produce(Time now, bool audio) {
@@ -171,16 +180,16 @@ class Room {
             return;
         unsigned mask = 0;
         for (unsigned i = 0; i < Seats; ++i)
-            if (level(i,now) > 0 && (!audio || peers_[i].subscribed(now)))
+            if (level(i, now) > 0 && (!audio || peers_[i].subscribed(now)))
                 mask |= 1U << i;
-        Bytes b{'D','K','V','C',1,Kind,std::uint8_t(view_.mode),std::uint8_t(p),std::uint8_t(mask),0,0,0};
+        Bytes b{'D', 'K', 'V', 'C', 1, Kind, std::uint8_t(view_.mode), std::uint8_t(p), std::uint8_t(mask), 0, 0, 0};
         put(b, ++sequence_, 4);
         put(b, ids_[p], 8);
         put(b, scene_.epoch, 8);
         put(b, generation_, 4);
         if (audio) {
             const auto& a = microphone_.front().pcm;
-            const bool audible = std::any_of(a.begin(),a.end(),[](int value){return std::abs(value)>180;});
+            const bool audible = std::any_of(a.begin(), a.end(), [](int value) { return std::abs(value) > 180; });
             if (audible)
                 for (const auto sample : a)
                     b.push_back(encode(sample));
@@ -189,20 +198,21 @@ class Room {
                 return;
             // Active audio is also a presence update. A separate hello
             // would take a packet slot and leave a gap in continuous speech.
-            talked_=now;
-            announce_=now+380ms;
+            talked_ = now;
+            announce_ = now + 380ms;
         }
         if (self_ == owner_)
-            route(p,b,now);
+            route(p, b, now);
         else if (pending_.size() < 8)
-            pending_.push_back({owner_,std::move(b)});
+            pending_.push_back({owner_, std::move(b)});
     }
+
   public:
     std::atomic<bool> wants_positions{false};
     // Captured before reading a speculative frame. A later join, disconnect
     // or opt-in cannot turn that frame into a fresh microphone authorization.
     std::atomic<Id> session{0};
-    void configure(Id room, Id self, Id host, const std::array<Id,Seats>& ids, bool running) {
+    void configure(Id room, Id self, Id host, const std::array<Id, Seats>& ids, bool running) {
         std::lock_guard lock(mutex_);
         if (room_ == room && self_ == self && owner_ == host && ids_ == ids && running_ == running)
             return;
@@ -211,11 +221,13 @@ class Room {
         const bool changed = room_ != room || self_ != self || owner_ != host;
         const auto old = view_.local;
         unsigned local = Seats;
-        for(unsigned i=0;i<Seats;++i) {
-            if(ids[i] && ids[i]==self) local=i;
-            if(ids_[i]!=ids[i]) view_.muted &= ~(1U<<i);
+        for (unsigned i = 0; i < Seats; ++i) {
+            if (ids[i] && ids[i] == self)
+                local = i;
+            if (ids_[i] != ids[i])
+                view_.muted &= ~(1U << i);
         }
-        const bool reset = changed || old!=local || !room || local==Seats;
+        const bool reset = changed || old != local || !room || local == Seats;
         const auto wanted = view_.input;
         const bool entering = !running_ && running && !reset;
         const bool lobby = !running && !running_ && !reset;
@@ -224,48 +236,50 @@ class Room {
             view_.muted = 0;
             view_.mode = Off;
             sequence_ = 0;
-        } else if((entering || lobby) && ids_ == ids) {
+        } else if ((entering || lobby) && ids_ == ids) {
             view_.input = wanted;
         }
-        view_.local=local;
+        view_.local = local;
         view_.present = 0;
-        for(unsigned i=0;i<Seats;++i)
-            if(ids[i])view_.present|=1U<<i;
-        ids_=ids;
-        room_=room;
-        self_=self;
-        owner_=host;
-        running_=running;
+        for (unsigned i = 0; i < Seats; ++i)
+            if (ids[i])
+                view_.present |= 1U << i;
+        ids_ = ids;
+        room_ = room;
+        self_ = self;
+        owner_ = host;
+        running_ = running;
         // All clients derive the same occupant map. Never play a previous occupant's voice.
-        generation_=0;
-        for (auto id:ids)
-            generation_=(generation_*16777619U)^unsigned(id)^unsigned(id>>32);
-        peers_={};
-        scene_={};
-        confirmed_={};
-        wants_positions=running && view_.mode && local<Seats;
+        generation_ = 0;
+        for (auto id : ids)
+            generation_ = (generation_ * 16777619U) ^ unsigned(id) ^ unsigned(id >> 32);
+        peers_ = {};
+        scene_ = {};
+        confirmed_ = {};
+        wants_positions = running && view_.mode && local < Seats;
     }
     void reset(Id room) {
         std::lock_guard lock(mutex_);
-        if(room_!=room)return;
+        if (room_ != room)
+            return;
         ++session;
         loading_ = false;
         silence();
-        wants_positions=false;
-        view_.mode=Off;
-        view_.local=Seats;
-        room_=0;
-        scene_={};
-        running_=false;
-        ids_={};
-        peers_={};
+        wants_positions = false;
+        view_.mode = Off;
+        view_.local = Seats;
+        room_ = 0;
+        scene_ = {};
+        running_ = false;
+        ids_ = {};
+        peers_ = {};
     }
     void confirm(const Picture& value, Time now, bool boundary = false) {
-        if(!wants_positions)return;
+        if (!wants_positions)
+            return;
         std::lock_guard lock(mutex_);
-        if(!running_ || view_.local >= Seats || !view_.mode || value.session != session.load() ||
-           !value.epoch || value.epoch < scene_.epoch ||
-           (value.epoch == scene_.epoch && (value.frame <= scene_.frame || loading_)))
+        if (!running_ || view_.local >= Seats || !view_.mode || value.session != session.load() || !value.epoch ||
+            value.epoch < scene_.epoch || (value.epoch == scene_.epoch && (value.frame <= scene_.frame || loading_)))
             return;
         const bool was = scene_.locations[view_.local].valid;
         const bool valid = !boundary && value.locations[view_.local].valid;
@@ -284,7 +298,7 @@ class Room {
         loading_ = boundary && value.adventure;
         confirmed_ = now;
     }
-    bool settings(Id cookie,unsigned mode,unsigned input,unsigned volume,unsigned muted) {
+    bool settings(Id cookie, unsigned mode, unsigned input, unsigned volume, unsigned muted) {
         std::lock_guard lock(mutex_);
         // A scene can commit between the UI's poll and an intentional stop.
         // A stale cookie may only turn voice off, never change preferences.
@@ -292,113 +306,125 @@ class Room {
             volume = view_.volume;
             muted = view_.muted;
         }
-        if ((view_.cookie != cookie && mode != Off) || mode>Nearby || input>Open || volume>100 || muted>255 ||
-            (mode && (!room_ || view_.local>=Seats)))
+        if ((view_.cookie != cookie && mode != Off) || mode > Nearby || input > Open || volume > 100 || muted > 255 ||
+            (mode && (!room_ || view_.local >= Seats)))
             return false;
-        if(!mode)input=Listen;
-        const bool stopping=view_.mode && !mode;
+        if (!mode)
+            input = Listen;
+        const bool stopping = view_.mode && !mode;
         if (stopping || (!view_.mode && mode)) {
             ++session;
             scene_ = {};
             loading_ = false;
         }
-        if(mode!=view_.mode||input!=view_.input||muted!=view_.muted)
+        if (mode != view_.mode || input != view_.input || muted != view_.muted)
             silence();
-        view_.mode=mode;
-        view_.input=input;
-        view_.volume=volume;
-        view_.muted=muted;
-        wants_positions=running_&&mode;
-        if(stopping)produce(Clock::now(),false);
+        view_.mode = mode;
+        view_.input = input;
+        view_.volume = volume;
+        view_.muted = muted;
+        wants_positions = running_ && mode;
+        if (stopping)
+            produce(Clock::now(), false);
         return true;
     }
     View view(Time now) {
         std::lock_guard lock(mutex_);
-        auto v=view_;
-        v.racing=active(now);
-        v.transmitting=talking(now);
-        v.speaking=0;
-        if(v.mode && v.racing) {
-            for(unsigned i=0;i<Seats;++i)
-                if((i==v.local ? now-talked_<250ms : level(i,now)>0 && now-peers_[i].speech<250ms))
-                    v.speaking|=1U<<i;
+        auto v = view_;
+        v.racing = active(now);
+        v.transmitting = talking(now);
+        v.speaking = 0;
+        if (v.mode && v.racing) {
+            for (unsigned i = 0; i < Seats; ++i)
+                if ((i == v.local ? now - talked_ < 250ms : level(i, now) > 0 && now - peers_[i].speech < 250ms))
+                    v.speaking |= 1U << i;
         }
         return v;
     }
-    void push(Id cookie,bool held,Time now,const Audio* audio=nullptr) {
+    void push(Id cookie, bool held, Time now, const Audio* audio = nullptr) {
         std::lock_guard lock(mutex_);
-        if(cookie!=view_.cookie)return;
-        held_=held && active(now);
-        if(!talking(now)) {
+        if (cookie != view_.cookie)
+            return;
+        held_ = held && active(now);
+        if (!talking(now)) {
             microphone_.clear();
             return;
         }
-        if(!audio)return;
-        if(microphone_.size()>=2)microphone_.pop_front();
-        microphone_.push_back({*audio,now});
+        if (!audio)
+            return;
+        if (microphone_.size() >= 2)
+            microphone_.pop_front();
+        microphone_.push_back({*audio, now});
     }
-    bool mix(Id cookie,Time now,Audio& output) {
+    bool mix(Id cookie, Time now, Audio& output) {
         std::lock_guard lock(mutex_);
         output.fill(0);
-        if(cookie!=view_.cookie||!view_.mode||!active(now))return false;
-        std::array<int,Samples> sum{};
-        bool any=false;
-        for(unsigned i=0;i<Seats;++i){
-            auto& q=peers_[i].queue;
-            while(!q.empty()&&now-q.front().at>125ms)q.pop_front();
-            if(q.empty())continue;
-            const auto volume=level(i,now)*view_.volume/100.f;
-            if(volume>0) {
-                for(unsigned n=0;n<Samples;++n)
-                    sum[n]+=int(q.front().pcm[n]*volume);
-                any=true;
+        if (cookie != view_.cookie || !view_.mode || !active(now))
+            return false;
+        std::array<int, Samples> sum{};
+        bool any = false;
+        for (unsigned i = 0; i < Seats; ++i) {
+            auto& q = peers_[i].queue;
+            while (!q.empty() && now - q.front().at > 125ms)
+                q.pop_front();
+            if (q.empty())
+                continue;
+            const auto volume = level(i, now) * view_.volume / 100.f;
+            if (volume > 0) {
+                for (unsigned n = 0; n < Samples; ++n)
+                    sum[n] += int(q.front().pcm[n] * volume);
+                any = true;
             }
             q.pop_front();
         }
-        for(unsigned n=0;n<Samples;++n)
-            output[n]=static_cast<std::int16_t>(std::clamp(sum[n],-32768,32767));
+        for (unsigned n = 0; n < Samples; ++n)
+            output[n] = static_cast<std::int16_t>(std::clamp(sum[n], -32768, 32767));
         return any;
     }
-    void receive(Id source,const Bytes& bytes,Time now) {
-        if ((bytes.size()!=Header && bytes.size()!=Header+Samples) || bytes[6]>Nearby ||
-            bytes[7]>=Seats || bytes[0]!='D'||bytes[1]!='K'||bytes[2]!='V'||bytes[3]!='C'||bytes[4]!=1||bytes[5]!=Kind)
+    void receive(Id source, const Bytes& bytes, Time now) {
+        if ((bytes.size() != Header && bytes.size() != Header + Samples) || bytes[6] > Nearby || bytes[7] >= Seats ||
+            bytes[0] != 'D' || bytes[1] != 'K' || bytes[2] != 'V' || bytes[3] != 'C' || bytes[4] != 1 ||
+            bytes[5] != Kind)
             return;
         std::lock_guard lock(mutex_);
-        const auto p=bytes[7];
-        if(!running_||!room_||!ids_[p]||ids_[p]==self_||ids_[p]!=number(bytes,16,8)||
-           unsigned(generation_)!=number(bytes,32,4) || source!=(self_==owner_?ids_[p]:owner_))
+        const auto p = bytes[7];
+        if (!running_ || !room_ || !ids_[p] || ids_[p] == self_ || ids_[p] != number(bytes, 16, 8) ||
+            unsigned(generation_) != number(bytes, 32, 4) || source != (self_ == owner_ ? ids_[p] : owner_))
             return;
-        auto& peer=peers_[p];
-        const auto sequence=unsigned(number(bytes,12,4));
-        if(!sequence||sequence<=peer.sequence||now-peer.last<9ms)return;
-        const bool audio=bytes.size()>Header;
+        auto& peer = peers_[p];
+        const auto sequence = unsigned(number(bytes, 12, 4));
+        if (!sequence || sequence <= peer.sequence || now - peer.last < 9ms)
+            return;
+        const bool audio = bytes.size() > Header;
         // The owner checks the sender's prior opt-in. A listener can
         // start mid-sentence after the owner's routing check.
-        if(audio && (!bytes[6] || (self_==owner_ && (!peer.subscribed(now)||peer.mode!=bytes[6]))))
+        if (audio && (!bytes[6] || (self_ == owner_ && (!peer.subscribed(now) || peer.mode != bytes[6]))))
             return;
-        peer.sequence=sequence;
-        peer.last=now;
-        peer.mode=bytes[6];
-        peer.mask=bytes[8];
-        peer.heard=now;
-        route(p,bytes,now);
+        peer.sequence = sequence;
+        peer.last = now;
+        peer.mode = bytes[6];
+        peer.mask = bytes[8];
+        peer.heard = now;
+        route(p, bytes, now);
     }
     std::vector<Outbound> poll(Time now) {
         std::lock_guard lock(mutex_);
-        if(running_ && view_.mode && view_.local<Seats) {
-            if (expired(now) && view_.input!=Listen) silence();
-            if(now>=announce_ && now-sent_>=16ms) {
-                produce(now,false);
-                announce_=now+380ms;
-                sent_=now-14ms;
+        if (running_ && view_.mode && view_.local < Seats) {
+            if (expired(now) && view_.input != Listen)
+                silence();
+            if (now >= announce_ && now - sent_ >= 16ms) {
+                produce(now, false);
+                announce_ = now + 380ms;
+                sent_ = now - 14ms;
             }
-            while(!microphone_.empty()&&now-microphone_.front().at>75ms)microphone_.pop_front();
-            if(talking(now)&&!microphone_.empty()&&now-sent_>=25ms) {
-                produce(now,true);
-                sent_=now;
+            while (!microphone_.empty() && now - microphone_.front().at > 75ms)
+                microphone_.pop_front();
+            if (talking(now) && !microphone_.empty() && now - sent_ >= 25ms) {
+                produce(now, true);
+                sent_ = now;
             }
         }
-        return std::exchange(pending_,{});
+        return std::exchange(pending_, {});
     }
 };
 // The namespace-scope DirectSession calls reset() during application exit.
@@ -408,4 +434,4 @@ inline Room& room_instance() {
     return instance;
 }
 inline Room& room = room_instance();
-}
+} // namespace dkr::voice

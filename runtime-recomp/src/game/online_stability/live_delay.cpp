@@ -599,9 +599,9 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             auto [policy, inserted] = policies_.try_emplace(member);
             if (inserted)
                 policy->second.reset(origin->second.message.delay, now);
-            auto target = policy->second.evaluate(
-                origin->second.message.delay, window_, origin->second.message.rtt_ms, late, waits, fresh, measured, now,
-                pressure, busy, blocked, slow_receiver && origin->second.cost.forward_bound());
+            auto target = policy->second.evaluate(origin->second.message.delay, window_, origin->second.message.rtt_ms,
+                                                  late, waits, fresh, measured, now, pressure, busy, blocked,
+                                                  slow_receiver && origin->second.cost.forward_bound());
             if (!target)
                 continue;
             // A full observer-hosted race has two transport hops. Repeated

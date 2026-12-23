@@ -8,7 +8,7 @@ namespace dkr::display {
 enum class StereoMode { Off, SideBySide, RedCyan };
 struct Stereo {
     StereoMode mode = StereoMode::Off;
-    int separation = 4;   // Full distance between eye centres in world units.
+    int separation = 4; // Full distance between eye centres in world units.
     int convergence = 384;
     bool operator==(const Stereo&) const = default;
 };
@@ -29,7 +29,7 @@ inline Eye eye(Stereo settings, bool right, float yaw, float pitch, float roll) 
     const float offset = (right ? .5F : -.5F) * settings.separation;
     const float sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch);
     const float sr = std::sin(roll), cr = std::cos(roll);
-    return {{{offset * (cr * cy + sp * sr * sy), -offset * sr * std::cos(pitch),
-              offset * (sp * sr * cy - cr * sy)}}, offset / settings.convergence};
+    return {{{offset * (cr * cy + sp * sr * sy), -offset * sr * std::cos(pitch), offset * (sp * sr * cy - cr * sy)}},
+            offset / settings.convergence};
 }
 } // namespace dkr::display

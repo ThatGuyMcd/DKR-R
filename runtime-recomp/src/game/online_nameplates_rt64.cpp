@@ -125,7 +125,7 @@ struct Nameplates::Impl {
             portraits.fill(0); // A missing picture never suppresses a name.
         }
     }
-    std::array<Label, 8> own{};                       // This frame's label of each port.
+    std::array<Label, 8> own{}; // This frame's label of each port.
     Plan plan;
     std::uint32_t scene = 0;
     bool ready = false, built = false;

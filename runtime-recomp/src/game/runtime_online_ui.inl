@@ -1987,8 +1987,7 @@ void DrawOlHostSettings(float width) {
         const char* watching = directory->connected && directory->running_spectators
                                    ? "Up to 8 spectators can join before or during a race."
                                    : "Up to 8 spectators can join before a race.";
-        changed |= OlSwitchRow("##spectators", "Allow spectators", watching,
-                               &g_online_allow_spectators, inner, false);
+        changed |= OlSwitchRow("##spectators", "Allow spectators", watching, &g_online_allow_spectators, inner, false);
         static const std::vector<std::string> ownership{"Host until character select", "Host for shared menus",
                                                         "All players"};
         static const std::vector<std::string> racers{"2", "3", "4", "5", "6", "7", "8"};

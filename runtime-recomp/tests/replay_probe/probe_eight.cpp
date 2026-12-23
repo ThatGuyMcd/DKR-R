@@ -793,16 +793,16 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
     std::uint32_t end = 0;
     std::memcpy(&end, ram + (guest_symbols().display_lists - 0x80000000U + 8U), sizeof(end));
     const auto suffix = pass.canonical[0];
-    const bool complete = suffix >= 0x80000000U && end <= 0x80000000U + kRamBytes &&
-                          end >= suffix && end - suffix >= 16 && !((end | suffix) & 7U);
+    const bool complete = suffix >= 0x80000000U && end <= 0x80000000U + kRamBytes && end >= suffix &&
+                          end - suffix >= 16 && !((end | suffix) & 7U);
     if (complete && (end <= pass.local_list || pass.local[0] + 8U <= suffix)) {
         std::memcpy(out + to, ram + to, end - suffix);
         touch(to, end - 0x80000000U);
     }
     // The shared HUD range can survive a tick that skips the HUD. Only
     // suppress commands in the current root suffix before its terminator.
-    if (complete && pass.general[0] >= suffix && pass.general[1] > pass.general[0] &&
-        pass.general[1] <= end - 16U && pass.general[1] - pass.general[0] < 0x40000U) {
+    if (complete && pass.general[0] >= suffix && pass.general[1] > pass.general[0] && pass.general[1] <= end - 16U &&
+        pass.general[1] - pass.general[0] < 0x40000U) {
         std::memset(out + (pass.general[0] - 0x80000000U), 0, pass.general[1] - pass.general[0]);
         touch(pass.general[0] - 0x80000000U, pass.general[1] - 0x80000000U);
     }

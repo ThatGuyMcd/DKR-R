@@ -12,7 +12,9 @@ struct PictureBudget {
 
     std::uint64_t recent_us = 0;
 
-    bool expensive() const { return recent_us >= 22000; }
+    bool expensive() const {
+        return recent_us >= 22000;
+    }
     bool omit(bool racing, bool late) const {
         if (!racing)
             return false;
@@ -82,8 +84,12 @@ struct OfficialDrawBudget {
 inline thread_local bool omit_forward_picture = false;
 struct PictureScope {
     bool prior = omit_forward_picture;
-    explicit PictureScope(bool omit) { omit_forward_picture = omit; }
-    ~PictureScope() { omit_forward_picture = prior; }
+    explicit PictureScope(bool omit) {
+        omit_forward_picture = omit;
+    }
+    ~PictureScope() {
+        omit_forward_picture = prior;
+    }
     PictureScope(const PictureScope&) = delete;
     PictureScope& operator=(const PictureScope&) = delete;
 };

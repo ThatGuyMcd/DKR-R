@@ -24,9 +24,7 @@ inline std::string collection_file(std::string_view account) {
 }
 
 inline Entry combine(Entry left, Entry right, int target) {
-    const auto rank = [](Entry e) {
-        return std::tuple{!e.unlocked, e.when <= 0, e.when, e.restored, e.modded};
-    };
+    const auto rank = [](Entry e) { return std::tuple{!e.unlocked, e.when <= 0, e.when, e.restored, e.modded}; };
     Entry result = rank(right) < rank(left) ? right : left;
     if (!result.unlocked)
         return {false, false, false, 0, std::clamp(std::max(left.progress, right.progress), 0, target)};

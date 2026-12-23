@@ -140,8 +140,7 @@ void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, cons
             continue;
         for (const auto& entry : item["releases"]) {
             check_cancelled(stop);
-            if (entry.value("format", "") != ".zip" || !entry.contains("size") ||
-                !entry["size"].is_number_unsigned())
+            if (entry.value("format", "") != ".zip" || !entry.contains("size") || !entry["size"].is_number_unsigned())
                 continue;
             if (curated && !preferred && entry.value("id", "") == "release_U6B0XcLF8XHAaMUzeyDQsYIK")
                 preferred = &entry;
@@ -185,8 +184,8 @@ void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, cons
                 const auto& payload = manifest.payloads[i];
                 if (member.bytes.size() != payload.size)
                     continue;
-                materialize({release.id, payload.digest, payload.size}, payload, std::move(member.bytes),
-                            directory, stop);
+                materialize({release.id, payload.digest, payload.size}, payload, std::move(member.bytes), directory,
+                            stop);
                 wanted.erase(found);
                 errors[i].clear();
                 credit(payload.size);

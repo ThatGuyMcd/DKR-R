@@ -7,8 +7,7 @@ namespace dkr::voice {
 // Guest memory is read on the owner thread immediately after a completed
 // simulation tick. Resimulation replaces the same entry. Only a committed
 // sample can reach the voice mixer and nothing is written back to the guest.
-template <bool Rev80, class RAM>
-Picture snapshot(const RAM& ram, Id epoch, unsigned frame, bool racing) {
+template <bool Rev80, class RAM> Picture snapshot(const RAM& ram, Id epoch, unsigned frame, bool racing) {
     Picture out;
     out.epoch = epoch;
     out.frame = frame;

@@ -221,7 +221,7 @@ def legal() -> tuple[tuple[str, Path], ...]:
 CLASSIC_TREES = {
     "x86_64": "706d2d3a763dd91ded57f9992f6d8cbee1f36381298d54456c8ce28ec4581e1a",
     "aarch64": "7a8614a93e5e7f241e677222c4916e7ab48b2d71f9043c7a19a461ffee8eeb8f",
-    "windows": "6e04abea29a270bbd281215e18546766a8f5ebc7d5a3279aa9c9421ae8d6676c"
+    "windows": "6e04abea29a270bbd281215e18546766a8f5ebc7d5a3279aa9c9421ae8d6676c",
 }
 
 
@@ -410,7 +410,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
     p.add_argument("--runtime-image", type=Path, help="the AppImage runtime to reuse (Linux)")
     p.add_argument("--software-vulkan", type=Path, help="checked Lavapipe and Vulkan loader files (Windows)")
-    p.add_argument("--classic", type=Path, required=True, help="Pinned v1.0.22 Classic companion tree for this platform")
+    p.add_argument(
+        "--classic", type=Path, required=True, help="Pinned v1.0.22 Classic companion tree for this platform"
+    )
     p.add_argument("--trophy", type=Path, required=True)
     a = p.parse_args(argv)
     if a.platform == "windows" and a.arch != "x86_64":

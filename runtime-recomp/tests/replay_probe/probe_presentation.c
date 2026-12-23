@@ -509,8 +509,8 @@ static void hud_frame(uint8_t* rdram) {
        the simulation still has eight drivers. Use its independent HUD
        projection and anchors. Keep the shared split-screen rules intact. */
     const int personal = dkr_probe_local_pass_viewer() >= 0 && hud_layout == 0;
-    hud_group = personal || ((players || session) && players <= 2 && session <= 2 &&
-                             hud_layout <= 1 && read32(rdram, a[4]) <= 1);
+    hud_group = personal ||
+                ((players || session) && players <= 2 && session <= 2 && hud_layout <= 1 && read32(rdram, a[4]) <= 1);
     uint32_t header = read32(rdram, a[8]);
     if (!valid(header, 0x50, 4)) {
         hud_group = 0;
@@ -891,8 +891,8 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
                         /* Capture the authored marker. Only a renderer actually
                            presenting a focused viewport moves the shared map.
                            Split spectators keep the native central map. */
-                        DKR_MAP_OBSERVE(slot, online_real(rdram, raw + 12), -online_real(rdram, raw + 16),
-                                        viewer >= 0, hud_group);
+                        DKR_MAP_OBSERVE(slot, online_real(rdram, raw + 12), -online_real(rdram, raw + 16), viewer >= 0,
+                                        hud_group);
                     }
                 }
             }

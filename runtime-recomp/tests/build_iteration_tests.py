@@ -79,7 +79,9 @@ class BuildIterationTests(unittest.TestCase):
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn("first check failed", failed.stderr)
         config = self.source / "CMakeLists.txt"
-        config.write_text(config.read_text().replace('first.patch" fixture.c)', 'first.patch" fixture.c ONLY_LISTED_FILES)'))
+        config.write_text(
+            config.read_text().replace('first.patch" fixture.c)', 'first.patch" fixture.c ONLY_LISTED_FILES)')
+        )
         self.run_ok(*self.configure)
         self.run_ok("cmake", "--build", str(self.build))
         stage = self.build / "generated/first"

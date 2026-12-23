@@ -14,9 +14,15 @@ class RenderPass final {
     void prepare(std::span<const std::uint8_t> retained, std::span<std::uint8_t> decoder, FrameStamp,
                  std::span<const dkr_owned_draw_event> events = {}, unsigned online_owner = 4,
                  unsigned physical_profile = 0, bool full_screen = false, bool stereo = false);
-    bool stereo_ready() const { return pair_ && ranges_.size() == 1 && !failed_views_; }
-    bool eye_complete() const { return eye_complete_; }
-    bool original_eye() const { return original_eye_; }
+    bool stereo_ready() const {
+        return pair_ && ranges_.size() == 1 && !failed_views_;
+    }
+    bool eye_complete() const {
+        return eye_complete_;
+    }
+    bool original_eye() const {
+        return original_eye_;
+    }
     void select_eye(std::span<std::uint8_t> decoder, display::Stereo settings, bool right);
     struct ShadowMarker {
         std::uint32_t address = 0, identity = 0;

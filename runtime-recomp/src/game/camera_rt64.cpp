@@ -187,8 +187,8 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
 
         // Only a complete, single, local driving view can form an eye pair.
         // Never ask a camera mod or the input service to evaluate a second time.
-        if (stereo && !stamp.online && boundaries.size() == 2 && ranges_.size() == 1 &&
-            ranges_[0].view == 0 && !failed_views_) {
+        if (stereo && !stamp.online && boundaries.size() == 2 && ranges_.size() == 1 && ranges_[0].view == 0 &&
+            !failed_views_) {
             const auto* payload = dkr::runtime::active_payload();
             SnapshotReader reader;
             const auto snapshot = payload ? reader.capture(retained, payload->revision, 0, stamp) : std::nullopt;

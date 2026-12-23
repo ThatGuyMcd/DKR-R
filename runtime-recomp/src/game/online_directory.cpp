@@ -177,17 +177,17 @@ void append_rooms(State& s, const Json& data, bool replace, bool official_only =
                 r.classic_queued = j.value("classicQueued", 0U);
                 r.classic_phase = string(j, "classicPhase", 24);
                 r.classic_revision = string(j, "classicRevision", 16);
-                if (r.classic_occupied <= 4 && r.classic_racers <= r.classic_occupied &&
-                    !r.classic_phase.empty() && r.classic_phase != "offline") {
-                    r.classic_can_join = r.classic_phase == "waiting" && r.classic_occupied < 4 &&
-                                         j.value("classicCanJoin", false);
+                if (r.classic_occupied <= 4 && r.classic_racers <= r.classic_occupied && !r.classic_phase.empty() &&
+                    r.classic_phase != "offline") {
+                    r.classic_can_join =
+                        r.classic_phase == "waiting" && r.classic_occupied < 4 && j.value("classicCanJoin", false);
                     r.classic_can_queue = j.value("classicCanQueue", false);
                 }
                 const bool curated = number > 1 && r.max_racers == 8;
-                r.kart_pack = curated && j.contains("roomPolicy") && j["roomPolicy"] == 1 &&
-                              string(j, "contentPolicy", 16) == "curated" &&
-                              string(j, "activePack", 64) ==
-                                  "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
+                r.kart_pack =
+                    curated && j.contains("roomPolicy") && j["roomPolicy"] == 1 &&
+                    string(j, "contentPolicy", 16) == "curated" &&
+                    string(j, "activePack", 64) == "aad7df7acde917536971ca62cf730e540fd13ed2f1843037a08430ccbff92202";
                 if ((curated && !r.kart_pack) || (!curated && j.contains("activePack") && j["activePack"] != "")) {
                     r.locked = true;
                     r.can_join = r.can_spectate = false;
@@ -208,8 +208,8 @@ void append_rooms(State& s, const Json& data, bool replace, bool official_only =
         }
         if (!r.official && r.phase == "racing" && !s.ui.running_spectators)
             r.can_spectate = false;
-        if ((official_only && !r.official) || r.id.empty() || r.racers > 8 || r.max_racers > 8 ||
-            r.spectators > 8 || r.max_spectators > 8)
+        if ((official_only && !r.official) || r.id.empty() || r.racers > 8 || r.max_racers > 8 || r.spectators > 8 ||
+            r.max_spectators > 8)
             continue;
         auto found = std::find_if(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const auto& x) { return x.id == r.id; });
         if (found != s.ui.rooms.end())
@@ -983,11 +983,11 @@ bool take_classic_handoff(const View& offer, unsigned number) {
     std::lock_guard lock(s.mutex);
     // A render snapshot may outlive a cancellation, account switch or the start of placement.
     if (!s.ui.connected || !s.ui.enabled || !s.ui.signed_in || !s.ui.joining || !s.group_ready || s.watch ||
-        s.ui.connection_generation != offer.connection_generation || s.ui.account_generation != offer.account_generation ||
-        !offer.official_grid || !s.ui.official_grid || !s.ui.official_grid->classic_available ||
-        s.ui.official_grid->placing || s.bootstrap.is_object() || s.joining_id != offer.official_grid->id ||
-        s.ui.official_room != offer.official_room || number < 1 || number > 3 ||
-        s.ui.official_room != "official-" + std::to_string(number))
+        s.ui.connection_generation != offer.connection_generation ||
+        s.ui.account_generation != offer.account_generation || !offer.official_grid || !s.ui.official_grid ||
+        !s.ui.official_grid->classic_available || s.ui.official_grid->placing || s.bootstrap.is_object() ||
+        s.joining_id != offer.official_grid->id || s.ui.official_room != offer.official_room || number < 1 ||
+        number > 3 || s.ui.official_room != "official-" + std::to_string(number))
         return false;
     retire_join(s);
     s.update();
