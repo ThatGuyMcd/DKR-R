@@ -4,6 +4,13 @@
 
 [Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)
 
+- On desktop, choose a microphone in Sound and test its level privately for
+  ten seconds. The meter sends no audio to other players.
+- Race Voice fits under Lobby Chat. Each eligible public room has its own
+  Compatibility Mode switch beside Join or below it in narrow windows.
+- Quitting during the seven seconds after a Time Trial finish now saves
+  exactly one input per completed update so the recording can be replayed.
+
 Desktop and Web support expanded public lobbies and four-player Compatibility Mode for v1.0.20 and v1.0.21. Linux and Steam Deck include both modes in one AppImage.
 
 - All three public lobbies use one Join button. In expanded play, choose

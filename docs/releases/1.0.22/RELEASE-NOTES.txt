@@ -1,6 +1,14 @@
 DKR-R v1.0.22
 Eight-player online racing
 
+Desktop launcher and replays
+- Select Sound > Microphone to choose an input and test its level for ten
+  seconds. The meter works locally without recording or sending audio.
+- Race Voice fits below Lobby Chat. Each eligible public lobby has a
+  Compatibility Mode switch inside its card.
+- Quitting during the seven seconds after a Time Trial finish now saves
+  a replay with one input per completed update.
+
 Online compatibility
 Select Join in any public lobby. In expanded play, each racer picks their
 character. The first racer to join chooses Adventure or Tracks in Game
