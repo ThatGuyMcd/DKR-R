@@ -113,14 +113,14 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     if (!frame.launcher || frame.active || frame.busy || snapshot->joining)
         g_classic_requested_lobby = 0;
     if (g_classic_requested_lobby) {
-        const auto title = "Classic Mode  |  Public Lobby " + std::to_string(g_classic_requested_lobby);
+        const auto title = "Compatibility Mode  |  Public Lobby " + std::to_string(g_classic_requested_lobby);
         if (dkr::online::Clock::now() >= g_classic_request_deadline) {
             g_classic_requested_lobby = 0;
             OlNotify(title + " timed out. Choose a lobby to try again.");
         } else if (!snapshot->signed_in || !snapshot->connected || !frame.rom_ready ||
                    g_online_mod_selected_rom.empty() || snapshot->rooms.empty()) {
             DrawOlFeature(width, title.c_str(), "Up to 4 racers", [&](float inner) {
-                const char* hint = "Checking the Classic lobby...";
+                const char* hint = "Checking the Compatibility Mode lobby...";
                 if (!snapshot->signed_in)
                     hint = "Sign in with Discord to continue.";
                 else if (!snapshot->connected)
@@ -183,7 +183,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 const bool input = dkr::runtime::platform::player_controller_status(profile).connected ||
                                    dkr::runtime::input::keyboard_player() == static_cast<int>(profile);
                 if (grid.next_race)
-                    OlParagraph("Your Classic race starts after the current race ends.", 15.F, kOlAmber, inner);
+                    OlParagraph("Your Compatibility Mode race starts after the current race ends.", 15.F, kOlAmber, inner);
                 else if (!ready && !input)
                     OlParagraph("Connect a controller or assign a keyboard before readying.", 15.F, kOlError, inner);
                 else if (remaining > 0)
