@@ -1076,19 +1076,24 @@ std::string OlFormatRemaining(std::uint64_t seconds) {
 struct OlTab {
     OlSection id;
     const char* label;
+    void (*action)() = nullptr;
 };
 
 void DrawOlTabs(const std::vector<OlTab>& tabs, float width) {
 #if defined(__ANDROID__)
     const char* selected = tabs.front().label;
     for (const auto& tab : tabs)
-        if (tab.id == g_online_page.section)
+        if (!tab.action && tab.id == g_online_page.section)
             selected = tab.label;
     ImGui::SetNextItemWidth(width);
     if (ImGui::BeginCombo("##mobile-online-section", selected)) {
         for (const auto& tab : tabs)
-            if (ImGui::Selectable(tab.label, tab.id == g_online_page.section))
-                g_online_page.section = tab.id;
+            if (ImGui::Selectable(tab.label, !tab.action && tab.id == g_online_page.section)) {
+                if (tab.action)
+                    tab.action();
+                else
+                    g_online_page.section = tab.id;
+            }
         ImGui::EndCombo();
     }
     return;
@@ -1129,8 +1134,12 @@ void DrawOlTabs(const std::vector<OlTab>& tabs, float width) {
             ImGui::SetCursorScreenPos({x, y});
             const float tab_width = widths[index] + std::max(spare, 0.0F);
             const std::string id = std::string(tabs[index].label) + "##online-section";
-            if (OlSectionTab(id.c_str(), g_online_page.section == tabs[index].id, tab_width, px)) {
-                g_online_page.section = tabs[index].id;
+            const auto& tab = tabs[index];
+            if (OlSectionTab(id.c_str(), !tab.action && g_online_page.section == tab.id, tab_width, px)) {
+                if (tab.action)
+                    tab.action();
+                else
+                    g_online_page.section = tab.id;
             }
             x += tab_width + 10.0F;
         }
@@ -4093,6 +4102,9 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
             tabs.push_back({OlSection::Overlays, "Overlays"});
         }
     }
+    // Events opens a dialog. Closing it keeps the current Online section and lobby intact.
+    if (launcher && tabs.back().id == OlSection::Overlays)
+        tabs.push_back({OlSection::Overlays, "Events", OpenCommunityEvents});
     const auto valid_section = [&] {
         return std::any_of(tabs.begin(), tabs.end(), [&](const OlTab& tab) { return tab.id == state.section; });
     };

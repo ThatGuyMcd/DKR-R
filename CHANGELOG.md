@@ -9,7 +9,8 @@
 - Join public lobbies directly after any pack review. Ready up in the lobby.
   The service gives active connections more time to finish setup.
 - Public Lobby 1 stays stock. Network compatibility with v1.0.22 is unchanged.
-- Schedule community events, RSVP, comment and get reminders. Quick Race
+- Open Events beside Overlays in DKR-R Online to schedule sessions,
+  RSVP, comment and get reminders. Quick Race
   sends a joinable alert to other signed-in players.
 - Share time-limited Desktop and Web invites. Discord activity is opt-in.
 - Choose Adventure or Tracks in game in expanded player-hosted rooms.

@@ -24,7 +24,9 @@ now starts in the background. Online minimap badges move between ticks.
 
 Community and invites
 
-Sign in to organise a session, share a link, comment, like or RSVP.
+Open DKR-R Online and select Events beside Overlays, or visit Community
+Events below News & Updates on the Hub. Sign in to organise a session,
+share a link, comment, like or RSVP.
 Keep the launcher open for reminders 15 minutes before an event and at
 the start. Quick Race alerts let other players join from the notification.
 

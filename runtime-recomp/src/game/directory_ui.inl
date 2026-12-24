@@ -290,8 +290,6 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     DrawOlFeature(
         width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
         [&](float inner) {
-            if (frame.launcher && OlButton("Community events", OlTone::PlateStrong, inner))
-                OpenCommunityEvents();
             PaddockGap(12.F);
             if (!snapshot->connected) {
                 OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
