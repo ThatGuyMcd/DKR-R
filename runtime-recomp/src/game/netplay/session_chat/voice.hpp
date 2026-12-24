@@ -110,8 +110,12 @@ class Room {
     std::deque<Block> microphone_;
     std::vector<Outbound> pending_;
     bool active(Time t) const {
-        return running_ && view_.local < Seats && scene_.epoch && t - confirmed_ < 270ms &&
-               scene_.locations[view_.local].valid;
+        if (!room_ || view_.local >= Seats)
+            return false;
+        // In the waiting room everyone is together. In game, require a fresh
+        // committed frame. Only proximity needs a spatial sample.
+        return !running_ || (scene_.epoch && !loading_ && t - confirmed_ < 270ms &&
+                             (view_.mode != Nearby || scene_.locations[view_.local].valid));
     }
     bool talking(Time t) const {
         return view_.mode && active(t) && (view_.input == Open || (view_.input == Hold && held_));
@@ -133,8 +137,9 @@ class Room {
     float level(unsigned p, Time t) const {
         if (p >= Seats || p == view_.local || !view_.mode || !active(t) || !ids_[p] || (view_.muted & (1U << p)))
             return 0;
-        return gain(scene_.locations[view_.local], scene_.locations[p],
-                    view_.mode == Nearby || peers_[p].mode == Nearby);
+        if (!running_ || (view_.mode != Nearby && peers_[p].mode != Nearby))
+            return 1.f;
+        return gain(scene_.locations[view_.local], scene_.locations[p], true);
     }
     void consume(unsigned p, const Bytes& data, Time t) {
         auto& peer = peers_[p];
@@ -143,6 +148,7 @@ class Room {
         peer.heard = t;
         if (!peer.mode || !(peer.mask & (1U << view_.local))) {
             peer.queue.clear();
+            peer.speech = {};
             return;
         }
         if (data.size() == Header || !level(p, t) || number(data, 24, 8) != scene_.epoch)
@@ -228,16 +234,13 @@ class Room {
                 view_.muted &= ~(1U << i);
         }
         const bool reset = changed || old != local || !room || local == Seats;
-        const auto wanted = view_.input;
-        const bool entering = !running_ && running && !reset;
-        const bool lobby = !running && !running_ && !reset;
-        silence();
+        // Consent is for this driver in this room. Clear audio and held
+        // buttons on every roster change, including a new lobby arrival.
+        silence(!reset && (!running_ || (running && ids_ == ids)));
         if (reset) {
             view_.muted = 0;
             view_.mode = Off;
             sequence_ = 0;
-        } else if ((entering || lobby) && ids_ == ids) {
-            view_.input = wanted;
         }
         view_.local = local;
         view_.present = 0;
@@ -287,15 +290,14 @@ class Room {
         const bool timeout = expired(now);
         // Preserve only the explicit selection. No held button, queued sound
         // or old cookie crosses a committed Adventure transition.
-        const bool carry = value.adventure && (!scene_.epoch || scene_.adventure) &&
-                           (!next || value.epoch == scene_.epoch + 1) && !timeout;
+        const bool carry = (!next || value.epoch == scene_.epoch + 1) && !timeout;
         if (boundary || next || (was && !valid) || (scene_.adventure && !value.adventure) ||
             (timeout && view_.input != Listen))
             silence(carry);
         scene_ = value;
         if (boundary)
             scene_.locations = {};
-        loading_ = boundary && value.adventure;
+        loading_ = boundary;
         confirmed_ = now;
     }
     bool settings(Id cookie, unsigned mode, unsigned input, unsigned volume, unsigned muted) {
@@ -388,7 +390,10 @@ class Room {
             return;
         std::lock_guard lock(mutex_);
         const auto p = bytes[7];
-        if (!running_ || !room_ || !ids_[p] || ids_[p] == self_ || ids_[p] != number(bytes, 16, 8) ||
+        // Epoch zero is exclusively the lobby. Never relay delayed lobby
+        // speech into a race, or race speech back into a waiting room.
+        if (!room_ || !ids_[p] || ids_[p] == self_ || ids_[p] != number(bytes, 16, 8) ||
+            (bytes.size() > Header && bool(number(bytes, 24, 8)) != running_) ||
             unsigned(generation_) != number(bytes, 32, 4) || source != (self_ == owner_ ? ids_[p] : owner_))
             return;
         auto& peer = peers_[p];
@@ -409,7 +414,7 @@ class Room {
     }
     std::vector<Outbound> poll(Time now) {
         std::lock_guard lock(mutex_);
-        if (running_ && view_.mode && view_.local < Seats) {
+        if (room_ && view_.mode && view_.local < Seats) {
             if (expired(now) && view_.input != Listen)
                 silence();
             if (now >= announce_ && now - sent_ >= 16ms) {

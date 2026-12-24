@@ -2,6 +2,7 @@
 #include "netplay/session_chat/feed_policy.hpp"
 #include "netplay/session_chat/input_policy.hpp"
 #include "netplay/session_chat/settings.hpp"
+#include "netplay/session_chat/voice.hpp"
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -217,6 +218,54 @@ int main() {
         check(saved.str().find("online_chat_key=24") != std::string::npos,
               "chat preferences persist with launcher settings");
         shortcut_key = 23;
+    }
+    {
+        namespace v = dkr::voice;
+        v::Room host, sender, listener;
+        auto now = v::Clock::now();
+        std::array<v::Id, v::Seats> seats{11, 12};
+        auto configure = [&](bool running) {
+            host.configure(1, 10, 10, seats, running);
+            sender.configure(1, 11, 10, seats, running);
+            listener.configure(1, 12, 10, seats, running);
+        };
+        auto forward = [&] {
+            for (auto& packet : sender.poll(now))
+                host.receive(11, packet.data, now);
+            for (auto& packet : listener.poll(now))
+                host.receive(12, packet.data, now);
+            for (auto& packet : host.poll(now))
+                (packet.to == 11 ? sender : listener).receive(10, packet.data, now);
+        };
+        configure(false);
+        check(!host.settings(host.view(now).cookie, v::Race, v::Open, 80, 0), "spectator cannot enable voice");
+        check(sender.settings(sender.view(now).cookie, v::Race, v::Open, 80, 0), "opt in to speak");
+        check(listener.settings(listener.view(now).cookie, v::Race, v::Listen, 80, 0), "opt in to listen");
+        seats[2] = 13;
+        configure(false);
+        for (bool running : {false, true}) {
+            configure(running);
+            if (running) {
+                v::Picture frame{};
+                frame.epoch = frame.frame = 1;
+                for (auto* room : {&sender, &listener}) {
+                    frame.session = room->session.load();
+                    room->confirm(frame, now);
+                }
+            }
+            now += 40ms;
+            forward();
+            v::Audio pcm{};
+            pcm.fill(2000);
+            now += 30ms;
+            sender.push(sender.view(now).cookie, false, now, &pcm);
+            forward();
+            check(listener.mix(listener.view(now).cookie, now, pcm) && pcm.front() > 0,
+                  "room chat works before start and without a kart position in game");
+            check(listener.view(now).speaking == 1, "speaker badge follows the sending port");
+            now += 255ms;
+            check(listener.view(now).speaking == 0, "speaker badge clears after silence");
+        }
     }
     std::printf("Session chat checks=%u\n", checks);
     return 0;

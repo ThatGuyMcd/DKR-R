@@ -4,6 +4,10 @@
 
 [Release notes](docs/releases/1.0.23/RELEASE-NOTES.txt)
 
+- Talk in expanded lobbies and keep chatting in game. A yellow ring around
+  a driver's overhead picture shows when they're speaking.
+- Keep public lobbies running when a join is cancelled during admission.
+
 - Review the 13 custom karts before joining or spectating in Public Lobby 2
   or 3. Choose whether to keep a copy for offline play.
 - Join public lobbies directly after any pack review. Ready up in the lobby.

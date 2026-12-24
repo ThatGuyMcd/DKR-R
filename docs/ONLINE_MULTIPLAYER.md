@@ -389,7 +389,9 @@ stays on your device and is discarded. Switch to **Listen only** or turn voice
 off before testing. Use **Refresh devices** after connecting a headset.
 If a saved microphone is missing, select another device before speaking.
 
-Race chat and Proximity work in expanded Adventure hubs and races.
+Race chat and Proximity work in expanded lobbies, Adventure hubs and races.
+Everyone who opts in as a driver can hear you in the waiting lobby, even
+in Proximity. A yellow ring around a driver's overhead portrait indicates speech.
 Voice pauses during a scene change. A disconnect, a lost microphone or
 a change of account can require you to enable your microphone again.
 
@@ -398,8 +400,8 @@ listen. You can mute individual drivers, change volume, or select push to talk
 or an open microphone. Use headphones to reduce echo. The Web Launcher asks
 for microphone permission only when you choose to speak.
 
-Proximity fades with distance if either driver selects it. Only current
-drivers exchange audio, during the race. The room forwards short voice
+In game, Proximity fades with distance if either driver selects it. Only
+current drivers exchange audio. The room forwards short voice
 packets to eligible drivers. A busy connection drops audio before adding
 more voice traffic. Changing seats or leaving disconnects voice. Check the
 microphone indicator after a focus change or a race ends. Game recordings

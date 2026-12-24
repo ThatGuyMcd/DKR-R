@@ -6426,7 +6426,7 @@ void DirectSession::pump_locked() {
                     dkr::faces::room.receive(packet_sender, message.body, dkr::faces::Clock::now());
                     continue;
                 }
-                if (admitted && party->enabled && party->running && message.body.size() >= 6 &&
+                if (admitted && party->enabled && !party->stopping && message.body.size() >= 6 &&
                     message.body[5] == dkr::voice::Kind) {
                     dkr::voice::room.receive(packet_sender, message.body, dkr::voice::Clock::now());
                     continue;

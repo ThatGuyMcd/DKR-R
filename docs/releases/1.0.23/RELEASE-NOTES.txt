@@ -1,6 +1,14 @@
 DKR-R v1.0.23
 Public lobby hotfix
 
+Voice chat works in expanded lobbies, races and Adventure hubs. Choose Race
+chat or Proximity, then Push to talk or Open microphone to speak. Both modes
+reach all listening drivers in the waiting lobby. Proximity fades with
+distance in game. Look for a yellow ring around a speaker's overhead badge.
+Voice starts off. Spectators cannot listen.
+
+Cancelling a join while the coordinator accepts it no longer resets the room.
+
 Public Lobby 1 uses the original karts. In Public Lobbies 2 and 3, choose
 Join or Spectate to see the 13-kart pack before reserving a place. You can
 go back without downloading anything. Offline copies are optional.

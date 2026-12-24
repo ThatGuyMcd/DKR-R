@@ -181,13 +181,18 @@ struct SessionVoiceUi {
             if (OlSelect("voice-mode", nullptr, &mode, {"Off", "Race chat", "Proximity"}, inner))
                 input = voice::Listen;
             PaddockGap(6.F);
-            const char* hint = mode == voice::Off      ? "Drivers only. Available in races and Adventure hubs."
-                               : mode == voice::Nearby ? "Nearby drivers sound louder. Voice fades with distance."
-                                                       : "Chat with all drivers who opt in. Spectators cannot listen.";
+            const char* hint = mode == voice::Off ? "Drivers only. Voice works in the lobby, races and hubs."
+                               : mode == voice::Nearby
+                                   ? "All listening drivers hear you in the lobby. Distance matters in game."
+                                   : "Talk to listening drivers in the lobby and in game.";
             OlParagraph(hint, 13.F, kOlSoft, inner);
             if (mode) {
                 PaddockGap(12.F);
                 OlSelect("voice-mic", "Microphone", &input, {"Listen only", "Push to talk", "Open microphone"}, inner);
+                OlParagraph(v.transmitting ? "MIC LIVE"
+                            : input        ? "Microphone armed"
+                                           : "Listen only. Choose a mic mode to speak.",
+                            13.F, v.transmitting ? kOlAmber : kOlSoft, inner);
                 if (input == voice::Hold) {
                     PaddockGap(8.F);
                     const std::string keyboard =
@@ -237,7 +242,7 @@ struct SessionVoiceUi {
         ImGui::PushID("race-voice");
         ImGui::TextUnformatted("Race voice");
         ImGui::TextWrapped(
-            "Opt in for this room, including Adventure races and hubs. Race chat reaches other participating drivers. Proximity fades with distance for both drivers. Spectators cannot listen.");
+            "Only drivers who opt in can listen. Both modes cover the whole lobby. In races and hubs, Proximity fades with distance for both drivers.");
         int mode = int(v.mode), input = int(v.input), volume = int(v.volume);
         unsigned mute_mask = v.muted;
         ImGui::SetNextItemWidth(-1);
