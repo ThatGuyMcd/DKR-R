@@ -449,6 +449,13 @@ FrozenSet Library::freeze(std::string_view revision, bool online, const std::map
             auto p = inspect(*bytes, version_);
             if (p->id != id)
                 bad("package ID differs from its offline profile");
+            // The original Library releases are now built in. Leave player
+            // profiles intact but never execute a second copy of these hooks.
+            if ((id == "road_shadows" &&
+                 p->digest == "78896587f58e61b8f017c8c965cc4cc91c155c527ddbb199bb550ceb78ff748d") ||
+                (id == "side_b_speedway" &&
+                 p->digest == "be80a63bc837716598a63218c9a27b14927435f71279f78557165c330c7c1c4d"))
+                continue;
             // Derive the domain from authenticated package metadata, never the
             // mutable catalogue hint. Local cameras cannot enter race/save hashes.
             if (p->modules.contains("presentation") != presentation ||

@@ -266,6 +266,22 @@ hooks_named_in_probe = []
 digests = {}
 
 [[file]]
+path = "runtime-recomp/src/game/road_receiver.hpp"
+stores = {}
+guest_calls = []
+hooks = []
+hooks_named_in_probe = []
+digests = {}
+
+[[file]]
+path = "runtime-recomp/src/game/road_shadow.inl"
+stores = {finish = 4, put = 1}
+guest_calls = []
+hooks = ["dkr_road_shadow_begin", "dkr_road_shadow_candidate", "dkr_road_shadow_finish"]
+hooks_named_in_probe = []
+digests = {}
+
+[[file]]
 path = "runtime-recomp/src/game/runtime_enhancements.cpp"
 stores = {SeedCharacterMusicMask = 1, WriteRdramFloat = 1, dkr_character_select_music_unblock = 1, dkr_extended_frustum_begin = 2, dkr_extended_frustum_end = 1, dkr_maximise_persistent_water_detail = 1, dkr_stabilise_persistent_water_transition = 1}
 guest_calls = []

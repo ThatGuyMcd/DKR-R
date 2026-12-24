@@ -4,7 +4,8 @@
 
 namespace dkr::runtime::code_mods {
 // Called only while every guest producer is retired.
-void begin(std::shared_ptr<const mods::code::FrozenSet>, rom::Revision, std::uint64_t seed, bool online = false);
+void begin(std::shared_ptr<const mods::code::FrozenSet>, rom::Revision, std::uint64_t seed, bool online = false,
+           bool ordinary_play = false);
 void validate_online(const mods::code::FrozenSet&, rom::Revision);
 void reset();
 void bind_thread();

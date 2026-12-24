@@ -88,6 +88,7 @@ class Service {
     void review_ranked_run(const std::string& id, bool publish, std::string reason);
     void save_ranked_replay(const std::string& id, const std::filesystem::path& destination, bool own_run);
     Json web_room(Json event, unsigned& epoch, std::stop_token stop);
+    Json community(Json event, std::stop_token stop);
     void gameplay(bool active);
     void set_cloud_saves(const std::string& account, bool enabled);
     void sync_cloud_saves(const std::string& account, cloud_saves::SyncScope scope = cloud_saves::SyncScope::All);

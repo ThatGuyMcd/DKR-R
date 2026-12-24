@@ -1,0 +1,37 @@
+DKR-R v1.0.23
+Public lobby hotfix
+
+Public Lobby 1 uses the original karts. In Public Lobbies 2 and 3, choose
+Join or Spectate to see the 13-kart pack before reserving a place. You can
+go back without downloading anything. Offline copies are optional.
+
+Once you approve the pack, DKR-R checks for the exact files for your ROM.
+It reuses verified files and downloads missing ones from the Mod Library.
+If the offer changes, review it again before continuing.
+
+Join takes you straight to the public lobby after any required pack review.
+Choose Ready in the lobby when you're set. If a start is cancelled or the
+session changes, check your Ready status again.
+
+This build keeps the same online protocol as v1.0.22. In an expanded
+player-hosted room, choose Adventure or Tracks after character select.
+Compatibility Mode keeps its existing four-player rules.
+
+Road Shadows is built into the renderer for both US revisions. The
+Side B Speedway barrel roll fix runs automatically in ordinary offline
+play. Neither requires a separate Magic Code download. The unlock sound
+now starts in the background. Online minimap badges move between ticks.
+
+Community and invites
+
+Sign in to organise a session, share a link, comment, like or RSVP.
+Keep the launcher open for reminders 15 minutes before an event and at
+the start. Quick Race alerts let other players join from the notification.
+
+Share a player-hosted lobby with Copy invite link. The link offers Desktop
+and Web and expires after ten minutes. Desktop needs the dkrr link handler.
+Your browser may ask before opening the app.
+
+Discord activity is opt-in under Online profile. To share Web activity,
+use the same account in the open desktop launcher and enable sharing on
+both devices. Activity keeps the lobby code private.

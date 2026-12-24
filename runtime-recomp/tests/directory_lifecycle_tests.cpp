@@ -253,6 +253,49 @@ void bootstrap_keys_survive_room_retirement() {
     check(online::hosting_mode(&guest) == 0, "bootstrap preservation does not leave a hosted room");
 }
 
+void official_kart_review_is_scoped_to_one_join() {
+    auto& s = online::state();
+    s.ui.connected = s.ui.signed_in = true;
+    s.ui.connection_generation = ++s.channel;
+    s.compatible = "1.0.22";
+    online::Room row;
+    row.id = "official-2";
+    row.official = 2;
+    row.can_join = row.kart_pack = true;
+    row.compatibility = s.compatible;
+    s.ui.rooms = {row};
+    online::request_join(row.id, {}, false, {}, "us.v77");
+    check(!s.ui.joining, "a curated join must first review the karts");
+    int owner = 0, other = 0;
+    const std::string digest(online::karts::v77);
+    const auto join = [&] {
+        online::request_join(row.id, {}, false, {}, "us.v77", false);
+        check(s.ui.joining && s.outbox.back().at("activePack") == std::string(online::karts::archive),
+              "the reviewed archive is requested even without offline copies");
+        const online::secure::Key admission{9};
+        s.bootstrap = {{"code", "ABCD1"}, {"admission", online::secure::encode_key(admission)}, {"preReady", true}};
+        online::Bootstrap bootstrap;
+        check(online::take_bootstrap(&owner, bootstrap), "official admission transfers to the joining client");
+        const auto client = online::client_key(&owner);
+        check(online::take_official_ready(&owner, client.public_key) &&
+                  !online::take_official_ready(&owner, client.public_key),
+              "one official ready vote carries through once");
+    };
+    join();
+    check(!online::take_kart_consent(&other, digest), "a different session cannot use the review");
+    check(online::take_kart_consent(&owner, digest) == std::optional<bool>(false),
+          "approval preserves the session-only choice");
+    check(!online::take_kart_consent(&owner, digest), "a review cannot be reused");
+    join();
+    check(!online::take_kart_consent(&owner, std::string(online::karts::v80)) &&
+              !online::take_kart_consent(&owner, digest),
+          "a changed offer invalidates the review");
+    join();
+    ++s.ui.account_generation;
+    check(!online::take_kart_consent(&owner, digest), "changing accounts invalidates the review");
+    online::forget(&owner);
+}
+
 int main() try {
     bootstrap_keys_survive_room_retirement();
     close_and_rehost();
@@ -261,6 +304,7 @@ int main() try {
     client_publishes_social_membership();
     clients_receive_joining_progress();
     dynamic_delay_uses_the_authenticated_extension_dispatcher();
+    official_kart_review_is_scoped_to_one_join();
     std::cout << checks << " directory lifecycle checks passed\n";
     return 0;
 } catch (const std::exception& error) {

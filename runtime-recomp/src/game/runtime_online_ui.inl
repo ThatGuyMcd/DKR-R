@@ -2050,11 +2050,8 @@ void DrawOlHostSettings(float width) {
             "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
             &g_online_full_detail, inner, false);
         PaddockGap(16.F);
-        changed |= OlSwitchRow(
-            "##adventure-lobby", "Adventure",
-            "Play Adventure together with 2 to 8 racers. Only the leader opens doors. The top 4 race in challenges. "
-            "With 8 racers, the last-placed racer drives the boss. All racers need this build.",
-            &g_online_adventure, inner, false);
+        OlParagraph("Choose Adventure or Tracks after character select. In Adventure, the leader opens doors.", 14.F,
+                    kOlCream, inner);
         if (changed)
             SaveSettings();
     });
@@ -3198,12 +3195,18 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
                               ? &view.room.players[view.local_slot]
                               : nullptr;
     const bool local_ready = local != nullptr && local->ready;
+    const auto directory = dkr::online::view();
+    const bool carrying_ready =
+        !view.host && !local_ready && !directory->official_room.empty() &&
+        (dkr::online::official_ready_pending(&online) || dkr::online::Clock::now() < directory->ready_sent_until);
     const std::size_t profile = dkr::runtime::platform::online_input_profile();
     const bool input_available = dkr::runtime::platform::player_controller_status(profile).connected ||
                                  dkr::runtime::input::keyboard_player() == static_cast<int>(profile);
     std::string hint;
     if (view.owned_match_ending) {
         hint = "Saving the previous match...";
+    } else if (carrying_ready) {
+        hint = "Ready confirmed. Finishing session checks...";
     } else if (!local_ready && !input_available) {
         hint = "Connect a controller or assign the keyboard to Player " + std::to_string(profile + 1U) +
                " before readying.";
@@ -3212,7 +3215,6 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
     } else if (ready < total) {
         hint = std::to_string(ready) + " of " + std::to_string(total) + " racers ready";
     } else {
-        const auto directory = dkr::online::view();
         if (!view.host && !directory->official_room.empty()) {
             const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(directory->launch_deadline -
                                                                                   dkr::online::Clock::now())
@@ -3251,8 +3253,8 @@ void DrawOlStartBar(float width, const OnlineFrame& frame) {
         const float button = view.host && pair ? (inner - 10.0F) * 0.5F : inner;
         const bool can_ready = !frame.busy && view.local_online_save_ready && (local_ready || input_available) &&
                                local != nullptr && (!view.room.rules.development || g_online_development_consent);
-        if (OlCta(local_ready ? "CANCEL READY" : "READY TO RACE", local_ready ? OlCtaColour::Blue : OlCtaColour::Green,
-                  button, !can_ready)) {
+        if (!carrying_ready && OlCta(local_ready ? "CANCEL READY" : "READY TO RACE",
+                                     local_ready ? OlCtaColour::Blue : OlCtaColour::Green, button, !can_ready)) {
             std::string error;
             if (!online.set_ready(!local_ready, error))
                 OlNotify(error);
@@ -3947,6 +3949,18 @@ void DrawOlMain(float width, const OnlineFrame& frame) {
     }
     case OlSection::Profile:
         DrawOlProfileSections(width, frame);
+        if (frame.launcher) {
+            PaddockGap(12.F);
+            ImGui::Checkbox("Discord Rich Presence on Desktop", &community_ui::share_desktop);
+            if (ImGui::Checkbox("Show Web Launcher activity for my account", &community_ui::share_web))
+                community_ui::board.next = {};
+            if (community_ui::share_desktop || community_ui::share_web)
+                OlParagraph(
+                    dkr::presence::client.connected()
+                        ? "Discord connected. Activity sharing is on for this session."
+                        : "Waiting for Discord Desktop and your linked account. Keep this launcher open when using Web.",
+                    14.F, kOlSoft, width);
+        }
         PaddockGap(20.0F);
         {
             const OlEnter enter(3);

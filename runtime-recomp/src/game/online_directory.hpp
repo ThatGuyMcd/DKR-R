@@ -66,6 +66,7 @@ struct View {
     std::string official_room;
     std::optional<OfficialGrid> official_grid;
     Clock::time_point launch_deadline{};
+    Clock::time_point ready_sent_until{};
     std::uint64_t online = 0, revision = 0;
     std::uint64_t connection_generation = 0;
     unsigned account_generation = 0;
@@ -81,13 +82,14 @@ void refresh_profile();
 void visibility(bool make_public);
 void hidden(bool value);
 void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {},
-                  std::string official_revision = {});
+                  std::string official_revision = {}, std::optional<bool> keep_reviewed_karts = {});
 void cancel_join();
 void refresh_official_rooms();
 bool take_classic_handoff(const View& offer, unsigned number);
 void official_ready(const std::string& grid, bool ready);
 bool official_ready_pending(const void* owner);
 bool take_official_ready(const void* owner, const secure::Key& client);
+std::optional<bool> take_kart_consent(const void* owner, const std::string& offer);
 struct Bootstrap {
     std::string code;
     secure::Key admission{};

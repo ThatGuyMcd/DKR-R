@@ -419,6 +419,28 @@ match = '    // 0x{rematch}: lw          $t8, 0x34($sp)'
 replace = '''dkr_custom_boss_rematch:
     // 0x{rematch}: lw          $t8, 0x34($sp)'''
 
+# Road Shadows uses only the vehicle draw buffers. Both revisions resolve
+# these symbols from their own reference table. Water keeps its original pass.
+[[hook]]
+id = "road-shadow-receiver"
+function = "shadow_generate"
+payloads = ["funcs", "owned"]
+entry = '''    static const uint32_t road_symbols[] = {
+    {symbol:gShadowTail}, {symbol:gNewShadowTriCount}, {symbol:gNewShadowVtxCount}, {symbol:gShadowIndex},
+    {symbol:gCurrShadowHeapData}, {symbol:gCurrShadowVerts}, {symbol:gCurrShadowTris}, {symbol:gNewShadowObj},
+    {symbol:D_8011D0BC}, {symbol:gShadowOpacity}, {symbol:gNewShadowWidth}, {symbol:D_8011D0F0},
+    {symbol:gNewShadowTexture}, {symbol:gGameMode} };
+    { extern void dkr_road_shadow_begin(uint8_t*,recomp_context*,const uint32_t*);
+      dkr_road_shadow_begin(rdram,ctx,road_symbols); }
+'''
+returns = '{ extern void dkr_road_shadow_finish(uint8_t*); dkr_road_shadow_finish(rdram); } '
+
+[[hook]]
+id = "road-shadow-contact"
+function = "func_800304C8"
+payloads = ["funcs", "owned"]
+entry = '    { extern void dkr_road_shadow_candidate(uint8_t*,recomp_context*); dkr_road_shadow_candidate(rdram,ctx); }'
+
 # Offline shadow generation uses fixed arrays: 32 vertices, 32 polygons and
 # 120 clip points. Dense custom geometry can overflow them. Refuse a polygon
 # before its append and saturate the final clip group at 24 entries.

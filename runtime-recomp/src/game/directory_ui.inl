@@ -183,10 +183,23 @@ static void OpenClassicLobby(unsigned lobby) {
     }
 }
 
+#include "community_events.inl"
+
 void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     if (!dkr::runtime::classic::pending.empty())
         return;
     const auto snapshot = dkr::online::view();
+    struct KartReview {
+        std::string room, revision;
+        std::uint64_t channel;
+        unsigned account;
+        bool watch, keep;
+    };
+    static std::optional<KartReview> review;
+    if (review && (frame.active || !frame.launcher || !frame.rom_ready || !snapshot->connected ||
+                   !snapshot->signed_in || snapshot->joining || review->channel != snapshot->connection_generation ||
+                   review->account != snapshot->account_generation))
+        review.reset();
     if (frame.active || !frame.launcher || !snapshot->connected || !snapshot->signed_in ||
         g_classic_generation != snapshot->connection_generation)
         g_classic_lobby = 0;
@@ -226,7 +239,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             }
         }
         DrawOlFeature(
-            width, "Official starting grid", "Ready up to race. The server location is chosen for the group.",
+            width, "Official starting grid", "Select Ready once. The lobby connects everyone and starts automatically.",
             [&](float inner) {
                 PaddockGap(14.F);
                 const auto room = std::find_if(snapshot->rooms.begin(), snapshot->rooms.end(),
@@ -245,7 +258,8 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 }
                 PaddockGap(16.F);
                 if (grid.placing) {
-                    OlParagraph("Choosing the server and starting the lobby...", 15.F, kOlAmber, inner);
+                    OlParagraph("Ready confirmed. Connecting the group and checking the session...", 15.F, kOlAmber,
+                                inner);
                     return;
                 }
                 const auto remaining =
@@ -276,6 +290,9 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     DrawOlFeature(
         width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
         [&](float inner) {
+            if (frame.launcher && OlButton("Community events", OlTone::PlateStrong, inner))
+                OpenCommunityEvents();
+            PaddockGap(12.F);
             if (!snapshot->connected) {
                 OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
                 return;
@@ -321,6 +338,40 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 if (id == "dkr.us.v77" || id == "dkr.us.v80")
                     revision = id.substr(4);
             }
+            if (review) {
+                const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) {
+                    return entry.id == review->room && entry.official && entry.kart_pack && !entry.locked &&
+                           !entry.classic_waiting && (entry.revision.empty() || entry.revision == revision) &&
+                           (review->watch ? entry.can_spectate && entry.phase == "racing"
+                                          : entry.can_join || entry.can_queue);
+                });
+                if (revision != review->revision || found == entries.end()) {
+                    review.reset();
+                    OlParagraph("The lobby or ROM changed. Select a lobby again.", 15.F, kOlAmber, inner);
+                    return;
+                }
+                OlParagraph(found->title + "  |  Review 13 custom karts", 20.F, kOlCream, inner);
+                PaddockGap(10.F);
+                OlParagraph(
+                    "One 641 KiB Mod Library pack. Verified files are reused. Your offline selection and save stay unchanged.",
+                    16.F, kOlSoft, inner);
+                PaddockGap(10.F);
+                OlParagraph(
+                    "MKDS Standard Kart, Brute, Speedliner, Gold Mantis, Mushmellow, ROB-LGS, Rambi Rider, Dry Bomber, Tyrant, Power Flower, B-Dasher, DragonFly and Egg 1.",
+                    15.F, kOlCream, inner);
+                PaddockGap(12.F);
+                ImGui::Checkbox("Keep downloaded karts for offline play", &review->keep);
+                PaddockGap(12.F);
+                if (OlButton(review->watch ? "Approve pack and spectate" : "Approve pack and join", OlTone::Go,
+                             inner)) {
+                    dkr::online::request_join(review->room, {}, review->watch, {}, revision, review->keep);
+                    review.reset();
+                }
+                PaddockGap(8.F);
+                if (OlButton("Back to lobbies", OlTone::Plain, inner))
+                    review.reset();
+                return;
+            }
             if (official && frame.launcher && !revision.empty() && !frame.active && !snapshot->joining &&
                 g_directory_website_lobby.empty()) {
                 const dkr::online::Room* best = nullptr;
@@ -334,6 +385,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 }
                 if (best && OlButton(best->classic_waiting ? "Quick Race (Compatibility Mode)" : "Quick Race",
                                      OlTone::Go, inner)) {
+                    AnnounceQuickRace(revision, best->classic_waiting);
                     if (best->classic_waiting)
                         OpenClassicLobby(best->official);
                     else
@@ -434,11 +486,19 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 if (classic_primary && pressed == OlRoomPress::Action) {
                     storage->SetBool(classic_key, false);
                     OpenClassicLobby(lobby.official);
-                } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary)
-                    dkr::online::request_join(lobby.id, {},
-                                              (!lobby.official && watch) ||
-                                                  (!classic_primary && pressed == OlRoomPress::Secondary),
-                                              {}, lobby.official ? revision : std::string{});
+                } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary) {
+                    const bool spectate =
+                        (!lobby.official && watch) || (!classic_primary && pressed == OlRoomPress::Secondary);
+                    if (lobby.official && lobby.kart_pack && !classic_primary) {
+                        review = KartReview{
+                            lobby.id, revision, snapshot->connection_generation, snapshot->account_generation,
+                            spectate, false};
+                        ImGui::SetScrollHereY(0.5F);
+                    } else {
+                        dkr::online::request_join(lobby.id, {}, spectate, {},
+                                                  lobby.official ? revision : std::string{});
+                    }
+                }
             }
         });
 }
