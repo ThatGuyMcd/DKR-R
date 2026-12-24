@@ -1,0 +1,256 @@
+{
+  "format": "cmclab",
+  "formatVersion": 1,
+  "sdk": "2.1",
+  "projectId": "b73bc0f79ab842e89bc020823e6b21de",
+  "metadata": {
+    "id": "race_practice_tools",
+    "name": "Race Practice Tools",
+    "version": "1.0.0",
+    "authors": [
+      "Your name"
+    ],
+    "description": "",
+    "minimumVersion": "1.0.14"
+  },
+  "target": {
+    "api": 2,
+    "domain": "simulation",
+    "revisions": [
+      "us.v77",
+      "us.v80"
+    ],
+    "online": "offline-only",
+    "development": true,
+    "profile": "standard"
+  },
+  "settings": [],
+  "variables": [],
+  "graphs": [
+    {
+      "id": "main",
+      "name": "Main Graph",
+      "nodes": [
+        {
+          "id": "event",
+          "type": "tool",
+          "version": 1,
+          "x": 30,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "action",
+          "type": "tool_action",
+          "version": 1,
+          "x": 30,
+          "y": 230,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "eq1",
+          "type": "equal",
+          "version": 1,
+          "x": 280,
+          "y": 220,
+          "params": {},
+          "literals": {
+            "b": 1
+          }
+        },
+        {
+          "id": "if1",
+          "type": "branch",
+          "version": 1,
+          "x": 510,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "pause",
+          "type": "pause",
+          "version": 1,
+          "x": 760,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "eq2",
+          "type": "equal",
+          "version": 1,
+          "x": 280,
+          "y": 370,
+          "params": {},
+          "literals": {
+            "b": 2
+          }
+        },
+        {
+          "id": "if2",
+          "type": "branch",
+          "version": 1,
+          "x": 510,
+          "y": 230,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "resume",
+          "type": "resume",
+          "version": 1,
+          "x": 760,
+          "y": 230,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "eq3",
+          "type": "equal",
+          "version": 1,
+          "x": 280,
+          "y": 520,
+          "params": {},
+          "literals": {
+            "b": 3
+          }
+        },
+        {
+          "id": "if3",
+          "type": "branch",
+          "version": 1,
+          "x": 510,
+          "y": 380,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "step",
+          "type": "step",
+          "version": 1,
+          "x": 760,
+          "y": 380,
+          "params": {},
+          "literals": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "action",
+          "out": "value",
+          "to": "eq1",
+          "in": "a"
+        },
+        {
+          "from": "eq1",
+          "out": "value",
+          "to": "if1",
+          "in": "condition"
+        },
+        {
+          "from": "event",
+          "out": "next",
+          "to": "if1",
+          "in": "in"
+        },
+        {
+          "from": "if1",
+          "out": "true",
+          "to": "pause",
+          "in": "in"
+        },
+        {
+          "from": "action",
+          "out": "value",
+          "to": "eq2",
+          "in": "a"
+        },
+        {
+          "from": "eq2",
+          "out": "value",
+          "to": "if2",
+          "in": "condition"
+        },
+        {
+          "from": "if1",
+          "out": "false",
+          "to": "if2",
+          "in": "in"
+        },
+        {
+          "from": "if2",
+          "out": "true",
+          "to": "resume",
+          "in": "in"
+        },
+        {
+          "from": "action",
+          "out": "value",
+          "to": "eq3",
+          "in": "a"
+        },
+        {
+          "from": "eq3",
+          "out": "value",
+          "to": "if3",
+          "in": "condition"
+        },
+        {
+          "from": "if2",
+          "out": "false",
+          "to": "if3",
+          "in": "in"
+        },
+        {
+          "from": "if3",
+          "out": "true",
+          "to": "step",
+          "in": "in"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "tools": {
+    "schema": 2,
+    "title": "Race Practice Tools",
+    "pages": [
+      {
+        "id": "practice",
+        "label": "Race controls",
+        "fields": [
+          {
+            "id": "pause",
+            "type": "button",
+            "label": "Pause",
+            "action": 1
+          },
+          {
+            "id": "resume",
+            "type": "button",
+            "label": "Resume",
+            "action": 2
+          },
+          {
+            "id": "step",
+            "type": "button",
+            "label": "Single step",
+            "action": 3
+          }
+        ]
+      }
+    ]
+  },
+  "editor": {
+    "activeGraphId": "main",
+    "pan": [
+      0,
+      0
+    ],
+    "zoom": 1
+  }
+}

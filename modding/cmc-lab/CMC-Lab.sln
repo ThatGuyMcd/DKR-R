@@ -1,0 +1,18 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.28701.123
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CMC-Lab", "src\CMC-Lab\CMC-Lab.csproj", "{A3C3B25C-DBAF-4D0F-9C7F-6EF17D196E29}"
+EndProject
+Global
+ GlobalSection(SolutionConfigurationPlatforms) = preSolution
+  Release|Any CPU = Release|Any CPU
+  Debug|Any CPU = Debug|Any CPU
+ EndGlobalSection
+ GlobalSection(ProjectConfigurationPlatforms) = postSolution
+  {A3C3B25C-DBAF-4D0F-9C7F-6EF17D196E29}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+  {A3C3B25C-DBAF-4D0F-9C7F-6EF17D196E29}.Release|Any CPU.Build.0 = Release|AnyCPU
+  {A3C3B25C-DBAF-4D0F-9C7F-6EF17D196E29}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+  {A3C3B25C-DBAF-4D0F-9C7F-6EF17D196E29}.Debug|Any CPU.Build.0 = Debug|AnyCPU
+ EndGlobalSection
+EndGlobal

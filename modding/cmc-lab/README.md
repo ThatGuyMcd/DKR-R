@@ -1,0 +1,96 @@
+# CMC Lab — Custom Magic Code Lab portable release source
+
+Windows authoring environment and locally runnable fallback for Diddy Kong Racing Recompiled Modding SDK 2.1.
+
+**This is not the finished 1.0 release and there is no precompiled Windows EXE in this package.** The host used for this implementation is Linux without the Windows WPF build tools, Clang/LLD MIPS toolchain or pinned RecompModTool. It cannot qualify a real NRM or DKR-R runtime. The application implements a real graph model, code generator, project editor, build delegation, SDK source templates and an offline local editor; it never simulates a successful build.
+
+## Portable release builder (new)
+
+The native editor now supports bundled Python and compiler tools automatically.
+The release script produces a portable Windows x64 ZIP with CMC-Lab.exe at the
+root of its application folder, embedded Python 3.12.10, LLVM 18.1.8, DKR-R's
+exact patched N64Recomp tool, SDK 2.1 and all necessary companion files.
+
+**Build-host instructions only:** on a Windows x64 PC or Windows Actions runner
+with Visual Studio 2022 C++ and .NET desktop build workloads, .NET Framework
+4.7.2 targeting pack, CMake, Git, Python, 7-Zip and internet access, run:
+
+```powershell
+.\release\Build-Portable.ps1
+```
+
+Or use .github/workflows/cmc-lab-windows.yml in an explicitly authorized GitHub
+repository. The script verifies publisher data, compiles the real tools and GUI,
+requires the 70 curated nodes to pass actual Clang MIPS syntax checks and all
+14 templates to produce real SDK-inspected NRM files, and smoke-tests the
+native editor. Only then does it create dist/CMC-Lab-Windows-x64.zip and its
+SHA256 checksum. End users extract that ZIP and run CMC-Lab.exe, not the builder.
+Requires Windows with .NET Framework 4.7.2+; no separate compiler or Python.
+
+The release builder and Windows gate are prepared but **have not been executed
+in this Linux workspace**. See release/RELEASE-STATUS.md. The earlier sections
+below remain useful for development or trying the editor without its bundle.
+
+## Try it now on Windows
+
+1. Extract the ZIP to a normal writable directory, for example `C:\CMC-Lab`. Do not use a path containing apostrophes, backticks or dollar signs for SDK build staging.
+2. Install/provide **Python 3.11 or later** (not included). Python is also required by SDK 2.1 itself.
+3. Double-click **Start-Local-Editor.cmd**. It serves the functional visual editor only on 127.0.0.1, opens your ordinary browser, and requires no network service or dependencies beyond Python. Keep the console open while working. Save projects as .cmclab files; the browser remembers a recovery copy on the fixed local origin.
+4. Choose a starter graph, change literals or settings, connect pins, validate, open **Expert**, or **Export source ZIP**. These work without a compiler. The browser route is an additional fallback, not the intended native WPF release; native-only resource management and game launch are not exposed in it.
+5. To build an actual .nrm, select trusted, matching Clang, LLD and RecompModTool executables in Build. The program records their SHA-256 hashes and rechecks them before every build. The SDK's own unmodified build.py compiles, links, applies relocation corrections, packages, and tools.py inspect checks the returned .nrm. Don't enable an unverified package. A failed build cannot be exported as a successful NRM.
+
+## Native Windows program
+
+The native source project targets C# 7.3, WPF and .NET Framework 4.7.2, x64. You need Visual Studio 2019/2022 Build Tools with MSBuild, .NET desktop build workload, and the 4.7.2 targeting pack. No NuGet dependencies. The .NET desktop app launches the separately supplied Python engine. It isn't a browser wrapper.
+
+- Run **Build-Windows.cmd** (or open CMC-Lab.sln and build Release in Visual Studio).
+- After successful compilation, run **Start-CMC-Lab.cmd**. If needed, set CMC_LAB_PYTHON to the full executable path for Python.
+- The engine and the SDK must remain beside the bin folder. Do not copy just CMC-Lab.exe out of the installation folder.
+- Native compilation and UI interaction are **not verified** in this Linux environment. Verify on Windows before distribution. See docs/BUILD-STATUS.md.
+- The portable Python fallback is provided as a way to use the authoring core now, not to replace the agreed WPF target.
+
+## Working with a graph
+
+Open Graph. Select nodes from the left library, drag their headers, click an output pin then the matching input pin. Gold/cream denotes execution, green numeric values, pink Boolean, purple text, blue scoped racer/handle. Right-click a wire to remove it. Set input literals and parameters in the right inspector. Node outputs must be used within the correct loop body. Branches, bounded loops and pure expressions are validated before source emission. Unreachable execution, incompatible pins, duplicate callbacks, cycles, invalid settings and incorrect domains produce errors. Preview the generated C, mod.toml and dkr.json on Expert.
+
+The authoring core includes 70 curated nodes in 15 subcategories; these include events, flow, arithmetic, Boolean, variables, settings, native roster, bounded typed entity iteration, racer properties, typed edits, racer tuning, ordinary laps, native camera/HUD, logical analogue input, native audio command IDs, owned simulation controls, tool actions, and diagnostics. Tool action projects require isolated development mode and a tools schema. The original SDK's 8 examples are available as source-first templates, preserving their source content rather than pretending to reverse-engineer it into editable graphs. Native music selection nodes only issue SDK native sequence commands; this software does not distribute or reproduce music.
+
+The visual engine intentionally does not offer arbitrary raw addresses, invented engine operations, arbitrary imported node-code templates, separate local presentation VM generation, unreviewed property ranges, or unsupported rendering/VR. SDK sample code is original SDK-provided source. Runtime qualification for all generated variants remains pending.
+
+## Headless build and tests
+
+From the extracted folder, using Python 3.11+:
+
+```
+python cmclab.py doctor
+python cmclab.py catalog
+python cmclab.py new starting-bananas --output MyMod.cmclab
+python cmclab.py validate MyMod.cmclab
+python cmclab.py preview MyMod.cmclab
+python cmclab.py generate MyMod.cmclab MyMod-Source
+python cmclab.py pin "C:\LLVM\bin\clang.exe" "C:\LLVM\bin\ld.lld.exe" "C:\DKR-R-Tools\RecompModTool.exe"
+python cmclab.py build MyMod.cmclab Builds
+python cmclab.py inspect Builds\<build-id>\build\starting_bananas.nrm
+python tests/test_engine.py
+python tests/test_local.py
+```
+
+Paths are examples; explicitly choose trusted, correct versions for your DKR-R build. A build uses a new directory and retains source, log, relocation report and receipt when supplied by the SDK. For optional source maps pass --source-map and provide the corresponding SDK-required LLVM utilities. Inspect first, then use the existing DKR-R MODS / HACKS import and approval flow, enable manually, start a fresh game session, test US v1.0 and v1.1, verify scene guards and failures. Do not change an ordinary save using a development tool.
+
+The tests run offline. When a host 32-bit GCC is available, syntax-check tests compile generated C for type checking with a simulated __mips__ define and attributes ignored; this is **not** MIPS code generation, linking, RecompModTool certification or in-game compatibility. Web endpoint tests exercise the loopback UI's HTTP contract and token enforcement, not a browser-rendered interaction test. See test results in docs.
+
+## Files
+
+- `src/CMC-Lab/` — native WPF source.
+- `engine/` — shared graph schema/model, validation, registry, source compiler, SDK delegation and receipts.
+- `fallback/`, `local_editor.py` — functional browser-local editor fallback.
+- `sdk/DKR-R-Modding-SDK-2.1/` — the supplied SDK files, unmodified; retained license.
+- `registry/` — node definitions, SDK file hashes and incomplete capability inventory.
+- `templates/` — six editable graph projects.
+- `tests/` — 19 automated test cases; coverage includes all 70 node definitions and all 14 templates.
+- `docs/` — original handoff, implementation status, evidence, qualification checklist.
+- `examples/Starting-Bananas-Generated/` — real generated source (not an NRM).
+
+## Release gate
+
+Do not ship this as version 1.0 yet. The remaining work, actual toolchain, WPF clean build and runtime qualification are recorded in docs/BUILD-STATUS.md. The SDK 2.1 archive was preserved byte-for-byte in the original handoff; the expanded files here have their own verified integrity inventory. This package does not contain game ROMs, compiler executables or protected assets.

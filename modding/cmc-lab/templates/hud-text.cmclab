@@ -1,0 +1,84 @@
+{
+  "format": "cmclab",
+  "formatVersion": 1,
+  "sdk": "2.1",
+  "projectId": "8c0afc2e2c2049469ad1386c4a420af2",
+  "metadata": {
+    "id": "hud_text",
+    "name": "HUD Text",
+    "version": "1.0.0",
+    "authors": [
+      "Your name"
+    ],
+    "description": "",
+    "minimumVersion": "1.0.14"
+  },
+  "target": {
+    "api": 2,
+    "domain": "simulation",
+    "revisions": [
+      "us.v77",
+      "us.v80"
+    ],
+    "online": "offline-only",
+    "development": false,
+    "profile": "standard"
+  },
+  "settings": [],
+  "variables": [],
+  "graphs": [
+    {
+      "id": "main",
+      "name": "Main Graph",
+      "nodes": [
+        {
+          "id": "event",
+          "type": "hud",
+          "version": 1,
+          "x": 60,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "draw",
+          "type": "hud_text",
+          "version": 1,
+          "x": 360,
+          "y": 80,
+          "params": {
+            "font": 0
+          },
+          "literals": {
+            "text": "CMC Lab",
+            "x": 20,
+            "y": 25
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "event",
+          "out": "next",
+          "to": "draw",
+          "in": "in"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "tools": {
+    "schema": 2,
+    "title": "Custom Tools",
+    "pages": []
+  },
+  "editor": {
+    "activeGraphId": "main",
+    "pan": [
+      0,
+      0
+    ],
+    "zoom": 1
+  }
+}

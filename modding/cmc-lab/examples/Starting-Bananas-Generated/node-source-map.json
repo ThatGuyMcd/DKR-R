@@ -1,0 +1,22 @@
+{
+  "main:set": {
+    "file": "main.c",
+    "start": 30,
+    "end": 34
+  },
+  "main:racers": {
+    "file": "main.c",
+    "start": 25,
+    "end": 35
+  },
+  "main:guard": {
+    "file": "main.c",
+    "start": 23,
+    "end": 37
+  },
+  "main:event": {
+    "file": "main.c",
+    "start": 22,
+    "end": 37
+  }
+}

@@ -1,0 +1,20 @@
+[manifest]
+id = "starting_bananas"
+version = "1.0.0"
+display_name = "Starting Bananas"
+description = ""
+authors = ["Your name"]
+game_id = "dkr"
+minimum_recomp_version = "1.0.14"
+dependencies = []
+
+[[manifest.config_options]]
+id = "bananas"
+name = "Starting bananas"
+type = "Number"
+default = 10.0
+min = 0.0
+max = 10.0
+
+[build]
+sources = ["main.c"]

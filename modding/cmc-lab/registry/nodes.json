@@ -1,0 +1,1735 @@
+[
+  {
+    "id": "boot",
+    "name": "On Boot",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [
+      "boot"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "SDK callback: on_boot",
+    "systems": []
+  },
+  {
+    "id": "frame",
+    "name": "On Frame",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {
+      "game-events": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "SDK callback: on_frame",
+    "systems": []
+  },
+  {
+    "id": "frame_end",
+    "name": "After Frame",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {
+      "game-events": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "SDK callback: on_frame_end",
+    "systems": []
+  },
+  {
+    "id": "race_setup",
+    "name": "After Roster Setup",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {
+      "game": 1
+    },
+    "phases": [
+      "roster"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "SDK callback: after_track_setup_racers",
+    "systems": []
+  },
+  {
+    "id": "hud",
+    "name": "After HUD Element Draw",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {
+      "game": 1,
+      "hud": 1
+    },
+    "phases": [
+      "draw"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "SDK callback: after_hud_element_render",
+    "systems": []
+  },
+  {
+    "id": "tool",
+    "name": "On Tool Action",
+    "category": "Events",
+    "kind": "event",
+    "inputs": {},
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {
+      "tools-ui2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "SDK callback: on_tool",
+    "systems": []
+  },
+  {
+    "id": "number",
+    "name": "Number",
+    "category": "Settings & Values",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {
+      "number": {
+        "default": 0,
+        "type": "number",
+        "min": -1000000,
+        "max": 1000000
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "boolean",
+    "name": "Boolean",
+    "category": "Settings & Values",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {
+      "value": {
+        "default": true,
+        "type": "bool"
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "text",
+    "name": "Text",
+    "category": "Settings & Values",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "text"
+    },
+    "params": {
+      "text": {
+        "default": "Hello DKR-R",
+        "type": "text",
+        "maxLength": 160
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "setting",
+    "name": "Get numeric / enum setting",
+    "category": "Settings & Values",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {
+      "setting": {
+        "default": "value",
+        "type": "setting"
+      }
+    },
+    "requires": {
+      "settings": 1
+    },
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "Reads the frozen launch option or its opted-in live override.",
+    "systems": []
+  },
+  {
+    "id": "variable",
+    "name": "Get variable",
+    "category": "Variables",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {
+      "id": {
+        "default": "variable",
+        "type": "variable"
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "add",
+    "name": "Add",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "sub",
+    "name": "Subtract",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "mul",
+    "name": "Multiply",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "div",
+    "name": "Divide (zero-safe)",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "min",
+    "name": "Minimum",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "max",
+    "name": "Maximum",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "greater",
+    "name": "Greater than",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "less",
+    "name": "Less than",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "equal",
+    "name": "Equal",
+    "category": "Math",
+    "kind": "value",
+    "inputs": {
+      "a": "number",
+      "b": "number"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "and",
+    "name": "AND",
+    "category": "Flow & Logic",
+    "kind": "value",
+    "inputs": {
+      "a": "bool",
+      "b": "bool"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "or",
+    "name": "OR",
+    "category": "Flow & Logic",
+    "kind": "value",
+    "inputs": {
+      "a": "bool",
+      "b": "bool"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "not",
+    "name": "NOT",
+    "category": "Flow & Logic",
+    "kind": "value",
+    "inputs": {
+      "a": "bool"
+    },
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "race_scene",
+    "name": "Is Ordinary Race Scene?",
+    "category": "Racing",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "bool"
+    },
+    "params": {},
+    "requires": {
+      "game": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Reviewed gGameMode / level-header guard from the SDK AI pace example; excludes demos and time trial.",
+    "systems": []
+  },
+  {
+    "id": "racer_count",
+    "name": "Current Racer Count",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "branch",
+    "name": "Branch",
+    "category": "Flow & Logic",
+    "kind": "flow",
+    "inputs": {
+      "in": "exec",
+      "condition": "bool"
+    },
+    "outputs": {
+      "true": "exec",
+      "false": "exec"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "repeat",
+    "name": "Repeat (bounded)",
+    "category": "Flow & Logic",
+    "kind": "flow",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "body": "exec",
+      "next": "exec",
+      "index": "number"
+    },
+    "params": {
+      "count": {
+        "default": 3,
+        "type": "int",
+        "min": 1,
+        "max": 16
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racers",
+    "name": "For Each Racer",
+    "category": "Flow & Logic",
+    "kind": "flow",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "body": "exec",
+      "next": "exec",
+      "racer": "racer"
+    },
+    "params": {
+      "filter": {
+        "default": "Everyone",
+        "type": "enum",
+        "choices": [
+          "Everyone",
+          "Human players",
+          "CPU racers"
+        ]
+      },
+      "limit": {
+        "default": 8,
+        "type": "int",
+        "min": 1,
+        "max": 8
+      }
+    },
+    "requires": {
+      "racers": 1,
+      "game": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Native roster; handles are local to the body. Finished racers skipped.",
+    "systems": []
+  },
+  {
+    "id": "entities",
+    "name": "For Each Entity",
+    "category": "Flow & Logic",
+    "kind": "flow",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "body": "exec",
+      "next": "exec",
+      "handle": "handle"
+    },
+    "params": {
+      "filter": {
+        "default": "Racers",
+        "type": "enum",
+        "choices": [
+          "Racers",
+          "All entities"
+        ]
+      },
+      "limit": {
+        "default": 8,
+        "type": "int",
+        "min": 1,
+        "max": 32
+      }
+    },
+    "requires": {
+      "entities2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Acquires fresh lifetime-checked entities; bounded single page.",
+    "systems": []
+  },
+  {
+    "id": "racer_speed",
+    "name": "Racer Speed",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_bananas",
+    "name": "Racer Bananas",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_player",
+    "name": "Racer Player",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_lap",
+    "name": "Racer Lap",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_place",
+    "name": "Racer Place",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_vehicle",
+    "name": "Racer Vehicle",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_x",
+    "name": "Racer X",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_y",
+    "name": "Racer Y",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "racer_z",
+    "name": "Racer Z",
+    "category": "Racers & AI",
+    "kind": "value",
+    "inputs": {
+      "racer": "racer"
+    },
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "tool_argument",
+    "name": "Read Action Argument",
+    "category": "Tools UI",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {
+      "index": {
+        "default": 2,
+        "type": "int",
+        "min": 0,
+        "max": 11
+      }
+    },
+    "requires": {
+      "tools-ui2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "tool_action",
+    "name": "Action ID",
+    "category": "Tools UI",
+    "kind": "value",
+    "inputs": {},
+    "outputs": {
+      "value": "number"
+    },
+    "params": {},
+    "requires": {
+      "tools-ui2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "log",
+    "name": "Log Message",
+    "category": "Diagnostics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "message": "text"
+    },
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {},
+    "requires": {},
+    "phases": [
+      "boot",
+      "tick",
+      "roster",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Queues a bounded log message.",
+    "systems": []
+  },
+  {
+    "id": "set_variable",
+    "name": "Set Variable",
+    "category": "Variables",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "value": "number"
+    },
+    "outputs": {
+      "next": "exec"
+    },
+    "params": {
+      "id": {
+        "default": "variable",
+        "type": "variable"
+      }
+    },
+    "requires": {},
+    "phases": [],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "set_bananas",
+    "name": "Set Bananas (roster)",
+    "category": "Racers & AI",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "racer": "racer",
+      "amount": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "roster",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": [
+      "starting-bananas"
+    ]
+  },
+  {
+    "id": "set_speed",
+    "name": "Set Racer Speed",
+    "category": "Vehicles & Physics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "racer": "racer",
+      "speed": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "racers": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Finite native forward speed; range limited to \u00b1100.",
+    "systems": []
+  },
+  {
+    "id": "edit_bananas",
+    "name": "Set Bananas (typed)",
+    "category": "Racers & AI",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "handle": "handle",
+      "amount": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "entities2": 2,
+      "transactions2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "edit_speed",
+    "name": "Set Speed (typed)",
+    "category": "Vehicles & Physics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "handle": "handle",
+      "speed": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "entities2": 2,
+      "transactions2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "edit_ai_skill",
+    "name": "Set AI Skill (typed)",
+    "category": "Racers & AI",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "handle": "handle",
+      "skill": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "entities2": 2,
+      "transactions2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Host validates native range; conservative 0..10 bound.",
+    "systems": []
+  },
+  {
+    "id": "tune",
+    "name": "Tune Racer",
+    "category": "Vehicles & Physics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "handle": "handle",
+      "weight": "number",
+      "handling": "number",
+      "acceleration": "number",
+      "cap": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "entities2": 2,
+      "racer-tuning2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Finite factors 0.1\u20134 and cap 0\u2013100; host rejects unavailable vehicle paths.",
+    "systems": [
+      "racer-tuning"
+    ]
+  },
+  {
+    "id": "freeze_cpus",
+    "name": "Freeze / Resume CPUs",
+    "category": "Racers & AI",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "enabled": "bool"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "racer-tuning2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "analogue",
+    "name": "Apply Analogue Driving",
+    "category": "Input",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "analogue-driving": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Uses recorded calibrated logical triggers for up to four local players.",
+    "systems": []
+  },
+  {
+    "id": "camera_boom",
+    "name": "Camera Boom",
+    "category": "Camera & HUD",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "index": "number",
+      "distance": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "cameras": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "Native camera API, not separate presentation/VR.",
+    "systems": []
+  },
+  {
+    "id": "camera_shake",
+    "name": "Camera Shake",
+    "category": "Camera & HUD",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "index": "number",
+      "amount": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "cameras": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "hud_text",
+    "name": "Draw HUD Text",
+    "category": "Camera & HUD",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "text": "text",
+      "x": "number",
+      "y": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {
+      "font": {
+        "default": 0,
+        "type": "int",
+        "min": 0,
+        "max": 16
+      }
+    },
+    "requires": {
+      "hud": 1
+    },
+    "phases": [
+      "draw"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "ASCII only, eligible native HUD draw phase; host may reject unloaded font.",
+    "systems": []
+  },
+  {
+    "id": "sound",
+    "name": "Play Native Sound ID",
+    "category": "Audio",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "id": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "audio": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "music",
+    "name": "Select Native Sequence ID",
+    "category": "Audio",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "id": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "audio": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "stop_music",
+    "name": "Stop Native Music",
+    "category": "Audio",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "audio": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "fade_music",
+    "name": "Fade Native Music",
+    "category": "Audio",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "value": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "audio": 1
+    },
+    "phases": [
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "race_laps",
+    "name": "Set Ordinary Race Laps",
+    "category": "Racing",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "laps": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "operations2": 2,
+      "track-tools2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "0 resets; 1\u20133 only, host validates ordinary first lap.",
+    "systems": [
+      "race-laps"
+    ]
+  },
+  {
+    "id": "teleport",
+    "name": "Teleport Entity",
+    "category": "Track & Collision",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "handle": "handle",
+      "x": "number",
+      "y": "number",
+      "z": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "operations2": 2,
+      "entities2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "restart_scene",
+    "name": "Restart Scene",
+    "category": "Track & Collision",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "entrance": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "operations2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "pause",
+    "name": "Pause Gameplay",
+    "category": "Development Tools",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "simulation2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": [
+      "simulation"
+    ]
+  },
+  {
+    "id": "resume",
+    "name": "Resume Gameplay",
+    "category": "Development Tools",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "simulation2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": [
+      "simulation"
+    ]
+  },
+  {
+    "id": "step",
+    "name": "Single Step",
+    "category": "Development Tools",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "simulation2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": [
+      "simulation"
+    ]
+  },
+  {
+    "id": "timestep",
+    "name": "Set Gameplay Timestep",
+    "category": "Development Tools",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "units": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "simulation2": 2
+    },
+    "phases": [
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": [
+      "simulation"
+    ]
+  },
+  {
+    "id": "set_live",
+    "name": "Set Live Option",
+    "category": "Settings & Values",
+    "kind": "action",
+    "inputs": {
+      "in": "exec",
+      "value": "number"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {
+      "setting": {
+        "default": "value",
+        "type": "setting"
+      }
+    },
+    "requires": {
+      "live-settings2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "reset_live",
+    "name": "Reset Live Option",
+    "category": "Settings & Values",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {
+      "setting": {
+        "default": "value",
+        "type": "setting"
+      }
+    },
+    "requires": {
+      "live-settings2": 2
+    },
+    "phases": [
+      "tick",
+      "tool"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "publish",
+    "name": "Publish Tool Values JSON",
+    "category": "Tools UI",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {
+      "json": {
+        "default": "{\"status\":\"Ready\"}",
+        "type": "json"
+      }
+    },
+    "requires": {
+      "tools-ui2": 2
+    },
+    "phases": [
+      "tool",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "debug_clear",
+    "name": "Clear Local Debug Overlay",
+    "category": "Diagnostics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "presentation2": 2
+    },
+    "phases": [
+      "tool",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  },
+  {
+    "id": "reset_tune",
+    "name": "Reset All Owned Tuning",
+    "category": "Vehicles & Physics",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "racer-tuning2": 2
+    },
+    "phases": [
+      "tool",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": false,
+    "help": "",
+    "systems": [
+      "racer-tuning"
+    ]
+  },
+  {
+    "id": "reset_overrides",
+    "name": "Clear Owned Overrides",
+    "category": "Development Tools",
+    "kind": "action",
+    "inputs": {
+      "in": "exec"
+    },
+    "outputs": {
+      "next": "exec",
+      "error": "exec"
+    },
+    "params": {},
+    "requires": {
+      "overrides2": 2
+    },
+    "phases": [
+      "tool",
+      "tick"
+    ],
+    "domain": "simulation",
+    "development": true,
+    "help": "",
+    "systems": []
+  }
+]
