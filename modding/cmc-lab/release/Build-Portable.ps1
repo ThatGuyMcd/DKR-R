@@ -80,7 +80,7 @@ Invoke-WebRequest -UseBasicParsing ($pyUrl + ".sigstore") -OutFile ($pyZip + ".s
 $venv = Join-Path $ScratchDirectory "sigstore-venv"
 Run $pythonHost @("-m","venv",$venv)
 $verifyPython = Join-Path $venv "Scripts\python.exe"
-Run $verifyPython @("-m","pip","install","--disable-pip-version-check","sigstore==3.6.1")
+Run $verifyPython @("-m","pip","install","--disable-pip-version-check","sigstore==4.6.0")
 Run $verifyPython @("-m","sigstore","verify","identity","--bundle",($pyZip + ".sigstore"),"--cert-identity","thomas@python.org","--cert-oidc-issuer","https://accounts.google.com",$pyZip)
 $pyDir = Join-Path $stage "tools\python"
 Expand-Archive -LiteralPath $pyZip -DestinationPath $pyDir
