@@ -68,6 +68,11 @@ class GeneratorPins(unittest.TestCase):
                 checked += 1
         self.assertGreater(checked, 30)
 
+    def test_full_scene_generator_accepts_the_checked_in_sources(self):
+        # The full-scene path checks its own table. An alternate pin used by
+        # the input audit must not hide a stale full-scene pin from CI.
+        probe.full_scene_native_audit()
+
     def test_portrait_pipeline_pins(self):
         for name, pin in portrait.NATIVE_FILES.items():
             with self.subTest(path=name):

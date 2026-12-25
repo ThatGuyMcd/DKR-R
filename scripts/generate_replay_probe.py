@@ -738,7 +738,10 @@ FULL_SCENE_NATIVE_HASH = {
     # Nov 17: reads the selected revision through revision_addresses::current(); same addresses, no new store, call or hook.
     # Offline recorded sessions can now freeze these presentation inputs.
     # No guest memory access, callback, symbol or owned CPU behaviour changed.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "0582f94e71722eac55015f1eceab1cfd96df6f284f29fa81e61b3976049cff56",
+    # Dec 21: "Full detail in split screen" adds one offline-only preference (never while a netplay session or view is
+    # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
+    # No new guest store in the owned CPU: those hooks stay identities there.
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "62703546f90daceb5b8f5276fb9890b55ea2387290e7820c787d67eb8f1b0c9a",
     "runtime-recomp/src/game/time_trial/replay_graphics.hpp": "e82cacdd8b8298829b9c7cb2db9e09d7652fb1aaebaa78b12d1019c745e2f3cf",
     "runtime-recomp/src/game/character_select_animation_policy.hpp": "03e0f77cd2969926a48ca434964e4a2b813efa93a0dc31e4b779eb7037a547b1",
     "runtime-recomp/src/game/character_select_music_policy.hpp": "0a762402cc3308eb5197dd97eaac81778079bfdfa0f81a2f4aeb98cbc0ec7c22",
@@ -793,10 +796,6 @@ REVIEWED_MAIN_MERGE_HASH = {
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
     # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
     "runtime-recomp/src/game/runtime_legacy_mods.cpp": "99eca2311a31aa3fb4cdb797dbeb593dccea1df51b3a3010162642f8bb145741",
-    # Dec 21: "Full detail in split screen" adds one offline-only preference (never while a netplay session or view is
-    # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
-    # No new guest store in the owned CPU: those hooks stay identities there.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "62703546f90daceb5b8f5276fb9890b55ea2387290e7820c787d67eb8f1b0c9a",
 }
 
 
