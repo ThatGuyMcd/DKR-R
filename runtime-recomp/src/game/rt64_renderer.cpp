@@ -771,10 +771,18 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                      static_cast<unsigned long long>(budget / MiB));
     }
 #if defined(DKR_ENHANCED_WATER)
+#if defined(__ANDROID__)
+    // Keep hardware ray queries disabled on Android/Adreno (including Adreno 8xx)
+    // so untested Vulkan ray-query pipelines cannot crash cold boot.
+    const bool water_ray_queries = false;
+    water::enhanced::hardware_ray_capability.store(0);
+    std::fprintf(stderr, "[water][capabilities] hardware-ray-query=disabled on Android (screen-space fallback)\n");
+#else
     const bool water_ray_queries = application_->device && application_->device->getCapabilities().rayQuery;
     water::enhanced::hardware_ray_capability.store(water_ray_queries ? 1 : 0);
     std::fprintf(stderr, "[water][capabilities] hardware-ray-query=%s; original water remains the default\n",
                  water_ray_queries ? "enabled" : "unavailable (screen-space fallback)");
+#endif
 #endif
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     if (owned_mode_) {
