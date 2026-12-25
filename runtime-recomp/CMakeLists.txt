@@ -1543,6 +1543,19 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             VERBATIM
         )
         target_sources(DKRPortGameCore PRIVATE "${preview_blob}.c")
+        foreach(fix IN ITEMS side_b_speedway)
+            set(course_fix "${CMAKE_CURRENT_LIST_DIR}/resources/course-fixes/${fix}.zip")
+            set(blob "${CMAKE_CURRENT_BINARY_DIR}/generated/${fix}")
+            add_custom_command(
+                OUTPUT "${blob}.c" "${blob}.h"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
+                COMMAND file_to_c "${course_fix}" "dkr_fix_${fix}" "${blob}.c" "${blob}.h"
+                DEPENDS "${course_fix}" file_to_c
+                VERBATIM
+            )
+            target_sources(DKRPortGameCore PRIVATE "${blob}.c")
+        endforeach()
+        set_property(SOURCE src/game/runtime_code_mods.cpp APPEND PROPERTY COMPILE_DEFINITIONS DKR_BUILTIN_COURSE_FIXES)
     endif()
     dkr_guest_symbols(DKRPortGameCore)
     if(NOT DKR_RUNTIME_BUILD_GENERATED)

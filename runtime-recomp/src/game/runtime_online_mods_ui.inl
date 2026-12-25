@@ -5,6 +5,7 @@ bool g_stability_retry_requested = false, g_stability_retry_watch = false;
 bool g_online_keep_downloads = true;
 bool g_online_approve_code = false;
 std::string g_online_code_offer;
+std::string g_reviewed_kart_offer;
 std::string g_online_kept_profile;
 bool OnlineModSelectionLocked() {
     return g_online_mod_host_request.has_value();
@@ -103,8 +104,7 @@ bool CreateOnlineLobby() {
         g_online_development && request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
     request.rules.full_detail =
         g_online_full_detail && request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
-    request.rules.adventure =
-        g_online_adventure && request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
+    request.rules.adventure = request.rules.synchronization == SynchronizationMode::ExperimentalRollback;
     request.manifest = BuildNetplayManifest(g_online_mod_identity);
     request.save_mode = static_cast<dkr::runtime::saves::OnlineSaveSeedMode>(g_online_save_seed_mode);
     request.room = g_online_room_name;
@@ -234,6 +234,7 @@ void PumpOnlineMods() {
     }
     if (joining && !g_online_mod_watching) {
         auto settings = OnlineModSettings();
+        g_reviewed_kart_offer.clear();
         g_online_mod_notice.clear();
         g_online_keep_downloads = true;
         g_online_kept_profile.clear();
@@ -255,6 +256,18 @@ void DrawOnlineModModal() {
     using namespace dkr::mods::online;
     const auto view = g_online_mod_sync->snapshot();
     const bool review = view.phase == SyncPhase::Review;
+    // Reuse only the one decision attached to this authenticated public join.
+    // All other offers, including changes and code mods, keep the normal review.
+    if (review && g_online_mod_watching && view.manifest && view.manifest->code.empty() &&
+        view.manifest->content.size() == 13 && !view.offer.empty()) {
+        if (auto keep = dkr::online::take_kart_consent(&dkr::runtime::netplay::session(), view.offer)) {
+            g_reviewed_kart_offer = view.offer;
+            g_online_keep_downloads = *keep;
+            g_online_mod_sync->consent(true, *keep);
+        }
+        if (g_reviewed_kart_offer == view.offer)
+            return;
+    }
     const bool busy = view.phase == SyncPhase::HostPreparing || view.phase == SyncPhase::Downloading ||
                       view.phase == SyncPhase::Preparing;
     const bool failed = g_online_mod_notice.visible();

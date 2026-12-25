@@ -220,6 +220,7 @@ extern "C" bool dkr_show_metal_layer(void* ns_window_ptr, void* layer_ptr);
 #include <fstream>
 #include <functional>
 #include <future>
+#include <iomanip>
 #include <initializer_list>
 #include <iterator>
 #include <map>
@@ -232,6 +233,7 @@ extern "C" bool dkr_show_metal_layer(void* ns_window_ptr, void* layer_ptr);
 #include <string>
 #include <thread>
 #include <vector>
+#include "discord_presence.hpp"
 
 #if DKR_RUNTIME_HAS_RT64
 extern "C" {
@@ -729,7 +731,6 @@ bool g_online_development = dkr::runtime::netplay::rollback_policy::development;
 bool g_online_full_detail = false;
 // Host "Adventure" rule for the next lobby (Rules::adventure, JOINTVENTURE for
 // 2 to 8 racers), off by default: a lobby plays Tracks unless the host picks it.
-bool g_online_adventure = false;
 int g_sdk2_tools_key = SDL_SCANCODE_F2;
 bool g_sdk2_key_capture = false, g_sdk2_tools_chord = true;
 std::map<SDL_JoystickID, unsigned> g_sdk2_chord_held;
@@ -1904,7 +1905,6 @@ void SaveSettings() {
         output << "sdk2_tools_chord=" << (g_sdk2_tools_chord ? 1 : 0) << '\n';
         output << "online_development=" << (g_online_development ? 1 : 0) << '\n';
         output << "online_full_detail=" << (g_online_full_detail ? 1 : 0) << '\n';
-        output << "online_adventure=" << (g_online_adventure ? 1 : 0) << '\n';
         output << "online_record_replay=" << (g_online_record_replay ? 1 : 0) << '\n';
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
@@ -2138,10 +2138,6 @@ void LoadSettings() {
         }
         if (key == "online_full_detail") {
             g_online_full_detail = value == "1";
-            continue;
-        }
-        if (key == "online_adventure") {
-            g_online_adventure = value == "1";
             continue;
         }
         if (key == "online_local_view") {
@@ -9464,6 +9460,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             dkr::runtime::mobile::editor();
         }
 #endif
+        DrawCommunityEvents();
         DrawAchievementToast();
         ImGui::Render();
         const auto launcher_ui_build_finished = std::chrono::steady_clock::now();
@@ -9604,6 +9601,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     }
     dkr::store::service().gameplay(true);
     dkr::store::installations().safe_to_write(false);
+    StopCommunityRequests();
+    community_ui::update_presence(true);
     ReleaseAchievementAudio();
     ReleaseTextureDumpTextures();
     ReleaseDiscordProfileTexture();

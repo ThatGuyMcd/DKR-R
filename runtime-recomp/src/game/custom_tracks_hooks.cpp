@@ -1139,6 +1139,8 @@ static void shadow_polygon_budget(std::uint8_t* rdram, recomp_context* context, 
     }
 }
 
+#include "road_shadow.inl"
+
 // func_8002E904 (floor shadows): the clipped polygon is at sp+0xD0.
 extern "C" void dkr_shadow_polygon_budget(std::uint8_t* rdram, recomp_context* context) {
     shadow_polygon_budget(rdram, context, 0xD0U);

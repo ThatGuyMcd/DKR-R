@@ -617,7 +617,11 @@ INPUT_NATIVE_HASH = {
     # Nov 20: boss-finish predicate and shadow budgets are funcs-only and return
     # before touching guest state when resources are frozen or owned bootstrap
     # is active. No owned/probe hooks or native bindings are added.
-    "runtime-recomp/src/game/custom_tracks_hooks.cpp": "751390958b0001317a796159e26cfdbd2a6dadaf1d238bba7bf13e461cba43db",
+    # Road Shadows reads the current floor candidates and replaces only the
+    # last vehicle's draw span. No input, physics, save or camera writes.
+    "runtime-recomp/src/game/custom_tracks_hooks.cpp": "6a27395efe574f5f86b5cb925c6bfd3be33d6448b6214470ac6ba3b75c53b7fd",
+    "runtime-recomp/src/game/road_shadow.inl": "acadac7183c9e699add059ec6afcc7eb4612436938708b9497d53a4f7b892ea7",
+    "runtime-recomp/src/game/road_receiver.hpp": "5feecb2585664a6380cc55380a00cf87b82e7500af207341062f0a51ee25b80f",
     # Online mod owner: same no-session returns, explicit TLS namespace and
     # closed private guest callback table; no live/default dispatch fallback.
     # Oct 6: bounded sparse model-slot scan and pre-dereference allocation

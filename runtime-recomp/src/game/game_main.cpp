@@ -1766,7 +1766,7 @@ int DkrMain(int argc, char** argv) {
             dkr::runtime::code_mods::begin(code_set, registered_revision,
                                            online_save.launch_descriptor ? online_save.launch_descriptor->match_id
                                                                          : 0x444B52434F444531ULL,
-                                           online_save.active);
+                                           online_save.active, !online_mods && !time_trial::active());
             namespace soundtrack = dkr::runtime::soundtrack;
             auto soundtrack_mode = soundtrack::SessionMode::Disabled;
             if (!online_save.active && !time_trial::active() && code_set) {

@@ -1,6 +1,7 @@
 #include "online_nameplates_rt64.hpp"
 #include "native_draw_scope_rt64.hpp"
 #include "netplay/session_chat/race_faces.hpp"
+#include "netplay/session_chat/voice.hpp"
 #include "local_scenery_arena.hpp"
 #include "local_scenery_policy.hpp"
 #include "generated/selawik_font.h"
@@ -53,7 +54,7 @@ unsigned codepoint(std::string_view text, std::size_t& i) {
 // One 32 x 32 RGBA16 tile per shared thumbnail. The outer edge and light
 // inset ring preserve the silhouette on both bright skies and dark roads.
 constexpr unsigned PortraitBytes = Height * Height * 2;
-void write_portrait(std::uint8_t* destination, const dkr::faces::Image& image) {
+void write_portrait(std::uint8_t* destination, const dkr::faces::Image& image, bool speaking) {
     std::array<std::uint16_t, Height * Height> pixels{};
     for (unsigned y = 0; y < Height; ++y) {
         for (unsigned x = 0; x < Height; ++x) {
@@ -61,7 +62,7 @@ void write_portrait(std::uint8_t* destination, const dkr::faces::Image& image) {
             const int radius2 = dx * dx + dy * dy;
             if (radius2 > 30 * 30)
                 continue;
-            std::uint16_t colour = radius2 > 28 * 28 ? 0x0001U : 0xFFFFU;
+            std::uint16_t colour = radius2 > 28 * 28 ? 0x0001U : (speaking ? 0xFF41U : 0xFFFFU);
             if (radius2 <= 24 * 24) {
                 const unsigned sx = (2 * (x - 4) + 1) * dkr::faces::Size / 48;
                 const unsigned sy = (2 * (y - 4) + 1) * dkr::faces::Size / 48;
@@ -113,12 +114,13 @@ struct Nameplates::Impl {
             const auto pictures = dkr::faces::room.view();
             if (!pictures.mask)
                 return;
+            const auto speaking = dkr::voice::room.view(dkr::voice::Clock::now()).speaking;
             for (unsigned slot = 0; slot < session.players && slot < session.ports.size(); ++slot) {
                 const unsigned port = session.ports[slot];
                 if (port >= pictures.faces.size() || !(pictures.mask & (1U << port)))
                     continue;
                 const auto address = kLabelTextureEnd - (port + 1U) * PortraitBytes;
-                write_portrait(decoder.data() + address, pictures.faces[port]);
+                write_portrait(decoder.data() + address, pictures.faces[port], (speaking & (1U << port)) != 0);
                 portraits[plan.own_view ? port : slot] = address;
             }
         } catch (...) {

@@ -60,8 +60,49 @@ void validate_online(const mods::code::FrozenSet& code, rom::Revision revision) 
     throw mods::Error("This build has no owned Custom Magic Codes engine.");
 #endif
 }
-void begin(std::shared_ptr<const mods::code::FrozenSet> code, rom::Revision revision, std::uint64_t seed, bool online) {
+#ifdef DKR_BUILTIN_COURSE_FIXES
+extern "C" {
+extern const char dkr_fix_side_b_speedway[];
+extern const std::size_t dkr_fix_side_b_speedway_size;
+}
+// The shipped fixes use the existing bounded guest callback dispatcher. They
+// never touch the player's activation list, save identity or online manifest.
+static std::shared_ptr<const mods::code::FrozenSet>
+course_fixes(const std::shared_ptr<const mods::code::FrozenSet>& code, rom::Revision revision) {
+    using namespace mods::code;
+    auto session = std::make_shared<FrozenSet>();
+    if (code)
+        *session = *code;
+    const auto add = [&](const char* data, std::size_t size, const char* id, const char* digest) {
+        const auto bytes = mods::View(reinterpret_cast<const std::uint8_t*>(data), size);
+        const auto package = inspect(bytes, DKR_RELEASE_VERSION);
+        if (package->id != id || package->digest != digest)
+            throw mods::Error("Unexpected built-in course fix.");
+        std::erase_if(session->ordered, [&](const auto& item) { return item->id == id; });
+        session->ordered.push_back(package);
+        session->settings[id] = configuration(*package, Json::object());
+        session->data[id] = Json::object();
+    };
+    add(dkr_fix_side_b_speedway, dkr_fix_side_b_speedway_size, "side_b_speedway",
+        "be80a63bc837716598a63218c9a27b14927435f71279f78557165c330c7c1c4d");
+    std::set<std::string> enabled;
+    for (const auto& item : session->ordered)
+        enabled.insert(item->id);
+    const auto rom = mods::online::asset_revision(revision);
+    session->ordered = resolve(session->ordered, enabled, rom, false, GameWorld::policy().modules);
+    session->identity = session_identity(session->ordered, session->settings, rom, session->data);
+    return session;
+}
+#endif
+void begin(std::shared_ptr<const mods::code::FrozenSet> code, rom::Revision revision, std::uint64_t seed, bool online,
+           bool ordinary_play) {
     reset();
+#ifdef DKR_BUILTIN_COURSE_FIXES
+    if (!online && ordinary_play)
+        code = course_fixes(code, revision);
+#else
+    (void)ordinary_play;
+#endif
     if (!code || code->ordered.empty())
         return;
     std::size_t count = 0;

@@ -1,5 +1,27 @@
 # DKR-R changelog
 
+## 1.0.23
+
+[Release notes](docs/releases/1.0.23/RELEASE-NOTES.txt)
+
+- Talk in expanded lobbies and keep chatting in game. A yellow ring around
+  a driver's overhead picture shows when they're speaking.
+- Keep public lobbies running when a join is cancelled during admission.
+
+- Review the 13 custom karts before joining or spectating in Public Lobby 2
+  or 3. Choose whether to keep a copy for offline play.
+- Join public lobbies directly after any pack review. Ready up in the lobby.
+  The service gives active connections more time to finish setup.
+- Public Lobby 1 stays stock. Network compatibility with v1.0.22 is unchanged.
+- Open Events beside Overlays in DKR-R Online to schedule sessions,
+  RSVP, comment and get reminders. Quick Race
+  sends a joinable alert to other signed-in players.
+- Share time-limited Desktop and Web invites. Discord activity is opt-in.
+- Choose Adventure or Tracks in game in expanded player-hosted rooms.
+- Improve vehicle shadows on both US revisions. Apply the Side B Speedway
+  handling fix automatically during ordinary offline play.
+- Smooth online minimap badges and load the achievement sound asynchronously.
+
 ## 1.0.22
 
 [Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)

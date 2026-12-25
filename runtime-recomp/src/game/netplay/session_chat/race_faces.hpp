@@ -183,6 +183,7 @@ inline Portraits& room_instance() {
 inline Portraits& room = room_instance();
 inline std::mutex layout_lock;
 inline Layout current;
+inline Layout previous_map;
 inline thread_local Layout observations;
 // Set by the actual menu draw calls. No rows are emitted for cups or cutscenes.
 inline thread_local std::array<Dot, Slots> vehicle_badges{};
@@ -194,10 +195,30 @@ inline void publish(Layout layout) {
         return;
     layout.at = Clock::now();
     std::lock_guard guard(layout_lock);
+    previous_map = current;
     current = layout;
+}
+inline Layout sample_map(const Layout& before, Layout after, Clock::time_point now) {
+    using namespace std::chrono;
+    const auto dt = after.at - before.at;
+    if (after.rankings || before.rankings || before.personal != after.personal || before.grouped != after.grouped ||
+        dt < milliseconds(4) || dt > milliseconds(75) || now >= after.at + dt || now < after.at)
+        return after;
+    const float t = duration<float>(now - after.at).count() / duration<float>(dt).count();
+    for (unsigned i = 0; i < Slots; ++i) {
+        const auto& a = before.dots[i];
+        auto& b = after.dots[i];
+        const auto dx = b.x - a.x, dy = b.y - a.y;
+        if (a.valid && b.valid && dx * dx + dy * dy < 144.F) {
+            b.x = a.x + t * dx;
+            b.y = a.y + t * dy;
+        }
+    }
+    return after;
 }
 inline Layout layout() {
     std::lock_guard guard(layout_lock);
-    return Clock::now() - current.at < std::chrono::milliseconds(200) ? current : Layout{};
+    const auto now = Clock::now();
+    return now - current.at < std::chrono::milliseconds(200) ? sample_map(previous_map, current, now) : Layout{};
 }
 } // namespace dkr::faces

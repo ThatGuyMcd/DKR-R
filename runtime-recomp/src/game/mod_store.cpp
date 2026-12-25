@@ -1439,6 +1439,26 @@ Json Service::web_room(Json event, unsigned& epoch, std::stop_token stop) {
     return response;
 }
 
+Json Service::community(Json event, std::stop_token stop) {
+    auto& p = *impl_;
+    Request request{std::string(Api) + "/v1/events", "POST", event.dump()};
+    unsigned generation;
+    {
+        std::lock_guard lock(p.mutex);
+        if (p.token.empty() || text(p.state.user, "status", 16) != "active" ||
+            text(p.state.user, "id", 80) != event.at("accountId").get<std::string>())
+            throw Error("Sign in with Discord to use Events.");
+        generation = p.account;
+        request.token = p.token;
+    }
+    request.timeout = 6000;
+    auto result = document(request, stop);
+    std::lock_guard lock(p.mutex);
+    if (generation != p.account || p.token != request.token || result.at("accountId") != event.at("accountId"))
+        throw Error("Account changed.");
+    return result;
+}
+
 void Service::gameplay(bool active) {
     cloud_saves::progress_writes.gameplay(active);
     dkr::storage::gameplay(active);
