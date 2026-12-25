@@ -760,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "ea476f53caffac315a3b6648e54636d5046a8459eb9bbc630772fe73017a625f",
-      "reason": "Road Shadows reads vehicle contact data and only rewrites the current draw span, vertex, triangle and batch buffers. No racer physics, input acceptance or network fields change. Side B remains offline."
+      "sha256": "ce7d207c2ebafb19027064a43182f5476182dad0e549b2bd1abba840a6eaedba",
+      "reason": "Move the existing reviewed offline split-screen source pin to the full-scene audit that reads it. Only build-time validation changes. No runtime source, inputs, simulation, generated hooks or network formats change."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",
