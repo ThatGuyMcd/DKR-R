@@ -784,9 +784,9 @@ REVIEWED_MAIN_MERGE_HASH = {
     # Dec 18: roster and character menu sidecars are schema 3: eight players and the scene's human count,
     # all bounded on restore. Pointer-free as before.
     "runtime-recomp/src/game/mods/legacy_guest_checkpoint.cpp": "e4e99700cc6cbe448fee1531ed9a593883368671e55fcba669912ebceb1927de",
-    # Notify the save indicator after a verified Pak write through the same writer.
-    # Online bootstrap excludes local accessories. The osPfsInit_recomp import and Pak format are unchanged.
-    "runtime-recomp/src/game/virtual_pak.cpp": "dc43fe8f2114eab23cbe81abe7fa9d82003bfe7db5f80bc1e3e5e1d9ce5c5c50",
+    # Expanded official boots isolate the guest in a temporary port-one Pak.
+    # The osPfsInit_recomp import, offline writer and on-disk Pak format are unchanged.
+    "runtime-recomp/src/game/virtual_pak.cpp": "a920991b5add23fa9c7b2b56fa49423aa402217dd8c54a55276424135265ae19",
     # Enable the existing presentation RNG scope during offline replay recording or playback.
     # Dec 18: eight peer handles start at -1 (kMaximumPlayers is 8). Input, Pak and rumble code is unchanged.
     "runtime-recomp/src/game/runtime_netplay.cpp": "86af9d0414e00bca6882e61ed74655accf2db2634789ea075b763055b28c452f",

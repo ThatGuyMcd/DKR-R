@@ -653,9 +653,11 @@ void run(std::stop_token stop) {
                                 }
                                 if (string(data, "status") == "contacting_host") {
                                     std::lock_guard lock(s.mutex);
-                                    if (s.ui.joining && join_request == secure::encode_key(s.join_key.public_key))
+                                    if (s.ui.joining && join_request == secure::encode_key(s.join_key.public_key)) {
                                         s.joining_id = string(data, "id", 80);
-                                    else if (s.outbox.size() < 64)
+                                        if (!s.joining_id.empty() && !s.ui.official_grid)
+                                            s.grid_timeout = {}; // The coordinator now owns queue and placement timing.
+                                    } else if (s.outbox.size() < 64)
                                         s.outbox.push_back({{"type", "cancel"}, {"id", string(data, "id", 80)}});
                                 }
                             }
@@ -932,6 +934,10 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
         s.karts = {digest, *keep_reviewed_karts, nullptr, s.ui.connection_generation, s.ui.account_generation};
     s.join_key = secure::generate_key_pair();
     s.ui.official_room = official_revision.empty() ? std::string{} : room;
+    // Direct joins skip the old grid. Bound the initial acknowledgement wait
+    // even when no grid message arrives. Never expire an acknowledged queue.
+    if (!s.ui.official_room.empty())
+        s.grid_timeout = Clock::now() + GridTimeout;
     s.ui.ready_sent_until = {};
     s.ui.launch_deadline = {};
     s.watch = watch;
@@ -967,8 +973,10 @@ void request_join(std::string room, std::string code, bool watch, std::string fr
     }
     if (s.outbox.size() < 64)
         s.outbox.push_back(std::move(message));
-    else
+    else {
         retire_join(s);
+        s.ui.error = "The directory is busy. Try again in a moment.";
+    }
     s.update();
     s.cv.notify_all();
 }

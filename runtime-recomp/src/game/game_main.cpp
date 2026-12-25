@@ -2008,6 +2008,7 @@ int DkrMain(int argc, char** argv) {
             owned_descriptor &&
             owned_descriptor->synchronization == dkr::runtime::netplay::SynchronizationMode::ExperimentalRollback;
         std::unique_ptr<dkr::runtime::netplay::DirectSession> local_bootstrap_session;
+        std::optional<dkr::runtime::pak::OfficialBootPak> official_boot_pak;
         auto session_configuration = configuration;
         if (owned_launch) {
             const auto initial_online = admitted_lobby->runtime_view();
@@ -2025,6 +2026,8 @@ int DkrMain(int argc, char** argv) {
                 "[lobby-start][bootstrap] match=%llu local=%u players=%u resources=%s event=begin-retail-bootstrap\n",
                 static_cast<unsigned long long>(owned_descriptor->match_id), unsigned(initial_online.local_slot),
                 unsigned(owned_descriptor->player_count), online_mods ? online_mods->fingerprint().c_str() : "stock");
+            if (owned_descriptor->game_select_owner != 0)
+                official_boot_pak.emplace();
             dkr::lobby_stability::begin_bootstrap(owned_descriptor->match_id);
             local_bootstrap_session = std::make_unique<dkr::runtime::netplay::DirectSession>();
             dkr::runtime::netplay::bind_external_session(local_bootstrap_session.get());
@@ -2210,6 +2213,7 @@ int DkrMain(int argc, char** argv) {
             local_bootstrap_session.reset();
             dkr::lobby_stability::end_bootstrap();
             auto bootstrap = dkr_experimental_bootstrap_take_state();
+            official_boot_pak.reset();
             std::fprintf(
                 stderr,
                 "[lobby-start][bootstrap] match=%llu event=retail-bootstrap-ended elapsed-ms=%lld memory-bytes=%zu error=%s\n",

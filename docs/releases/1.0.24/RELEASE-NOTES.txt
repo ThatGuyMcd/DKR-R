@@ -1,0 +1,15 @@
+DKR-R v1.0.24
+Public lobby startup hotfix
+
+Expanded public lobbies now start with the same temporary Memory Pak on
+every device. This fixes a starting-state mismatch when one racer had
+Enable Memory Pak switched off and another had it switched on. Your own
+Pak, offline saves and controller settings stay as you left them.
+
+The desktop launcher shows when a public join is pending, lets you cancel
+and reports a timeout if the lobby never acknowledges your request.
+An acknowledged queue keeps your place.
+
+Update everyone in the lobby for the fix. If a player is still on v1.0.23,
+ask them to turn on Enable Memory Pak in Controls before joining.
+Player-hosted lobbies and Compatibility Mode are unchanged.

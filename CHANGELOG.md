@@ -1,5 +1,14 @@
 # DKR-R changelog
 
+## 1.0.24
+
+[Release notes](docs/releases/1.0.24/RELEASE-NOTES.txt)
+
+- Use a temporary Memory Pak at startup in expanded public lobbies so
+  different controller settings no longer cause a Memory Pak mismatch.
+- Show pending public joins in the desktop launcher with a cancel option
+  and a timeout for unacknowledged requests.
+
 ## 1.0.23
 
 [Release notes](docs/releases/1.0.23/RELEASE-NOTES.txt)

@@ -253,6 +253,22 @@ void bootstrap_keys_survive_room_retirement() {
     check(online::hosting_mode(&guest) == 0, "bootstrap preservation does not leave a hosted room");
 }
 
+void official_start_is_one_request() {
+    auto& s = online::state();
+    s.ui.connected = s.ui.signed_in = true;
+    s.compatible = "1.0.22";
+    const auto start = online::Clock::now();
+    online::request_join("official-1", {}, false, {}, "us.v77");
+    check(s.ui.joining && s.ui.official_room == "official-1" && s.grid_timeout > start,
+          "a direct join has immediate feedback and a bounded initial wait");
+    const auto count = s.outbox.size();
+    const auto key = s.join_key.public_key;
+    online::request_join("official-1", {}, false, {}, "us.v77");
+    check(s.outbox.size() == count && s.join_key.public_key == key, "repeat clicks retain one reservation");
+    online::cancel_join();
+    check(!s.ui.joining && s.ui.official_room.empty() && s.grid_timeout == online::Clock::time_point{},
+          "cancel clears the pending room and timer");
+}
 void official_kart_review_is_scoped_to_one_join() {
     auto& s = online::state();
     s.ui.connected = s.ui.signed_in = true;
@@ -304,6 +320,7 @@ int main() try {
     client_publishes_social_membership();
     clients_receive_joining_progress();
     dynamic_delay_uses_the_authenticated_extension_dispatcher();
+    official_start_is_one_request();
     official_kart_review_is_scoped_to_one_join();
     std::cout << checks << " directory lifecycle checks passed\n";
     return 0;

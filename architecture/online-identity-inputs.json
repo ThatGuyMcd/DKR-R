@@ -760,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "ce7d207c2ebafb19027064a43182f5476182dad0e549b2bd1abba840a6eaedba",
-      "reason": "Move the existing reviewed offline split-screen source pin to the full-scene audit that reads it. Only build-time validation changes. No runtime source, inputs, simulation, generated hooks or network formats change."
+      "sha256": "c5bdc1b080be8f6ffe8135463efefbedd6e5525cddd02e573a323815b052b061",
+      "reason": "Only the reviewed virtual_pak.cpp source digest changes in the generator. Guest code and wire format stay unchanged. Expanded official boots use the existing default blank Pak and keep all state checks."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

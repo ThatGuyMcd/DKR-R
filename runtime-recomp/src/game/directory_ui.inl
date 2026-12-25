@@ -287,6 +287,20 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             });
         return;
     }
+    if (snapshot->joining && !snapshot->official_room.empty()) {
+        DrawOlFeature(width, "Public lobbies", "", [&](float inner) {
+            const auto room = std::find_if(snapshot->rooms.begin(), snapshot->rooms.end(),
+                                           [&](const auto& item) { return item.id == snapshot->official_room; });
+            const auto name = room == snapshot->rooms.end() ? std::string("the public lobby") : room->title;
+            OlParagraph("Joining " + name + "...", 20.F, kOlCream, inner);
+            PaddockGap(8.F);
+            OlParagraph("Waiting for the coordinator to confirm your place.", 15.F, kOlSoft, inner);
+            PaddockGap(12.F);
+            if (OlButton("Cancel request"))
+                dkr::online::cancel_join();
+        });
+        return;
+    }
     DrawOlFeature(
         width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
         [&](float inner) {
@@ -294,6 +308,10 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             if (!snapshot->connected) {
                 OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
                 return;
+            }
+            if (!snapshot->error.empty()) {
+                OlParagraph(snapshot->error, 15.F, kOlError, inner);
+                PaddockGap(8.F);
             }
             PaddockGap(12.F);
             if (OlButton("Find lobby from website")) {

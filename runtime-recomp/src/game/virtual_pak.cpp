@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,10 +62,17 @@ struct VirtualPak {
 std::filesystem::path g_config_directory;
 std::filesystem::path g_session_directory;
 std::array<VirtualPak, 4> g_paks;
+std::optional<VirtualPak> g_official_boot_pak;
 std::atomic<bool> g_enabled{true};
 std::atomic<bool> g_self_test_allow_all{false};
 
+bool GuestPakEnabled() {
+    return g_official_boot_pak.has_value() || g_enabled.load(std::memory_order_acquire);
+}
+
 bool PortEnabled(int channel) {
+    if (g_official_boot_pak)
+        return channel == 0;
     if (!g_enabled.load(std::memory_order_acquire) || channel < 0 || channel >= 4) {
         return false;
     }
@@ -76,6 +84,8 @@ bool PortEnabled(int channel) {
 }
 
 std::uint8_t ConnectedPortMask() {
+    if (g_official_boot_pak)
+        return 1U;
     std::array<bool, 4> assigned{};
     std::array<bool, 4> connected{};
     for (std::size_t channel = 1; channel < 4; ++channel) {
@@ -176,6 +186,8 @@ bool ReadPakImage(const std::filesystem::path& path, std::vector<std::uint8_t>& 
 }
 
 bool SavePakLocked(int channel, VirtualPak& pak) {
+    if (g_official_boot_pak)
+        return &pak == &*g_official_boot_pak && channel == 0;
     std::vector<std::uint8_t> bytes(kPakSize, 0U);
     std::copy(kMagic.begin(), kMagic.end(), bytes.begin());
     WriteU32(bytes, 8U, kFormatVersion);
@@ -221,6 +233,10 @@ bool SavePakLocked(int channel, VirtualPak& pak) {
 std::int32_t EnsureLoaded(int channel, VirtualPak*& result) {
     if (!PortEnabled(channel)) {
         return kPfsNoPak;
+    }
+    if (g_official_boot_pak) {
+        result = &*g_official_boot_pak;
+        return kPfsOk;
     }
     VirtualPak& pak = g_paks[static_cast<std::size_t>(channel)];
     result = &pak;
@@ -303,6 +319,18 @@ bool MetadataMatches(const PakFile& file, std::uint16_t company, std::uint32_t g
 
 } // namespace
 
+dkr::runtime::pak::OfficialBootPak::OfficialBootPak() {
+    // Match a new profile on the released clients, without acquiring a
+    // personal file lock or changing the preference shown in Controls.
+    auto& pak = g_official_boot_pak.emplace();
+    pak.loaded = true;
+    pak.generation = 1;
+}
+
+dkr::runtime::pak::OfficialBootPak::~OfficialBootPak() {
+    g_official_boot_pak.reset();
+}
+
 void dkr::runtime::pak::configure(const std::filesystem::path& config_directory) {
     g_config_directory = config_directory;
 }
@@ -331,6 +359,28 @@ void dkr::runtime::pak::set_enabled(bool enabled) {
 
 bool dkr::runtime::pak::self_test(const std::filesystem::path& directory, std::string& error) {
     configure(directory);
+    set_enabled(false);
+    const bool existed = std::filesystem::exists(PakPath(0));
+    for (int boot = 0; boot < 2; ++boot) {
+        OfficialBootPak scope;
+        VirtualPak* scratch = nullptr;
+        if (enabled() || !GuestPakEnabled() || ConnectedPortMask() != 1 || PortEnabled(1) ||
+            EnsureLoaded(0, scratch) != kPfsOk || !scratch || scratch == &g_paks[0] || scratch->files[0].used ||
+            scratch->storage_lease) {
+            error = "Official startup did not isolate the Memory Pak.";
+            return false;
+        }
+        scratch->files[0].used = true;
+        scratch->files[0].data = {42};
+        if (!SavePakLocked(0, *scratch)) {
+            error = "Writing the temporary Memory Pak failed.";
+            return false;
+        }
+    }
+    if (GuestPakEnabled() || PortEnabled(0) || std::filesystem::exists(PakPath(0)) != existed) {
+        error = "Official startup changed the offline Memory Pak.";
+        return false;
+    }
     set_enabled(true);
     struct TestPortGuard {
         TestPortGuard() {
@@ -491,7 +541,7 @@ extern "C" int dkr_virtual_pak_preferred_status(std::uint8_t*, recomp_context* c
     }
     VirtualPak* pak = nullptr;
     const std::int32_t status = EnsureLoaded(channel, pak);
-    return dkr::runtime::pak::policy::preferred_memory_pak_status(dkr::runtime::pak::enabled(), true,
+    return dkr::runtime::pak::policy::preferred_memory_pak_status(GuestPakEnabled(), true,
                                                                   status == kPfsOk && pak != nullptr);
 }
 
@@ -691,10 +741,10 @@ extern "C" void osPfsRepairId_recomp(std::uint8_t* rdram, recomp_context* contex
 
 extern "C" int dkr_virtual_pak_reformat(std::uint8_t* rdram, recomp_context* context) {
     const int channel = static_cast<int>(Arg(rdram, context, 2));
-    if (!dkr::runtime::pak::enabled() || channel < 0 || channel >= 4) {
+    if (!GuestPakEnabled() || channel < 0 || channel >= 4 || (g_official_boot_pak && channel != 0)) {
         return kPfsNoPak;
     }
-    VirtualPak& pak = g_paks[static_cast<std::size_t>(channel)];
+    VirtualPak& pak = g_official_boot_pak ? *g_official_boot_pak : g_paks[static_cast<std::size_t>(channel)];
     std::scoped_lock lock(pak.mutex);
     pak.files = {};
     pak.loaded = true;
@@ -709,21 +759,21 @@ extern "C" int dkr_virtual_pak_reformat(std::uint8_t* rdram, recomp_context* con
 }
 
 extern "C" void __osPfsSelectBank_recomp(std::uint8_t*, recomp_context* context) {
-    context->r2 = dkr::runtime::pak::enabled() ? kPfsOk : kPfsNoPak;
+    context->r2 = GuestPakEnabled() ? kPfsOk : kPfsNoPak;
 }
 
 extern "C" void __osContRamWrite_recomp(std::uint8_t*, recomp_context* context) {
-    context->r2 = dkr::runtime::pak::enabled() ? kPfsOk : kPfsNoPak;
+    context->r2 = GuestPakEnabled() ? kPfsOk : kPfsNoPak;
 }
 
 extern "C" void __osPfsGetStatus_recomp(std::uint8_t*, recomp_context* context) {
-    context->r2 = dkr::runtime::pak::enabled() ? kPfsOk : kPfsNoPak;
+    context->r2 = GuestPakEnabled() ? kPfsOk : kPfsNoPak;
 }
 
 extern "C" void __osGetId_recomp(std::uint8_t*, recomp_context* context) {
-    context->r2 = dkr::runtime::pak::enabled() ? kPfsOk : kPfsNoPak;
+    context->r2 = GuestPakEnabled() ? kPfsOk : kPfsNoPak;
 }
 
 extern "C" void __osContRamRead_recomp(std::uint8_t*, recomp_context* context) {
-    context->r2 = dkr::runtime::pak::enabled() ? kPfsOk : kPfsNoPak;
+    context->r2 = GuestPakEnabled() ? kPfsOk : kPfsNoPak;
 }
