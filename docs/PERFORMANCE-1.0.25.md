@@ -67,3 +67,17 @@ Windows used four logical CPUs and the original graphics device where applicable
 In an isolated split-list test, building the upcoming All Trophy Races route and copying ten rows 100,000 times took a median 38.32 ms across five runs. Reusing unchanged rows took 3.34 ms. This saves a small fraction of a millisecond per frame. Both Web engines reached offline gameplay in muted Chrome. Browser input and badge tests matched the previous output for 255 controller states and 308 badge messages.
 
 The results do not establish a universal speedup. The Windows 99th percentile improved for game updates on several paths while presentation results were mixed. Further testing needs a physical Steam Deck, repeated runs under thermal load, actual display timing and longer multiplayer races.
+
+## Follow-up on renderer frame pacing
+
+Compared with the earlier v1.0.25 draft (`fbffeb3`), repeated shader requests and completed lookups now share a small cache for one rendering pass. Pending lookups can retry. The tests below measure time between presentation returns after excluding the first 125 intervals. The display itself may have different timing.
+
+| Restricted Linux time trial | Previous p99 | Updated p99 | Intervals over 40 ms, previous → updated |
+|---|---:|---:|---:|
+| Ancient Lake | 35.85 ms | 35.39 ms | 0 → 0 |
+| Ancient Lake DS | 36.56 ms | 37.04 ms | 3 → 0 |
+| Clockwork Canopy | 38.03 ms | 37.76 ms | 3 → 2 |
+
+The three updated samples averaged 30.00 game updates per second. A three-lap recording passed all gameplay checks on Windows and Linux through update 2,534. The Linux cold-cache run still had a 453 ms gap. A warm repeat averaged 30.00 Hz with a longest gap of 58 ms. High internal resolutions on software Vulkan remain expensive.
+
+On Windows, casual play with the bundled CPU renderer now prepares common title shaders in advance when at least four logical processors are available. Set `DKR_CPU_TITLE_PREP=0` to opt out. In two 24-second startup samples of the same package, the longest measured gap was 265 ms with preparation disabled and 52 ms with it enabled. The p99 was about 41 ms in both cases. The GPU control averaged 59.93 presentations per second and did no CPU shader preparation. These are short samples on restricted hardware.

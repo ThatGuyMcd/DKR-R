@@ -657,7 +657,8 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         const bool cpu_only = mode == Mode::CpuOnly;
         const software_renderer::DeviceSelection device_selection(cpu_only);
 #if defined(_WIN32)
-        const software_renderer::WindowsVulkanDriver windows_software_driver(cpu_only);
+        const software_renderer::WindowsVulkanDriver windows_software_driver(
+            cpu_only, !probe && !owned_mode_ && !time_trial::active() && !netplay::session().active());
 #endif
         create_application();
         const auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
