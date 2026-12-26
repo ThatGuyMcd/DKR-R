@@ -9753,7 +9753,8 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
     const bool show_online_waiting = OnlineWaitingActive(online_session_view);
     const bool show_achievement_toast = AchievementToastVisible();
     const bool show_saving_progress = !show_overlay && dkr::cloud_saves::progress_writes.visible();
-    const bool show_mipmap_loading = RT64::mipLoadingVisible();
+    const bool show_mipmap_loading = dkr::runtime::texture_warm::show_feedback(
+        RT64::mipLoadingVisible(), RT64::MipConfiguration::blockingWait.load());
     const bool show_camera_tuning = CameraTuningVisible();
     const bool show_session_chat =
         dkr::runtime::netplay::session().presentation_active() &&

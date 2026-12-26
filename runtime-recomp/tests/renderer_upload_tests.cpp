@@ -1,14 +1,86 @@
 #include "graphics_health.hpp"
 #include "presentation_pacer.hpp"
 #include "raster_pass_cache.hpp"
+#include "raster_shader_warmup.hpp"
 #include "renderer_upload_policy.hpp"
+#include "texture_warm_cache.hpp"
 #include "time_trial/adventure_splits.hpp"
 
 #include <limits>
+#include <condition_variable>
+#include <queue>
 
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    {
+        texture_warm::Cache images(10);
+        unsigned decodes = 0;
+        auto decode = [&] { return texture_warm::Image{std::make_shared<unsigned char>(++decodes), 1, 1}; };
+        const auto first = images.get(1, {1}, decode);
+        if (images.get(1, {1}, decode).pixels != first.pixels || decodes != 1)
+            return 30;
+        if (images.get(1, {2}, decode).pixels == first.pixels || decodes != 2)
+            return 31;
+        images.get(2, {2}, decode);
+        images.get(3, {3}, decode);
+        if (images.get(1, {1}, decode).pixels == first.pixels || decodes != 5 || *first.pixels != 1)
+            return 32;
+        if (texture_warm::show_feedback(true, false) || texture_warm::show_feedback(false, true) ||
+            !texture_warm::show_feedback(true, true))
+            return 33;
+    }
+    namespace warm = raster_shader_warmup;
+    using Plan = warm::Plan;
+    if (warm::choose(false, true, 8, nullptr) != Plan::None || warm::choose(true, true, 3, nullptr) != Plan::None ||
+        warm::choose(true, true, 4, "0") != Plan::None || warm::choose(true, true, 4, nullptr) != Plan::Trial ||
+        warm::choose(true, false, 8, nullptr) != Plan::Casual)
+        return 20;
+    struct Packed {
+        std::array<std::uint32_t, 5> words;
+        void maskUnusedParameters() {
+            words[0] = 0;
+        }
+        std::uint64_t hash() const {
+            return words[0] + words[1];
+        }
+    };
+    struct Queue {
+        std::mutex descQueueMutex;
+        std::condition_variable descQueueChanged;
+        std::queue<int> descQueue;
+        int descQueueActiveCount = 0;
+        unsigned submissions = 0;
+        void submit(const Packed&) {
+            ++submissions;
+        }
+    } queue;
+    {
+        const warm::Setup scope(Plan::Trial);
+        warm::queue<Packed>(queue);
+        if (warm::activePlan != Plan::Trial || queue.submissions != 0)
+            return 21;
+        const warm::Seed seed{7, {8, 7, 0, 0, 0}};
+        if (!warm::submit_key<Packed>(seed, [&](const Packed& key) { queue.submit(key); }) || queue.submissions != 1)
+            return 22;
+    }
+    const auto immediate = std::chrono::milliseconds(0);
+    if (warm::activePlan != Plan::None || !warm::finish_loading(queue, immediate))
+        return 23;
+    queue.descQueue.push(1);
+    if (warm::finish_loading(queue, immediate) || queue.descQueue.empty())
+        return 24;
+    queue.descQueue.pop();
+    queue.descQueueActiveCount = 1;
+    if (warm::finish_loading(queue, immediate))
+        return 25;
+    for (const auto& key : warm::raceKeys) {
+        unsigned matches = 0;
+        for (const auto& other : warm::raceKeys)
+            matches += key.key == other.key;
+        if (matches != 1)
+            return 26;
+    }
     struct ShaderKey {
         unsigned id;
         unsigned hash() const {

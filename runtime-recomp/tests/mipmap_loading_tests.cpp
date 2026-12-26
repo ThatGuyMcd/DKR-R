@@ -5,6 +5,7 @@
 #endif
 #include "game/runtime_mipmap_loading.hpp"
 #include "game/runtime_mipmap_modal.hpp"
+#include "game/texture_replacement_preparation.hpp"
 #include <SDL.h>
 #include <SDL_syswm.h>
 #if defined(__APPLE__)
@@ -36,7 +37,7 @@ static void check(bool condition, const char* message) {
 }
 // Replace only the outer application UI in this harness. The modal and the
 // blocked-wait presenter below are the identical headers used by the game.
-void dkr::runtime::ui::draw(RT64::Application& app) {
+void dkr::runtime::ui::draw(RT64::Application& app, float) {
     SDL_Event event;
     while (SDL_PollEvent(&event))
         app.presentQueue->inspector->handleSdlEvent(&event);
@@ -157,7 +158,9 @@ int main(int argc, char** argv) {
         shaders.setupCommonShaders(app.renderInterface.get(), app.device.get());
         std::fprintf(stderr, "probe: shaders initialized\n");
         {
-            TextureCache cache(direct.get(), copy.get(), 0, &shaders);
+            const auto* menuPath = std::getenv("DKR_TEST_MENU_LAYER");
+            const auto* packPath = std::getenv("DKR_TEST_TEXTURE_LAYER");
+            TextureCache cache(direct.get(), copy.get(), menuPath && packPath ? 2 : 0, &shaders);
             // Delay publication on the genuine cache worker without injecting
             // delays into shipping code or blocking the UI/GPU command queue.
             std::atomic<bool> locked{false};
@@ -203,6 +206,47 @@ int main(int argc, char** argv) {
                   "worker published all six original mip levels");
             dkr::runtime::ui::draw(app);
             check(!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup), "completion dismisses modal");
+            {
+                MipActivity background(1);
+                MipConfiguration::startedMs = mipClockMs() - 500;
+                dkr::runtime::ui::draw(app);
+                check(!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup), "background work must not open a modal");
+            }
+            if (menuPath && packPath) {
+                auto preparation = createTextureReplacementPreparationCache();
+                dkr::runtime::texture_warm::Menu menu;
+                std::atomic<bool> cancel{false};
+                std::string path;
+                Texture* original = nullptr;
+                for (unsigned pass = 0; pass < 5; ++pass) {
+                    std::vector<ReplacementDirectory> layers;
+                    if (pass % 2)
+                        layers.emplace_back(std::filesystem::u8path(packPath));
+                    const auto index = layers.size();
+                    layers.emplace_back(std::filesystem::u8path(menuPath));
+                    auto prepared = prepareTextureReplacements(layers, &cancel, preparation.get(), index);
+                    check(bool(prepared), "pack preparation");
+                    const auto before = mipClockMs();
+                    check(installTextureReplacements(cache, *prepared, &menu), "pack installation");
+                    const auto ms = mipClockMs() - before;
+                    check(!menu.uploaded.empty(), "menu preloads recorded");
+                    cache.queueGPUUploadTMEM(102 + pass, 3 + pass, tmem.data(), int(tmem.size()), 32, 32, 0, tile,
+                                             true);
+                    cache.waitForGPUUploads();
+                    std::scoped_lock lock(cache.textureMapMutex);
+                    auto& map = cache.textureMap.replacementMap;
+                    if (!pass)
+                        path = menu.uploaded.begin()->first;
+                    auto* current = map.getFromRelativePath(uint32_t(index), path);
+                    check(current && (!pass || current == original),
+                          "unchanged GPU preload retained across layer moves");
+                    original = current;
+                    check(map.usedTexturePoolSize >= current->memorySize, "retained texture accounted");
+                    check(!index || !map.getFromRelativePath(0, path), "menu image must not shadow a new layer");
+                    std::fprintf(stderr, "PASS pack switch %u installed=%llums retained-path=%s\n", pass,
+                                 static_cast<unsigned long long>(ms), path.c_str());
+                }
+            }
         }
         std::printf(
             "PASS %s: %u loading UI frames during 3-second real texture-cache wait; six generated levels; auto-dismiss; queue cursors unchanged\n",

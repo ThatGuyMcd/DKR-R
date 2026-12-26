@@ -790,6 +790,10 @@
       "sha256": "4e4a812e12e7c35e5d9adc4025825bf0670c9df66432a449d21620024c28fb04"
     },
     {
+      "path": "patches/rt64/staged/0020-warm-replacement-images.patch",
+      "sha256": "a74ade69a5f22d8585a32a1b6570c3465f043a3a99d4e6af90579dcea2da7d3f"
+    },
+    {
       "path": "patches/rt64/staged/0001-render-stability.patch",
       "sha256": "c9512ef3c2e5a7ce880fd9975553722f80c33478e151f42725a61c02924de1ba"
     },

@@ -81,3 +81,21 @@ Compared with the earlier v1.0.25 draft (`fbffeb3`), repeated shader requests an
 The three updated samples averaged 30.00 game updates per second. A three-lap recording passed all gameplay checks on Windows and Linux through update 2,534. The Linux cold-cache run still had a 453 ms gap. A warm repeat averaged 30.00 Hz with a longest gap of 58 ms. High internal resolutions on software Vulkan remain expensive.
 
 On Windows, casual play with the bundled CPU renderer now prepares common title shaders in advance when at least four logical processors are available. Set `DKR_CPU_TITLE_PREP=0` to opt out. In two 24-second startup samples of the same package, the longest measured gap was 265 ms with preparation disabled and 52 ms with it enabled. The p99 was about 41 ms in both cases. The GPU control averaged 59.93 presentations per second and did no CPU shader preparation. These are short samples on restricted hardware.
+
+## Cold starts and live texture changes
+
+The next revision primes single-sample Vulkan pipelines for offline sessions on Windows and Linux with at least four available logical processors. Casual GPU sessions request 18 shared race keys. Time trials request 43 keys observed across three tracks. The current device compiles each pipeline. Unrecognized keys take the normal rendering path. Hardware rendering never waits for these jobs. The software rasterizer can finish native shader preparation during loading, with a 2.5-second wait limit. To compare with on-demand compilation, launch with `DKR_RASTER_WARMUP=0`.
+
+These 26-second cold-cache samples compare the previous draft at `b5b9447` with this revision. Both used the same four-CPU Linux restriction described above. The older build used two Lavapipe threads and the new default used three. The longest interval includes the opening frames, measured between presentation returns. Game update rates omit 125 startup intervals as above.
+
+| Track | Previous worst | Updated worst | Updated game rate |
+|---|---:|---:|---:|
+| Ancient Lake | 418 ms | 42 ms | 30.00 Hz |
+| Ancient Lake DS | 218 ms | 42 ms | 30.00 Hz |
+| Clockwork Canopy | 612 ms | 55 ms | 29.76 Hz |
+
+The software driver spent 1.75–2.01 seconds finishing preparation during startup in these samples. On Clockwork Canopy a later slow frame coincided with display-list decoding and workload waits. The renderer still has frame-time variation under load. This test uses CPU rasterization and does not measure a physical Steam Deck GPU.
+
+Texture preparation now shares decoded PNGs across reloads. The custom and built-in image caches each retain up to 64 MiB of encoded and decoded payloads, in addition to active uploads and driver resources. Speculative reads stop at a time or memory budget. Other files continue to stream. Reordering or changing packs still resolves paths and checks the actual file contents.
+
+In a muted Vulkan test with generated mipmaps, installing the initial built-in menu took 173 ms. Four subsequent switches adding and removing Sr.gu’s HD pack reused all six menu textures and took 0–1 ms per installation. This measures the renderer's install step after background preparation. The test also checked the progress display during a deliberately blocked three-second upload.

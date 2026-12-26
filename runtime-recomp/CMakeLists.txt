@@ -1096,6 +1096,14 @@ if(DKR_RUNTIME_BUILD_RT64)
     )
     dkr_stage_patch(
         rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-batched-menu-preloads"
+        rt64-warm-replacement-images
+        "${DKRPORT_ROOT}/patches/rt64/staged/0020-warm-replacement-images.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
         "${rt64_chain}"
         rt64-raster-compile-wakeups
         "${DKRPORT_ROOT}/patches/rt64/staged/0011-raster-compile-wakeups.patch"

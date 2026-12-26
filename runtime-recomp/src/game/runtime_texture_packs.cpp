@@ -131,6 +131,10 @@ struct ReplacementJob {
 };
 
 const auto g_preparation_cache = RT64::createTextureReplacementPreparationCache();
+// The renderer owns permanent menu textures. Never carry their identities
+// across renderer lifetimes, even when the same pack set is requested.
+dkr::runtime::texture_warm::Menu g_menu_residency;
+std::chrono::steady_clock::time_point g_edit_deadline{};
 std::optional<ReplacementJob> g_replacement_job;
 
 PreparedReplacements PrepareReplacements(const std::vector<RT64::ReplacementDirectory>& directories,
@@ -1384,8 +1388,9 @@ void set_enabled(const std::string& id, bool enabled) {
     const std::string normalized = Lower(id);
     const auto match =
         std::find_if(g_packs.begin(), g_packs.end(), [&](const PackInfo& pack) { return pack.id == normalized; });
-    if (match == g_packs.end() || !match->compatible || match->hidden)
+    if (match == g_packs.end() || !match->compatible || match->hidden || match->enabled == enabled)
         return;
+    g_edit_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
     match->enabled = enabled;
     g_last_selected_id = normalized;
     if (enabled)
@@ -1421,6 +1426,7 @@ bool set_priority(const std::string& id, std::size_t priority, std::string& stat
         return false;
     }
     ++g_generation;
+    g_edit_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
     g_status = name + " moved to priority " + std::to_string(priority) +
                ". Lower numbers win texture clashes; the order applies live.";
     status_text = g_status;
@@ -1436,6 +1442,7 @@ bool toggle_last_selected(std::string& status) {
         g_status = status;
         return false;
     }
+    g_edit_deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
     match->enabled = !match->enabled;
     if (match->enabled)
         g_enabled_ids.insert(g_last_selected_id);
@@ -1614,6 +1621,8 @@ ReplacementSelection SelectReplacementsLocked(bool modern) {
 
 void renderer_started(bool modern_profile) {
     std::scoped_lock lock(g_mutex);
+    g_menu_residency = {};
+    g_edit_deadline = {};
     // The new application needs the complete pack set before its first
     // presentation. Overlap CPU-only preparation with graphics device setup.
     g_applied_ids.clear();
@@ -1639,6 +1648,9 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
         if (g_generation == g_applied_generation && modern_profile == g_applied_modern)
             return;
         const bool may_defer = g_applied_generation != 0 && modern_profile == g_applied_modern;
+        if (may_defer && !g_force_replacement_reload && g_pending_deletions.empty() &&
+            std::chrono::steady_clock::now() < g_edit_deadline)
+            return;
         if (may_defer && g_replacement_job && !g_replacement_job->ready())
             return;
 
@@ -1681,7 +1693,8 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
     {
         const startup_performance::ScopedPhase phase("texture-pack-publish");
         const performance_trace::Scope publish(performance_trace::Region::TexturePackPublish);
-        success = cache_available && prepared && RT64::installTextureReplacements(*application.textureCache, *prepared);
+        success = cache_available && prepared &&
+                  RT64::installTextureReplacements(*application.textureCache, *prepared, &g_menu_residency);
     }
     const bool retained = !success && cache_available && !prepared;
     std::fprintf(stderr, "[texture-packs] replacement set reloaded: %zu pack(s) accepted=%d previous-set-retained=%d\n",

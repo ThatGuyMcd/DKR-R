@@ -90,17 +90,25 @@ inline thread_local bool selecting_device = false;
 
 class DeviceSelection {
   public:
-    explicit DeviceSelection(bool use_software) : previous_(std::exchange(selecting_device, use_software)) {
+    explicit DeviceSelection(bool use_software, [[maybe_unused]] bool prepare_trial = false)
+        : previous_(std::exchange(selecting_device, use_software)) {
 #if defined(_WIN32)
         if (use_software && GetEnvironmentVariableW(L"LP_NUM_THREADS", nullptr, 0) == 0) {
             const auto workers = raster_workers(available_cpu_threads(), cpu_scale.load());
             worker_override_ = SetEnvironmentVariableW(L"LP_NUM_THREADS", std::to_wstring(workers).c_str()) != FALSE;
         }
 #elif defined(__linux__) && !defined(__ANDROID__)
+        if (use_software && prepare_trial) {
+            // Lavapipe may compile native code on the first draw. Its workers
+            // read these throughout the game process, including after setup.
+            setenv("DKR_CPU_TITLE_PREP", "1", 0);
+            setenv("GALLIVM_PERF", "nopt", 0);
+        }
         if (use_software && std::getenv("LP_NUM_THREADS") == nullptr) {
             // Limit Lavapipe's raster workers at device creation, as on
             // Windows. Preserve a worker count explicitly set by the user.
-            const auto workers = raster_workers(available_cpu_threads(), cpu_scale.load());
+            const auto available = available_cpu_threads();
+            const auto workers = prepare_trial && available == 4 ? 3U : raster_workers(available, cpu_scale.load());
             worker_override_ = setenv("LP_NUM_THREADS", std::to_string(workers).c_str(), 0) == 0;
         }
 #endif

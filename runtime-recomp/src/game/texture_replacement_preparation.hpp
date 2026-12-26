@@ -1,4 +1,5 @@
 #pragma once
+#include "texture_warm_cache.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -19,6 +20,7 @@ std::shared_ptr<TextureReplacementPreparationCache> createTextureReplacementPrep
 std::shared_ptr<PreparedTextureReplacements> prepareTextureReplacements(
     const std::vector<ReplacementDirectory>& directories, const std::atomic<bool>* cancel = nullptr,
     TextureReplacementPreparationCache* cache = nullptr, std::optional<std::size_t> menu_index = {});
-bool installTextureReplacements(TextureCache& cache, PreparedTextureReplacements& prepared);
+bool installTextureReplacements(TextureCache& cache, PreparedTextureReplacements& prepared,
+                                dkr::runtime::texture_warm::Menu* menu = nullptr);
 
 } // namespace RT64

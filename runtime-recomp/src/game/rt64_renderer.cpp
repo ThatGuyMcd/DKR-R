@@ -10,6 +10,7 @@
 #include "online_stability/battle_view.hpp"
 #include "vehicle_binding.hpp"
 #include "rt64_renderer.hpp"
+#include "raster_shader_warmup.hpp"
 #include "software_renderer.hpp"
 #include "software_vulkan_windows.hpp"
 #include "time_trial/session.hpp"
@@ -655,14 +656,22 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
     const auto initialize = [&](const char* step) {
         apply_presentation_profile();
         const bool cpu_only = mode == Mode::CpuOnly;
-        const software_renderer::DeviceSelection device_selection(cpu_only);
+        namespace warmup = dkr::runtime::raster_shader_warmup;
+        const bool offline = software_renderer::supported && !probe && !owned_mode_ && !netplay::session().active() &&
+                             !time_trial::exporting_video();
+        const auto plan = warmup::choose(offline, time_trial::active(), software_renderer::available_cpu_threads(),
+                                         std::getenv("DKR_RASTER_WARMUP"));
+        const bool prepare_trial = plan == warmup::Plan::Trial && !std::getenv("DKR_CPU_TITLE_PREP");
+        const software_renderer::DeviceSelection device_selection(cpu_only, prepare_trial);
 #if defined(_WIN32)
-        const software_renderer::WindowsVulkanDriver windows_software_driver(
-            cpu_only, !probe && !owned_mode_ && !time_trial::active() && !netplay::session().active());
+        const software_renderer::WindowsVulkanDriver windows_software_driver(cpu_only, plan != warmup::Plan::None);
 #endif
         create_application();
         const auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
-        setup_result = MapSetupResult(application_->setup(thread_id));
+        {
+            const warmup::Setup prepare(plan);
+            setup_result = MapSetupResult(application_->setup(thread_id));
+        }
         if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
             setup_result = ultramodern::renderer::SetupResult::DynamicLibrariesNotFound;
         dkr::runtime::startup_performance::report(step, setup_started_at);
