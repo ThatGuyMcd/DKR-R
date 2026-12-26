@@ -1,0 +1,59 @@
+name: CMC Lab Portable Windows
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cmc-lab-portable-build
+    paths:
+      - 'modding/cmc-lab/**'
+      - '.github/workflows/cmc-lab-windows.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cmc-lab-portable-build
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Required DKR-R architecture guard and tooling checks
+        run: python3 scripts/check.py --suite guard,tooling
+  build:
+    needs: guard
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Compile, qualify and bundle CMC Lab
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'cmc-output'
+          & "modding/cmc-lab/release/Build-Portable.ps1" -OutputDirectory $out
+      - name: Upload qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CMC-Lab-qualification
+          path: ${{ runner.temp }}/cmc-output/qualification
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload portable release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CMC-Lab-Windows-x64
+          path: |
+            ${{ runner.temp }}/cmc-output/CMC-Lab-Windows-x64.zip
+            ${{ runner.temp }}/cmc-output/CMC-Lab-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

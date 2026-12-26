@@ -1,0 +1,237 @@
+#include "../src/game/visual_assets/residency.hpp"
+#include "../src/game/visual_assets/rotor_motion.hpp"
+#include <stdexcept>
+
+namespace {
+using namespace dkr::visual;
+void check(bool ok) {
+    if (!ok)
+        throw std::runtime_error("visual asset regression");
+}
+void motion(bool v80) {
+    using namespace dkr::runtime;
+    const auto& table = v80 ? revision_addresses::kUsV80 : revision_addresses::kUsV77;
+    std::vector<std::uint8_t> ram(vehicle_context::kRdramBytes);
+    auto word = [&](unsigned p, unsigned n) { std::memcpy(ram.data() + (p & 0xffffff), &n, 4); };
+    auto real = [&](unsigned p, float x) { word(p, std::bit_cast<unsigned>(x)); };
+    constexpr unsigned list = 0x80000100, plane = 0x80000300, hover = 0x80000400, driver = 0x80000800;
+    word(table.NumberOfRacers, 2);
+    word(table.RacersByPort, list);
+    word(list, plane);
+    word(list + 4, hover);
+    word(plane + vehicle_context::kObjectRacerOffset, driver);
+    word(hover + vehicle_context::kObjectRacerOffset, driver + 0x400);
+    RotorMotion animation;
+    auto step = [&](double t) { animation.sample(ram.data(), table, 1, t); };
+    step(1);
+    step(1.05);
+    check(animation.pose(plane).angle > 0 && animation.pose(plane).angle < .2F);
+    real(driver + 0xb4, 1);
+    step(1.10);
+    const auto pose = animation.pose(plane);
+    check(pose.turns_per_second > RotorPose::idle && pose.turns_per_second < 2);
+    check(animation.pose(hover).turns_per_second == RotorPose::idle);
+    step(1.10);
+    check(animation.pose(plane).angle == pose.angle);
+    word(list, hover);
+    word(list + 4, plane);
+    real(driver + 0x2c, -12);
+    for (int i = 1; i <= 15; ++i)
+        step(1.10 + i * .05);
+    const auto fast = animation.pose(plane);
+    check(fast.turns_per_second > 3.5F && fast.turns_per_second <= 3.61F);
+    check(animation.pose(hover).turns_per_second == RotorPose::idle);
+    auto& pause = ram[(table.IsPaused & 0xffffff) ^ 3];
+    pause = 1;
+    step(1.90);
+    check(animation.pose(plane).angle == fast.angle);
+    pause = 0;
+    real(driver + 0xb4, 0);
+    real(driver + 0x2c, 0);
+    step(1.95);
+    check(animation.pose(plane).turns_per_second < fast.turns_per_second);
+    check(animation.pose(plane).turns_per_second > 3);
+    word(plane + vehicle_context::kObjectRacerOffset, 0xfffffffc);
+    step(2);
+    check(animation.pose(plane).turns_per_second == RotorPose::idle);
+    animation.sample(ram.data(), table, 2, 2.05);
+    check(animation.pose(hover).angle == 0);
+    RotorPose a, b;
+    for (int i = 0; i < 30; ++i)
+        a.advance(1.F / 30, 1, 8);
+    for (int i = 0; i < 60; ++i)
+        b.advance(1.F / 60, 1, 8);
+    check(std::abs(a.angle - b.angle) < .0001F);
+    b.advance(.1F, NAN, INFINITY);
+    check(std::isfinite(b.angle));
+}
+void scene(bool v80) {
+    Catalogue c;
+    c.v80 = v80;
+    Rule broad;
+    broad.sprite = true;
+    broad.index = 7;
+    broad.priority = 1;
+    c.add(broad);
+    Rule narrow = broad;
+    narrow.course = 5;
+    narrow.position = std::array{1, 2, 3};
+    c.add(narrow);
+    bool rejected = false;
+    try {
+        c.add(narrow);
+    } catch (const dkr::mods::Error&) {
+        rejected = true;
+    }
+    check(rejected);
+    Rule model;
+    model.index = 1;
+    c.add(model);
+    c.sort();
+    check(c.find(true, 7, 5, {1, 2, 3})->position.has_value());
+    check(!c.find(true, 7, 6, {1, 2, 3})->position);
+    check(!c.find(true, 7, 5, {1, 2, 4})->position);
+    check(!c.find(false, 7, 5, {1, 2, 3}));
+    Rule paint = broad;
+    paint.slot = 5;
+    paint.course = 5;
+    paint.shape = Shape::Paint;
+    c.add(paint);
+    c.sort();
+    // The exact placement still wins over the course repaint. Other
+    // instances keep all native batches even if the painted slot is last.
+    check(c.find(true, 7, 5, {1, 2, 3})->position.has_value());
+    check(!c.find(true, 7, 5, {1, 2, 3}, 5));
+    check(!c.find(true, 7, 5, {1, 2, 4}));
+    check(!c.find(true, 7, 5, {1, 2, 4}, 0));
+    check(c.find(true, 7, 5, {1, 2, 4}, 5)->shape == Shape::Paint);
+    check(c.find(true, 7, 6, {1, 2, 4}));
+    paint.priority = 0;
+    c.add(paint);
+    c.sort();
+    check(!c.find(true, 7, 5, {1, 2, 3}));
+    check(c.find(true, 7, 5, {1, 2, 3}, 5)->priority == 0);
+    std::vector<std::uint8_t> ram(8 << 20);
+    const auto& symbols = dkr::runtime::resident_assets_symbols::for_revision(v80);
+    auto word = [&](unsigned at, std::uint32_t value) { std::memcpy(ram.data() + (at & 0xffffff), &value, 4); };
+    auto half = [&](unsigned at, std::uint16_t value) { std::memcpy(ram.data() + (at ^ 2), &value, 2); };
+    word(symbols.sprites.count, 1);
+    word(symbols.sprites.table, 256);
+    word(256, 7);
+    word(260, 512);
+    half(512, 1);
+    half(514, 2);
+    word(524, 608);
+    word(608, 0x07000000);
+    word(616, 0x04000000);
+    word(624, 0x05110000);
+    word(628, 544);
+    word(632, 0x07000000);
+    word(640, 0x05110000);
+    word(644, 576);
+    word(648, 0xe7000000);
+    word(656, 0xb8000000);
+    word(symbols.models.count, 1);
+    word(symbols.models.table, 320);
+    word(320, 1);
+    word(324, 1024);
+    word(1024 + 8, 2048);
+    half(1024 + 0x26, 3);
+    half(1024 + 0x28, 2);
+    word(1024 + 0x38, 1536);
+    half(1536 + 16, 2);
+    half(1536 + 28, 3);
+    Residency r;
+    r.scan(ram.data(), c);
+    check(r.batches.size() == 4 && r.batches.at(544).total == 2 && r.batches.at(576).part == 1);
+    check(r.batches.at(2080).count == 1 && !r.batches.at(2048).sprite);
+    word(644, 580);
+    half(1024 + 0x48, 1);
+    r.scan(ram.data(), c);
+    check(r.batches.empty());
+    word(644, 576);
+    word(524, ram.size() - 8);
+    word(symbols.models.table, 0xfffffffc);
+    r.scan(ram.data(), c);
+    check(r.batches.empty());
+}
+} // namespace
+int main() {
+    motion(false);
+    motion(true);
+    scene(false);
+    scene(true);
+    for (unsigned lod : {0U, 1U}) {
+        auto budget = [&](const Mesh& m, unsigned max) {
+            check(m.solid && !m.indices.empty() && m.indices.size() % 3 == 0 && m.indices.size() <= max * 3);
+            for (auto index : m.indices)
+                check(index < m.vertices.size());
+            for (const auto& v : m.vertices)
+                check(std::isfinite(v.x + v.y + v.z));
+        };
+        for (auto shape : {Shape::Fan, Shape::Propeller}) {
+            for (unsigned quality : {0U, 1U, 2U}) {
+                Options options;
+                options.quality = quality;
+                const auto parts = make_rotor(shape, lod, options, 1);
+                check(parts.size() == (shape == Shape::Fan ? 2 : 1));
+                unsigned triangles = 0;
+                for (const auto& part : parts) {
+                    budget(part, lod ? 100 : 244);
+                    triangles += unsigned(part.indices.size() / 3);
+                }
+                check(triangles <= (lod ? 100 : 244));
+                if (shape == Shape::Fan) {
+                    for (const auto& p : parts.front().vertices)
+                        check(std::hypot(p.x, p.y) < .8F);
+                    for (const auto& p : parts.back().vertices)
+                        check(std::hypot(p.x, p.y) > .79F);
+                }
+            }
+        }
+        std::array<Rect, 3> tiles{{{-18, 71, 43, 22, {}}, {-18, 49, 43, 22, {}}, {-4, 27, 11, 22, {}}}};
+        for (auto& tile : tiles)
+            tile.silhouette.assign(23, {.1F, .9F});
+        unsigned triangles = 0;
+        for (unsigned i = 0; i < tiles.size(); ++i) {
+            auto balloon = make_balloon(tiles, i, lod);
+            check(!balloon.solid && !balloon.vertices.empty());
+            triangles += unsigned(balloon.indices.size() / 3);
+            for (auto v : balloon.vertices) {
+                check(v.y >= 5 && v.y <= 71 && v.u >= 0 && v.u <= 1 && v.v >= 0 && v.v <= 1);
+                check(std::abs(v.x - tiles[i].x - v.u * tiles[i].w) < .001F);
+            }
+            for (float angle : {.785398F, 1.570796F}) {
+                for (auto v : make_balloon(tiles, i, lod, angle).vertices)
+                    check(std::abs(v.x - tiles[i].x - v.u * tiles[i].w) < .001F);
+            }
+            check(triangles <= (lod ? 82 : 218));
+        }
+    }
+    check(opaque_texel(0xa1, 5) && opaque_texel(0xfe, 5) && !opaque_texel(0xf0, 5));
+    check(opaque_texel(0xff, 1) && !opaque_texel(0xfe, 1));
+    const std::array<Rect, 3> palm{{{-29, 116, 59, 33, {}}, {-34, 83, 67, 29, {}}, {-3, 54, 7, 60, {}}}};
+    for (unsigned lod : {0U, 1U}) {
+        for (unsigned i = 0; i < palm.size(); ++i) {
+            auto m = canopy(palm[i], palm, Shape::Crown, {}, lod);
+            for (const auto& p : m.vertices) {
+                check(std::abs(p.x - (palm[i].x + p.u * palm[i].w)) < .001F);
+                check(std::abs(p.y - (palm[i].top - p.v * palm[i].h)) < .001F);
+                if (p.v == 1 && i == 2)
+                    check(p.y == -6 && p.z == 0);
+                if (i && p.v == 0 && p.x >= palm[i - 1].x && p.x <= palm[i - 1].x + palm[i - 1].w) {
+                    auto prev = canopy(palm[i - 1], palm, Shape::Crown, {}, lod);
+                    check(std::any_of(prev.vertices.begin(), prev.vertices.end(), [&](const Vertex& q) {
+                        return q.x == p.x && q.y == p.y && q.z == p.z && q.color == p.color;
+                    }));
+                }
+            }
+        }
+    }
+    for (unsigned shape = unsigned(Shape::Conifer); shape <= unsigned(Shape::Wheel); ++shape) {
+        auto mesh = revolve({-16, 32, 32, 32, {}}, Shape(shape), {}, 0);
+        check(!mesh.indices.empty() && mesh.indices.size() % 3 == 0);
+        check(*std::max_element(mesh.indices.begin(), mesh.indices.end()) < mesh.vertices.size());
+        check(std::any_of(mesh.vertices.begin(), mesh.vertices.end(), [](const auto& v) { return std::abs(v.z) > 1; }));
+    }
+}

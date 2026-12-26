@@ -57,6 +57,7 @@
 #include "hle/rt64_application.h"
 #include "hle/rt64_rsp.h"
 #include "hle/rt64_state.h"
+#include "visual_assets/pass_rt64.hpp"
 #include <SDL.h>
 
 #include <algorithm>
@@ -341,6 +342,7 @@ std::uint64_t dkr::runtime::completed_f3ddkr_task_count() {
 }
 
 struct dkr::runtime::F3DDKRRT64Bridge::StateData {
+    visual::Pass visuals;
     camera::RenderPass* camera = nullptr;
     vehicles::RenderPass* cars = nullptr;
     std::optional<camera::RenderPass::ShadowMarker> camera_shadow;
@@ -1530,6 +1532,7 @@ void dkr::runtime::F3DDKRRT64Bridge::process(RT64::Application& application, con
         });
     active_ = this;
     StateData fresh{};
+    fresh.visuals.rotors = data_->visuals.rotors;
     fresh.cars = &car_pass;
     fresh.task_count = data_->task_count + 1;
     fresh.camera = camera;
@@ -1551,6 +1554,9 @@ void dkr::runtime::F3DDKRRT64Bridge::process(RT64::Application& application, con
     *data_ = fresh;
 
     RT64::State* state = application.state.get();
+    if (enhancements::modern_presentation_enabled())
+        data_->visuals.prepare(state->RDRAM, ReadU32(state->RDRAM, revision_addresses::current().CurrentMapId),
+                               presentation::task_scene_generation(), presentation::task_presentation_time());
     if (surgical::observing()) {
         unsigned surgical_water_quality = 0;
 #if defined(DKR_ENHANCED_WATER)
@@ -2615,6 +2621,10 @@ void dkr::runtime::F3DDKRRT64Bridge::Matrix(RT64::State* state, RT64::DisplayLis
         matrix_group.camera_root = presentation::matrix_interpolation(address).camera_root;
     }
     data.camera_matrices[index] = data.camera && data.camera->matrix(address, matrix_group);
+    if (index == 2 && data.visuals.enabled()) {
+        data.visuals.attachment_yaw = matrix_group.attachment_yaw;
+        data.visuals.attachment_owner = matrix_group.attachment_owner;
+    }
     data.interpolation_groups.load_matrix(index, matrix_group.identity, matrix_group.interpolate_vertices,
                                           matrix_group.interpolate_texcoords, matrix_group.interpolate_tiles,
                                           matrix_group.procedural_water, matrix_group.water_scroll_tag);
@@ -2827,6 +2837,9 @@ void dkr::runtime::F3DDKRRT64Bridge::Vertex(RT64::State* state, RT64::DisplayLis
         RejectTask(display_list);
         return;
     }
+    if (data.visuals.enabled() && !append && destination == 0 && count == 1)
+        data.visuals.anchor = {ReadS16(state->RDRAM, source), ReadS16(state->RDRAM, source + 2),
+                               ReadS16(state->RDRAM, source + 4)};
     const bool canonical_shadow =
         data.shadow_scope_active && data.interpolation_groups.active_group().mode == kPresentationGroupShadowMode;
     if (canonical_shadow &&
@@ -3045,6 +3058,16 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
         };
     }
 
+    visual::MaterialScope material;
+    if (data.visuals.enabled() && !data.shadow_scope_active && !data.hud_alignment_depth && !data.hud_widget_depth &&
+        !data.interpolation_groups.has_rejected_scope() && (!data.cars || !data.cars->suppress(source)) &&
+        data.visuals.draw(*state, source, count, data.billboard,
+                          data.interpolation_groups.active_group().mode == kPresentationGroupVehiclePartMode,
+                          data.selected_matrix, kScratchVertexAddress, triangles[0].s[0], triangles[0].t[0],
+                          material)) {
+        data.vertex_cursor = 0;
+        return;
+    }
     const bool canonical_shadow =
         data.shadow_scope_active && data.interpolation_groups.active_group().mode == kPresentationGroupShadowMode;
     if (canonical_shadow) {

@@ -328,6 +328,7 @@ bool RenderPass::matrix(std::uint32_t physical, presentation::MatrixInterpolatio
         if ((draw_.matrices[i].address & 0xFFFFFFU) == physical) {
             const auto& m = draw_.matrices[i];
             result.identity = pair_ || drawing_->pose.cut ? 0U : m.identity;
+            result.attachment_owner = m.object;
             result.camera_root = (m.root & 1U) != 0;
             result.procedural_water = (m.root & 2U) != 0;
             result.interpolate_vertices = result.interpolate_texcoords = result.interpolate_tiles =

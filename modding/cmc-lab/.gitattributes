@@ -1,0 +1,5 @@
+release/patches/*.patch -text
+registry/sdk-files.json -text
+registry/sdk-2.2-files.json -text
+# Preserve original line endings in the two hash-pinned SDK distributions.
+sdk/** -text whitespace=cr-at-eol

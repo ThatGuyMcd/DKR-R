@@ -4,6 +4,14 @@
 
 [Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
 
+- Create Custom Magic Codes with CMC Lab 0.3. The graph editor, recipe inspector, source navigation,
+  project recovery and diagnostics support SDK 2.2 and existing SDK 2.1 projects.
+- Import PNG textures and rigid GLB meshes in the SDK 2.2 visual assets preview.
+- Try Billboard++ 0.2.0 in offline Modern races. Optional models cover eight plants and seven balloons.
+  The code adds depth to vegetation, tyres, pickups, propellers and hovercraft fans.
+- Billboard++ propellers and fans spin with throttle and speed, then coast as you lift off.
+- Restore the lateral position of a collapsed stock wheel during drawing when the other mounts agree.
+
 - Retry unanswered initial lobby offers and improve automatic input timing during race starts and rollback.
 - Restore local multiplayer music in public races without changing shared game state.
 - Discard rejected display lists, bound transient buffers and stop on failed GPU uploads.

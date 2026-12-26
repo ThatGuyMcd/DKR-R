@@ -4,7 +4,7 @@
 #include <stddef.h>
 enum { DKR_CAMERA_KERNEL_BYTES = 0x1000000, DKR_CAMERA_MAX_MATRICES = 4096 };
 typedef struct dkr_camera_matrix {
-    uint32_t address, identity, root;
+    uint32_t address, identity, root, object;
 } dkr_camera_matrix;
 typedef struct dkr_camera_draw_request {
     uint32_t view, scene, return_address, hide_object, full_screen;

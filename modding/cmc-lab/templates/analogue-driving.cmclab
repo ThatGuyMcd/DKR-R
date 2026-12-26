@@ -1,0 +1,78 @@
+{
+  "format": "cmclab",
+  "formatVersion": 1,
+  "sdk": "2.1",
+  "projectId": "6e7fdaceee9c410d91d9b18bb3eff312",
+  "metadata": {
+    "id": "analogue_driving",
+    "name": "Analogue Driving",
+    "version": "1.0.0",
+    "authors": [
+      "Your name"
+    ],
+    "description": "",
+    "minimumVersion": "1.0.14"
+  },
+  "target": {
+    "api": 2,
+    "domain": "simulation",
+    "revisions": [
+      "us.v77",
+      "us.v80"
+    ],
+    "online": "offline-only",
+    "development": false,
+    "profile": "standard"
+  },
+  "settings": [],
+  "variables": [],
+  "graphs": [
+    {
+      "id": "main",
+      "name": "Main Graph",
+      "nodes": [
+        {
+          "id": "event",
+          "type": "frame",
+          "version": 1,
+          "x": 60,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "apply",
+          "type": "analogue",
+          "version": 1,
+          "x": 340,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "event",
+          "out": "next",
+          "to": "apply",
+          "in": "in"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "tools": {
+    "schema": 2,
+    "title": "Custom Tools",
+    "pages": []
+  },
+  "editor": {
+    "activeGraphId": "main",
+    "pan": [
+      0,
+      0
+    ],
+    "zoom": 1
+  }
+}

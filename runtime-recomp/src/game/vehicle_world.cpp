@@ -865,6 +865,7 @@ void World::draw(std::span<std::uint8_t> ram, recomp_context& ctx, const GamePay
 extern "C" void dkr_native_road_wheel_scope(std::uint8_t* ram, std::size_t bytes, const dkr_road_wheel_call* call) {
     namespace wheels = dkr::runtime::vehicles::lighting::road_wheels;
     static thread_local wheels::Scope scope;
+    static thread_local wheels::StockMount mount;
     if (!ram || !call)
         return;
     const std::span<std::uint8_t> memory{ram, bytes};
@@ -872,11 +873,18 @@ extern "C" void dkr_native_road_wheel_scope(std::uint8_t* ram, std::size_t bytes
         if (call->event == 200) {
             const wheels::Memory g(memory);
             const bool custom = wheels::custom_header(g.get(call->object + 0x2c, 2));
+            mount.begin(memory, call->object, custom || call->custom_car != 0);
             scope.begin(memory, call->object, custom, call->custom_car != 0,
                         {call->intensity, call->inverse_view, call->viewport_layout});
-        } else if (call->event == 201)
+        } else if (call->event == 201) {
+            mount.leave(memory, call->object);
             scope.end(call->object);
-        else if (call->event == 202) {
+        } else if (call->event == 202) {
+            if (mount.enter(memory, call->object, call->sprite)) {
+                static std::atomic<unsigned> repairs{0};
+                if (repairs.fetch_add(1, std::memory_order_relaxed) < 4)
+                    std::fprintf(stderr, "[graphics][road-wheels] restored collapsed lateral mount for draw\n");
+            }
             if (const auto sample = scope.wheel_begin(memory, call->object, call->holder, call->sprite, call->flags)) {
                 static std::atomic<unsigned> reports{0};
                 if (reports.fetch_add(1, std::memory_order_relaxed) < 24)
@@ -886,8 +894,10 @@ extern "C" void dkr_native_road_wheel_scope(std::uint8_t* ram, std::size_t bytes
                         sample->wheel, sample->ordinal, sample->sample.exposure, sample->sample.ambient,
                         sample->sample.diffuse, unsigned(sample->sample.fast()));
             }
-        } else if (call->event == 203)
+        } else if (call->event == 203) {
+            mount.leave(memory, call->object);
             scope.wheel_end(memory, call->object);
+        }
     } catch (const std::exception& error) {
         scope.reset();
         static std::atomic<unsigned> failures{0};

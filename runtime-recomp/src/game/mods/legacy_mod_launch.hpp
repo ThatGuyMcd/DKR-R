@@ -4,6 +4,9 @@
 #include <thread>
 #include <functional>
 
+namespace dkr::visual {
+struct Catalogue;
+}
 namespace dkr::mods {
 namespace code {
 struct FrozenSet;
@@ -12,6 +15,7 @@ struct PreparedModLaunch {
     bool content_enabled = true;
     std::shared_ptr<RuntimeSession> session;
     std::shared_ptr<const code::FrozenSet> code;
+    std::shared_ptr<const visual::Catalogue> visuals;
     std::filesystem::path save_subfolder, save_path, pak_directory;
     std::string fingerprint;
 };
