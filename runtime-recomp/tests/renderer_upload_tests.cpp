@@ -1,5 +1,6 @@
 #include "graphics_health.hpp"
 #include "presentation_pacer.hpp"
+#include "raster_pass_cache.hpp"
 #include "renderer_upload_policy.hpp"
 #include "time_trial/adventure_splits.hpp"
 
@@ -8,6 +9,30 @@
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    struct ShaderKey {
+        unsigned id;
+        unsigned hash() const {
+            return 63U;
+        }
+    };
+    RasterPassCache<ShaderKey, int*> shaders;
+    int pipeline[2]{};
+    unsigned probes = 0;
+    auto lookup = [&](ShaderKey key) { return ++probes == 1 ? nullptr : &pipeline[key.id]; };
+    if (shaders.resolve({0}, lookup) || shaders.resolve({0}, lookup) != pipeline ||
+        shaders.resolve({0}, lookup) != pipeline || probes != 2 || shaders.resolve({1}, lookup) != pipeline + 1 ||
+        shaders.resolve({0}, lookup) != pipeline || probes != 4)
+        return 11;
+    RasterPassCache<ShaderKey, bool> submitted;
+    auto submit = [&](ShaderKey) {
+        ++probes;
+        return true;
+    };
+    submitted.resolve({0}, submit);
+    submitted.resolve({0}, submit);
+    submitted.resolve({1}, submit);
+    if (probes != 6)
+        return 12;
     using namespace std::chrono_literals;
     const auto origin = std::chrono::steady_clock::time_point{} + 10s;
     if (surgical::next_present(origin, origin + 11ms, 100) != origin + 10375us ||

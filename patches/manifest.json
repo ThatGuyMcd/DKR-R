@@ -562,6 +562,10 @@
       "sha256": "f6fb8a7c2ec16b35d48a3a036c3912037d383c0adcd6e385f3bb64b903cfa423"
     },
     {
+      "path": "patches/enhanced-water/dkr-pass-cache.patch",
+      "sha256": "fa97299296e2ac026936c385e9638b96c6e95b3b874648807a30565af0e9cc83"
+    },
+    {
       "path": "patches/enhanced-water/dkr-shader-reuse.patch",
       "sha256": "88d05bec86a63b68e1b6570c4983085127ce2de622b9c583e6bc76b7521a9d6c"
     },

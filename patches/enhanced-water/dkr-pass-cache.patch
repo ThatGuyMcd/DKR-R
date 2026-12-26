@@ -1,0 +1,37 @@
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -24,2 +24,3 @@
+ #include "rt64_application.h"
++#include "raster_pass_cache.hpp"
+ #include "rt64_interpreter.h"
+@@ -817,2 +818,3 @@
+     void State::fullSync() {
++        dkr::runtime::RasterPassCache<ShaderDescription, bool> submittedShaders;
+         dkr::runtime::performance_trace::Scope measure(dkr::runtime::performance_trace::Region::FullSync);
+@@ -1132,3 +1134,6 @@
+                     if (callDesc.otherMode.cycleType() != G_CYC_FILL) {
+-                        ext.rasterShaderCache->submit(shaderDesc);
++                        submittedShaders.resolve(shaderDesc, [this](const ShaderDescription &desc) {
++                            ext.rasterShaderCache->submit(desc);
++                            return true;
++                        });
+                     }
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -22,2 +22,3 @@
+ #include "rt64_descriptor_sets.h"
++#include "raster_pass_cache.hpp"
+ #include "rt64_render_worker.h"
+@@ -1511,2 +1512,3 @@
+         // Store ubershader and other effect pipelines.
++        dkr::runtime::RasterPassCache<ShaderDescription, RasterShader *> resolvedShaders;
+         const RasterShaderUber *rasterShaderUber = p.rasterShaderCache->getGPUShaderUber();
+@@ -1790,2 +1792,5 @@
+-                        RasterShader *gpuShader = (p.ubershadersOnly || requiresFullSampler) ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
++                        RasterShader *gpuShader = (p.ubershadersOnly || requiresFullSampler) ? nullptr :
++                            resolvedShaders.resolve(call.shaderDesc, [&p](const ShaderDescription &desc) {
++                                return p.rasterShaderCache->getGPUShader(desc);
++                            });
+                         if (gpuShader != nullptr) {
