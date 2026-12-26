@@ -2,8 +2,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace dkr::runtime::upload_policy {
+// A formatted view uses its parent buffer to find the Vulkan device during
+// destruction. Memberwise move assignment replaces the buffer first. Retire
+// its views while the old buffer is alive, after the replacement is complete.
+template <class Pair> void replace_buffers(Pair& current, Pair&& replacement) {
+    current.defaultViews.clear();
+    current = std::move(replacement);
+}
+
 constexpr std::uint64_t mib = 1024ULL * 1024;
 constexpr std::size_t max_buffer = 128 * mib;
 constexpr std::size_t max_batch = 256 * mib;

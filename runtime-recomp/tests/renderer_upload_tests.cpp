@@ -9,10 +9,44 @@
 #include <limits>
 #include <condition_variable>
 #include <queue>
+#include <memory>
+#include <vector>
 
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    {
+        // Mirror the uploader's member order. Validate the old parent's
+        // lifetime without dereferencing it after a failed assertion.
+        struct View {
+            std::weak_ptr<int> parent;
+            bool* failed;
+            ~View() {
+                if (parent.expired())
+                    *failed = true;
+            }
+        };
+        struct Pair {
+            std::shared_ptr<int> defaultBuffer;
+            std::vector<std::unique_ptr<View>> defaultViews;
+        };
+        bool failed = false;
+        {
+            Pair current;
+            for (int size = 1; size <= 32; size *= 2) {
+                Pair next{std::make_shared<int>(size), {}};
+                for (int i = 0; i < 3; ++i)
+                    next.defaultViews.emplace_back(new View{next.defaultBuffer, &failed});
+                std::weak_ptr<int> retired = current.defaultBuffer;
+                replace_buffers(current, std::move(next));
+                if (failed || !retired.expired() || current.defaultViews.size() != 3 ||
+                    current.defaultViews.front()->parent.lock() != current.defaultBuffer)
+                    return 90;
+            }
+        }
+        if (failed)
+            return 91;
+    }
     {
         texture_warm::Cache images(10);
         unsigned decodes = 0;

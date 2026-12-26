@@ -70,6 +70,19 @@ struct Plan {
     bool own_view = false;
     bool hub = false;
 };
+// The two Wrong Way sprites share a slide authored around the split column.
+// After the ordinary widget transform their resting midpoint in the 320-wide
+// HUD is 103 on the left and 208 on the right. Translate both parts together,
+// without pinning a moving sprite or shifting the original split-screen view.
+inline constexpr float wrong_way_offset(unsigned layout, unsigned owner) {
+    if (layout < 2 || layout > 3 || owner > layout)
+        return 0.F;
+    const float midpoint = (owner & 1U) ? 208.F : 103.F;
+    return 160.F - midpoint;
+}
+inline constexpr float wrong_way_offset(const Plan& p) {
+    return p.eligible && p.focus && !p.own_view ? wrong_way_offset(p.layout, p.owner) : 0.F;
+}
 inline Plan plan(const Session& session, std::span<const dkr_owned_draw_event> events) {
     Plan p;
     if (!session.valid())

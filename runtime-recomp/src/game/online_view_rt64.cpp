@@ -222,6 +222,8 @@ void Pass::before_command(RT64::State& s, std::uint32_t command) {
                 // Same single-player edge policy as offline. The native
                 // multiplayer source already contains its current animation.
                 transform.x += hud::reference::transform(p.hud_mode, p.aspect, anchor, 0, false).x;
+                if (widget == hud::Widget::WrongWay && p.phase == Impl::Phase::Hud)
+                    transform.x += wrong_way_offset(p.plan);
                 // Element 59 is the shared minimap. Its renderer transform
                 // already contains any Fit to Window edge adjustment.
                 if (element == 59 && p.plan.focus && p.phase == Impl::Phase::Shared)

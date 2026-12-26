@@ -573,6 +573,10 @@
       "path": "patches/enhanced-water/dkr-upload-safety.patch",
       "sha256": "f8872c5f97cdd2d1566b2187568549c7144552e911764b044a68b015a94b2240"
     },
+      {
+        "path": "patches/enhanced-water/dkr-upload-view-lifetime.patch",
+        "sha256": "2f56870fe2341b83affb2061e4e568cccf22636f5984a86153865ea94b71582b"
+      },
     {
       "path": "patches/enhanced-water/dkr-caustics-lowpass.patch",
       "sha256": "74412e8984e6fd469cb95ec77147170249b923e24f7302f414c3f8dc63dda81f"
