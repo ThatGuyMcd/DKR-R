@@ -34,6 +34,25 @@ void scene(bool v80) {
     check(!c.find(true, 7, 6, {1, 2, 3})->position);
     check(!c.find(true, 7, 5, {1, 2, 4})->position);
     check(!c.find(false, 7, 5, {1, 2, 3}));
+    Rule paint = broad;
+    paint.slot = 5;
+    paint.course = 5;
+    paint.shape = Shape::Paint;
+    c.add(paint);
+    c.sort();
+    // The exact placement still wins over the course repaint. Other
+    // instances keep all native batches even if the painted slot is last.
+    check(c.find(true, 7, 5, {1, 2, 3})->position.has_value());
+    check(!c.find(true, 7, 5, {1, 2, 3}, 5));
+    check(!c.find(true, 7, 5, {1, 2, 4}));
+    check(!c.find(true, 7, 5, {1, 2, 4}, 0));
+    check(c.find(true, 7, 5, {1, 2, 4}, 5)->shape == Shape::Paint);
+    check(c.find(true, 7, 6, {1, 2, 4}));
+    paint.priority = 0;
+    c.add(paint);
+    c.sort();
+    check(!c.find(true, 7, 5, {1, 2, 3}));
+    check(c.find(true, 7, 5, {1, 2, 3}, 5)->priority == 0);
     std::vector<std::uint8_t> ram(8 << 20);
     const auto& symbols = dkr::runtime::resident_assets_symbols::for_revision(v80);
     auto word = [&](unsigned at, std::uint32_t value) { std::memcpy(ram.data() + (at & 0xffffff), &value, 4); };

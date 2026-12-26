@@ -186,15 +186,25 @@ void Catalogue::add(Rule r) {
 void Catalogue::sort() {
     for (auto& entry : rules)
         std::stable_sort(entry.second.begin(), entry.second.end(), [](const Rule& a, const Rule& b) {
-            return a.priority == b.priority ? a.specificity() > b.specificity() : a.priority < b.priority;
+            if (a.priority != b.priority)
+                return a.priority < b.priority;
+            if (a.specificity() != b.specificity())
+                return a.specificity() > b.specificity();
+            return a.slot < b.slot;
         });
 }
 const Rule* Catalogue::find(bool sprite, unsigned index, int level, const std::array<int, 3>& xyz, int slot) const {
     auto it = rules.find({sprite, index});
     if (it != rules.end())
         for (const auto& r : it->second)
-            if (r.slot == slot && r.matches(level, xyz))
-                return &r;
+            if (r.matches(level, xyz)) {
+                // Decide geometry once for the whole owner. A winning repaint on
+                // a later batch keeps every batch on the native mesh.
+                if (r.slot == slot)
+                    return &r;
+                if (slot < 0 || r.slot < 0)
+                    return nullptr;
+            }
     return nullptr;
 }
 Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {

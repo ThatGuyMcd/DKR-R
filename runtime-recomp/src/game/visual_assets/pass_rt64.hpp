@@ -144,8 +144,8 @@ class Pass {
                              b.slot, map);
             }
         }
-        const auto* paint = assets->find(b.sprite, b.index, map, anchor, b.slot);
-        if (!r || (paint && paint->priority < r->priority)) {
+        if (!r) {
+            const auto* paint = assets->find(b.sprite, b.index, map, anchor, b.slot);
             if (paint && available(state, paint->paint)) {
                 material.apply(state, tile, paint->paint);
                 if (assets->diagnostics)
