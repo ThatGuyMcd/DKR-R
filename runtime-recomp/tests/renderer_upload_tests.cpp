@@ -1,11 +1,29 @@
 #include "graphics_health.hpp"
+#include "presentation_pacer.hpp"
 #include "renderer_upload_policy.hpp"
+#include "time_trial/adventure_splits.hpp"
 
 #include <limits>
 
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    using namespace std::chrono_literals;
+    const auto origin = std::chrono::steady_clock::time_point{} + 10s;
+    if (surgical::next_present(origin, origin + 11ms, 100) != origin + 10375us ||
+        surgical::next_present(origin, origin + 30ms, 100) != origin + 30ms ||
+        surgical::next_present(origin, origin + 9ms, 100) != origin + 9ms ||
+        surgical::next_present(origin, origin + 15ms, 0) != origin + 15ms)
+        return 8;
+    std::vector<time_trial::AdventureSplit> rows;
+    std::array<time_trial::AdventureSplit, 2> stages{{{"Start", 0}, {"Finish", 90}}};
+    if (!time_trial::refresh_split_rows(rows, stages) || time_trial::refresh_split_rows(rows, stages))
+        return 9;
+    stages[1].clock = 95;
+    if (!time_trial::refresh_split_rows(rows, stages) || rows[1].clock != 95 ||
+        !time_trial::refresh_split_rows(rows, std::span(stages).first(1)) || rows.size() != 1 ||
+        !time_trial::refresh_split_rows(rows, {}) || !rows.empty())
+        return 10;
     std::size_t bytes = 0;
     if (range(0, 9076535, 128, bytes) || range(1, 0, 1, bytes) || range(0, 1, 0, bytes) ||
         range(0, std::numeric_limits<std::size_t>::max(), 2, bytes) || capacity(max_buffer + 1) != 0 ||

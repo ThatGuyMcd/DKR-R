@@ -5,8 +5,20 @@
 #include <thread>
 
 namespace dkr::runtime::surgical {
-// Same calibrated short-sleep/spin algorithm as the accepted timer. Only the
-// presentation deadline uses steady_clock; no guest, audio or network clock.
+// Keep a bounded phase correction. An occasional late wake should not
+// permanently move every later frame, or be followed by a catch-up burst.
+constexpr auto next_present(std::chrono::steady_clock::time_point last, std::chrono::steady_clock::time_point now,
+                            int target) {
+    using namespace std::chrono;
+    if (target <= 0 || last == steady_clock::time_point{} || now < last)
+        return now;
+    const auto period = duration_cast<steady_clock::duration>(nanoseconds(1000000000LL / target));
+    const auto expected = last + period;
+    if (now < expected || now - expected > period / 2)
+        return now;
+    return now - std::min(now - expected, period / 16);
+}
+
 inline void precise_present_wait(std::chrono::steady_clock::time_point end) {
     using Clock = std::chrono::steady_clock;
     coarse_presentation_wait(end);
@@ -14,6 +26,7 @@ inline void precise_present_wait(std::chrono::steady_clock::time_point end) {
     auto remaining = std::chrono::duration<double>(end - start).count();
     if (remaining <= 0)
         return;
+#if !defined(_WIN32) || defined(DKR_PRESENTATION_LEGACY_WAIT)
     constexpr double sleep_seconds = 0.0001, upper = 0.002;
     static thread_local double estimate = sleep_seconds, mean = sleep_seconds, m2 = 0;
     static thread_local std::uint64_t samples = 1;
@@ -31,6 +44,17 @@ inline void precise_present_wait(std::chrono::steady_clock::time_point end) {
         }
         start = next;
     }
+#else
+    // An MSVC 100 us sleep can consume a full millisecond. The high-resolution
+    // timer handles the rest of the wait with a small, bounded precision tail.
+    if (remaining > 0.00012) {
+        thread_local PresentationTimer tail;
+        if (!tail.wait(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start) -
+                       std::chrono::microseconds(100)) &&
+            remaining > 0.001)
+            std::this_thread::sleep_until(end - std::chrono::microseconds(500));
+    }
+#endif
     while (Clock::now() < end) {
     }
 }
@@ -51,10 +75,11 @@ class PresentationPacer {
         precise_present_wait(submitted_ + std::chrono::nanoseconds(1000000000LL / target));
     }
     void submitted(const void* owner, SourceStamp stamp, int target) noexcept {
+        const auto now = Clock::now();
+        submitted_ = owner == owner_ && target == target_ ? next_present(submitted_, now, target) : now;
         owner_ = owner;
         stamp_ = stamp;
         target_ = target;
-        submitted_ = Clock::now();
     }
 };
 inline PresentationPacer& presentation_pacer() {

@@ -6,6 +6,8 @@
 
 - Discard rejected display lists, bound transient buffers and stop on failed GPU uploads.
 - Reserve more texture memory headroom and avoid worker wake-ups for small uploads.
+- Reuse equivalent shader variants and respect CPU affinity when sizing renderer workers.
+- Reuse live split rows, refine presentation timing and fit the initial window to smaller displays.
 
 ## 1.0.24
 

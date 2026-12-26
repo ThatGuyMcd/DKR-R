@@ -3559,7 +3559,7 @@ if(BUILD_TESTING)
 
     add_executable(DKRRendererUploadTests tests/renderer_upload_tests.cpp)
     target_include_directories(DKRRendererUploadTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    target_compile_features(DKRRendererUploadTests PRIVATE cxx_std_17)
+    target_compile_features(DKRRendererUploadTests PRIVATE cxx_std_20)
     add_test(NAME DKRRendererUpload COMMAND DKRRendererUploadTests)
     add_executable(DKRRendererSnapshotTests tests/renderer_snapshot_tests.cpp src/game/renderer_snapshot.cpp)
     target_include_directories(DKRRendererSnapshotTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")

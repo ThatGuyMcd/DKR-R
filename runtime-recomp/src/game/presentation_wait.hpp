@@ -13,8 +13,7 @@ namespace dkr::runtime {
 inline constexpr std::chrono::microseconds presentation_tail_guard(bool android) {
     return android ? std::chrono::microseconds(250) : std::chrono::microseconds(2000);
 }
-// Presentation only. Neither simulation clocks nor input/network deadlines
-// use this wait. Keep the upstream measured short-sleep/spin tail intact.
+// Reuse a high-resolution timer without changing global timer resolution.
 #if defined(_WIN32) && !defined(DKR_PRESENTATION_LEGACY_WAIT)
 class PresentationTimer {
   public:
@@ -43,6 +42,19 @@ class PresentationTimer {
   private:
     HANDLE handle_;
 };
+
+// The VI scheduler already computes an absolute deadline. Avoid rounding every
+// wait up to a whole millisecond. Never advance the scheduler on an early wake.
+template <class Clock, class Duration> bool wait_for_retrace(std::chrono::time_point<Clock, Duration> deadline) {
+    thread_local PresentationTimer timer;
+    auto now = Clock::now();
+    while (now < deadline) {
+        if (!timer.wait(std::chrono::ceil<std::chrono::nanoseconds>(deadline - now)))
+            return false;
+        now = Clock::now();
+    }
+    return true;
+}
 #endif
 
 template <class Clock, class Duration>
@@ -66,7 +78,7 @@ void coarse_presentation_wait(std::chrono::time_point<Clock, Duration> deadline)
     // frame. Keep the same deadline/precision path, but sleep through most of
     // that tail. No simulation clocks, images or user FPS settings change.
     const auto coarse_deadline = deadline - presentation_tail_guard(
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || (defined(__linux__) && !defined(__EMSCRIPTEN__))
                                                 true
 #else
                                                 false

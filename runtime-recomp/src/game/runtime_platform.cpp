@@ -1408,14 +1408,24 @@ ultramodern::renderer::WindowHandle dkr::runtime::platform::create_window() {
         flags |= SDL_WINDOW_METAL;
 #endif
 #endif
+        int initial_width = 1440, initial_height = 900;
+#if !defined(__ANDROID__) && !defined(DKR_IOS) && !defined(__EMSCRIPTEN__)
+        SDL_Rect usable{};
+        if (!(flags & SDL_WINDOW_FULLSCREEN) && SDL_GetDisplayUsableBounds(0, &usable) == 0 && usable.w >= 800 &&
+            usable.h >= 600) {
+            initial_width = std::min(initial_width, usable.w);
+            initial_height = std::min(initial_height, usable.h);
+        }
+#endif
         g_window = SDL_CreateWindow("DKR-R - Diddy Kong Racing Recompiled", SDL_WINDOWPOS_CENTERED,
-                                    SDL_WINDOWPOS_CENTERED, 1440, 900, flags);
+                                    SDL_WINDOWPOS_CENTERED, initial_width, initial_height, flags);
 #if defined(__linux__) && !defined(__ANDROID__)
         if (!g_window && (flags & SDL_WINDOW_VULKAN)) {
             std::fprintf(stderr, "[boot][window] Vulkan window unavailable; opening the launcher: %s\n",
                          SDL_GetError());
-            g_window = SDL_CreateWindow("DKR-R - Diddy Kong Racing Recompiled", SDL_WINDOWPOS_CENTERED,
-                                        SDL_WINDOWPOS_CENTERED, 1440, 900, flags & ~SDL_WINDOW_VULKAN);
+            g_window =
+                SDL_CreateWindow("DKR-R - Diddy Kong Racing Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                 initial_width, initial_height, flags & ~SDL_WINDOW_VULKAN);
         }
 #endif
         if (g_window == nullptr) {

@@ -6,6 +6,13 @@ Renderer stability and frame pacing
 - Record graphics errors and stop a failed upload instead of writing to a missing buffer.
 - Limit large buffer growth and reserve more headroom alongside HD texture packs.
 - Process small upload batches without waking a second thread.
+- Skip redundant shader compilations and use the CPUs available to the game when sizing worker pools.
+- Refine presentation timing and use a higher precision Windows timer when available.
+- Fit the initial window to smaller desktop and handheld displays.
+
+Speedrunning and Leaderboards
+- Reserve recording space before driving and reuse unchanged live split rows.
+- Keep the original timing, checkpoint and finish rules.
 
 Keep your existing saves, ROM and settings. No online protocol change.
 Windows users should extract the entire ZIP. Linux and Steam Deck users should

@@ -866,7 +866,11 @@ void DrawTimeTrialHud(bool video = false) {
                 state.started ? (video ? LeaderboardTime(state.clock) : RunClock(state.clock)) : std::string("Ready");
             ImGui::TextUnformatted(elapsed.c_str());
             if (detail != 2 && state.adventure != trial::Adventure::None) {
-                const auto splits = trial::adventure_splits();
+                static thread_local std::vector<trial::AdventureSplit> splits;
+                static thread_local std::vector<std::string_view> upcoming;
+                static thread_local auto route = trial::Adventure::None;
+                if (trial::update_adventure_splits(splits))
+                    route = trial::Adventure::None;
                 if (!splits.empty())
                     ImGui::Separator();
                 if (video) {
@@ -875,7 +879,10 @@ void DrawTimeTrialHud(bool video = false) {
                         ImGui::Text("%.*s  %s", static_cast<int>(split.label.size()), split.label.data(), time.c_str());
                     }
                 } else {
-                    const auto upcoming = trial::AdventureSplits::upcoming(state.adventure, splits);
+                    if (route != state.adventure && RunPreference(RunOption::Upcoming)) {
+                        upcoming = trial::AdventureSplits::upcoming(state.adventure, splits);
+                        route = state.adventure;
+                    }
                     const auto capacity = static_cast<std::size_t>(std::clamp(
                         (viewport->WorkSize.y * .40F - 74.F) / ImGui::GetTextLineHeightWithSpacing(), 3.F, 30.F));
                     const auto reserve = std::min({upcoming.size(), capacity - std::min(splits.size(), std::size_t{2}),

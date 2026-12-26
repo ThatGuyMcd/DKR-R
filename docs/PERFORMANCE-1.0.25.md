@@ -42,3 +42,28 @@ A short muted Windows sample used the Accurate profile, 1× scale and a 30 Hz ta
 The stock runs matched at updates 600 and 1,200. The first 1.0.25 stock run had a 0.656 ms higher 99th percentile than 1.0.24. The second was 0.081 ms lower. Repeat under controlled thermal conditions on the Deck before attributing the difference to an implementation change.
 
 The second stock trial completed three laps at update 2,534. A separate 48-second Windows Modern launch used 4× internal scale and a 120 Hz display with ten HD packs including Sr.gu's pack plus the bundled backgrounds. It handed off 1,412 tasks with no overflow or mismatch. That launch tested resource pressure. A full HD race and a real driver reset still need separate checks.
+
+## Restricted hardware comparison for the second candidate
+
+The baseline was the first 1.0.25 draft at `aa013db`. The second build reuses unchanged live splits and equivalent shader variants, observes CPU affinity when allocating workers, and limits phase correction after a late presentation. Game clocks and replay checks are unchanged. The initial window now fits smaller desktop work areas.
+
+The table uses the 99th percentile of consecutive CPU timestamps in milliseconds. A lower number means fewer long intervals. Each sample excludes the first 125 intervals. The two columns show the first draft and second candidate in that order. Display scanout, game updates and CPU returns from presentation are separate measurements.
+
+| Workload | Simulation p99 (ms) | Presentation return p99 (ms) | Presentation gaps over 40 ms |
+| --- | ---: | ---: | ---: |
+| Restricted Linux, Ancient Lake | 33.77 → 33.51 | 41.02 → 36.21 | 10 → 0 |
+| Restricted Linux, Ancient Lake DS | 33.54 → 33.48 | 36.97 → 35.74 | 2 → 0 |
+| Windows, Direct3D 12, Ancient Lake | 34.53 → 33.74 | 36.03 → 36.62 | 0 → 0 |
+| Windows, Direct3D 12, Ancient Lake DS | 34.56 → 33.75 | 35.73 → 35.73 | 0 → 1 |
+| Windows, CPU software, casual startup | 62.33 → 64.98 | 54.85 → 55.96 | 8 → 8 |
+| Windows, GPU-assisted software, casual startup | 34.74 → 33.79 | 35.98 → 36.61 | 0 → 0 |
+| Windows, Vulkan Modern, casual startup | 34.72 → 33.82 | 17.54 → 17.56 | 0 → 0 |
+| Windows, Vulkan Modern, ten HD texture packs | 34.94 → 33.80 | 17.70 → 17.69 | 0 → 0 |
+
+Linux ran under WSL with a 1280×800 virtual display, four logical CPUs, a CPU quota of 325% per 10 ms and a 4 GiB memory pressure threshold. Mesa used two software raster threads. The table uses paired 32-second samples with a warmed driver cache and other build jobs stopped. Other runs varied under load. In particular, a separate warm stock test reached 43.57 ms p99. The first stock draw still took over three seconds with an empty cache. The 4× Modern casual startup stress case forced through the same CPU driver reached 15.25 and 15.58 presentations per second. Window sizes changed, so these figures cannot isolate the effect of the renderer changes.
+
+Windows used four logical CPUs and the original graphics device where applicable, with 24 seconds per sample. Both time trials ran at 30 updates per second. Casual startup covers the opening sequence only. A muted three-lap recording verified on both systems through update 2,534. Eight isolated clients matched their starting state and remained connected during a 55-second check.
+
+In an isolated split-list test, building the upcoming All Trophy Races route and copying ten rows 100,000 times took a median 38.32 ms across five runs. Reusing unchanged rows took 3.34 ms. This saves a small fraction of a millisecond per frame. Both Web engines reached offline gameplay in muted Chrome. Browser input and badge tests matched the previous output for 255 controller states and 308 badge messages.
+
+The results do not establish a universal speedup. The Windows 99th percentile improved for game updates on several paths while presentation results were mixed. Further testing needs a physical Steam Deck, repeated runs under thermal load, actual display timing and longer multiplayer races.

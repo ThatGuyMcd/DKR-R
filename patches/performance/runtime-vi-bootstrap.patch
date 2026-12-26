@@ -1,12 +1,26 @@
 diff --git a/ultramodern/src/events.cpp b/ultramodern/src/events.cpp
 --- a/ultramodern/src/events.cpp
 +++ b/ultramodern/src/events.cpp
-@@ -217,2 +217,6 @@
-         ultramodern::sleep_until(next);
+@@ -13,4 +13,7 @@
+ #include "performance_trace.hpp"
+ #include "host_task_lifetime.hpp"
++#if defined(_WIN32) && !defined(DKR_VI_SOURCE) && !defined(DKR_PRESENTATION_LEGACY_WAIT)
++#include "presentation_wait.hpp"
++#endif
+ 
+ #include "blockingconcurrentqueue.h"
+@@ -229,2 +232,9 @@
+-        ultramodern::sleep_until(next);
++#if defined(_WIN32) && !defined(DKR_VI_SOURCE) && !defined(DKR_PRESENTATION_LEGACY_WAIT)
++        if (!dkr::runtime::wait_for_retrace(next))
++            ultramodern::sleep_until(next);
++#else
++        ultramodern::sleep_until(next);
++#endif
 +        // Quit can arrive while sleeping, including the very first retrace.
 +        if (exited.load()) break;
          auto time_now = ultramodern::time_since_start();
-@@ -229,2 +233,7 @@
+@@ -240,2 +250,7 @@
          // If the game hasn't started yet, set a dummy VI mode and origin.
 +        // Publish a whole VI state. The guest setters use this same mutex;
 +        // reading/swapping the double buffer without it can lose their writes.

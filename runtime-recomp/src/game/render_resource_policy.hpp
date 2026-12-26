@@ -16,7 +16,9 @@ inline Workers workers(std::uint32_t available, bool mobile) {
     // These pools coexist with simulation, presentation, audio and networking.
     // Bound burst parallelism, but never remove an essential worker.
     const bool cpu_raster = software_renderer::selecting_device;
-    if (cpu_raster)
+    // hardware_concurrency can include processors outside a game's affinity
+    // mask, even with a real GPU. Do not oversubscribe the shader workers.
+    if (!mobile || cpu_raster)
         available = std::min(available, software_renderer::available_cpu_threads());
     available = std::max(available, 1U);
     return {std::clamp(available / 2, 1U, (mobile || cpu_raster) ? 2U : 4U),

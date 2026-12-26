@@ -15,6 +15,18 @@ struct AdventureSplit {
     unsigned clock;
 };
 
+// All split labels point to static course/category names. Keep the last
+// visible prefix on the UI thread. Also compare timestamps for restarts and
+// seeks that land at the same number of splits in a different recording.
+inline bool refresh_split_rows(std::vector<AdventureSplit>& rows, std::span<const AdventureSplit> visible) {
+    if (std::ranges::equal(rows, visible, [](const AdventureSplit& a, const AdventureSplit& b) {
+            return a.clock == b.clock && a.label == b.label;
+        }))
+        return false;
+    rows.assign(visible.begin(), visible.end());
+    return true;
+}
+
 struct AdventureRace {
     unsigned level, vehicle, trophy_world, trophy_round;
     bool won;

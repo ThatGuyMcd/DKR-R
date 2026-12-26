@@ -1383,14 +1383,14 @@ Progress progress() {
     return watching() ? visible_progress : current_progress;
 }
 
-std::vector<AdventureSplit> adventure_splits() {
+bool update_adventure_splits(std::vector<AdventureSplit>& rows) {
     std::scoped_lock lock(progress_mutex);
+    std::span<const AdventureSplit> visible = reached_splits.entries;
     if (watching()) {
-        const auto end =
-            std::ranges::upper_bound(reached_splits.entries, visible_progress.clock, {}, &AdventureSplit::clock);
-        return {reached_splits.entries.begin(), end};
+        const auto end = std::ranges::upper_bound(visible, visible_progress.clock, {}, &AdventureSplit::clock);
+        visible = visible.first(static_cast<std::size_t>(end - visible.begin()));
     }
-    return reached_splits.entries;
+    return refresh_split_rows(rows, visible);
 }
 
 std::vector<unsigned> adventure_timeline_markers() {

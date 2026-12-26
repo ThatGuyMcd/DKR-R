@@ -562,6 +562,10 @@
       "sha256": "f6fb8a7c2ec16b35d48a3a036c3912037d383c0adcd6e385f3bb64b903cfa423"
     },
     {
+      "path": "patches/enhanced-water/dkr-shader-reuse.patch",
+      "sha256": "88d05bec86a63b68e1b6570c4983085127ce2de622b9c583e6bc76b7521a9d6c"
+    },
+    {
       "path": "patches/enhanced-water/dkr-upload-safety.patch",
       "sha256": "f8872c5f97cdd2d1566b2187568549c7144552e911764b044a68b015a94b2240"
     },
@@ -703,7 +707,7 @@
     },
     {
       "path": "patches/performance/runtime-vi-bootstrap.patch",
-      "sha256": "9e8a0bf597611f7bd21efd58af81cb9e4cf984269eb0351652fcd0ce2599521b"
+      "sha256": "44099e8368aa6307dda63725ccdd49af60542f55e73870fd7384dc787efbbea9"
     },
     {
       "path": "patches/performance/shader-cache-wait.patch",
