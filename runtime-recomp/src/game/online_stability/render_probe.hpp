@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <span>
 #include <stdexcept>
+#include <vector>
+#include <string>
+#include <charconv>
 #ifdef _WIN32
 #include "plume_d3d12.h"
 #endif
@@ -17,19 +20,58 @@
 namespace dkr::online_stability {
 // Intrusive opt-in developer readback. Not a timing measurement: the caller
 // drains both queues before inspecting their target. No automatic capture.
-inline bool render_probe_due(std::uint64_t epoch, unsigned frame) {
+inline std::filesystem::path render_probe_due(std::uint64_t epoch, unsigned frame) {
 #if defined(_WIN32) || defined(__linux__)
-    const char* path = std::getenv("DKR_ONLINE_RENDER_PROBE");
-    const char* requested = std::getenv("DKR_ONLINE_RENDER_FRAME");
-    const unsigned first = requested ? unsigned(std::strtoul(requested, nullptr, 10)) : 30;
-    return path && *path && epoch == 92 && frame >= first && !std::filesystem::exists(std::filesystem::u8path(path));
+    // Parse diagnostic options once. The ordinary render path must not take
+    // environment or filesystem locks on every picture.
+    static const auto path = [] {
+        const char* value = std::getenv("DKR_ONLINE_RENDER_PROBE");
+        return value && *value ? std::filesystem::u8path(value) : std::filesystem::path{};
+    }();
+    if (path.empty())
+        return {};
+    static const unsigned first = [] {
+        const char* requested = std::getenv("DKR_ONLINE_RENDER_FRAME");
+        return requested ? unsigned(std::strtoul(requested, nullptr, 10)) : 30U;
+    }();
+    // Opt-in image-only series for the isolated multi-process check. Keep
+    // the file names numeric and never include gameplay memory in a series.
+    static const std::string series = [] {
+        const char* list = std::getenv("DKR_ONLINE_RENDER_SERIES");
+        return list && std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL") ? std::string(list) : std::string{};
+    }();
+    if (series.empty()) {
+        if (epoch == 92 && frame >= first && !std::filesystem::exists(path))
+            return path;
+        return {};
+    }
+    static thread_local std::string_view remaining(series);
+    while (!remaining.empty()) {
+        unsigned scene, target;
+        const char* end = remaining.data() + remaining.size();
+        const auto a = std::from_chars(remaining.data(), end, scene);
+        if (a.ec != std::errc{} || a.ptr == end || *a.ptr != ':')
+            break;
+        const auto b = std::from_chars(a.ptr + 1, end, target);
+        if (b.ec != std::errc{} || (b.ptr != end && *b.ptr != ','))
+            break;
+        if (epoch < scene || (scene == epoch && frame < target))
+            break;
+        remaining.remove_prefix(b.ptr - remaining.data() + (b.ptr != end));
+        if (scene == epoch) {
+            auto output = path / (std::to_string(scene) + "-" + std::to_string(frame) + ".ppm");
+            if (!std::filesystem::exists(output))
+                return output;
+        }
+    }
 #else
     (void)epoch;
     (void)frame;
-    return false;
 #endif
+    return {};
 }
-inline void render_probe(RT64::Application& app, unsigned address, std::span<const std::uint8_t> memory) {
+inline void render_probe(RT64::Application& app, unsigned address, std::span<const std::uint8_t> memory,
+                         const std::filesystem::path& path) {
 #if defined(_WIN32) || defined(__linux__)
     using namespace RT64;
     if (app.chosenGraphicsAPI != UserConfiguration::GraphicsAPI::Vulkan
@@ -38,7 +80,6 @@ inline void render_probe(RT64::Application& app, unsigned address, std::span<con
 #endif
     )
         return;
-    const auto path = std::filesystem::u8path(std::getenv("DKR_ONLINE_RENDER_PROBE"));
     if (!path.is_absolute() || !std::filesystem::is_directory(path.parent_path()))
         return;
     auto& resources = *app.sharedQueueResources;
@@ -98,15 +139,20 @@ inline void render_probe(RT64::Application& app, unsigned address, std::span<con
         throw std::runtime_error("Online render probe readback mapping failed");
     std::ofstream image(path, std::ios::binary);
     image << "P6\n" << target.width << ' ' << target.height << "\n255\n";
-    for (unsigned y = 0; y < target.height; ++y)
+    std::vector<char> row(target.width * 3);
+    for (unsigned y = 0; y < target.height; ++y) {
         for (unsigned x = 0; x < target.width; ++x)
             for (unsigned c = 0; c < 3; ++c) {
                 const auto* value = bytes + y * pitch + x * pixel;
                 const auto v = target.usesHDR ? reinterpret_cast<const std::uint16_t*>(value)[c] >> 8 : value[c];
-                image.put(char(v));
+                row[x * 3 + c] = char(v);
             }
+        image.write(row.data(), row.size());
+    }
     const RenderRange none(0, 0);
     buffer->unmap(0, &none);
+    if (std::getenv("DKR_ONLINE_RENDER_SERIES"))
+        return;
     // Private ROM-derived evidence beside the requested developer image.
     // Never part of a report upload or a distributable.
     std::ofstream ram(path.string() + ".ram", std::ios::binary);
@@ -117,6 +163,7 @@ inline void render_probe(RT64::Application& app, unsigned address, std::span<con
     (void)app;
     (void)address;
     (void)memory;
+    (void)path;
 #endif
 }
 } // namespace dkr::online_stability

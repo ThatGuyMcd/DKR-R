@@ -410,14 +410,14 @@ template <typename Content> void DrawSoundCard(float width, Content&& content) {
     });
 }
 
-// The 3-4 player race music option, in the page header (.snd-multiplayer).
+// Multiplayer race music, in the page header (.snd-multiplayer).
 void DrawSoundMultiplayerMusic(float width) {
     bool value = dkr::runtime::enhancements::multiplayer_race_music_requested();
     const PaddockType strong = PaddockReading(15.0F, true, 1.4F);
     const PaddockType note_type = PaddockReading(14.0F, false, 1.45F);
     constexpr std::string_view kLabel = "Multiplayer music";
     constexpr std::string_view kDescription = "Keep music on with 3\xE2\x80\x93"
-                                              "4 players.";
+                                              "8 players.";
     const float text_width =
         std::ceil(std::max(PaddockMeasure(strong, kLabel), PaddockMeasure(note_type, kDescription)));
     const float text_height = strong.line + 3.0F + note_type.line;

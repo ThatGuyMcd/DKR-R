@@ -1,4 +1,5 @@
 #include "custom_music_sequence.hpp"
+#include "online_presentation/course_sequence.hpp"
 
 #include <algorithm>
 #include <map>
@@ -428,6 +429,76 @@ SequenceReport check(std::span<const std::uint8_t> data, std::uint32_t capacity,
 }
 
 } // namespace
+
+bool CourseSequence::start(std::span<std::uint8_t> data) {
+    *this = {};
+    if (data.size() < kHeaderBytes || data.size() > 65536)
+        return false;
+    division = be32(data, 64);
+    if (!division || division > 32767)
+        return false;
+    try {
+        for (unsigned i = 0; i < tracks.size(); ++i) {
+            auto pos = be32(data, 4 * i);
+            if (!pos)
+                continue;
+            if (pos < kHeaderBytes || pos >= data.size())
+                return false;
+            Reader r{data, i, pos};
+            auto& t = tracks[i];
+            t.next = r.var_len();
+            t.at = unsigned(r.position);
+            t.backup = unsigned(r.backup);
+            t.left = unsigned(r.backup_left);
+        }
+        bytes = data;
+        return true;
+    } catch (const Failure&) {
+        return false;
+    }
+}
+
+bool CourseSequence::next(std::uint64_t tick, Message& out) {
+    if (bytes.empty())
+        return false;
+    unsigned index = 16;
+    for (unsigned i = 0; i < tracks.size(); ++i)
+        if (tracks[i].at && tracks[i].next <= tick && (index == 16 || tracks[i].next < tracks[index].next))
+            index = i;
+    if (index == 16)
+        return false;
+    auto& t = tracks[index];
+    try {
+        Reader r{bytes, index, t.at, t.backup, t.left};
+        const auto event = read_event(r, t.status);
+        out = {event.status, event.byte1, event.byte2, event.duration, event.tempo};
+        if (event.kind == Kind::End) {
+            t.at = 0;
+            return true;
+        }
+        if (event.kind == Kind::LoopEnd) {
+            const auto at = r.position - 5;
+            if (!event.loop_current)
+                bytes[at] = event.loop_count;
+            else {
+                if (event.loop_target < std::int64_t(kHeaderBytes) || event.loop_target >= std::int64_t(r.position))
+                    r.fail_track("loop-target", "invalid course loop.");
+                if (event.loop_current != kInfinite)
+                    --bytes[at];
+                r.position = std::size_t(event.loop_target);
+                r.backup_left = 0;
+            }
+        }
+        t.next += r.var_len();
+        t.at = unsigned(r.position);
+        t.backup = unsigned(r.backup);
+        t.left = unsigned(r.backup_left);
+        return true;
+    } catch (const Failure&) {
+        bytes = {};
+        return false;
+    }
+}
 
 SequenceCheck validate_sequence(std::span<const std::uint8_t> data, std::uint32_t capacity,
                                 const std::array<bool, 128>* programs, bool native_legacy_notes) {

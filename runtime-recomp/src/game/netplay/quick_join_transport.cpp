@@ -540,6 +540,7 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
 
     void service() override {
         const auto now = std::chrono::steady_clock::now();
+        std::shared_ptr<Peer> initial_retry;
         finish_rekey();
         if (signaling_connecting_.load() && steady_milliseconds() - signaling_started_ms_.load() > 15000U) {
             signaling_connecting_.store(false);
@@ -551,6 +552,20 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
             for (auto it = peers_.begin(); it != peers_.end();) {
                 const auto& peer = it->second;
                 const bool pinned = pinned_routes_.contains(peer->remote_id);
+                // A lost offer can leave ICE pending without a failure callback.
+                // The lobby gives up after 20 s, before the 30 s orphan sweep.
+                // Re-negotiate only an unopened initial authority route. Never
+                // disturb an admitted seat, another data lane or a live match.
+                if (!host_ && !pinned && peer->current.load() && peer->authority_route.load() &&
+                    !peer->control_opened.load() && now - peer->created >= std::chrono::seconds(5) &&
+                    now - peer->last_attempt >= std::chrono::seconds(5) &&
+                    signaling_ready_.load() && (!peer->control_channel || !peer->control_channel->isOpen())) {
+                    peer->last_attempt = now;
+                    initial_retry = peer;
+                    next_route_retry_ms_.store(steady_milliseconds(), std::memory_order_release);
+                    route_retry_requested_.store(true, std::memory_order_release);
+                    std::fprintf(stderr, "[online][join] pending control channel, retrying initial offer\n");
+                }
                 if (!peer->current.load() ||
                     (!pinned && !peer->route_ready.load() && now - peer->created > std::chrono::seconds(30))) {
                     request_route_retry(peer);
@@ -604,7 +619,10 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
                 std::scoped_lock lock(mutex_);
                 remote = remote_host_id_;
             }
-            create_offer(remote);
+            if (initial_retry)
+                (void)create_peer(remote, "dkrr-" + random_token(20U, kCodeAlphabet), true, nullptr, initial_retry);
+            else
+                create_offer(remote);
         }
         if (signaling_ready_.load(std::memory_order_acquire) && now - last_heartbeat_ >= std::chrono::seconds(5)) {
             send_signal(Json{{"type", "HEARTBEAT"}});
@@ -736,6 +754,8 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
         std::atomic<bool> current{true};
         std::atomic<bool> route_ready{false};
         std::atomic<bool> authority_route{false};
+        std::atomic<bool> control_opened{false};
+        std::chrono::steady_clock::time_point last_attempt{}; // mutex_ protected
         bool departure_reported = false; // mutex_ protected
         bool signals_released = false;   // mutex_ protected
         std::vector<Json> held_signals;  // mutex_ protected
@@ -940,7 +960,7 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
     }
 
     std::shared_ptr<Peer> create_peer(std::string remote, std::string connection_id, bool offer = false,
-                                      const Json* remote_sdp = nullptr) {
+                                      const Json* remote_sdp = nullptr, const std::shared_ptr<Peer>& initial_retry = {}) {
         auto peer = std::make_shared<Peer>();
         peer->remote_id = std::move(remote);
         peer->connection_id = std::move(connection_id);
@@ -961,6 +981,10 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
             if (existing == peers_.end() && pinned != pinned_routes_.end()) {
                 existing = peers_.find(pinned->second.first);
             }
+            if (initial_retry && (existing == peers_.end() || existing->second != initial_retry ||
+                                  pinned != pinned_routes_.end() || initial_retry->control_opened.load() ||
+                                  (initial_retry->control_channel && initial_retry->control_channel->isOpen())))
+                return {};
             if (existing != peers_.end()) {
                 replaced = existing->second;
                 peer->identifier = replaced->identifier;
@@ -1061,6 +1085,12 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
                 if (current != peers_.end() && current->second != replaced)
                     throw std::runtime_error("A newer route already replaced this construction");
                 if (replaced) {
+                    if (initial_retry &&
+                        (replaced->control_opened.load() || pinned_routes_.contains(replaced->remote_id))) {
+                        peer->current.store(false);
+                        retired_peers_.push_back(peer);
+                        return {};
+                    }
                     replaced->current.store(false, std::memory_order_release);
                     purge_peer_packets_locked(replaced);
                     remote_to_identifier_.erase(replaced->remote_id + "\n" + replaced->connection_id);
@@ -1212,6 +1242,7 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
                 return;
             if (label != "dkr-r-authority" && label != "dkr-r-checkpoint" && label != "dkr-r-realtime" &&
                 label != "dkr-r-replica") {
+                locked->control_opened.store(true, std::memory_order_release);
                 locked->route_ready.store(true, std::memory_order_release);
             }
             if (host_ && label != "dkr-r-authority" && label != "dkr-r-checkpoint" && label != "dkr-r-realtime" &&

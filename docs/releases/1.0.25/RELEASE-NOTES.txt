@@ -14,6 +14,12 @@ Speedrunning and Leaderboards
 - Reserve recording space before driving and reuse unchanged live split rows.
 - Keep the original timing, checkpoint and finish rules.
 
+DKR-R Online
+- Retry an unanswered initial connection offer before the join times out.
+- Send automatic inputs earlier during race startup and reduce repeated work after a rollback.
+- Respect the multiplayer music option in public races. New profiles start with music on.
+- Keep local music playback separate from synchronized game state.
+
 Keep your existing saves, ROM and settings. No online protocol change.
 Windows users should extract the entire ZIP. Linux and Steam Deck users should
 make the matching AppImage executable. Use the x86_64 build on Steam Deck.

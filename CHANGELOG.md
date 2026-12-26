@@ -4,6 +4,8 @@
 
 [Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
 
+- Retry unanswered initial lobby offers and improve automatic input timing during race starts and rollback.
+- Restore local multiplayer music in public races without changing shared game state.
 - Discard rejected display lists, bound transient buffers and stop on failed GPU uploads.
 - Reserve more texture memory headroom and avoid worker wake-ups for small uploads.
 - Reuse equivalent shader variants and respect CPU affinity when sizing renderer workers.

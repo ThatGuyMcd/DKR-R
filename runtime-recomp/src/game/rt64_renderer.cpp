@@ -1967,9 +1967,9 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     if (!mailbox.finish_decode(lease))
         throw std::runtime_error("Owned decoder lease could not retire its CPU readers.");
     queued = true;
-    if (dkr::online_stability::render_probe_due(lease->epoch(), d.frame)) {
+    if (auto path = dkr::online_stability::render_probe_due(lease->epoch(), d.frame); !path.empty()) {
         drain();
-        dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes());
+        dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes(), path);
     }
     const auto now = std::chrono::steady_clock::now();
     last_wait_presentation_ = now;

@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "6e287c5cf1887ecfc67736ea7fc5a2527306325630c211484e4ff16f74e77845",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "8c974a1ed7db945a947974f4806ef0ad2965dfcca9be63d4c8156db67cac723b",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "e87415c06edfcf5bd9baa5c8d281fa3e6355ea21e7e7853ffaec6cae0e8767d9",
-      "reason": "Only the local wall-clock pacing tolerance of Auto clients on fresh relay paths changes. Simulation ticks, controller sampling rules, input order, state verification, archives and network messages are unchanged."
+      "sha256": "200402843e132ba51d315a84eb7cdba2abec7feeb5f5e0661daf7b1e4cb30968",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -536,8 +536,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "0d7c75241e9c04e7e9c66a93250f1c25a766b0e5ebf63dc9a3db4e97cb0306dc",
-      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
+      "sha256": "adb394a90456f4dbb5942f3a28838295ee7272f19e059b05b377102c512ad691",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "9907bb37a31146c88ce59264876b4e71daddafd36704f6619b7ba4dfac0c4cfb",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "a336224bc2a0d62c463c118e1fc386aa338443624201eacbb0bfe10aa539164f",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",

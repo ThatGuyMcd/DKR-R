@@ -2583,8 +2583,13 @@ struct PartyRuntime::Impl {
             // An observer host also forwards all racing inputs. Use the same
             // bounded transmit margin as a coordinator on these two-hop routes.
             const bool via_authority = local_admission || (roster.find(host) && !roster.find(host)->port);
-            const bool early =
-                responsive && schedule_now + dkr::online_stability::capture_margin(via_authority) >= next_tick;
+            // Auto relays also cross two links with a nonzero lead. Use
+            // the same small transmit margin during the cold start, when
+            // every machine is doing expensive first-frame work.
+            const bool opening = official && dynamic && lead && phase == Phase::Running && next().frame < 150 &&
+                                 !world.requires_confirmed_tick() && !world.in_menu();
+            const bool early = (responsive || opening) &&
+                               schedule_now + dkr::online_stability::capture_margin(via_authority) >= next_tick;
             const bool sample_due = !dynamic || early || schedule_now >= next_tick || delay_fill ||
                                     lead == dkr::online_stability::MaximumDelay;
             if (sample_due && port() < launch.player_count) {
@@ -2615,7 +2620,8 @@ struct PartyRuntime::Impl {
                 const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) &&
                                       !driver->correcting() && !driver->scene_boundary_pending() &&
                                       !world.requires_confirmed_tick() &&
-                                      !(official ? world.in_menu() : world.scene_view().menu) && next().frame >= 3;
+                                      !(official ? world.in_menu() : world.scene_view().menu) &&
+                                      next().frame >= (official ? 1U : 3U);
                 const bool late = schedule_now >= next_tick + Tick / 3;
                 const bool near_deadline = schedule_now >= next_tick + Tick / 6;
                 bool omit = picture_budget.omit(budgeted, late || (near_deadline && picture_budget.expensive()));
@@ -2663,7 +2669,11 @@ struct PartyRuntime::Impl {
             // tick before draining another batch of remote corrections.
             // Never replace a transmitted sample, advance a rewound cursor
             // or use a wall-clock reading on a supplied simulation timeline.
-            if (replayed && responsive && !launch.development && !driver->correcting() &&
+            // With a positive lead, the next sample is often already in
+            // the queue. Service that deadline too, without sampling twice.
+            const bool pending_race_tick = official && dynamic && phase == Phase::Running &&
+                                           next().frame < authored;
+            if (replayed && (responsive || pending_race_tick) && !launch.development && !driver->correcting() &&
                 !driver->scene_boundary_pending() && next().frame < freeze && next().frame <= authored &&
                 port() < launch.player_count && !world.requires_confirmed_tick() &&
                 !(official ? world.in_menu() : world.scene_view().menu)) {

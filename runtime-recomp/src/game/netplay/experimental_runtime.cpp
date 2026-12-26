@@ -1,4 +1,6 @@
 #include "online_presentation/local_pass.hpp"
+#include "online_presentation/course_music.hpp"
+#include "../runtime_audio_controls.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include "online_input_broker.hpp"
 #include "online_stability/startup_transport.hpp"
@@ -596,6 +598,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
     Shared shared;
     requested_stop = false;
     shared.confirmed_save = seed;
+    online_presentation::CourseMusic course_music;
+    const bool local_music = launch.player_count >= 3 && enhancements::multiplayer_race_music_requested() &&
+                             !(scripted_check && std::getenv("DKR_OWNED_CHECK_MUSIC_OFF"));
     std::atomic<unsigned> local_port{4};
     std::atomic<bool> watching{true};
     ConfirmedSaveWriter save_writer([&, owner = save_owner](const ConfirmedSaveSnapshot& s, std::string& e) {
@@ -726,6 +731,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         std::unique_ptr<OwnedGame> world;
         try {
             auto bytes = read_rom(canonical_rom);
+            if (local_music && !course_music.prepare(bytes, lobby.view().room.manifest.revision == Revision::UsV80,
+                                                    scripted_check))
+                std::fprintf(stderr, "[course-music] stock bank unavailable, keeping game audio\n");
             std::string message;
             constexpr std::uint64_t epoch = 91;
             if (!shared.mailbox.begin_epoch(epoch))
@@ -996,8 +1004,19 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     break;
                 watching = runtime.watching();
                 local_port = runtime.local_port();
-                if (follows_order || launch.player_count > minigames::kSeats)
-                    shared.observe(world->scene_view(), local_port.load(), launch.player_count);
+                const auto cursor = runtime.next();
+                // Ahead-of-clock polling can run hundreds of times per second.
+                // Only observe a new scene or a seat change once.
+                if ((cursor != previous_cursor || prior_port != local_port.load() || prior_watching != watching.load()) &&
+                    (follows_order || launch.player_count > minigames::kSeats || local_music)) {
+                    const auto scene = world->scene_view();
+                    const auto port = local_port.load();
+                    if (follows_order || launch.player_count > minigames::kSeats)
+                        shared.observe(scene, port, launch.player_count);
+                    if (local_music)
+                        course_music.cue(scene.local_music, scene.music_channels,
+                                         port < scene.autopilot.size() && scene.autopilot[port].lap >= 2);
+                }
                 if (prior_watching != watching.load() || prior_port != local_port.load()) {
                     // A role transition starts fresh local achievement context;
                     // no observation from spectating can retroactively unlock.
@@ -1006,7 +1025,6 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                     prior_watching = watching.load();
                     prior_port = local_port.load();
                 }
-                const auto cursor = runtime.next();
                 const auto stats = runtime.statistics();
                 const auto cause = runtime.pause_reason();
                 using Pause = dkr::online_stability::Pause;
@@ -1108,6 +1126,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             for (std::size_t j = 0; j < block.bytes / 2; ++j)
                 pcm[j ^ 1] = std::int16_t(std::uint16_t(block.pcm[2 * j]) | (std::uint16_t(block.pcm[2 * j + 1]) << 8));
             platform::set_audio_frequency(block.rate);
+            if (local_music)
+                course_music.mix({pcm.data(), block.bytes / 2}, block.rate, audio::music_volume());
             platform::queue_audio(pcm.data(), block.bytes / 2);
         }
         if (const auto failure = save_writer.error(); !failure.empty())
