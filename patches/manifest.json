@@ -746,6 +746,10 @@
       "sha256": "7627d7e5c22c173532092803eba6bd4f10674511d8f128fca052e0e0d9955f6b"
     },
     {
+      "path": "patches/rt64/staged/0022-clip-vulkan-rectangles.patch",
+      "sha256": "cf4c55b7d47deab610812a8e5169927d645e264034a7b5d45023712bda6a5a81"
+    },
+    {
       "path": "patches/rt64/staged/0018-batch-software-framebuffer-uploads.patch",
       "sha256": "18f1f2c94b48aa65e926e4fc839612571bc6318768f14494717bbe6365163d77"
     },

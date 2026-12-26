@@ -684,6 +684,13 @@ if(DKR_RUNTIME_BUILD_RT64)
             "${DKRPORT_ROOT}/patches/rt64/staged/0017-select-vulkan-cpu-device.patch"
             src/contrib/plume/plume_vulkan.cpp
         )
+        dkr_stage_patch(
+            plume
+            "${CMAKE_BINARY_DIR}/generated/rt64-vulkan-software-device"
+            rt64-vulkan-clipped-rectangles
+            "${DKRPORT_ROOT}/patches/rt64/staged/0022-clip-vulkan-rectangles.patch"
+            src/contrib/plume/plume_vulkan.cpp
+        )
         target_include_directories(plume PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     endif()
     if(ANDROID)
