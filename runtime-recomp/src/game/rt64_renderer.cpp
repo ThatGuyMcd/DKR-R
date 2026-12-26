@@ -1098,8 +1098,8 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             }
             android_frame_budget::report();
 #else
-        f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
-                        camera_requested ? camera_pass_.get() : nullptr);
+            f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
+                            camera_requested ? camera_pass_.get() : nullptr);
 #endif
             record_track_performance(rdram_snapshot, start);
         } else {
@@ -1895,8 +1895,8 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                                 ,
                                 &owned_decode_scratch_->local_models
 #else
-                            ,
-                            nullptr
+                                ,
+                                nullptr
 #endif
                                 ,
                                 camera_pass_.get());

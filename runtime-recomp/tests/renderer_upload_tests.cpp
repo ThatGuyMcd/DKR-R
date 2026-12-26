@@ -12,8 +12,7 @@ int main() {
         fits(9076535, 27727273, 27220755, 1009868))
         return 1;
     if (!range(0, 2, 64, bytes) || bytes != 128 || capacity(bytes) != 256 || capacity(0) != 256 ||
-        !range(1, max_buffer / 128, 128, bytes) || capacity(bytes) != max_buffer ||
-        !fits(4096, 16384, 65536, 1024))
+        !range(1, max_buffer / 128, 128, bytes) || capacity(bytes) != max_buffer || !fits(4096, 16384, 65536, 1024))
         return 2;
     for (std::size_t n = 0; n < max_buffer; n += 997) {
         if (capacity(n) < n || capacity(n) > max_buffer || capacity(n) % 256)

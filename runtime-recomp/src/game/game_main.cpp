@@ -2163,11 +2163,12 @@ int DkrMain(int argc, char** argv) {
 #if !defined(__ANDROID__)
             if (const auto failure = dkr::runtime::graphics_health::failure.load(); failure && graphics_error.empty()) {
                 char message[192];
-                std::snprintf(message, sizeof(message),
-                              "Rendering stopped at %s (0x%08lX). Restart with fewer texture packs or lower resolution.",
-                              dkr::runtime::graphics_health::stage_name(
-                                  static_cast<dkr::runtime::graphics_health::Stage>(failure >> 32)),
-                              static_cast<unsigned long>(static_cast<std::uint32_t>(failure)));
+                std::snprintf(
+                    message, sizeof(message),
+                    "Rendering stopped at %s (0x%08lX). Restart with fewer texture packs or lower resolution.",
+                    dkr::runtime::graphics_health::stage_name(
+                        static_cast<dkr::runtime::graphics_health::Stage>(failure >> 32)),
+                    static_cast<unsigned long>(static_cast<std::uint32_t>(failure)));
                 graphics_error = message;
                 std::fprintf(stderr, "[graphics][runtime] %s\n", message);
                 ultramodern::quit();
