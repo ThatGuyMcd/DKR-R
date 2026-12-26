@@ -110,7 +110,7 @@ if(NOT WIN32)
 endif()
 set_property(TARGET plume PROPERTY SOURCES "${water_plume_staged_sources}")
 target_include_directories(plume BEFORE PUBLIC "${water_plume_stage}")
-target_include_directories(plume PRIVATE "${water_plume_root}")
+target_include_directories(plume PRIVATE "${water_plume_root}" "${CMAKE_CURRENT_LIST_DIR}/../src/game")
 target_include_directories(rt64 BEFORE PUBLIC "${water_plume_stage}" "${CMAKE_CURRENT_LIST_DIR}/../src/game")
 file(
     GLOB_RECURSE water_headers
@@ -222,7 +222,8 @@ endforeach()
 # same implementation here for the default desktop Vulkan adapter.
 if(NOT ANDROID)
     set(water_desktop_cache "${DKRPORT_ROOT}/patches/android/vulkan-pipeline-cache.patch")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${water_desktop_cache}")
+    list(APPEND water_desktop_cache "${DKRPORT_ROOT}/patches/enhanced-water/dkr-upload-safety.patch")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${water_desktop_cache})
 endif()
 execute_process(COMMAND "${GIT_EXECUTABLE}" init --quiet "${water_scratch}" COMMAND_ERROR_IS_FATAL ANY)
 foreach(

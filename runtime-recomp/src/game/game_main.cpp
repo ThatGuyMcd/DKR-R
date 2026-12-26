@@ -56,9 +56,7 @@
 #include "netplay/session_links/qualification.hpp"
 #include <cwchar>
 #endif
-#if defined(__ANDROID__) || defined(_WIN32)
 #include "graphics_health.hpp"
-#endif
 #if defined(__ANDROID__)
 #include "../android/android_platform.hpp"
 #endif
@@ -1977,9 +1975,7 @@ int DkrMain(int argc, char** argv) {
         std::fprintf(stderr, "[boot] runtime initialized; waiting for first safe VI state\n");
         dkr::runtime::invites::game_running(true);
         std::atomic<bool> runtime_finished{false};
-#if defined(__ANDROID__) || defined(_WIN32)
         dkr::runtime::graphics_health::reset();
-#endif
 #if defined(__ANDROID__)
         dkr::runtime::graphics_health::resource_failure_reporter.store(
             +[](dkr::runtime::graphics_health::Stage stage, std::int32_t result) {
@@ -2096,7 +2092,7 @@ int DkrMain(int argc, char** argv) {
         bool startup_wait_reported = false;
 #endif
         bool timeout_requested = false;
-#if defined(_WIN32)
+#if !defined(__ANDROID__)
         std::string graphics_error;
 #endif
         auto next_task_check = runtime_started_at;
@@ -2164,10 +2160,11 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::android::report_task_stall(message);
             }
 #endif
-#if defined(_WIN32)
+#if !defined(__ANDROID__)
             if (const auto failure = dkr::runtime::graphics_health::failure.load(); failure && graphics_error.empty()) {
                 char message[192];
-                std::snprintf(message, sizeof(message), "Direct3D 12 stopped at %s (0x%08lX). Try Vulkan in Graphics.",
+                std::snprintf(message, sizeof(message),
+                              "Rendering stopped at %s (0x%08lX). Restart with fewer texture packs or lower resolution.",
                               dkr::runtime::graphics_health::stage_name(
                                   static_cast<dkr::runtime::graphics_health::Stage>(failure >> 32)),
                               static_cast<unsigned long>(static_cast<std::uint32_t>(failure)));
@@ -2198,7 +2195,7 @@ int DkrMain(int argc, char** argv) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         runtime_thread.join();
-#if defined(_WIN32)
+#if !defined(__ANDROID__)
         if (!graphics_error.empty() && !runtime_failure)
             runtime_failure = std::make_exception_ptr(std::runtime_error(graphics_error));
 #endif

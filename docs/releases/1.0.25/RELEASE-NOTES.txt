@@ -1,0 +1,12 @@
+DKR-R v1.0.25
+
+Renderer stability and frame pacing
+- Discard unfinished drawing work when a display list is rejected.
+- Check upload sizes, allocations and mappings before copying to the GPU.
+- Record graphics errors and stop a failed upload instead of writing to a missing buffer.
+- Limit large buffer growth and reserve more headroom alongside HD texture packs.
+- Process small upload batches without waking a second thread.
+
+Keep your existing saves, ROM and settings. No online protocol change.
+Windows users should extract the entire ZIP. Linux and Steam Deck users should
+make the matching AppImage executable. Use the x86_64 build on Steam Deck.

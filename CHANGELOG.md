@@ -1,5 +1,12 @@
 # DKR-R changelog
 
+## 1.0.25
+
+[Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
+
+- Discard rejected display lists, bound transient buffers and stop on failed GPU uploads.
+- Reserve more texture memory headroom and avoid worker wake-ups for small uploads.
+
 ## 1.0.24
 
 [Release notes](docs/releases/1.0.24/RELEASE-NOTES.txt)

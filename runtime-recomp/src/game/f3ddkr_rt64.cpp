@@ -5,6 +5,7 @@
 #include "mods/sdk2_bridge.hpp"
 #include "camera_rt64.hpp"
 #include "f3ddkr_execution_policy.hpp"
+#include "renderer_upload_policy.hpp"
 #include "postrace_viewport_rt64.hpp"
 #include "time_trial/session.hpp"
 
@@ -430,6 +431,7 @@ struct dkr::runtime::F3DDKRRT64Bridge::StateData {
     std::uint8_t matrix_aspect_override = G_EX_ASPECT_AUTO;
     std::uint8_t rect_aspect_mode = G_EX_ASPECT_AUTO;
     bool task_rejected = false;
+    unsigned workload_sample = 0;
     f3ddkr::CommandBudget command_budget{};
     bool split_viewport_fill_pending = false;
     bool postrace_full_viewport_pending = false;
@@ -1759,6 +1761,28 @@ void dkr::runtime::F3DDKRRT64Bridge::process(RT64::Application& application, con
                         ReadU32(state->RDRAM, revision_addresses::current().CurrentMapId & 0x007FFFFCU),
                         ReadU32(state->RDRAM, current_menu_id_address() & 0x007FFFFCU));
     }
+    if (data_->task_rejected) {
+        // An interrupted list may never reach FullSync. Discard only the producer's
+        // unfinished work. Never advance the cursor or touch a submitted frame.
+        auto& queue = *state->ext.workloadQueue;
+        auto& current = queue.workloads[queue.writeCursor];
+        static unsigned reports = 0;
+        if (reports++ < 8) {
+            const auto& draw = current.drawData;
+            std::fprintf(stderr, "[graphics] discarded task=%llu scene=%u params=%zu vertices=%zu indices=%zu\n",
+                         static_cast<unsigned long long>(data_->task_count),
+                         ReadU32(state->RDRAM, revision_addresses::current().CurrentMapId & 0x007FFFFCU),
+                         draw.rdpParams.size(), draw.posTransformed.size(), draw.faceIndices.size());
+        }
+        state->resetDrawCall();
+        state->drawFbOperations.clear();
+        state->drawFbDiscards.clear();
+        current.begin(current.submissionFrame);
+        state->framebufferManager.clearUsedTileCopies();
+        state->framebufferManager.resetTracking();
+        state->disableExtendedGBI();
+        state->clearExtended();
+    }
 }
 
 void dkr::runtime::F3DDKRRT64Bridge::RejectTask(RT64::DisplayList** display_list) {
@@ -1780,6 +1804,15 @@ bool dkr::runtime::F3DDKRRT64Bridge::ValidateCommand(RT64::State* state, RT64::D
     auto& data = *active_->data_;
     if (data.task_rejected)
         return false;
+    if ((data.workload_sample++ & 255U) == 0) {
+        const auto& queue = *state->ext.workloadQueue;
+        const auto& draw = queue.workloads[queue.writeCursor].drawData;
+        if (!upload_policy::fits(draw.rdpParams.size(), draw.posTransformed.size(), draw.faceIndices.size(),
+                                 draw.rdpTiles.size())) {
+            data.task_rejected = true;
+            return false;
+        }
+    }
     if (data.camera) {
         const auto base = reinterpret_cast<std::uintptr_t>(state->RDRAM), p = reinterpret_cast<std::uintptr_t>(command);
         if (p >= base && p - base <= kRDRAMSize - 8)

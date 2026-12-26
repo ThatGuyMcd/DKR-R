@@ -1,0 +1,285 @@
+diff --git a/src/render/rt64_buffer_uploader.h b/src/render/rt64_buffer_uploader.h
+--- a/src/render/rt64_buffer_uploader.h
++++ b/src/render/rt64_buffer_uploader.h
+@@ -42,4 +42,5 @@
+             std::vector<RenderFormat> formatViews;
+             BufferPair *dstPair;
++            uint8_t *mapped = nullptr; // Only set in the owned, validated batch.
+ 
+             bool valid() const;
+diff --git a/src/render/rt64_buffer_uploader.cpp b/src/render/rt64_buffer_uploader.cpp
+--- a/src/render/rt64_buffer_uploader.cpp
++++ b/src/render/rt64_buffer_uploader.cpp
+@@ -9,10 +9,15 @@
+ 
+ #include "rt64_buffer_uploader.h"
++#include "graphics_health.hpp"
++#include "renderer_upload_policy.hpp"
++#include <cstdio>
+ 
+ namespace RT64 {
+-    // Common functions.
+-
+-    static uint64_t roundUp(uint64_t value, uint64_t powerOf2Alignment) {
+-        return (value + powerOf2Alignment - 1) & ~(powerOf2Alignment - 1);
++    namespace health = dkr::runtime::graphics_health;
++    namespace policy = dkr::runtime::upload_policy;
++
++    static void rejectUpload(health::Stage stage, size_t end, size_t stride) {
++        if (health::record(stage, -1))
++            fprintf(stderr, "[upload] rejected %s end=%zu stride=%zu\n", health::stage_name(stage), end, stride);
+     }
+ 
+@@ -29,4 +34,5 @@
+ 
+         this->device = device;
++        running = true;
+         workAvailable = false;
+         thread = new std::thread(&BufferUploader::threadLoop, this);
+@@ -34,5 +40,9 @@
+ 
+     BufferUploader::~BufferUploader() {
+-        running = false;
++        {
++            std::unique_lock<std::mutex> lock(workMutex);
++            readyCondition.wait(lock, [this]() { return !workAvailable; });
++            running = false;
++        }
+         workCondition.notify_all();
+         thread->join();
+@@ -42,6 +52,4 @@
+     void BufferUploader::threadLoop() {
+         Thread::setCurrentThreadName("RT64 Buffer");
+-
+-        running = true;
+ 
+         while (running) {
+@@ -57,8 +65,5 @@
+             }
+ 
+-            {
+-                std::unique_lock<std::mutex> readyLock(readyMutex);
+-                workAvailable = false;
+-            }
++            workAvailable = false;
+ 
+             readyCondition.notify_all();
+@@ -75,5 +80,9 @@
+         const size_t srcSize = (upload.srcDataIndexRange.second - upload.srcDataIndexRange.first) * upload.srcDataStride;
+         const RenderRange writtenRange(srcOffset, srcOffset + srcSize);
+-        uint8_t *dstData = static_cast<uint8_t *>(upload.dstPair->uploadBuffer->map());
++        uint8_t *dstData = upload.mapped;
++        if (!dstData) {
++            rejectUpload(health::Stage::BufferMap, upload.srcDataIndexRange.second, upload.srcDataStride);
++            return;
++        }
+         memcpy(dstData + srcOffset, static_cast<const uint8_t *>(upload.srcData) + srcOffset, srcSize);
+         upload.dstPair->uploadBuffer->unmap(0, &writtenRange);
+@@ -81,27 +90,44 @@
+ 
+     void BufferUploader::updateResources(RenderWorker *worker, std::vector<Upload> &blankUploads) {
++        size_t remaining = policy::max_batch;
++        for (const Upload &u : blankUploads) {
++            size_t size = 0;
++            if (!u.dstPair || !policy::range(u.srcDataIndexRange.first, u.srcDataIndexRange.second, u.srcDataStride, size)
++                    || size > remaining) {
++                rejectUpload(health::Stage::DeviceLimits, u.srcDataIndexRange.second, u.srcDataStride);
++                return;
++            }
++            remaining -= size;
++        }
++
+         for (Upload &u : blankUploads) {
+-            // Ignore the reallocation of the buffer if the required size is already enough. We always create a buffer if it hasn't been created yet.
++            if (health::failed())
++                return;
+             const size_t requiredSize = u.srcDataIndexRange.second * u.srcDataStride;
+-            BufferPair &bufferPair = *u.dstPair;
+-            if ((bufferPair.defaultBuffer != nullptr) && (!u.valid() || (bufferPair.allocatedSize >= requiredSize))) {
+-                continue;
+-            }
+-
+-            bufferPair.defaultViews.clear();
+-            
+-            // Recreate the buffer pair.
+-            const uint64_t BlockAlignment = 256;
+-            bufferPair.allocatedSize = std::max(uint64_t((requiredSize * 3) / 2), BlockAlignment);
+-            bufferPair.allocatedSize = roundUp(bufferPair.allocatedSize, BlockAlignment);
+-            bufferPair.uploadBuffer = worker->device->createBuffer(RenderBufferDesc::UploadBuffer(bufferPair.allocatedSize));
+-            bufferPair.defaultBuffer = worker->device->createBuffer(RenderBufferDesc::DefaultBuffer(bufferPair.allocatedSize, u.bufferFlags));
+-
+-            bufferPair.defaultViews.reserve(u.formatViews.size());
++            BufferPair &current = *u.dstPair;
++            if (current.defaultBuffer && current.uploadBuffer && current.allocatedSize >= requiredSize)
++                continue;
++
++            BufferPair next;
++            next.allocatedSize = policy::capacity(requiredSize);
++            next.uploadBuffer = worker->device->createBuffer(RenderBufferDesc::UploadBuffer(next.allocatedSize));
++            if (!next.uploadBuffer || health::failed()) {
++                rejectUpload(health::Stage::BufferAllocation, u.srcDataIndexRange.second, u.srcDataStride);
++                return;
++            }
++            next.defaultBuffer = worker->device->createBuffer(RenderBufferDesc::DefaultBuffer(next.allocatedSize, u.bufferFlags));
++            if (!next.defaultBuffer || health::failed()) {
++                rejectUpload(health::Stage::BufferAllocation, u.srcDataIndexRange.second, u.srcDataStride);
++                return;
++            }
++            next.defaultViews.reserve(u.formatViews.size());
+             for (RenderFormat format : u.formatViews) {
+-                bufferPair.defaultViews.emplace_back(bufferPair.defaultBuffer->createBufferFormattedView(format));
+-            }
+-
+-            // Since the buffers had to be recreated, reupload all the data by modifying the source upload.
++                next.defaultViews.emplace_back(next.defaultBuffer->createBufferFormattedView(format));
++                if (!next.defaultViews.back() || health::failed()) {
++                    rejectUpload(health::Stage::ResourceView, u.srcDataIndexRange.second, u.srcDataStride);
++                    return;
++                }
++            }
++            current = std::move(next);
+             u.srcDataIndexRange.first = 0;
+         }
+@@ -109,12 +135,45 @@
+ 
+     void BufferUploader::submit(RenderWorker *worker, const std::vector<Upload> &uploads) {
+-        {
+-            std::unique_lock<std::mutex> queueLock(workMutex);
+-            pendingUploads = uploads;
+-            updateResources(worker, pendingUploads);
+-            workAvailable = true;
+-        }
+-
+-        workCondition.notify_all();
++        std::unique_lock<std::mutex> lock(workMutex);
++        readyCondition.wait(lock, [this]() { return !workAvailable; });
++        pendingUploads = uploads;
++        updateResources(worker, pendingUploads);
++
++        // Validate all mappings before publishing any CPU or GPU copy.
++        size_t bytes = 0;
++        size_t prepared = 0;
++        const RenderRange noRead(0, 0);
++        for (Upload &u : pendingUploads) {
++            if (health::failed())
++                break;
++            u.mapped = nullptr;
++            if (u.valid()) {
++                u.mapped = static_cast<uint8_t *>(u.dstPair->uploadBuffer->map(0, &noRead));
++                if (!u.mapped) {
++                    rejectUpload(health::Stage::BufferMap, u.srcDataIndexRange.second, u.srcDataStride);
++                    break;
++                }
++                bytes += (u.srcDataIndexRange.second - u.srcDataIndexRange.first) * u.srcDataStride;
++            }
++            ++prepared;
++        }
++        if (prepared != pendingUploads.size() || health::failed()) {
++            for (size_t i = 0; i < prepared; ++i) {
++                const Upload &u = pendingUploads[i];
++                if (u.mapped)
++                    u.dstPair->uploadBuffer->unmap(0, &noRead);
++            }
++            pendingUploads.clear();
++            health::stop_failed_task();
++            return;
++        }
++        if (bytes <= policy::inline_bytes) {
++            for (const Upload &u : pendingUploads)
++                threadUpload(u);
++            return;
++        }
++        workAvailable = true;
++        lock.unlock();
++        workCondition.notify_one();
+     }
+ 
+@@ -168,5 +227,5 @@
+     
+     void BufferUploader::wait() {
+-        std::unique_lock<std::mutex> readyLock(readyMutex);
++        std::unique_lock<std::mutex> readyLock(workMutex);
+         readyCondition.wait(readyLock, [this]() {
+             return !workAvailable;
+diff --git a/src/contrib/plume/plume_d3d12.cpp b/src/contrib/plume/plume_d3d12.cpp
+--- a/src/contrib/plume/plume_d3d12.cpp
++++ b/src/contrib/plume/plume_d3d12.cpp
+@@ -7,4 +7,5 @@
+ 
+ #include "plume_d3d12.h"
++#include "graphics_health.hpp"
+ 
+ #include <unordered_set>
+@@ -1401,4 +1402,14 @@
+     }
+ 
++    static void reportDeviceFailure(D3D12Device *device, dkr::runtime::graphics_health::Stage stage,
++                                    HRESULT result, uint64_t bytes = 0) {
++        namespace health = dkr::runtime::graphics_health;
++        const HRESULT reason = device->d3d->GetDeviceRemovedReason();
++        if (health::record(stage, FAILED(reason) ? reason : result)) {
++            fprintf(stderr, "[graphics][D3D12] %s bytes=%llu HRESULT=0x%08lX removed=0x%08lX\n",
++                health::stage_name(stage), static_cast<unsigned long long>(bytes), result, reason);
++        }
++    }
++
+     bool D3D12SwapChain::present(uint32_t textureIndex, RenderCommandSemaphore **waitSemaphores, uint32_t waitSemaphoreCount) {
+         // If using present wait, we prefer using a SyncInterval of 0 even when Vsync is enabled. Tearing won't happen if DXGI_PRESENT_ALLOW_TEARING is not specified.
+@@ -1410,4 +1421,6 @@
+         }
+         HRESULT res = d3d->Present(syncInterval, flags);
++        if (FAILED(res))
++            reportDeviceFailure(commandQueue->device, dkr::runtime::graphics_health::Stage::Present, res);
+         return SUCCEEDED(res);
+     }
+@@ -1438,5 +1451,5 @@
+         HRESULT res = d3d->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, swapChainFlags);
+         if (FAILED(res)) {
+-            fprintf(stderr, "ResizeBuffers failed with error code 0x%lX.\n", res);
++            reportDeviceFailure(commandQueue->device, dkr::runtime::graphics_health::Stage::Swapchain, res);
+             return false;
+         }
+@@ -2823,5 +2836,5 @@
+         HRESULT res = device->allocator->CreateResource(&allocationDesc, &resourceDesc, resourceStates, nullptr, &allocation, IID_PPV_ARGS(&d3d));
+         if (FAILED(res)) {
+-            fprintf(stderr, "CreateResource failed with error code 0x%lX.\n", res);
++            reportDeviceFailure(device, dkr::runtime::graphics_health::Stage::BufferAllocation, res, desc.size);
+             return;
+         }
+@@ -2843,5 +2856,7 @@
+ 
+         void *outputData = nullptr;
+-        if (d3d == nullptr || FAILED(d3d->Map(subresource, (readRange != nullptr) ? &range : nullptr, &outputData))) {
++        const HRESULT result = d3d ? d3d->Map(subresource, readRange ? &range : nullptr, &outputData) : E_POINTER;
++        if (FAILED(result) || !outputData) {
++            reportDeviceFailure(device, dkr::runtime::graphics_health::Stage::BufferMap, FAILED(result) ? result : E_POINTER, desc.size);
+             return nullptr;
+         }
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -12,4 +12,5 @@
+ #include "performance_trace.hpp"
+ #include "plume_vulkan.h"
++#include "graphics_health.hpp"
+ #include "software_renderer.hpp"
+ 
+@@ -895,5 +896,6 @@
+ 
+         if (res != VK_SUCCESS) {
+-            fprintf(stderr, "vmaCreateBuffer failed with error code 0x%X.\n", res);
++            if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::BufferAllocation, res))
++                fprintf(stderr, "[graphics][Vulkan] allocation bytes=%llu result=%d\n", (unsigned long long)bufferInfo.size, res);
+             return;
+         }
+@@ -908,7 +910,8 @@
+     void *VulkanBuffer::map(uint32_t subresource, const RenderRange *readRange) {
+         void *data = nullptr;
+-        VkResult res = vmaMapMemory(device->allocator, allocation, &data);
++        VkResult res = allocation ? vmaMapMemory(device->allocator, allocation, &data) : VK_ERROR_MEMORY_MAP_FAILED;
+         if (res != VK_SUCCESS) {
+-            fprintf(stderr, "vmaMapMemory failed with error code 0x%X.\n", res);
++            if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::BufferMap, res))
++                fprintf(stderr, "[graphics][Vulkan] map result=%d\n", res);
+             return nullptr;
+         }

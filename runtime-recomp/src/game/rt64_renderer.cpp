@@ -25,6 +25,7 @@
 #include "enhanced_water_settings.hpp"
 #endif
 #include "graphics_health.hpp"
+#include "renderer_upload_policy.hpp"
 #if defined(__ANDROID__)
 #include "android_surface_state.hpp"
 #include "android_frame_budget.hpp"
@@ -765,7 +766,7 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
     if (application_->textureCache && application_->device) {
         constexpr std::uint64_t MiB = 1024ULL * 1024;
         const auto dedicated = application_->device->getDescription().dedicatedVideoMemory;
-        const auto budget = std::clamp<std::uint64_t>(dedicated / 2, 512 * MiB, 3072 * MiB);
+        const auto budget = upload_policy::texture_pool(dedicated);
         application_->textureCache->setReplacementPoolMaxSize(budget);
         std::fprintf(stderr, "[texture-packs][budget] effective=%llu MiB; scene and mip-upload headroom reserved\n",
                      static_cast<unsigned long long>(budget / MiB));
@@ -1082,12 +1083,10 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             camera_pass_->select_eye(camera_decoder_, {display::StereoMode::Off, 0, 384}, false);
     }
 #endif
-#if defined(__ANDROID__)
     if (dkr::runtime::graphics_health::failed())
         return;
     try {
         dkr::runtime::graphics_health::TaskBoundary boundary;
-#endif
         if (track_performance::enabled()) {
             const auto start = track_performance::Clock::now();
 #if defined(__ANDROID__)
@@ -1108,7 +1107,6 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
                             camera_requested ? camera_pass_.get() : nullptr);
         }
-#if defined(__ANDROID__)
     } catch (const dkr::runtime::graphics_health::TaskAborted&) {
         // fullSync may have scheduled CPU uploads before descriptor creation.
         // Drain them while the task snapshot and its draw buffers still live.
@@ -1118,9 +1116,9 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         application_->state->framebufferRenderer->waitForUploaders();
         // Return normally so the runtime still completes this task's DP edge.
         // The SDL thread reports the retained failure and requests shutdown.
-        std::fprintf(stderr, "[android][graphics] stopped failed display-list task\n");
+        std::fprintf(stderr, "[graphics] stopped failed display-list task\n");
+        return;
     }
-#endif
     if (software_single_raster) {
         // Keep DP completion tied to the actual draw. Advancing the guest
         // after decode alone made it skip buffer swaps under load.
@@ -1277,10 +1275,8 @@ bool dkr::runtime::RT64Renderer::present_theatre_frame(std::chrono::steady_clock
 }
 
 void dkr::runtime::RT64Renderer::update_screen() {
-#if defined(__ANDROID__) || defined(_WIN32)
     if (dkr::runtime::graphics_health::failed())
         return;
-#endif
     std::scoped_lock presentation_lock(presentation_mutex_);
     if (application_ == nullptr) {
         return;
@@ -1891,10 +1887,8 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
             application_->state->rdramCheckPending = true;
         {
             netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Process);
-#if defined(__ANDROID__)
             try {
                 graphics_health::TaskBoundary boundary;
-#endif
                 f3ddkr_.process(*application_, task, &owned_decode_scratch_->local_scenery,
                                 &owned_decode_scratch_->online
 #if defined(DKR_LOCAL_MODEL_DETAIL)
@@ -1906,15 +1900,13 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
 #endif
                                 ,
                                 camera_pass_.get());
-#if defined(__ANDROID__)
             } catch (const graphics_health::TaskAborted&) {
                 // DrainOnExit retains the immutable image, decode workspace and
                 // upload buffers until their actual consumers finish. No failed
                 // frame is marked queued/completed or recycled early.
-                std::fprintf(stderr, "[android][graphics] stopped failed owned display-list task\n");
+                std::fprintf(stderr, "[graphics] stopped failed owned display-list task\n");
                 return;
             }
-#endif
         }
         auto& c = application_->core;
         *c.VI_STATUS_REG = presentation::kRetailNtscViStatus;
