@@ -1,13 +1,7 @@
 DKR-R v1.0.25
 
-Creator tools and offline graphics
-- Build and export Custom Magic Codes with CMC Lab 0.3 on Windows x64 or Linux x64.
-- Use the graph editor, recipe inspector and source links. Reopen existing SDK 2.1 projects.
+Modding and graphics
 - Author PNG textures and rigid GLB models with SDK 2.2. See VISUAL-ASSETS.txt for supported targets.
-- Import Billboard++ 0.2.0 in Custom Magic Codes for offline Modern races.
-- Add the optional model pack to mods/visual-assets in your profile and restart the game.
-- Accurate graphics, Time Trial and online play keep the original billboard graphics.
-- Billboard++ propellers and fans spin with throttle and speed, then coast as you lift off.
 - Correct a collapsed stock wheel mount during drawing when the other wheel positions agree.
 
 Renderer stability and frame pacing
