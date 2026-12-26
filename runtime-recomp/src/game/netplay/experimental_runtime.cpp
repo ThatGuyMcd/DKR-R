@@ -731,8 +731,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
         std::unique_ptr<OwnedGame> world;
         try {
             auto bytes = read_rom(canonical_rom);
-            if (local_music && !course_music.prepare(bytes, lobby.view().room.manifest.revision == Revision::UsV80,
-                                                    scripted_check))
+            if (local_music &&
+                !course_music.prepare(bytes, lobby.view().room.manifest.revision == Revision::UsV80, scripted_check))
                 std::fprintf(stderr, "[course-music] stock bank unavailable, keeping game audio\n");
             std::string message;
             constexpr std::uint64_t epoch = 91;
@@ -1007,7 +1007,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 const auto cursor = runtime.next();
                 // Ahead-of-clock polling can run hundreds of times per second.
                 // Only observe a new scene or a seat change once.
-                if ((cursor != previous_cursor || prior_port != local_port.load() || prior_watching != watching.load()) &&
+                if ((cursor != previous_cursor || prior_port != local_port.load() ||
+                     prior_watching != watching.load()) &&
                     (follows_order || launch.player_count > minigames::kSeats || local_music)) {
                     const auto scene = world->scene_view();
                     const auto port = local_port.load();

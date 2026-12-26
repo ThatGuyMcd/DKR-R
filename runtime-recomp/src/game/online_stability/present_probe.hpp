@@ -12,8 +12,7 @@ struct PresentProbe {
     static bool enabled() {
         static const bool requested = std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL") &&
                                       std::getenv("DKR_ONLINE_RENDER_PROBE") &&
-                                      std::getenv("DKR_ONLINE_RENDER_SERIES") &&
-                                      std::getenv("DKR_OWNED_CHECK_PRESENT");
+                                      std::getenv("DKR_ONLINE_RENDER_SERIES") && std::getenv("DKR_OWNED_CHECK_PRESENT");
         return requested;
     }
 };

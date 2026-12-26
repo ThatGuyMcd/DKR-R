@@ -558,8 +558,8 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
                 // disturb an admitted seat, another data lane or a live match.
                 if (!host_ && !pinned && peer->current.load() && peer->authority_route.load() &&
                     !peer->control_opened.load() && now - peer->created >= std::chrono::seconds(5) &&
-                    now - peer->last_attempt >= std::chrono::seconds(5) &&
-                    signaling_ready_.load() && (!peer->control_channel || !peer->control_channel->isOpen())) {
+                    now - peer->last_attempt >= std::chrono::seconds(5) && signaling_ready_.load() &&
+                    (!peer->control_channel || !peer->control_channel->isOpen())) {
                     peer->last_attempt = now;
                     initial_retry = peer;
                     next_route_retry_ms_.store(steady_milliseconds(), std::memory_order_release);
@@ -756,9 +756,9 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
         std::atomic<bool> authority_route{false};
         std::atomic<bool> control_opened{false};
         std::chrono::steady_clock::time_point last_attempt{}; // mutex_ protected
-        bool departure_reported = false; // mutex_ protected
-        bool signals_released = false;   // mutex_ protected
-        std::vector<Json> held_signals;  // mutex_ protected
+        bool departure_reported = false;                      // mutex_ protected
+        bool signals_released = false;                        // mutex_ protected
+        std::vector<Json> held_signals;                       // mutex_ protected
         std::chrono::steady_clock::time_point created = std::chrono::steady_clock::now();
         std::size_t queued_bytes = 0U;
         std::shared_ptr<rtc::PeerConnection> connection;
@@ -960,7 +960,8 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
     }
 
     std::shared_ptr<Peer> create_peer(std::string remote, std::string connection_id, bool offer = false,
-                                      const Json* remote_sdp = nullptr, const std::shared_ptr<Peer>& initial_retry = {}) {
+                                      const Json* remote_sdp = nullptr,
+                                      const std::shared_ptr<Peer>& initial_retry = {}) {
         auto peer = std::make_shared<Peer>();
         peer->remote_id = std::move(remote);
         peer->connection_id = std::move(connection_id);

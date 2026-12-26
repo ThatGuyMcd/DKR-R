@@ -78,7 +78,11 @@ class Link : public SyncLink {
             const auto& bytes = hub_.manifest_reply;
             if (op.total != bytes.size() || op.offset >= bytes.size() || bytes.size() > chunk_budget())
                 return false;
-            Message response{Operation::ManifestChunk, op.manifest, op.payload, op.offset, op.total,
+            Message response{Operation::ManifestChunk,
+                             op.manifest,
+                             op.payload,
+                             op.offset,
+                             op.total,
                              Bytes(bytes.begin() + op.offset, bytes.end())};
             hub_.packets[slot_].push_back({hub_.host_slot, 0, encode_message(response)});
             return true;

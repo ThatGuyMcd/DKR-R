@@ -1819,11 +1819,11 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                         // Personal pictures already use the single-player HUD
                         // markers. Their banner retains the original column's
                         // slide, even when the camera is remapped to port 0.
-                        if (hud::Widget(p[3]) == hud::Widget::WrongWay &&
-                            owned_decode_scratch_->online.personal() && online_view_session_.valid()) {
-                            marker.hud_transform.x += online_view::wrong_way_offset(
-                                std::min(online_view_session_.players, 4U) - 1,
-                                online_view_session_.ports[online_view_session_.owner]);
+                        if (hud::Widget(p[3]) == hud::Widget::WrongWay && owned_decode_scratch_->online.personal() &&
+                            online_view_session_.valid()) {
+                            marker.hud_transform.x +=
+                                online_view::wrong_way_offset(std::min(online_view_session_.players, 4U) - 1,
+                                                              online_view_session_.ports[online_view_session_.owner]);
                         }
                     }
                 }

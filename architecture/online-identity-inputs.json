@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "8c974a1ed7db945a947974f4806ef0ad2965dfcca9be63d4c8156db67cac723b",
-      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
+      "sha256": "efbebf3948e7be5b652d3c1aa8416314e1ed6e8b79de8eafab53bb597331ea5d",
+      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "200402843e132ba51d315a84eb7cdba2abec7feeb5f5e0661daf7b1e4cb30968",
-      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
+      "sha256": "32fe0b9022d4b2be8db6f56654c12c2a97f8b1c92b11fe536f7e5d9f603921e6",
+      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
