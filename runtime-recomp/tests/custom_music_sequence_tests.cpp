@@ -1,4 +1,5 @@
 #include "custom_music_sequence.hpp"
+#include "online_presentation/course_sequence.hpp"
 
 #include <array>
 #include <cassert>
@@ -66,6 +67,31 @@ int main() {
     assert(ok.ok() && ok.report.notes == 2U && ok.report.channel_mask == 1U);
     assert(ok.report.division == 384U && ok.report.initial_tempo == 500000U);
     assert(!ok.report.loops_forever);
+
+    CourseSequence sequence;
+    CourseSequence::Message event;
+    assert(!sequence.start({}));
+    assert(sequence.start(minimal));
+    assert(sequence.division == ok.report.division);
+    unsigned notes = 0, tempos = 0;
+    for (unsigned tick = 0; tick < 4096; ++tick) {
+        unsigned budget = 32;
+        while (sequence.next(tick, event)) {
+            assert(budget--);
+            if ((event.status >> 4) == 9)
+                ++notes;
+            if (event.tempo == 500000)
+                ++tempos;
+        }
+    }
+    assert(notes == 2 && tempos == 1);
+    assert(sequence.start(minimal));
+    assert(sequence.next(0, event));
+    // A bad offset cannot resume the preceding track.
+    auto broken = minimal;
+    broken[0] = 255;
+    assert(!sequence.start(broken));
+    assert(!sequence.next(4096, event));
 
     // A program change to a null bank slot crashes __setInstChanState. The
     // minimal song selects program 1.

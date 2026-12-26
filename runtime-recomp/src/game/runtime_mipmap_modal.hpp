@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_style.hpp"
+#include "texture_warm_cache.hpp"
 #include "render/rt64_generated_mip_config.h"
 #include "imgui.h"
 #include <algorithm>
@@ -7,7 +8,8 @@
 namespace dkr::runtime::ui {
 inline void draw_mipmap_loading_modal() {
     constexpr const char* title = "PREPARING TEXTURES";
-    const bool visible = RT64::mipLoadingVisible();
+    const bool visible =
+        texture_warm::show_feedback(RT64::mipLoadingVisible(), RT64::MipConfiguration::blockingWait.load());
     if (visible && !ImGui::IsPopupOpen(title))
         ImGui::OpenPopup(title);
     const auto* viewport = ImGui::GetMainViewport();

@@ -562,6 +562,22 @@
       "sha256": "f6fb8a7c2ec16b35d48a3a036c3912037d383c0adcd6e385f3bb64b903cfa423"
     },
     {
+      "path": "patches/enhanced-water/dkr-pass-cache.patch",
+      "sha256": "fa97299296e2ac026936c385e9638b96c6e95b3b874648807a30565af0e9cc83"
+    },
+    {
+      "path": "patches/enhanced-water/dkr-shader-reuse.patch",
+      "sha256": "88d05bec86a63b68e1b6570c4983085127ce2de622b9c583e6bc76b7521a9d6c"
+    },
+    {
+      "path": "patches/enhanced-water/dkr-upload-safety.patch",
+      "sha256": "f8872c5f97cdd2d1566b2187568549c7144552e911764b044a68b015a94b2240"
+    },
+      {
+        "path": "patches/enhanced-water/dkr-upload-view-lifetime.patch",
+        "sha256": "2f56870fe2341b83affb2061e4e568cccf22636f5984a86153865ea94b71582b"
+      },
+    {
       "path": "patches/enhanced-water/dkr-caustics-lowpass.patch",
       "sha256": "74412e8984e6fd469cb95ec77147170249b923e24f7302f414c3f8dc63dda81f"
     },
@@ -699,7 +715,7 @@
     },
     {
       "path": "patches/performance/runtime-vi-bootstrap.patch",
-      "sha256": "9e8a0bf597611f7bd21efd58af81cb9e4cf984269eb0351652fcd0ce2599521b"
+      "sha256": "44099e8368aa6307dda63725ccdd49af60542f55e73870fd7384dc787efbbea9"
     },
     {
       "path": "patches/performance/shader-cache-wait.patch",
@@ -732,6 +748,10 @@
     {
       "path": "patches/rt64/staged/0017-select-vulkan-cpu-device.patch",
       "sha256": "7627d7e5c22c173532092803eba6bd4f10674511d8f128fca052e0e0d9955f6b"
+    },
+    {
+      "path": "patches/rt64/staged/0022-clip-vulkan-rectangles.patch",
+      "sha256": "cf4c55b7d47deab610812a8e5169927d645e264034a7b5d45023712bda6a5a81"
     },
     {
       "path": "patches/rt64/staged/0018-batch-software-framebuffer-uploads.patch",
@@ -776,6 +796,10 @@
     {
       "path": "patches/rt64/staged/0009-batch-menu-texture-preloads.patch",
       "sha256": "4e4a812e12e7c35e5d9adc4025825bf0670c9df66432a449d21620024c28fb04"
+    },
+    {
+      "path": "patches/rt64/staged/0020-warm-replacement-images.patch",
+      "sha256": "a74ade69a5f22d8585a32a1b6570c3465f043a3a99d4e6af90579dcea2da7d3f"
     },
     {
       "path": "patches/rt64/staged/0001-render-stability.patch",

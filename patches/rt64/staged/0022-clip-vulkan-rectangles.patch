@@ -1,0 +1,67 @@
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -15,4 +15,5 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <climits>
++#include "vulkan_rectangle.hpp"
+ #include <unordered_map>
+@@ -3089,4 +3090,10 @@
+ 
+     void VulkanCommandList::setScissors(const RenderRect *scissorRects, uint32_t count) {
++        if (!count)
++            return;
++        const auto scissorRect = [](const RenderRect &r) {
++            const auto clipped = dkr::runtime::graphics::vulkan_rectangle(r.left, r.top, r.right, r.bottom);
++            return VkRect2D{ { clipped.x, clipped.y }, { clipped.width, clipped.height } };
++        };
+         if (count > 1) {
+             thread_local std::vector<VkRect2D> scissorVector;
+@@ -3094,5 +3101,5 @@
+ 
+             for (uint32_t i = 0; i < count; i++) {
+-                scissorVector.emplace_back(VkRect2D{ VkOffset2D{ scissorRects[i].left, scissorRects[i].top }, VkExtent2D{ uint32_t(scissorRects[i].right - scissorRects[i].left), uint32_t(scissorRects[i].bottom - scissorRects[i].top) } });
++                scissorVector.emplace_back(scissorRect(scissorRects[i]));
+             }
+ 
+@@ -3103,5 +3110,5 @@
+         else {
+             // Single element fast path.
+-            VkRect2D scissor = VkRect2D{ VkOffset2D{ scissorRects[0].left, scissorRects[0].top }, VkExtent2D{ uint32_t(scissorRects[0].right - scissorRects[0].left), uint32_t(scissorRects[0].bottom - scissorRects[0].top) } };
++            const VkRect2D scissor = scissorRect(scissorRects[0]);
+             vkCmdSetScissor(vk, 0, 1, &scissor);
+         }
+@@ -3129,9 +3136,10 @@
+         if (clearRectsCount > 0) {
+             for (uint32_t i = 0; i < clearRectsCount; i++) {
++                const RenderRect &r = clearRects[i];
++                const auto clipped = dkr::runtime::graphics::vulkan_rectangle(r.left, r.top, r.right, r.bottom, width, height);
++                if (clipped.empty())
++                    continue;
+                 VkClearRect clearRect;
+-                clearRect.rect.offset.x = clearRects[i].left;
+-                clearRect.rect.offset.y = clearRects[i].top;
+-                clearRect.rect.extent.width = clearRects[i].right - clearRects[i].left;
+-                clearRect.rect.extent.height = clearRects[i].bottom - clearRects[i].top;
++                clearRect.rect = VkRect2D{ { clipped.x, clipped.y }, { clipped.width, clipped.height } };
+                 clearRect.baseArrayLayer = 0;
+                 clearRect.layerCount = 1;
+@@ -3169,5 +3177,7 @@
+         attachment.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+         attachment.colorAttachment = attachmentIndex;
+-        vkCmdClearAttachments(vk, 1, &attachment, uint32_t(rectVector.size()), rectVector.data());
++        if (!rectVector.empty()) {
++            vkCmdClearAttachments(vk, 1, &attachment, uint32_t(rectVector.size()), rectVector.data());
++        }
+     }
+ 
+@@ -3192,5 +3202,7 @@
+         }
+ 
+-        vkCmdClearAttachments(vk, 1, &attachment, uint32_t(rectVector.size()), rectVector.data());
++        if (!rectVector.empty()) {
++            vkCmdClearAttachments(vk, 1, &attachment, uint32_t(rectVector.size()), rectVector.data());
++        }
+     }
+ 

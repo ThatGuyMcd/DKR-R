@@ -1,0 +1,30 @@
+DKR-R v1.0.25
+
+Modding and graphics
+- Author PNG textures and rigid GLB models with SDK 2.2. See VISUAL-ASSETS.txt for supported targets.
+- Correct a collapsed stock wheel mount during drawing when the other wheel positions agree.
+
+Renderer stability and frame pacing
+- Discard unfinished drawing work when a display list is rejected.
+- Check upload sizes, allocations and mappings before copying to the GPU.
+- Record graphics errors and stop a failed upload instead of writing to a missing buffer.
+- Limit large buffer growth and reserve more headroom alongside HD texture packs.
+- Process small upload batches without waking a second thread.
+- Skip redundant shader compilations and use the CPUs available to the game when sizing worker pools.
+- Refine presentation timing and use a higher precision Windows timer when available.
+- Fit the initial window to smaller desktop and handheld displays.
+
+Speedrunning and Leaderboards
+- Reserve recording space before driving and reuse unchanged live split rows.
+- Keep the original timing, checkpoint and finish rules.
+
+DKR-R Online
+- Retry an unanswered initial connection offer before the join times out.
+- Send automatic inputs earlier during race startup and reduce repeated work after a rollback.
+- Respect the multiplayer music option in public races. New profiles start with music on.
+- Keep local music playback separate from synchronized game state.
+- Smooth desktop driver badges on the minimap, rankings and racer labels.
+
+Keep your existing saves, ROM and settings. No online protocol change.
+Windows users should extract the entire ZIP. Linux and Steam Deck users should
+make the matching AppImage executable. Use the x86_64 build on Steam Deck.

@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMC Lab — UI Design Reference</title>
+<style>
+:root{
+ --shell:#081b28;--bg:#0b1f2e;--panel:#102c3c;--panel2:#0d2635;--canvas:#091d29;--border:#315164;--accent:#ffc76c;--cream:#fff2c7;--text:#e7f0f4;--muted:#a3becb;--sub:#7396a7;--orange:#ee6a3b;--success:#67d6b5;--danger:#ff8584;--blue:#74b4ee;--purple:#c2a7ef;--radius:9px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px "Segoe UI",Arial,sans-serif;overflow:hidden}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app{height:100vh;display:flex;flex-direction:column;min-width:1100px;overflow:hidden}
+.header{height:76px;padding:0 22px;display:flex;align-items:center;background:var(--shell);gap:24px;flex-shrink:0}
+.brand{display:flex;gap:12px;align-items:center;min-width:220px}
+.brandmark{width:47px;height:45px;border:1px solid #b98c46;border-radius:10px;background:linear-gradient(145deg,#1c5e78,#0f2e42);display:grid;place-content:center;position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px #0d2532}
+.brandmark::before{content:"";width:56px;height:5px;position:absolute;background:var(--accent);transform:rotate(-38deg);top:11px;left:-20px;opacity:.55}
+.brandmark b{font-size:22px;color:var(--cream);font-style:italic;letter-spacing:-2px;z-index:1}
+.brandname{color:var(--cream);font-size:28px;font-weight:900;letter-spacing:-1.2px;font-style:italic;line-height:1}
+.brand small{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:1.2px}
+nav{display:flex;gap:6px;flex:1;align-items:center;white-space:nowrap}
+nav button,.btn{border:1px solid var(--border);border-radius:6px;padding:9px 13px;background:#0b2231;color:var(--text);font-weight:650;font-size:12px;display:inline-flex;gap:7px;align-items:center;justify-content:center;white-space:nowrap}
+nav button:hover,.btn:hover{border-color:#62879c;background:#153549}
+nav button.active{border-color:#c39a53;color:var(--accent);background:#122933;box-shadow:inset 0 0 0 1px #a27b3430}
+.navicon{font-size:15px;line-height:1;color:#9fbac8}
+.active .navicon{color:var(--accent)}
+.header-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.btn.gold{background:linear-gradient(#ffd185,#ffc46a);border-color:#ffd791;color:#142734;box-shadow:0 2px 0 #ad7938;font-weight:750}
+.btn.soft{background:#12374b}.btn.inactive{opacity:.55}
+.stripe{height:5px;background:repeating-linear-gradient(90deg,#fbc66e 0 9px,#2e6a85 9px 18px,#0b1e2b 18px 27px,#eac36e 27px 36px,#0a2639 36px 45px);flex-shrink:0}
+.workspacebar{height:49px;display:flex;align-items:center;gap:8px;padding:0 18px;background:#0d2635;border-bottom:1px solid var(--border);flex-shrink:0}
+.crumb{display:flex;align-items:center;gap:9px;font-weight:650;color:var(--cream)}
+.crumb span{color:var(--muted);font-size:12px;font-weight:400}
+.spacer{flex:1}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--success);flex:none}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #3a5d70;border-radius:20px;background:#153b4d;color:var(--muted);font-size:11px;white-space:nowrap}
+.tag.active{background:#b94726;border-color:#e57a46;color:#fff1d7}.tag.ok{color:var(--success);background:#133f3b;border-color:#32675d}.tag.gold{color:var(--accent);background:#493b27;border-color:#775d37}
+.separator{height:22px;width:1px;background:var(--border);margin:0 3px}
+.main{flex:1;min-height:0;position:relative;overflow:hidden}
+.screen{display:none;width:100%;height:100%;overflow:hidden}
+.screen.active{display:flex;flex-direction:column}
+.footer{height:31px;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--shell);border-top:1px solid var(--border);color:var(--muted);font-size:11px;flex-shrink:0}
+.footer .demo{color:#e8be7e;letter-spacing:.3px}
+h1,h2,h3,h4,p{margin:0}h1,h2{color:var(--cream);font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;letter-spacing:-.45px;font-weight:850}
+h1{font-size:34px;line-height:1.08}h2{font-size:23px}h3{font-size:16px;color:var(--cream)}h4{font-size:13px;color:var(--text)}
+.kicker{font-size:11px;font-weight:700;letter-spacing:1.5px;color:#7cd2c6;text-transform:uppercase;margin-bottom:11px}
+.muted{color:var(--muted)}.small{font-size:12px}.tiny{font-size:11px}.success{color:var(--success)}.warning{color:var(--accent)}.danger{color:var(--danger)}
+.subtitle{color:var(--muted);line-height:1.55;font-size:14px;margin-top:7px}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+.sectionhead .link{color:var(--accent);font-size:12px;font-weight:650}
+.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);overflow:hidden}
+.pad{padding:18px}.phead{padding:13px 15px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:7px;min-height:46px;color:var(--cream);font-weight:720}
+.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:14px;min-width:0}.grid{display:grid;gap:14px}
+.page{padding:22px 25px;overflow:auto;flex:1;min-height:0}
+hr{border:0;border-top:1px solid var(--border);margin:14px 0}
+.control{background:#0b2231;border:1px solid #3a5d70;border-radius:5px;padding:10px 11px;color:var(--text);font-size:13px;min-height:35px;display:flex;align-items:center;gap:7px}
+.control.slim{padding:7px 10px;min-height:30px}.search{color:#9db8c8}
+.label{font-size:12px;color:var(--muted);font-weight:600;margin:14px 0 7px;display:block}
+.option{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #29495b}
+.opticon{width:30px;height:30px;background:#143e52;border:1px solid #3a667b;border-radius:6px;color:var(--accent);display:grid;place-items:center;font-size:16px}
+.hero{height:263px;border:1px solid #a68b50;border-radius:16px;background:radial-gradient(ellipse at 76% 40%,#1b5971 0%,#153b4e 34%,#0b2432 70%);position:relative;overflow:hidden;display:flex;align-items:center;padding:28px 36px;isolation:isolate}
+.hero::after{content:"";position:absolute;right:-100px;top:-90px;width:720px;height:500px;transform:rotate(-13deg);background:repeating-linear-gradient(90deg,transparent 0 31px,#6cb5d50e 31px 32px),repeating-linear-gradient(0deg,transparent 0 31px,#6cb5d50e 31px 32px);z-index:-1}
+.hero h1{font-size:45px;font-style:italic;text-transform:uppercase;line-height:1.03;letter-spacing:-1px;color:var(--cream);max-width:530px;text-shadow:0 3px 0 #03202b}
+.hero .subtitle{max-width:475px;margin:14px 0 22px}
+.hero-graphic{position:absolute;right:39px;width:490px;height:220px}
+.hnode{position:absolute;background:#102b3c;border:1px solid #52768a;border-radius:8px;width:153px;box-shadow:0 8px 26px #0006;overflow:hidden}
+.hnode b{display:block;background:#1d5770;padding:11px;font-size:12px;color:var(--cream)}
+.hnode .inside{padding:13px 11px;color:var(--muted);font-size:12px;line-height:1.8}
+.hnode.one{left:0;top:20px;transform:rotate(-3deg)}.hnode.two{left:180px;top:57px;transform:rotate(3deg)}.hnode.three{right:0;bottom:4px;transform:rotate(-3deg)}.hnode.one b{background:#9c4635}.hnode.three b{background:#286e5a}
+.hero-wire{position:absolute;border-top:3px solid var(--accent);border-right:3px solid var(--accent);width:100px;height:50px;border-radius:0 20px 0 0;opacity:.7}
+.hero-wire.a{top:80px;left:145px}.hero-wire.b{top:134px;left:310px;border-color:#67d6b5;transform:rotate(8deg);width:85px;height:35px}
+.quickrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:15px 0 24px}
+.quicktile{padding:16px 17px;background:linear-gradient(#176582,#0d455f);border:1px solid #40849d;border-radius:10px;display:flex;gap:13px;align-items:center;color:var(--cream);min-height:79px;cursor:pointer}
+.quicktile strong{font-size:16px;text-transform:uppercase;font-style:italic;letter-spacing:.2px}.quicktile .symbol{font-size:28px;color:var(--accent);width:34px;text-align:center}.quicktile small{display:block;color:#c1d9e5;margin-top:4px;font-size:11px}
+.homebottom{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
+.projectline{padding:12px 14px;background:#0d2534;border:1px solid #2e4e63;border-radius:7px;display:flex;align-items:center;gap:11px;margin-top:9px}
+.filetile{background:#16465a;border:1px solid #42748a;border-radius:7px;height:43px;width:43px;display:grid;place-items:center;color:var(--accent);font-size:19px;flex:none}
+.projectline .sub{font-size:11px;color:var(--muted);margin-top:4px}
+.health{display:grid;gap:10px;margin:14px 0}.health div{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#d8e7eb}.health b{font-size:12px;color:var(--success)}
+/* GRAPH */
+.graphshell{display:grid;grid-template-columns:228px minmax(0,1fr) 278px;height:100%;min-height:0}
+.sidebar{background:#0d2737;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.rightbar{background:#0d2737;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:auto;min-height:0}
+.side-title{font-size:12px;font-weight:750;color:var(--cream);padding:13px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.side-pad{padding:12px}
+.treeline{padding:8px 12px;font-size:12px;display:flex;align-items:center;gap:8px;color:#d9e7ee}
+.treeline.indent{padding-left:24px;color:#b2cad7}
+.treeline.selected{background:#174156;border-left:3px solid var(--accent);padding-left:21px;color:var(--cream)}
+.foldericon{color:var(--accent);font-size:14px}.treecount{margin-left:auto;color:var(--sub);font-size:11px}
+.nodelist{flex:1;overflow:auto}.node-category{padding:10px 13px;display:flex;align-items:center;gap:9px;border-bottom:1px solid #29495b;font-size:12px;color:var(--cream);font-weight:650}.node-category small{margin-left:auto;color:var(--muted);font-size:11px;font-weight:400}
+.node-chip{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+.node-entry{padding:8px 13px 8px 30px;color:#d2e1e9;font-size:12px;display:flex;align-items:center;gap:8px}
+.node-entry.sel{background:#183d4d;color:var(--accent)}
+.graphcenter{min-width:0;min-height:0;display:flex;flex-direction:column}
+.graphtabs{height:42px;background:#0f2939;border-bottom:1px solid var(--border);padding:0 10px;display:flex;align-items:end;gap:6px;flex-shrink:0}
+.gtab{color:var(--muted);padding:10px 17px;border:1px solid transparent;border-bottom:none;font-size:12px;white-space:nowrap}.gtab.on{background:#102f40;border-color:#375c70;color:var(--cream);border-radius:7px 7px 0 0;border-top:2px solid var(--accent);font-weight:650}
+.gtoolbar{height:39px;background:#0c2331;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;flex-shrink:0;font-size:11px;color:var(--muted)}
+.gtoolbar .chip{border:1px solid #355468;background:#102d3d;padding:5px 8px;border-radius:4px}
+.graphcanvas{flex:1;min-height:300px;position:relative;overflow:hidden;background:radial-gradient(circle,#3b5b6d57 1px,transparent 1px) 0 0/18px 18px,var(--canvas)}
+.graph-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.graph-note{position:absolute;color:#97bbc8;font-size:11px;background:#143b4b87;border:1px dashed #467487;border-radius:5px;padding:8px 12px}
+.node{position:absolute;border-radius:7px;min-width:0;background:#132e3d;border:1px solid #48697a;box-shadow:0 6px 18px #0006;overflow:visible;z-index:2;font-size:11px;color:#d8e5eb;width:168px}
+.node .ntitle{padding:9px 10px;background:#255672;color:#fff5d7;border-radius:6px 6px 0 0;font-weight:700;font-size:12px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.node.event .ntitle{background:#963f35}.node.logic .ntitle{background:#855c36}.node.data .ntitle{background:#236354}.node.action .ntitle{background:#28577c}.node.selected{border:2px solid var(--accent);box-shadow:0 0 0 3px #e7b45b26,0 6px 18px #0008}
+.nbody{padding:6px 9px 8px}.portrow{height:24px;display:flex;align-items:center;position:relative;justify-content:space-between;gap:7px;white-space:nowrap}
+.pin{width:10px;height:10px;border-radius:50%;border:2px solid var(--canvas);position:absolute;z-index:3}
+.pin.in{left:-15px}.pin.out{right:-15px}
+.pin.exec{background:#f9eed1;transform:rotate(45deg);border-radius:1px}.pin.bool{background:#ed8d7d}.pin.racer{background:#74b4ee}.pin.num{background:#67d6b5}.pin.status{background:#f1c16e}
+.nval{font-size:10px;color:#bcd3df;background:#0b2231;border:1px solid #36596c;border-radius:3px;padding:3px 6px}
+.nhint{font-size:10px;color:#a5bfcd;padding:5px 0 2px}.node.labelonly .ntitle{font-size:11px}
+.canvaslabel{position:absolute;left:15px;top:12px;color:#648b9b;font-size:11px}
+.minimap{position:absolute;bottom:12px;right:12px;width:130px;height:80px;background:#112e3b;border:1px solid #557788;border-radius:7px;overflow:hidden;opacity:.95}
+.minimap .viewport{position:absolute;inset:10px 8px;border:1px solid #f9c66a88;background:#c1a65b0d}.mini-node{position:absolute;width:20px;height:10px;border:1px solid #5da6b6;background:#235e72;border-radius:2px}
+.validation{height:112px;border-top:1px solid var(--border);background:#0d2634;padding:0 12px 6px;flex-shrink:0}
+.validtab{display:flex;gap:17px;height:35px;align-items:center;font-size:12px;font-weight:600;border-bottom:1px solid #2b4b5e}
+.validtab .curr{color:var(--accent);height:35px;display:flex;align-items:center;border-bottom:2px solid var(--accent)}
+.vline{font-size:11px;padding:8px 2px;border-bottom:1px solid #254356;display:flex;gap:10px;align-items:center}
+.statusicon{width:17px;height:17px;display:inline-grid;place-items:center;font-weight:bold;border-radius:50%;background:#1b4d43;color:var(--success);font-size:11px;flex:none}
+.statusicon.warn{background:#604b2d;color:var(--accent)}.statusicon.err{background:#603b3a;color:var(--danger)}
+.inspector{padding:14px}.infohead{display:flex;gap:9px;align-items:center;padding-bottom:14px;border-bottom:1px solid #2d4c60}
+.inspector .hint{padding:11px;background:#0a2230;border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--muted);line-height:1.5}
+.rowfield{display:flex;justify-content:space-between;align-items:center;margin:12px 0;font-size:12px;gap:12px}.rowfield span{color:var(--muted)}
+/* DESIGNERS */
+.designer{display:grid;grid-template-columns:270px minmax(0,1fr) 330px;min-height:0;height:100%;background:var(--bg)}
+.designer .left,.designer .right{background:#0d2737;border-right:1px solid var(--border);overflow:auto}
+.designer .right{border-right:0;border-left:1px solid var(--border)}
+.designer .middle{padding:20px 23px;overflow:auto;min-width:0}
+.designitem{padding:13px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2d4d5f;background:#102d3c}
+.designitem.selected{background:#174758;border-left:3px solid var(--accent);padding-left:11px}
+.designitem .drag{color:#759eb0;font-size:14px}.designitem strong{font-size:13px}.designitem small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.designitem .kind{margin-left:auto;color:#a2c0ce;font-size:10px}
+.formtwo{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.fgroup{padding:17px;border:1px solid var(--border);background:var(--panel2);border-radius:8px;margin-top:14px}
+.previewwindow{background:#0a202e;border:1px solid #3d6376;border-radius:12px;overflow:hidden;box-shadow:0 12px 25px #0004;margin:14px 0 12px}
+.winbar{background:#15394c;display:flex;align-items:center;gap:7px;padding:13px;color:#dae9ef;border-bottom:1px solid #42697d;font-size:12px}
+.winbar .wincircle{width:8px;height:8px;background:#6a97ab;border-radius:50%}
+.previewbody{padding:18px}.previewbody h2{font-size:22px}
+.previewrow{padding:17px 0 14px;border-bottom:1px solid #2c4d60}
+.slider{height:6px;background:#36596d;position:relative;border-radius:5px;margin:14px 0 6px}
+.slider div{height:100%;background:var(--accent);border-radius:5px;position:relative}.slider div:after{content:"";position:absolute;right:-5px;top:-4px;width:14px;height:14px;border-radius:50%;background:#ffda94;border:2px solid #fff2c7}
+.range-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+.radio{width:14px;height:14px;border:1px solid #87abba;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+.radio.on{border:4px solid #f5c06d;background:#173649}
+.toggle{height:19px;width:35px;background:#305464;border:1px solid #557888;border-radius:10px;display:inline-flex;align-items:center;justify-content:start;padding:3px}.toggle.on{background:#2d7a67;justify-content:end}.toggle i{height:12px;width:12px;display:block;background:#d1e3e8;border-radius:100%}
+.checkbox{height:15px;width:15px;background:#163b4c;border:1px solid #6d93a4;border-radius:3px;display:block;color:var(--accent);font-size:12px;text-align:center;line-height:13px}
+.codeblock{background:#091e2b;border:1px solid #34576a;border-radius:6px;padding:12px;font:12px/1.6 Consolas,"Courier New",monospace;color:#c1d6e3;white-space:pre-wrap;overflow:hidden}
+.callout{border-left:3px solid var(--accent);background:#1a3945;padding:12px 13px;color:#c6dbe2;border-radius:5px;line-height:1.5;font-size:12px}
+.callout.green{border-left-color:var(--success)}
+/* TOOL UI */
+.toolbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}.toolfield{padding:9px 8px;border:1px solid #416377;background:#12394b;border-radius:6px;display:flex;gap:6px;font-size:12px;align-items:center}
+.toolfield .sym{font-size:14px;color:var(--accent)}
+.tool-preview{border:1px solid #688a98;background:#081c29;border-radius:13px;padding:19px;box-shadow:0 18px 40px #0004;position:relative;margin-top:15px}
+.tool-preview:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:13px 13px 0 0;background:repeating-linear-gradient(90deg,#f0c46d 0 10px,#2b657b 10px 20px)}
+.tooltabs{display:flex;border-bottom:1px solid #42697b;margin:15px 0 12px;gap:8px}
+.tooltabs div{color:var(--muted);padding:9px 11px;font-size:12px}.tooltabs .sel{color:var(--accent);border-bottom:2px solid var(--accent);font-weight:bold}
+.tool-control{padding:13px;background:#102d3c;border:1px solid #36596b;border-radius:7px;margin:9px 0}
+.tool-control.selected{border:2px solid var(--accent);padding:12px;background:#193e4f}
+.toolcontrolheading{font-size:12px;color:var(--muted);margin-bottom:9px}
+.actionroute{display:flex;align-items:center;gap:8px;background:#0d2433;border:1px solid #3b5d71;padding:14px;border-radius:7px;font-size:12px;margin-top:14px}
+.actionroute .box{border:1px solid #5f8696;border-radius:5px;background:#18465a;padding:9px 11px;color:var(--cream);flex:1;text-align:center}
+.actionroute .box.event{background:#814437;border-color:#a9694d}.actionroute .arr{color:var(--accent);font-size:20px}
+/* BUILD */
+.buildhead{margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
+.buildgrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px}
+.stagebar{display:flex;gap:7px;align-items:center;justify-content:space-between;background:#0b2433;padding:13px;border:1px solid #35586c;border-radius:7px;margin:13px 0}
+.stage{flex:1;display:flex;flex-direction:column;gap:6px;text-align:center;font-size:11px;color:#d2e6ed;align-items:center}
+.stage:not(:last-child){border-right:1px solid #355568}
+.stage b{font-size:16px;color:var(--success)}
+.console{background:#081e2b;border:1px solid #36596b;border-radius:7px;overflow:hidden;min-height:210px;display:flex;flex-direction:column}
+.consolebar{height:35px;border-bottom:1px solid #315164;color:#a5bfcd;background:#0d2838;padding:10px 12px;font-size:11px;display:flex;justify-content:space-between}
+.console pre{font:12px/1.65 Consolas,"Courier New",monospace;margin:0;padding:14px;white-space:pre-wrap;color:#c5d6dd}
+.console pre .stamp{color:#7c9baa}.console pre .ok{color:#74d9bb}.console pre .yellow{color:var(--accent)}
+.summaryline{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid #2f5061;align-items:center}.summaryline:last-child{border:0}.summaryline span{font-size:12px;color:var(--muted)}.summaryline strong{margin-left:auto;font-size:12px;color:var(--text);white-space:nowrap}
+.history{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.history th{text-align:left;color:var(--muted);font-size:11px;padding:11px 10px;border-bottom:1px solid #3d5d6e;white-space:nowrap}.history td{padding:13px 10px;border-bottom:1px solid #2b4b5e;color:#d6e5eb}.history tr:last-child td{border:0}.history .sel{background:#194154}
+.outputfile{border:1px solid #567e77;background:#103a3b;border-radius:8px;padding:16px;margin-bottom:13px}.outputfile .filetile{background:#14534a;border-color:#38796d;color:var(--success)}
+.fullbtn{width:100%;margin:5px 0}
+/* LIBRARY */
+.librarytop{display:flex;gap:12px;margin:15px 0 16px}
+.categorytile{flex:1;background:linear-gradient(#176685,#0d4560);border:1px solid #42839b;border-radius:9px;text-align:center;padding:15px 6px;color:var(--cream)}
+.categorytile .sym{display:block;color:var(--accent);font-size:23px;margin-bottom:8px}.categorytile strong{display:block;font-size:14px;font-style:italic;text-transform:uppercase}.categorytile small{display:block;color:#c0d8e2;font-size:11px;margin-top:3px}
+.filterbar{display:flex;gap:7px;margin:12px 0 18px;align-items:center}
+.catalogue{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{border:1px solid #42677b;background:#102d3d;border-radius:12px;overflow:hidden}
+.thumb{height:104px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at center,#286e8d,#10394f 67%,#112b3b);overflow:hidden}
+.thumb:before{content:"";position:absolute;width:230px;height:170px;transform:rotate(-18deg);background:repeating-linear-gradient(90deg,#8ac6d500 0 20px,#8ac6d513 20px 21px),repeating-linear-gradient(0deg,#8ac6d500 0 20px,#8ac6d513 20px 21px);z-index:0}
+.thumb .graphic{font-size:49px;font-weight:800;font-style:italic;color:#f9d384;text-shadow:0 5px 0 #0a1e2a;z-index:1}.thumb .tag{position:absolute;left:9px;top:9px;background:#0b2333df;color:#eedcaa;border-radius:4px;padding:4px 7px;font-size:10px}
+.thumb.orange{background:radial-gradient(ellipse,#a54c39,#51352e 60%,#122b38)}.thumb.green{background:radial-gradient(ellipse,#297b68,#164b4a 62%,#112b38)}.thumb.purple{background:radial-gradient(ellipse,#6a5891,#3b405f 62%,#152b3d)}
+.cardbody{padding:13px}.cardbody h3{font-size:15px}.cardbody p{color:var(--muted);font-size:12px;line-height:1.45;margin:7px 0 12px;min-height:35px}.cardbottom{display:flex;gap:5px;align-items:center;justify-content:space-between}
+/* EXPERT */
+.expertshell{height:100%;display:grid;grid-template-columns:234px minmax(0,1fr) 320px}
+.expertcenter{min-width:0;display:flex;flex-direction:column;min-height:0}
+.editor-lines{font:12px/1.75 Consolas,"Courier New",monospace;background:#091e2b;flex:1;min-height:0;overflow:auto;padding:12px 0 14px}
+.line{display:flex;white-space:pre;min-height:23px;align-items:start}.line i{width:53px;text-align:right;color:#6d92a4;flex:none;padding:0 14px 0 0;font-style:normal;user-select:none}.line span{color:#c4d9e5}.line.active{background:#29443d;border-left:3px solid var(--accent)}.line.active i{width:50px;color:var(--accent)}.line .kw{color:#d4b0ed}.line .fn{color:#79cea9}.line .str{color:#f0c476}.line .com{color:#719fac}
+.expertfoot{height:99px;background:#0e2938;border-top:1px solid #37596c;padding:12px 15px;flex-shrink:0}
+.logentry{color:#9fc0cc;font:11px/1.9 Consolas,monospace}
+.sandbox-note{position:absolute;right:15px;bottom:10px;color:#e0bb7a;font-size:10px}
+@media(max-width:1260px){.header{padding:0 13px;gap:11px}.brand{min-width:174px}.brandname{font-size:25px}nav button{padding:9px 9px}.graphshell{grid-template-columns:200px minmax(0,1fr) 245px}.designer{grid-template-columns:225px minmax(0,1fr) 288px}.expertshell{grid-template-columns:200px minmax(0,1fr) 285px}.hero-graphic{right:10px;transform:scale(.83);transform-origin:right center}.header-actions .hide-small{display:none}.page{padding:18px}.node{font-size:10px;width:150px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="header">
+ <div class="brand"><div class="brandmark"><b>CL</b></div><div><div class="brandname">CMC LAB</div><small>DKR-R MOD DEVELOPMENT</small></div></div>
+ <nav aria-label="Mockup screens">
+  <button data-screen="home"><span class="navicon">⌂</span>Home</button>
+  <button data-screen="graph"><span class="navicon">⌘</span>Graph</button>
+  <button data-screen="settings"><span class="navicon">≡</span>Settings</button>
+  <button data-screen="tools"><span class="navicon">▦</span>Tools UI</button>
+  <button data-screen="library"><span class="navicon">▤</span>Library</button>
+  <button data-screen="build"><span class="navicon">✓</span>Build</button>
+  <button data-screen="expert"><span class="navicon">&lt;/&gt;</span>Expert</button>
+ </nav>
+ <div class="header-actions"><span class="btn hide-small">↗ Export</span><span class="btn soft">▷ Test</span><button class="btn gold" data-screen="build">⚒ Build .NRM</button></div>
+</header>
+<div class="stripe"></div>
+<div class="workspacebar"><div class="crumb" id="crumb">Project Hub</div><span class="tag ok"><span class="dot"></span>SDK 2.1</span><div class="spacer"></div><span class="btn" style="padding:6px 11px">↶</span><span class="btn" style="padding:6px 11px">↷</span><div class="separator"></div><span class="btn" style="padding:6px 11px">▣ Save</span><span class="muted tiny" id="workspace-status">Design reference</span></div>
+<main class="main">
+
+<section id="home" class="screen">
+ <div class="page">
+  <div class="hero">
+   <div><div class="kicker">Custom Magic Code Lab</div><h1>Build your own<br>race rules.</h1><p class="subtitle">Create fully configurable Custom Magic Codes with visual scripting. From your first node to a real .NRM, all in one workspace.</p><div class="row"><button class="btn gold" data-screen="library">＋ New project</button><button class="btn" data-screen="graph">Open example graph →</button></div></div>
+   <div class="hero-graphic" aria-hidden="true"><div class="hero-wire a"></div><div class="hero-wire b"></div><div class="hnode one"><b>◆ Race setup</b><div class="inside">Event<br>Execute ▸</div></div><div class="hnode two"><b>▾ For each racer</b><div class="inside">Human players<br>Racer ●</div></div><div class="hnode three"><b>✓ Set bananas</b><div class="inside">Amount &nbsp; 10<br>Success ▸</div></div></div>
+  </div>
+  <div class="quickrow">
+   <div class="quicktile" data-screen="library" tabindex="0"><div class="symbol">✦</div><div><strong>Quick Create</strong><small>Start with a ready-made rule</small></div></div>
+   <div class="quicktile" data-screen="graph" tabindex="0"><div class="symbol">⌘</div><div><strong>Visual Graph</strong><small>Wire events and game behaviour</small></div></div>
+   <div class="quicktile" data-screen="tools" tabindex="0"><div class="symbol">▦</div><div><strong>UI Designer</strong><small>Build your own in-game tools</small></div></div>
+   <div class="quicktile" data-screen="expert" tabindex="0"><div class="symbol">&lt;/&gt;</div><div><strong>Expert Source</strong><small>Inspect and extend generated C</small></div></div>
+  </div>
+  <div class="homebottom">
+   <div class="panel pad"><div class="sectionhead"><h2>Recent projects</h2><span class="link">Open project ↗</span></div>
+    <div class="projectline"><div class="filetile">⌘</div><div><h3>Starting Bananas</h3><div class="sub">Visual Graph · SDK 2.1 · API 2</div></div><div class="spacer"></div><span class="tag ok">Saved</span><button class="btn" data-screen="graph">Open →</button></div>
+    <div class="projectline"><div class="filetile">◉</div><div><h3>Live AI Pace</h3><div class="sub">Gameplay · Example template</div></div><div class="spacer"></div><button class="btn" data-screen="library">Template →</button></div>
+    <div class="projectline"><div class="filetile">▦</div><div><h3>Race Practice Tools</h3><div class="sub">Development tools · SDK 2.1</div></div><div class="spacer"></div><button class="btn" data-screen="tools">Preview →</button></div>
+   </div>
+   <div class="panel pad"><div class="sectionhead"><h2>SDK environment</h2><span class="tag ok">Example: ready</span></div>
+   <div class="health"><div>Modding SDK <b>2.1</b></div><div>Compiler &amp; linker <b>Verified</b></div><div>RecompModTool <b>Pinned</b></div><div>DKR-R game installation <span class="warning tiny">Optional · not selected</span></div></div><hr><div class="row between"><span class="muted small">No game code needed to get started.</span><button class="btn" data-screen="build">Build setup →</button></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="graph" class="screen">
+ <div class="graphshell">
+  <aside class="sidebar">
+   <div class="side-title">PROJECT EXPLORER <span class="foldericon">＋</span></div>
+   <div class="treeline"><span class="foldericon">▾</span><b>Graphs</b><span class="treecount">2</span></div>
+   <div class="treeline indent selected">◆ Main Graph <span class="treecount">●</span></div>
+   <div class="treeline indent">◇ Helpers</div>
+   <div class="treeline"><span class="foldericon">▸</span>Functions<span class="treecount">0</span></div>
+   <div class="treeline"><span class="foldericon">▾</span>Settings<span class="treecount">2</span></div>
+   <div class="treeline indent"><span class="success">●</span> Starting bananas</div>
+   <div class="treeline indent"><span style="color:var(--purple)">●</span> Affected racers</div>
+   <div class="treeline"><span class="foldericon">▸</span>Resources<span class="treecount">0</span></div>
+   <div class="side-title">NODE LIBRARY <span class="muted">⛭</span></div>
+   <div class="side-pad"><div class="control search">⌕ Search nodes...</div></div>
+   <div class="nodelist">
+    <div class="node-category"><span class="node-chip" style="background:#b55244"></span> Events <small>▾</small></div>
+    <div class="node-entry">◆ On Boot</div><div class="node-entry">◆ After Race Setup</div><div class="node-entry">◆ On Lap Changed</div>
+    <div class="node-category"><span class="node-chip" style="background:#457faa"></span> Racers &amp; AI <small>▾</small></div>
+    <div class="node-entry">⌗ For Each Racer</div><div class="node-entry sel">● Set Bananas</div><div class="node-entry">● Get Racer Speed</div>
+    <div class="node-category"><span class="node-chip" style="background:#a87a43"></span> Flow &amp; Logic <small>▸</small></div>
+    <div class="node-category"><span class="node-chip" style="background:#5c9e8c"></span> Settings &amp; Values <small>▸</small></div>
+    <div class="node-category"><span class="node-chip" style="background:#679dce"></span> Vehicles &amp; Physics <small>▸</small></div>
+    <div class="node-category"><span class="node-chip" style="background:#a187bf"></span> Camera &amp; HUD <small>▸</small></div>
+   </div>
+  </aside>
+  <div class="graphcenter">
+   <div class="graphtabs"><div class="gtab on">◆ Main Graph &nbsp; ×</div><div class="gtab">◇ Helpers</div><div class="gtab">＋</div></div>
+   <div class="gtoolbar"><span>Main Graph</span><span>›</span><span class="muted">Simulation</span><div class="spacer"></div><span class="chip">⌕ Find node</span><span class="chip">▦ Snap</span><span class="chip">⊡ Fit</span><span class="chip">− 100% ＋</span></div>
+   <div class="graphcanvas" id="canvas">
+    <canvas class="graph-wires" id="wirecanvas"></canvas>
+    <div class="canvaslabel">MAIN GRAPH</div>
+    <div class="graph-note" style="top:8%;left:4%;width:91%">Only apply the chosen starting bananas to real race racers. Skip menu/demo setups.</div>
+    <div class="node event" style="top:20%;left:4%;width:21%" id="raceEvent"><div class="ntitle">◆ After Race Setup</div><div class="nbody"><div class="portrow"><span></span><span>Exec</span><i class="pin out exec" id="eventOut"></i></div><div class="nhint">Roster setup callback</div></div></div>
+    <div class="node logic" style="top:20%;left:32%;width:20%" id="branch"><div class="ntitle">◇ Branch</div><div class="nbody"><div class="portrow"><i class="pin in exec" id="branchIn"></i><span>Exec</span><span>True</span><i class="pin out exec" id="branchYes"></i></div><div class="portrow"><i class="pin in bool" id="branchCond"></i><span>Condition</span><span>False ◇</span></div></div></div>
+    <div class="node action" style="top:20%;left:61%;width:31%" id="each"><div class="ntitle">⌗ For Each Racer</div><div class="nbody"><div class="portrow"><i class="pin in exec" id="eachIn"></i><span>Exec</span><span>Loop</span><i class="pin out exec" id="eachLoop"></i></div><div class="portrow"><span>Filter</span><span class="nval">Human players</span></div><div class="portrow"><span>Max</span><span class="nval">8</span></div><div class="portrow"><span></span><span>Racer</span><i class="pin out racer" id="eachRacer"></i></div></div></div>
+    <div class="node data" style="top:48%;left:4%;width:22%" id="raceCond"><div class="ntitle">● Is Race Scene?</div><div class="nbody"><div class="portrow"><span></span><span>Boolean</span><i class="pin out bool" id="raceBool"></i></div></div></div>
+    <div class="node data" style="top:68%;left:4%;width:26%" id="amount"><div class="ntitle">● Get Setting</div><div class="nbody"><div class="portrow"><span>Starting bananas</span></div><div class="portrow"><span class="nval">Default: 10</span><span>Value</span><i class="pin out num" id="amountOut"></i></div></div></div>
+    <div class="node action selected" style="top:56%;left:43%;width:28%" id="setNode"><div class="ntitle">● Set Bananas</div><div class="nbody"><div class="portrow"><i class="pin in exec" id="setExec"></i><span>Exec</span><span>Success ▸</span></div><div class="portrow"><i class="pin in racer" id="setRacer"></i><span>Racer</span><span></span></div><div class="portrow"><i class="pin in num" id="setAmount"></i><span>Amount</span><span></span></div><div class="portrow"><span></span><span>Error</span><i class="pin out exec" id="setError"></i></div><div class="portrow"><span></span><span>Status</span><i class="pin out status" id="setStatus"></i></div></div></div>
+    <div class="node logic" style="top:64%;left:77%;width:20%" id="errNode"><div class="ntitle">! Log Status</div><div class="nbody"><div class="portrow"><i class="pin in exec" id="logExec"></i><span>Exec</span></div><div class="portrow"><i class="pin in status" id="logStatus"></i><span>Status</span></div></div></div>
+    <div class="minimap"><div class="viewport"></div><i class="mini-node" style="left:16px;top:20px"></i><i class="mini-node" style="left:47px;top:20px"></i><i class="mini-node" style="left:85px;top:20px"></i><i class="mini-node" style="left:15px;top:43px"></i><i class="mini-node" style="left:15px;top:57px"></i><i class="mini-node" style="left:59px;top:51px"></i></div>
+   </div>
+   <div class="validation"><div class="validtab"><span class="curr">Validation</span><span class="muted">Build output</span><span class="muted">Node search</span><div class="spacer"></div><span class="success">0 errors</span><span class="warning">1 warning</span></div><div class="vline"><span class="statusicon warn">!</span><span>Runtime compatibility not yet tested in DKR-R.</span><span class="spacer"></span><span class="muted">Project</span></div><div class="vline"><span class="statusicon">✓</span>All typed connections and metadata checks passed.</div></div>
+  </div>
+  <aside class="rightbar">
+   <div class="side-title">NODE PROPERTIES <span class="muted">⋮</span></div>
+   <div class="inspector"><div class="infohead"><div class="filetile" style="width:36px;height:36px">●</div><div><h3>Set Bananas</h3><div class="muted tiny">Racers · Gameplay</div></div></div>
+    <span class="label">Target racer</span><div class="control"><span class="node-chip" style="background:#74b4ee"></span> For Each Racer <span class="spacer"></span>↗</div>
+    <span class="label">Amount</span><div class="control"><span class="node-chip" style="background:#67d6b5"></span> Starting bananas <span class="spacer"></span>↗</div>
+    <span class="label">On failure</span><div class="control slim">Use Error output <span class="spacer"></span>▾</div>
+    <hr><h4>SDK requirements</h4><div class="rowfield"><span>Execution domain</span><b>Simulation</b></div><div class="rowfield"><span>Allowed phase</span><b>Tick</b></div><div class="rowfield"><span>API</span><b>2</b></div><div class="row" style="flex-wrap:wrap"><span class="tag">entities2</span><span class="tag">transactions2</span></div>
+    <hr><h4>How it works</h4><p class="subtitle small">Updates the selected racer's banana count using a lifetime-checked, typed SDK edit. If the target is stale or the value is invalid, the Error path runs.</p><div class="hint" style="margin-top:12px">ⓘ The amount must satisfy the game's reflected property range. Handles may expire when the scene changes.</div><button class="btn fullbtn" style="margin-top:11px" data-screen="expert">View generated source →</button>
+   </div>
+  </aside>
+ </div>
+</section>
+
+<section id="settings" class="screen">
+ <div class="designer">
+  <aside class="left">
+   <div class="side-title">MOD SETTINGS <span class="foldericon">＋</span></div>
+   <div class="side-pad"><span class="btn gold" style="width:100%;">＋ Add setting</span><div class="control search" style="margin-top:10px">⌕ Search settings...</div></div>
+   <div class="designitem selected"><span class="drag">⠿</span><div class="opticon">≋</div><div><strong>Starting bananas</strong><small>bananas</small></div><span class="kind">NUM</span></div>
+   <div class="designitem"><span class="drag">⠿</span><div class="opticon">≡</div><div><strong>Affected racers</strong><small>affect</small></div><span class="kind">ENUM</span></div>
+   <div class="side-pad"><div class="callout">Drag a setting into the graph to read its current value.</div></div>
+  </aside>
+  <div class="middle">
+   <div class="row between"><div><h1 style="font-size:29px">Settings Designer</h1><p class="subtitle">Configure the options players see in the mod Details panel.</p></div><span class="tag ok">✓ Valid</span></div>
+   <div class="fgroup"><div class="row between"><h3>Starting bananas</h3><span class="tag">Number</span></div>
+    <div class="formtwo"><div><span class="label">Display name</span><div class="control">Starting bananas</div></div><div><span class="label">Setting ID</span><div class="control">bananas</div></div></div>
+    <span class="label">Description</span><div class="control" style="min-height:55px;align-items:start">Number of bananas each affected racer receives when the race is set up.</div>
+    <div class="formtwo"><div><span class="label">SDK option type</span><div class="control">Number <span class="spacer"></span>▾</div></div><div><span class="label">Authoring control</span><div class="control">Slider <span class="spacer"></span>▾</div></div></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:12px"><div><span class="label">Minimum</span><div class="control">0</div></div><div><span class="label">Maximum</span><div class="control">10</div></div><div><span class="label">Default</span><div class="control">10</div></div></div>
+    <hr><div class="row between"><div><h4>Allow eligible live changes</h4><p class="muted tiny" style="margin-top:5px">Requires API 2 live-settings2 and a runtime-safe update path.</p></div><span class="toggle"><i></i></span></div>
+    <hr><div class="row"><span class="statusicon">✓</span><span class="small">Setting is referenced by <b>Get Setting</b> in Main Graph.</span><div class="spacer"></div><button class="btn" data-screen="graph">Go to node →</button></div>
+   </div>
+   <div class="fgroup"><div class="row between"><h3>Generated option</h3><button class="btn" data-screen="expert">View manifest →</button></div><pre class="codeblock" style="margin-bottom:0">[[manifest.config_options]]
+id = "bananas"
+name = "Starting bananas"
+type = "Number"
+min = 0.0
+max = 10.0
+default = 10.0</pre></div>
+  </div>
+  <aside class="right">
+   <div class="side-title">PLAYER PREVIEW <span class="tag gold">Example</span></div>
+   <div class="side-pad"><div class="previewwindow"><div class="winbar"><span class="wincircle"></span><span class="wincircle"></span><span class="wincircle"></span><div class="spacer"></div>MOD DETAILS</div><div class="previewbody">
+    <div class="kicker">CUSTOM MAGIC CODE</div><h2>Starting Bananas</h2><p class="muted small" style="margin-top:8px">Choose the number of bananas and who receives them.</p>
+    <div class="previewrow"><div class="row between"><h4>Starting bananas</h4><strong style="color:var(--accent)">10</strong></div><div class="slider"><div style="width:100%"></div></div><div class="range-labels"><span>0</span><span>10</span></div></div>
+    <div class="previewrow"><h4>Affected racers</h4><div style="display:grid;gap:12px;margin-top:13px"><div><span class="radio"></span> Everyone</div><div><span class="radio on"></span> Human players</div><div><span class="radio"></span> CPU racers</div></div></div>
+    <span class="btn gold fullbtn" style="margin-top:18px">Apply settings</span><span class="btn fullbtn">Restore defaults</span>
+   </div></div><div class="callout">This is a local visual preview. Actual controls are rendered by DKR-R and changes normally apply next launch.</div></div>
+  </aside>
+ </div>
+</section>
+
+<section id="tools" class="screen">
+ <div class="designer">
+  <aside class="left">
+   <div class="side-title">TOOL PAGES <span class="foldericon">＋</span></div>
+   <div class="designitem selected"><span class="drag">⠿</span><div class="opticon">▤</div><div><strong>Race controls</strong><small>race-controls</small></div></div>
+   <div class="designitem"><span class="drag">⠿</span><div class="opticon">◉</div><div><strong>Racer inspector</strong><small>racer-inspector</small></div></div>
+   <div class="side-title">CONTROL PALETTE</div>
+   <div class="side-pad"><div class="control search">⌕ Search controls</div><div class="toolbox" style="margin-top:12px">
+    <div class="toolfield"><span class="sym">T</span> Text</div><div class="toolfield"><span class="sym">▰</span> Button</div>
+    <div class="toolfield"><span class="sym">≋</span> Number</div><div class="toolfield"><span class="sym">#</span> Integer</div>
+    <div class="toolfield"><span class="sym">◐</span> Toggle</div><div class="toolfield"><span class="sym">≡</span> Enum</div>
+    <div class="toolfield"><span class="sym">↔</span> Vector</div><div class="toolfield"><span class="sym">◈</span> Colour</div>
+    <div class="toolfield"><span class="sym">⌕</span> Search</div><div class="toolfield"><span class="sym">▦</span> Table</div>
+    <div class="toolfield"><span class="sym">◉</span> Inspector</div><div class="toolfield"><span class="sym">▤</span> Document</div>
+   </div><hr><h4>Built-in host widgets</h4><div class="option"><span class="opticon">⌘</span>Diagnostics</div><div class="option"><span class="opticon">☰</span>Authority</div><div class="option"><span class="opticon">◉</span>Camera</div><div class="option"><span class="opticon">↻</span>Reload</div></div>
+  </aside>
+  <div class="middle">
+   <div class="row between"><div><h1 style="font-size:29px">Tools UI Designer</h1><p class="subtitle">Create controller-friendly in-game development tools.</p></div><span class="tag gold">Development project</span></div>
+   <div class="tool-preview">
+    <div class="row between"><h2>Race Practice Tools</h2><span class="tag ok"><span class="dot"></span>Preview</span></div><div class="tooltabs"><div class="sel">Race controls</div><div>Racer inspector</div></div>
+    <div class="tool-control"><div class="toolcontrolheading">Session status</div><div class="row between"><strong>Practice race</strong><span class="tag ok">Paused</span></div></div>
+    <div class="tool-control selected">
+     <div class="row between"><strong>Gameplay speed</strong><span style="color:var(--accent);font-weight:bold">0.5x</span></div><div class="slider"><div style="width:25%"></div></div><div class="range-labels"><span>0.5x</span><span>1x</span><span>1.5x</span><span>2x</span></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><span class="btn gold">▶ Resume</span><span class="btn">▷▏ Single step</span><span class="btn">↻ Restart scene</span><span class="btn">Reset speed</span></div>
+    <div class="row between" style="margin-top:18px"><span class="muted tiny">Isolated development save</span><span class="muted tiny">Close · Controller focus preview</span></div>
+   </div>
+   <div class="fgroup"><div class="row between"><h3>Linked action graph</h3><button class="btn" data-screen="graph">Open graph →</button></div><div class="actionroute"><div class="box event">On Tool Action</div><span class="arr">→</span><div class="box">Read action argument</div><span class="arr">→</span><div class="box">Set timestep</div></div><p class="subtitle small">Host action is delivered through the development callback boundary. Handle failure status explicitly.</p></div>
+  </div>
+  <aside class="right">
+   <div class="side-title">CONTROL PROPERTIES <span class="muted">⋮</span></div>
+   <div class="inspector"><div class="infohead"><div class="opticon">≡</div><div><h3>Gameplay speed</h3><span class="muted tiny">Enum · linked action</span></div></div>
+    <span class="label">Field ID</span><div class="control">speed</div><span class="label">Label</span><div class="control">Gameplay speed</div>
+    <span class="label">Choices</span><div class="control" style="display:block;line-height:1.9">0.5x<br>1x<br>1.5x<br>2x</div>
+    <div class="formtwo"><div><span class="label">Default index</span><div class="control">1</div></div><div><span class="label">Argument</span><div class="control">2</div></div></div>
+    <span class="label">Action binding</span><div class="control">Apply speed <span class="spacer"></span>→</div>
+    <div class="rowfield"><span>Read-only</span><span class="toggle"><i></i></span></div>
+    <div class="rowfield"><span>Confirmation</span><span class="toggle"><i></i></span></div>
+    <hr><div class="row between"><h4>Schema limits</h4><span class="success tiny">Valid in example</span></div><div class="rowfield"><span>Pages</span><b>2 / 16</b></div><div class="rowfield"><span>Fields</span><b>8 / 256</b></div><div class="rowfield"><span>Action parameters</span><b>3 / 12</b></div><div class="callout">Tools UI preview is separate from launcher settings. Shared changes use host-authorised actions.</div>
+   </div>
+  </aside>
+ </div>
+</section>
+
+<section id="build" class="screen">
+ <div class="page">
+  <div class="buildhead"><div><h1 style="font-size:30px">Build &amp; Export</h1><p class="subtitle">Compile a graph, inspect the package, and prepare your mod for DKR-R.</p></div><div class="row"><span class="tag gold">Illustrative build receipt</span><span class="btn">Validate graph</span><span class="btn gold">⚒ Build .NRM</span></div></div>
+  <div class="buildgrid">
+   <div class="col">
+    <div class="panel pad"><div class="sectionhead"><h2>Build pipeline</h2><span class="tag ok">✓ Example: completed</span></div>
+     <div class="stagebar"><div class="stage"><b>✓</b>Validate</div><div class="stage"><b>✓</b>Generate C</div><div class="stage"><b>✓</b>Compile</div><div class="stage"><b>✓</b>Link</div><div class="stage"><b>✓</b>Package</div><div class="stage"><b>✓</b>Inspect</div></div>
+     <div class="console"><div class="consolebar"><span>BUILD OUTPUT · MOCK DATA</span><span>Copy log &nbsp; ⤓</span></div><pre><span class="stamp">[00:00]</span> Validating graph and SDK capabilities...
+<span class="stamp">[00:00]</span> <span class="ok">PASS</span>  Typed graph, manifest and resource checks
+<span class="stamp">[00:01]</span> Generated main.c, mod.toml, dkr.json
+<span class="stamp">[00:01]</span> Invoking SDK build.py with pinned toolchain
+<span class="stamp">[00:02]</span> Compile / link / relocation report
+<span class="stamp">[00:03]</span> Inspecting package metadata and relocations
+<span class="stamp">[00:03]</span> <span class="ok">PASS</span>  example package inspection
+<span class="yellow">Runtime testing still required in DKR-R.</span></pre></div>
+     <div class="row" style="margin-top:12px"><span class="statusicon warn">!</span><span class="muted small">Static package inspection is not runtime or online qualification.</span></div></div>
+    <div class="panel pad"><div class="sectionhead"><h2>Build history</h2><span class="tag">Selected snapshot</span></div>
+     <table class="history"><thead><tr><th>Build</th><th>Project version</th><th>Validation</th><th>Result</th><th>Action</th></tr></thead><tbody><tr class="sel"><td>#003</td><td>1.0.0</td><td><span class="success">Passed</span></td><td><span class="tag ok">Inspected</span></td><td>View receipt</td></tr><tr><td>#002</td><td>1.0.0</td><td><span class="danger">Type mismatch</span></td><td><span class="tag">Failed</span></td><td>View log</td></tr><tr><td>#001</td><td>1.0.0</td><td><span class="success">Passed</span></td><td><span class="tag">Older build</span></td><td>View receipt</td></tr></tbody></table>
+    </div>
+   </div>
+   <div class="col">
+    <div class="panel pad"><div class="sectionhead"><h2>Package details</h2><span class="tag gold">Example only</span></div>
+     <div class="outputfile"><div class="row"><div class="filetile">▤</div><div><h3>starting_bananas.nrm</h3><p class="muted tiny" style="margin-top:5px">Portable Custom Magic Code</p></div></div></div>
+     <div class="summaryline"><span>SDK / executable API</span><strong>2.1 / 2</strong></div><div class="summaryline"><span>ROM revisions</span><strong>us.v77 · us.v80</strong></div><div class="summaryline"><span>Online policy</span><strong>Offline only</strong></div><div class="summaryline"><span>Runtime qualification</span><strong style="color:var(--accent)">Pending</strong></div><div class="summaryline"><span>Package identity / hash</span><strong>Shown after actual build</strong></div>
+     <span class="btn gold fullbtn" style="margin-top:13px">⤓ Export .NRM</span><span class="btn fullbtn">⤓ Export source ZIP</span><span class="btn fullbtn">⤓ Export project</span>
+    </div>
+    <div class="panel pad"><div class="sectionhead"><h2>Test in DKR-R</h2><span class="tag">Manual import</span></div><p class="muted small" style="line-height:1.5">Select your DKR-R installation. Import the package in MODS / HACKS, review and approve it, then enable it for a fresh session.</p><span class="btn fullbtn" style="margin-top:13px">Browse game folder...</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="library" class="screen">
+ <div class="page">
+  <div class="row between"><div><div class="kicker">CMC Lab Library</div><h1>Find your next creation.</h1><p class="subtitle">Start with a tested recipe, explore visual nodes, or import your own node pack.</p></div><div class="row"><span class="btn">＋ Import node pack</span><span class="btn gold">＋ Blank project</span></div></div>
+  <div class="librarytop"><div class="categorytile"><span class="sym">◉</span><strong>Racing rules</strong><small>Gameplay &amp; cups</small></div><div class="categorytile"><span class="sym">⚙</span><strong>AI &amp; physics</strong><small>Vehicle tuning</small></div><div class="categorytile"><span class="sym">▣</span><strong>Camera &amp; HUD</strong><small>Presentation</small></div><div class="categorytile"><span class="sym">☼</span><strong>Environment</strong><small>Scene &amp; lighting</small></div><div class="categorytile"><span class="sym">▦</span><strong>Dev tools</strong><small>Inspect &amp; test</small></div></div>
+  <div class="row"><div class="control search" style="flex:1">⌕ Search templates, node names or SDK functions...</div><div class="control" style="width:190px">Sort: Recommended <span class="spacer"></span>▾</div></div>
+  <div class="filterbar"><span class="tag active">All templates</span><span class="tag">Beginner</span><span class="tag">Visual graph</span><span class="tag">Expert</span><span class="tag">Development</span><span class="tag">API 2</span><span class="tag">Presentation</span><span class="spacer"></span><span class="muted tiny">Example catalogue · planned templates</span></div>
+  <div class="catalogue">
+   <div class="card"><div class="thumb orange"><span class="tag">Beginner</span><div class="graphic">+10</div></div><div class="cardbody"><h3>Starting Bananas</h3><p>Set the starting count for selected racers using a configurable rule.</p><div class="cardbottom"><span class="tag">Racers</span><button class="btn gold" data-screen="graph">Open graph →</button></div></div></div>
+   <div class="card"><div class="thumb"><span class="tag">Visual graph</span><div class="graphic">×1.5</div></div><div class="cardbody"><h3>AI &amp; Boss Pace</h3><p>Choose AI pace and per-boss difficulty with mod settings.</p><div class="cardbottom"><span class="tag">AI</span><span class="btn">Details →</span></div></div></div>
+   <div class="card"><div class="thumb green"><span class="tag">Visual graph</span><div class="graphic">↗</div></div><div class="cardbody"><h3>Racer Tuning</h3><p>Adjust supported acceleration, weight, handling and speed caps.</p><div class="cardbottom"><span class="tag">Physics</span><span class="btn">Details →</span></div></div></div>
+   <div class="card"><div class="thumb purple"><span class="tag">Presentation</span><div class="graphic">◉</div></div><div class="cardbody"><h3>Camera Behaviour</h3><p>Use a separate local view graph with approved pose outputs.</p><div class="cardbottom"><span class="tag">Camera</span><span class="btn">Details →</span></div></div></div>
+   <div class="card"><div class="thumb green"><span class="tag">Development</span><div class="graphic">▦</div></div><div class="cardbody"><h3>Race Practice Tools</h3><p>Pause, step and inspect within isolated development sessions.</p><div class="cardbottom"><span class="tag">Tools UI</span><button class="btn" data-screen="tools">Preview →</button></div></div></div>
+   <div class="card"><div class="thumb orange"><span class="tag">Reviewed adapter</span><div class="graphic">01–04</div></div><div class="cardbody"><h3>Custom Trophy Cup</h3><p>Build a cup using the native trophy and extended-lap adapter.</p><div class="cardbottom"><span class="tag">Racing</span><span class="btn">Details →</span></div></div></div>
+   <div class="card"><div class="thumb"><span class="tag">API 2</span><div class="graphic">0–255</div></div><div class="cardbody"><h3>Analogue Driving</h3><p>Work with recorded trigger levels using supported driving input.</p><div class="cardbottom"><span class="tag">Controls</span><span class="btn">Details →</span></div></div></div>
+   <div class="card"><div class="thumb purple"><span class="tag">Beginner</span><div class="graphic">T</div></div><div class="cardbody"><h3>Custom HUD Text</h3><p>Display your own text using an eligible native HUD draw phase.</p><div class="cardbottom"><span class="tag">HUD</span><span class="btn">Details →</span></div></div></div>
+  </div>
+ </div>
+</section>
+
+<section id="expert" class="screen">
+ <div class="expertshell">
+  <aside class="sidebar">
+   <div class="side-title">PROJECT FILES <span class="foldericon">＋</span></div>
+   <div class="treeline"><span class="foldericon">▾</span>Generated sources</div>
+   <div class="treeline indent selected"><span class="success">◇</span> main.c</div>
+   <div class="treeline indent">◇ cmclab_adapters.h</div>
+   <div class="treeline indent">◇ mod.toml</div>
+   <div class="treeline indent">◇ dkr.json</div>
+   <div class="treeline indent">◇ node-source-map.json</div>
+   <div class="treeline"><span class="foldericon">▾</span>Expert helpers</div>
+   <div class="treeline indent muted">No user source files</div>
+   <div class="treeline"><span class="foldericon">▸</span>Resources</div>
+   <div class="side-title">SOURCE TO GRAPH</div>
+   <div class="side-pad"><div class="callout">Generated source is read-only. Edit the graph, or add a separately authored guest-code helper.</div><button class="btn fullbtn" data-screen="graph" style="margin-top:12px">← Back to Graph</button></div>
+  </aside>
+  <div class="expertcenter">
+   <div class="graphtabs"><div class="gtab on">◇ main.c</div><div class="gtab">mod.toml</div><div class="gtab">dkr.json</div></div>
+   <div class="gtoolbar"><span class="tag">Read-only · Generated preview</span><div class="spacer"></div><span class="chip">⌕ Find</span><span class="chip">Copy C</span><span class="chip">Go to node ↗</span></div>
+   <div class="editor-lines" id="code"></div>
+   <div class="expertfoot"><div class="row between"><h4>Source mapping</h4><span class="tag gold">Illustrative source, not compiled</span></div><div class="logentry" style="margin-top:10px"><span class="success">↗</span> Set Bananas → main.c · selected node span</div><div class="logentry">Callback source map links generated function entry; exact runtime node tracing is an optional future integration.</div></div>
+  </div>
+  <aside class="rightbar">
+   <div class="side-title">SDK INSPECTOR <span class="muted">⋮</span></div>
+   <div class="inspector"><h3>Effective requirements</h3><p class="subtitle small">Inferred from the graph and adapter definitions.</p>
+    <div class="summaryline"><span>Executable API</span><strong>2</strong></div><div class="summaryline"><span>Metadata schema</span><strong>1</strong></div><div class="summaryline"><span>Target revisions</span><strong>v77 / v80</strong></div><div class="summaryline"><span>Domain</span><strong>Simulation</strong></div><div class="summaryline"><span>Profile</span><strong>Standard</strong></div><hr>
+    <h4>Module requirements</h4><div class="option"><span class="statusicon">✓</span>core <span class="spacer"></span><span class="tag">v1</span></div><div class="option"><span class="statusicon">✓</span>settings <span class="spacer"></span><span class="tag">v1</span></div><div class="option"><span class="statusicon">✓</span>entities2 <span class="spacer"></span><span class="tag">v2</span></div><div class="option"><span class="statusicon">✓</span>transactions2 <span class="spacer"></span><span class="tag">v2</span></div>
+    <hr><h4>Selected node</h4><p class="subtitle small">Set Bananas<br>Typed transaction edit with explicit failure path.</p><button class="btn fullbtn" data-screen="graph" style="margin-top:12px">Locate node →</button><div class="callout" style="margin-top:10px">Review the real SDK reference before adding expert code. Unsupported phases and engine operations remain restricted.</div>
+   </div>
+  </aside>
+ </div>
+</section>
+</main>
+<footer class="footer"><span class="dot"></span><span id="footer-sdk">SDK 2.1 · API 2</span><span>US v1.0 / v1.1</span><span>•</span><span>Offline-first</span><div class="spacer"></div><span id="footer-page">Project Hub</span><span>•</span><span class="demo">DESIGN MOCKUP · NO REAL BUILD OR GAME CONNECTION</span></footer>
+</div>
+<script>
+const screenNames={home:'Project Hub',graph:'Visual Graph',settings:'Settings Designer',tools:'Tools UI Designer',library:'Node & Template Library',build:'Build & Export',expert:'Expert Source'};
+const routes=Object.keys(screenNames);
+function go(name,changeHash=true){
+ if(!routes.includes(name))name='home';
+ document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('active',el.id===name));
+ document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('active',el.dataset.screen===name));
+ const projects=['graph','settings','tools','build','expert'];
+ const project=name==='tools'?'Race Practice Tools':'Starting Bananas';
+ const crumb=document.getElementById('crumb'); crumb.textContent=projects.includes(name)?project:'CMC Lab';
+ const label=document.createElement('span');label.textContent='› '+screenNames[name];crumb.appendChild(label);
+ document.getElementById('footer-page').textContent=screenNames[name];
+ document.getElementById('workspace-status').textContent='Design reference';
+ if(changeHash)history.replaceState(null,'','#'+name);
+ requestAnimationFrame(drawWires);
+}
+document.querySelectorAll('[data-screen]').forEach(el=>{el.addEventListener('click',()=>go(el.dataset.screen));if(el.tagName!=='BUTTON')el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(el.dataset.screen)}})});
+function drawWires(){
+ const wrap=document.getElementById('canvas'), cvs=document.getElementById('wirecanvas');
+ if(!wrap.offsetWidth||!wrap.offsetHeight)return;
+ const rect=wrap.getBoundingClientRect(),scale=window.devicePixelRatio||1;
+ cvs.width=rect.width*scale;cvs.height=rect.height*scale;
+ const c=cvs.getContext('2d');c.scale(scale,scale);c.lineCap='round';
+ const get=id=>{let p=document.getElementById(id).getBoundingClientRect();return [p.left+p.width/2-rect.left,p.top+p.height/2-rect.top]};
+ const edges=[['eventOut','branchIn','#f9eed1'],['raceBool','branchCond','#ed8d7d'],['branchYes','eachIn','#f9eed1'],['eachLoop','setExec','#f9eed1'],['eachRacer','setRacer','#74b4ee'],['amountOut','setAmount','#67d6b5'],['setError','logExec','#f9eed1'],['setStatus','logStatus','#f1c16e']];
+ for(const [from,to,color] of edges){let [ax,ay]=get(from),[bx,by]=get(to);let d=Math.max(28,Math.abs(bx-ax)*0.5);c.beginPath();c.moveTo(ax,ay);c.bezierCurveTo(ax+d,ay,bx-d,by,bx,by);c.strokeStyle='#04151e';c.lineWidth=6;c.stroke();c.strokeStyle=color;c.lineWidth=2.4;c.stroke();}
+}
+window.addEventListener('resize',drawWires);window.addEventListener('hashchange',()=>go(location.hash.slice(1),false));
+const lines=[
+['#include <dkr/development.h>','kw'],
+['#include "cmclab_adapters.h"','kw'],
+['',''],
+['// Illustrative adapter flow generated from Main Graph','com'],
+['// Real implementation must verify the exact eligible callback.','com'],
+['',''],
+['DKR_CALLBACK(after_track_setup_racers)','fn'],
+['void cmc_main_graph(void) {','kw'],
+['    if (!cmc_is_real_race_scene()) return;',''],
+['    int amount = cmc_read_banana_setting();',''],
+['',''],
+['    CmcRacerIterator iter = cmc_racers_human();',''],
+['    Dkr2Handle racer;',''],
+['',''],
+['    for (unsigned i = 0; i < 8; ++i) {','kw'],
+['        if (!cmc_next_racer(&iter, &racer)) break;',''],
+['',''],
+['        // Node: Set Bananas', 'com'],
+['        Dkr2Edit edit = {',''],
+['            racer, DKR2_RACER_BANANAS,',''],
+['            { .integer = amount }',''],
+['        };',''],
+['        int status = dkr2_edit(&edit, 1);','fn'],
+['        if (status != DKR2_OK) {','kw'],
+['            cmc_log_status(status);',''],
+['        }',''],
+['    }',''],
+['}',''],
+['',''],
+['// Helpers are proposed CMC Lab-generated adapters,','com'],
+['// not additional SDK functions.','com']
+];
+const code=document.getElementById('code');
+lines.forEach(([s,cls],idx)=>{const line=document.createElement('div');line.className='line'+(idx>=17&&idx<=25?' active':'');const no=document.createElement('i');no.textContent=idx+1;const content=document.createElement('span');content.className=cls;content.textContent=s||' ';line.append(no,content);code.appendChild(line)});
+go(location.hash.slice(1)||'home',false);
+</script>
+</body>
+</html>

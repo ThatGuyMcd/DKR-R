@@ -210,7 +210,7 @@ bool allows_fast_retrace_recovery();
 bool recording();
 int status();
 Progress progress();
-std::vector<AdventureSplit> adventure_splits();
+bool update_adventure_splits(std::vector<AdventureSplit>& rows);
 std::vector<unsigned> adventure_timeline_markers();
 Result last_result();
 void set_finish_personal_best(unsigned ticks);

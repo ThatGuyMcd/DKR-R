@@ -34,7 +34,7 @@ static CAMERA_TLS struct {
     unsigned sky_active, wave_active, wave_block, wave_selection, full_screen;
     dkr_camera_draw_result* result;
     struct {
-        uint32_t first, identity;
+        uint32_t first, identity, object;
     } objects[16];
     unsigned depth;
     const char* failure;
@@ -108,7 +108,7 @@ static uint16_t angle(float value) {
         dkr_camera_fault("camera angle");
     return (uint16_t)(int32_t)lroundf(remainderf(value, 6.28318530718F) * 10430.3783505F);
 }
-static void matrix(uint32_t address, uint32_t identity, unsigned root) {
+static void matrix(uint32_t address, uint32_t identity, unsigned root, uint32_t object) {
     if (address < MATRICES || address > MATRIX_END - 64 || (address & 63))
         dkr_camera_fault("camera matrix allocation");
     for (unsigned i = 0; i < drawing.result->matrix_count; ++i)
@@ -120,10 +120,11 @@ static void matrix(uint32_t address, uint32_t identity, unsigned root) {
     m->address = address;
     m->identity = mix32(drawing.scene ^ (drawing.view * 0x9e3779b9U) ^ identity);
     m->root = root;
+    m->object = object;
 }
 unsigned dkr_presentation_world_origin_matrix(uint8_t* ram, recomp_context* ctx, ...) {
     (void)ram;
-    matrix(read32((uint32_t)ctx->r16), 0x43414d52U, 1);
+    matrix(read32((uint32_t)ctx->r16), 0x43414d52U, 1, 0);
     return 0;
 }
 unsigned dkr_presentation_object_begin(uint8_t* ram, recomp_context* ctx, ...) {
@@ -133,6 +134,7 @@ unsigned dkr_presentation_object_begin(uint8_t* ram, recomp_context* ctx, ...) {
     const uint32_t object = (uint32_t)ctx->r7;
     const uint32_t holder = read32((uint32_t)ctx->r29 + 0x24);
     drawing.objects[drawing.depth].first = read32(holder);
+    drawing.objects[drawing.depth].object = object;
     drawing.objects[drawing.depth++].identity = mix32(object ^ read16(object + 0x2C));
     return 0;
 }
@@ -146,7 +148,7 @@ unsigned dkr_presentation_object_end(uint8_t* ram, recomp_context* ctx, ...) {
     if (end < first || end - first > 256 * 64U || (end - first) % 64)
         dkr_camera_fault("camera object matrix range");
     for (uint32_t p = first; p < end; p += 64)
-        matrix(p, drawing.objects[slot].identity ^ (p - first), 0);
+        matrix(p, drawing.objects[slot].identity ^ (p - first), 0, drawing.objects[slot].object);
     return 0;
 }
 unsigned dkr_extend_hub_segment_bitfield(uint8_t* ram, recomp_context* ctx, ...) {
@@ -256,7 +258,7 @@ unsigned dkr_presentation_wave_matrix(uint8_t* ram, recomp_context* ctx, ...) {
     for (unsigned i = 0; i < 4; ++i)
         identity = mix32(identity ^ read32(transform + i * 4));
     identity ^= mix32(read32(CAMERA_gWaveController)) ^ mix32(read32(CAMERA_gWaveController + 0x28));
-    matrix(read32((uint32_t)ctx->r5), identity, 2);
+    matrix(read32((uint32_t)ctx->r5), identity, 2, 0);
     drawing.wave_selection = 256;
     return 0;
 }

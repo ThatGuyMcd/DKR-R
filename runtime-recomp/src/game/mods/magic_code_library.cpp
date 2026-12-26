@@ -458,7 +458,8 @@ FrozenSet Library::freeze(std::string_view revision, bool online, const std::map
                 continue;
             // Derive the domain from authenticated package metadata, never the
             // mutable catalogue hint. Local cameras cannot enter race/save hashes.
-            if (p->modules.contains("presentation") != presentation ||
+            if ((online && p->modules.contains("visual-assets")) ||
+                p->modules.contains("presentation") != presentation ||
                 (online && p->id == "dkr_custom_soundtracks" && p->modules.contains("soundtrack")))
                 continue;
             // Online JOINTVENTURE already lets every racer drive the hubs and

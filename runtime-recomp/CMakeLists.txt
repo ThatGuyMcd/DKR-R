@@ -684,6 +684,13 @@ if(DKR_RUNTIME_BUILD_RT64)
             "${DKRPORT_ROOT}/patches/rt64/staged/0017-select-vulkan-cpu-device.patch"
             src/contrib/plume/plume_vulkan.cpp
         )
+        dkr_stage_patch(
+            plume
+            "${CMAKE_BINARY_DIR}/generated/rt64-vulkan-software-device"
+            rt64-vulkan-clipped-rectangles
+            "${DKRPORT_ROOT}/patches/rt64/staged/0022-clip-vulkan-rectangles.patch"
+            src/contrib/plume/plume_vulkan.cpp
+        )
         target_include_directories(plume PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     endif()
     if(ANDROID)
@@ -1091,6 +1098,14 @@ if(DKR_RUNTIME_BUILD_RT64)
         "${CMAKE_BINARY_DIR}/generated/rt64-reused-texture-databases"
         rt64-batched-menu-preloads
         "${DKRPORT_ROOT}/patches/rt64/staged/0009-batch-menu-texture-preloads.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-batched-menu-preloads"
+        rt64-warm-replacement-images
+        "${DKRPORT_ROOT}/patches/rt64/staged/0020-warm-replacement-images.patch"
         src/render/rt64_texture_cache.cpp
         KEEP_INCLUDE_DIRECTORIES
     )
@@ -3557,6 +3572,10 @@ if(BUILD_TESTING)
     target_include_directories(DKRAchievementAccountTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRAchievementAccount COMMAND DKRAchievementAccountTests)
 
+    add_executable(DKRRendererUploadTests tests/renderer_upload_tests.cpp)
+    target_include_directories(DKRRendererUploadTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
+    target_compile_features(DKRRendererUploadTests PRIVATE cxx_std_20)
+    add_test(NAME DKRRendererUpload COMMAND DKRRendererUploadTests)
     add_executable(DKRRendererSnapshotTests tests/renderer_snapshot_tests.cpp src/game/renderer_snapshot.cpp)
     target_include_directories(DKRRendererSnapshotTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRRendererSnapshot COMMAND DKRRendererSnapshotTests)

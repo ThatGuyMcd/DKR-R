@@ -1,5 +1,18 @@
 # DKR-R changelog
 
+## 1.0.25
+
+[Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
+
+- Import PNG textures and rigid GLB meshes in the SDK 2.2 visual assets preview.
+- Restore the lateral position of a collapsed stock wheel during drawing when the other mounts agree.
+- Retry unanswered initial lobby offers and improve automatic input timing during race starts and rollback.
+- Restore local multiplayer music in public races without changing shared game state.
+- Discard rejected display lists, bound transient buffers and stop on failed GPU uploads.
+- Reserve more texture memory headroom and avoid worker wake-ups for small uploads.
+- Reuse equivalent shader variants and respect CPU affinity when sizing renderer workers.
+- Reuse live split rows, refine presentation timing and fit the initial window to smaller displays.
+
 ## 1.0.24
 
 [Release notes](docs/releases/1.0.24/RELEASE-NOTES.txt)

@@ -1,0 +1,7581 @@
+{
+  "ASSET_OBJECTMODEL_AIRZIPPERS": {
+    "bindings": {
+      "77": [
+        260,
+        "fcdb6d75a0d0bc3965e94cc43407f96e96fce0b7417e13b4215c38e82a7f7343"
+      ],
+      "80": [
+        260,
+        "fcdb6d75a0d0bc3965e94cc43407f96e96fce0b7417e13b4215c38e82a7f7343"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_AMULETPIECE1": {
+    "bindings": {
+      "77": [
+        362,
+        "39fa8b474d5661e8a4a88ccd9cc29f3fc1903440736646aadf135213c540bd35"
+      ],
+      "80": [
+        362,
+        "39fa8b474d5661e8a4a88ccd9cc29f3fc1903440736646aadf135213c540bd35"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_AMULETPIECE2": {
+    "bindings": {
+      "77": [
+        363,
+        "62c197614d3a7a29cc1f20e576447364e157f133f97b539a894333e4d00f63cc"
+      ],
+      "80": [
+        363,
+        "62c197614d3a7a29cc1f20e576447364e157f133f97b539a894333e4d00f63cc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_AMULETPIECE3": {
+    "bindings": {
+      "77": [
+        364,
+        "731571dd246bd4e9859e3558a705cde16358d042e220c27f486e67a910eeb51c"
+      ],
+      "80": [
+        364,
+        "731571dd246bd4e9859e3558a705cde16358d042e220c27f486e67a910eeb51c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_AMULETPIECE4": {
+    "bindings": {
+      "77": [
+        365,
+        "e744c23f43f910f047e63b966d1cdbc16bd4e3b39a906c5fba3ed29642cc4cc4"
+      ],
+      "80": [
+        365,
+        "e744c23f43f910f047e63b966d1cdbc16bd4e3b39a906c5fba3ed29642cc4cc4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ANIMATION": {
+    "bindings": {
+      "77": [
+        294,
+        "6415449cd9c7f9074b8b0db0de5f25149f4de97e6266f28bbe5873119b9a946b"
+      ],
+      "80": [
+        294,
+        "6415449cd9c7f9074b8b0db0de5f25149f4de97e6266f28bbe5873119b9a946b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ANIMCAMERA": {
+    "bindings": {
+      "77": [
+        293,
+        "2a1fa39cb5db77cfa0e0a771aa81fbf035616e7470c8a4abf30b82c096bc823b"
+      ],
+      "80": [
+        293,
+        "2a1fa39cb5db77cfa0e0a771aa81fbf035616e7470c8a4abf30b82c096bc823b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ANIMDOME": {
+    "bindings": {
+      "77": [
+        301,
+        "080817c4ee964d7865632ffbd8099308ce5cb7e77ef922d3207ca37f1c817721"
+      ],
+      "80": [
+        301,
+        "080817c4ee964d7865632ffbd8099308ce5cb7e77ef922d3207ca37f1c817721"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ANIMGENIE2": {
+    "bindings": {
+      "77": [
+        209,
+        "14dc32fc9aa1452886d96ab97dbfe0c11265c7288d7ca0e2f79bf53c5cb73354"
+      ],
+      "80": [
+        209,
+        "14dc32fc9aa1452886d96ab97dbfe0c11265c7288d7ca0e2f79bf53c5cb73354"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ANIMKEY": {
+    "bindings": {
+      "77": [
+        318,
+        "c355148fc7479e093fcb03aafda43cf47e9e0ea37e87d59d7668e02926c69549"
+      ],
+      "80": [
+        318,
+        "c355148fc7479e093fcb03aafda43cf47e9e0ea37e87d59d7668e02926c69549"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ASTEROID": {
+    "bindings": {
+      "77": [
+        349,
+        "6f073604e5c7e81cb0b0d29e644ec0582654f13169bd41a212b12af6c682df1c"
+      ],
+      "80": [
+        349,
+        "6f073604e5c7e81cb0b0d29e644ec0582654f13169bd41a212b12af6c682df1c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERANIMWALK": {
+    "bindings": {
+      "77": [
+        282,
+        "679d6c8783d5818626677c895c561959f344d64fb8c02c78d0f42361769b9d39"
+      ],
+      "80": [
+        282,
+        "679d6c8783d5818626677c895c561959f344d64fb8c02c78d0f42361769b9d39"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_0": {
+    "bindings": {
+      "77": [
+        31,
+        "e9a8ae4227701ce2bd4b6e6a1d8ad08404eb9353ae2251eb3399b4713bdbd4b0"
+      ],
+      "80": [
+        31,
+        "e9a8ae4227701ce2bd4b6e6a1d8ad08404eb9353ae2251eb3399b4713bdbd4b0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_1": {
+    "bindings": {
+      "77": [
+        32,
+        "343d675f9b80f555b0c46df5c7f5a27272e27f1b0d8dd98f7e383106036d9757"
+      ],
+      "80": [
+        32,
+        "343d675f9b80f555b0c46df5c7f5a27272e27f1b0d8dd98f7e383106036d9757"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_2": {
+    "bindings": {
+      "77": [
+        33,
+        "db4ddaaada89f656c3e665ab0c98dc5108bedb06f0a43c8f167a05506d6baa15"
+      ],
+      "80": [
+        33,
+        "db4ddaaada89f656c3e665ab0c98dc5108bedb06f0a43c8f167a05506d6baa15"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_3": {
+    "bindings": {
+      "77": [
+        34,
+        "ad27cb15f71425128b3ea9c94abd517d095b0bb32e224554750749388d0faa40"
+      ],
+      "80": [
+        34,
+        "ad27cb15f71425128b3ea9c94abd517d095b0bb32e224554750749388d0faa40"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_4": {
+    "bindings": {
+      "77": [
+        35,
+        "e53be27efa468b46151ebcc152def52438d81b6b1700945d896fea4a364ec123"
+      ],
+      "80": [
+        35,
+        "e53be27efa468b46151ebcc152def52438d81b6b1700945d896fea4a364ec123"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERCAR_5": {
+    "bindings": {
+      "77": [
+        36,
+        "ed9029df4702621e60e9dd467d0402b3cddfdddb1b2f83b87a8e64b3149722e3"
+      ],
+      "80": [
+        36,
+        "ed9029df4702621e60e9dd467d0402b3cddfdddb1b2f83b87a8e64b3149722e3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_0": {
+    "bindings": {
+      "77": [
+        91,
+        "9541b3aab4106ae8cc845255c0161977addb82d9fa1a4ee967f7e0bff9f36a4f"
+      ],
+      "80": [
+        91,
+        "9541b3aab4106ae8cc845255c0161977addb82d9fa1a4ee967f7e0bff9f36a4f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_1": {
+    "bindings": {
+      "77": [
+        92,
+        "085a1917235e6360cb32cd230ff49d0deb325c90e28ff72c40d72869415fb842"
+      ],
+      "80": [
+        92,
+        "085a1917235e6360cb32cd230ff49d0deb325c90e28ff72c40d72869415fb842"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_2": {
+    "bindings": {
+      "77": [
+        93,
+        "705d0daed0ad66f8ad85aeb08f1345e511df9fd02fd52438cc39c4f85d7bef2e"
+      ],
+      "80": [
+        93,
+        "705d0daed0ad66f8ad85aeb08f1345e511df9fd02fd52438cc39c4f85d7bef2e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_3": {
+    "bindings": {
+      "77": [
+        94,
+        "d846cd3607ca283512db66dca16ee072f7e7661e1e70173040efb3f70166da28"
+      ],
+      "80": [
+        94,
+        "d846cd3607ca283512db66dca16ee072f7e7661e1e70173040efb3f70166da28"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_4": {
+    "bindings": {
+      "77": [
+        95,
+        "906a38f685f94fb2fd0362fbaba8db2dc37818597fce85089e2bebb9c4e1b85f"
+      ],
+      "80": [
+        95,
+        "906a38f685f94fb2fd0362fbaba8db2dc37818597fce85089e2bebb9c4e1b85f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERHOVER_5": {
+    "bindings": {
+      "77": [
+        96,
+        "8102628c22dc3c4b6380130b7ab1ffb191e3745f8ee731b0b35a79c6d3dfea89"
+      ],
+      "80": [
+        96,
+        "8102628c22dc3c4b6380130b7ab1ffb191e3745f8ee731b0b35a79c6d3dfea89"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_0": {
+    "bindings": {
+      "77": [
+        158,
+        "ae941aa8a86a71692f4e37b6155b1ca2acbeec249ca8bd8f1e02e6b7d2cb3b99"
+      ],
+      "80": [
+        158,
+        "ae941aa8a86a71692f4e37b6155b1ca2acbeec249ca8bd8f1e02e6b7d2cb3b99"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_1": {
+    "bindings": {
+      "77": [
+        159,
+        "9f87c398c38009463c0cb919d9dde014abcc1b2441a8fb986ab12edb5a601fe3"
+      ],
+      "80": [
+        159,
+        "9f87c398c38009463c0cb919d9dde014abcc1b2441a8fb986ab12edb5a601fe3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_2": {
+    "bindings": {
+      "77": [
+        160,
+        "8de6b136e2e6488a4d0a91703ac311a991d2486dcce4f38a60b7751bd9be7d98"
+      ],
+      "80": [
+        160,
+        "8de6b136e2e6488a4d0a91703ac311a991d2486dcce4f38a60b7751bd9be7d98"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_3": {
+    "bindings": {
+      "77": [
+        161,
+        "d398a62aeb5f18b544daed629839ee8122c183e2992d07589acd800a6106eee6"
+      ],
+      "80": [
+        161,
+        "d398a62aeb5f18b544daed629839ee8122c183e2992d07589acd800a6106eee6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_4": {
+    "bindings": {
+      "77": [
+        162,
+        "e4c86cc4ed2cc4775e6f99e8bfde2e6a70710323576a06edff31da03fd0d6602"
+      ],
+      "80": [
+        162,
+        "e4c86cc4ed2cc4775e6f99e8bfde2e6a70710323576a06edff31da03fd0d6602"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERPLANE_5": {
+    "bindings": {
+      "77": [
+        163,
+        "7dea15542f9f0371697423a5342b87557a8770aaebe7699eee23bf4b8be0210c"
+      ],
+      "80": [
+        163,
+        "7dea15542f9f0371697423a5342b87557a8770aaebe7699eee23bf4b8be0210c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BADGERSELECT": {
+    "bindings": {
+      "77": [
+        305,
+        "d00b9355fd231d62943c4f8470197c167ab881446d52aaae10959373426849eb"
+      ],
+      "80": [
+        305,
+        "d00b9355fd231d62943c4f8470197c167ab881446d52aaae10959373426849eb"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_0": {
+    "bindings": {
+      "77": [
+        61,
+        "9afc19de4cef6e9075eb22da5d678cb159ffe4aad22012d2fdc6ab87d88be4e1"
+      ],
+      "80": [
+        61,
+        "9afc19de4cef6e9075eb22da5d678cb159ffe4aad22012d2fdc6ab87d88be4e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_1": {
+    "bindings": {
+      "77": [
+        62,
+        "32af34302935f8eecceef24a7eb9f4eb5be23878efc9dbc22a693dcada5673fe"
+      ],
+      "80": [
+        62,
+        "32af34302935f8eecceef24a7eb9f4eb5be23878efc9dbc22a693dcada5673fe"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_2": {
+    "bindings": {
+      "77": [
+        63,
+        "2500fb90249e68ce2ee3545ce6c48871985bf89e51704ce0b2677932e60bee24"
+      ],
+      "80": [
+        63,
+        "2500fb90249e68ce2ee3545ce6c48871985bf89e51704ce0b2677932e60bee24"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_3": {
+    "bindings": {
+      "77": [
+        64,
+        "f43ade5a140f4c1421f387d01a7371d6c6c5af17d866820f68bf9c36778b3650"
+      ],
+      "80": [
+        64,
+        "f43ade5a140f4c1421f387d01a7371d6c6c5af17d866820f68bf9c36778b3650"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_4": {
+    "bindings": {
+      "77": [
+        65,
+        "2bf869d6a9612bfc5fd55779ee64a03ca98693b081e7d4b2d268de78809e723d"
+      ],
+      "80": [
+        65,
+        "2bf869d6a9612bfc5fd55779ee64a03ca98693b081e7d4b2d268de78809e723d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOCAR_5": {
+    "bindings": {
+      "77": [
+        66,
+        "ef1c7450bc40273e525631a3c34a343e0c1678da6d1e760031ef6ff6d106c282"
+      ],
+      "80": [
+        66,
+        "ef1c7450bc40273e525631a3c34a343e0c1678da6d1e760031ef6ff6d106c282"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_0": {
+    "bindings": {
+      "77": [
+        109,
+        "bc39c72763085d379ef07c2cd4a48407966ed6adafa3c55b5371cdcf10e5d371"
+      ],
+      "80": [
+        109,
+        "bc39c72763085d379ef07c2cd4a48407966ed6adafa3c55b5371cdcf10e5d371"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_1": {
+    "bindings": {
+      "77": [
+        110,
+        "ca243a2f596a6c75937254f442d5ecc843f06164988d6b2643b6f6c6e9a50ab8"
+      ],
+      "80": [
+        110,
+        "ca243a2f596a6c75937254f442d5ecc843f06164988d6b2643b6f6c6e9a50ab8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_2": {
+    "bindings": {
+      "77": [
+        111,
+        "612e62efd67b3dec208201effc1c5c69870ec69a549b87d2c0c6de19a1bf327d"
+      ],
+      "80": [
+        111,
+        "612e62efd67b3dec208201effc1c5c69870ec69a549b87d2c0c6de19a1bf327d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_3": {
+    "bindings": {
+      "77": [
+        112,
+        "2d90319457451454918c90aacaf0899d27b2c17edc53ed22d205c3c104ebcb95"
+      ],
+      "80": [
+        112,
+        "2d90319457451454918c90aacaf0899d27b2c17edc53ed22d205c3c104ebcb95"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_4": {
+    "bindings": {
+      "77": [
+        113,
+        "d65c16c617da8395b1d6fed84314ca28963f93c993e697bfba66d87d790b626f"
+      ],
+      "80": [
+        113,
+        "d65c16c617da8395b1d6fed84314ca28963f93c993e697bfba66d87d790b626f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOHOVER_5": {
+    "bindings": {
+      "77": [
+        114,
+        "68eb73a7672e464c5276a18a0ee182fd47efdd53442480abee913eda205305bd"
+      ],
+      "80": [
+        114,
+        "68eb73a7672e464c5276a18a0ee182fd47efdd53442480abee913eda205305bd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_0": {
+    "bindings": {
+      "77": [
+        182,
+        "a0fcdeded081756b90a65e21b8116db654882255d2e2362b0b8c4c55b78629e1"
+      ],
+      "80": [
+        182,
+        "a0fcdeded081756b90a65e21b8116db654882255d2e2362b0b8c4c55b78629e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_1": {
+    "bindings": {
+      "77": [
+        183,
+        "488130fe95c567f920ddff7f1651cf9b4a290d5a437a241e270ca76bd0e0e09a"
+      ],
+      "80": [
+        183,
+        "488130fe95c567f920ddff7f1651cf9b4a290d5a437a241e270ca76bd0e0e09a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_2": {
+    "bindings": {
+      "77": [
+        184,
+        "3b5ff926c1151dde2902c5190d11246526aa8ebce4d0badf21e605482d9b8b17"
+      ],
+      "80": [
+        184,
+        "3b5ff926c1151dde2902c5190d11246526aa8ebce4d0badf21e605482d9b8b17"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_3": {
+    "bindings": {
+      "77": [
+        185,
+        "8d40799ca026877e1b1e554ee87352008a11a7d8d5b9e3a3d08223388e0cd859"
+      ],
+      "80": [
+        185,
+        "8d40799ca026877e1b1e554ee87352008a11a7d8d5b9e3a3d08223388e0cd859"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_4": {
+    "bindings": {
+      "77": [
+        186,
+        "fca55309083be960b331e7c9822ea964e4839b3f590f2ffddba32e6571e577e4"
+      ],
+      "80": [
+        186,
+        "fca55309083be960b331e7c9822ea964e4839b3f590f2ffddba32e6571e577e4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOPLANE_5": {
+    "bindings": {
+      "77": [
+        187,
+        "8d1dd0e86d0df447f61a0a74e53e7d68cc5a74cbaa8983cc5020af2421088c03"
+      ],
+      "80": [
+        187,
+        "8d1dd0e86d0df447f61a0a74e53e7d68cc5a74cbaa8983cc5020af2421088c03"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BANJOSELECT": {
+    "bindings": {
+      "77": [
+        307,
+        "712f40c0418087d3886f23fc1f63f620edcf6ea0ec29540ce5e4052fac822694"
+      ],
+      "80": [
+        307,
+        "712f40c0418087d3886f23fc1f63f620edcf6ea0ec29540ce5e4052fac822694"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAAIRZIPPER": {
+    "bindings": {
+      "77": [
+        263,
+        "10a547c7a0c8490e2cd2ec0ee8bbb2529f2e8dbc934964ea80061dff8e572d60"
+      ],
+      "80": [
+        263,
+        "10a547c7a0c8490e2cd2ec0ee8bbb2529f2e8dbc934964ea80061dff8e572d60"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETABANJOBALLOON": {
+    "bindings": {
+      "77": [
+        274,
+        "d0eef193f22d1aebe8291e907eda97769a503ca3992a76bd4e62bbc0ab028f39"
+      ],
+      "80": [
+        274,
+        "d0eef193f22d1aebe8291e907eda97769a503ca3992a76bd4e62bbc0ab028f39"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETABUMPERBALLOON": {
+    "bindings": {
+      "77": [
+        271,
+        "dc7256314a8ae6c138c3607e16c755fa19d88a163b1416fa05804a8317f44f13"
+      ],
+      "80": [
+        271,
+        "dc7256314a8ae6c138c3607e16c755fa19d88a163b1416fa05804a8317f44f13"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETABUMPERICON": {
+    "bindings": {
+      "77": [
+        265,
+        "b9883d35322f010faf571b77cea5b5dcff325962465fae5327f1cec22a683754"
+      ],
+      "80": [
+        265,
+        "b9883d35322f010faf571b77cea5b5dcff325962465fae5327f1cec22a683754"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETADRUMSTICKBALLOON": {
+    "bindings": {
+      "77": [
+        275,
+        "f501e02e4e88b007c25a54aae370ba7ce46a80871e75bb9775a45a8d29174c64"
+      ],
+      "80": [
+        275,
+        "f501e02e4e88b007c25a54aae370ba7ce46a80871e75bb9775a45a8d29174c64"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETADRUMSTICKICON": {
+    "bindings": {
+      "77": [
+        266,
+        "df7c105332f1ed59b760a9cfd6c73094e740a5f1dc5b7245bcc303eecb552679"
+      ],
+      "80": [
+        266,
+        "df7c105332f1ed59b760a9cfd6c73094e740a5f1dc5b7245bcc303eecb552679"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAKRUNCHBALLOON": {
+    "bindings": {
+      "77": [
+        270,
+        "78a623c58ee5dd28f52a750ff7987e9b7472f74af308fe7169b7aa0ec6ffe32e"
+      ],
+      "80": [
+        270,
+        "78a623c58ee5dd28f52a750ff7987e9b7472f74af308fe7169b7aa0ec6ffe32e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAKRUNCHICON": {
+    "bindings": {
+      "77": [
+        267,
+        "ad4910eb654c06577aa654ed48efb088d87159d02f61d00a21ab54b5a7dd57fb"
+      ],
+      "80": [
+        267,
+        "ad4910eb654c06577aa654ed48efb088d87159d02f61d00a21ab54b5a7dd57fb"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPIPSYBALLOON": {
+    "bindings": {
+      "77": [
+        276,
+        "ca1b71ee5ba08681867aa404be49838194ec99d8ca18ade20185c1aa33a13c5f"
+      ],
+      "80": [
+        276,
+        "ca1b71ee5ba08681867aa404be49838194ec99d8ca18ade20185c1aa33a13c5f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPIPSYICON": {
+    "bindings": {
+      "77": [
+        268,
+        "74844f1a81d99dd17f85b96cad3388b926a96f12045104480cb65cd524939a82"
+      ],
+      "80": [
+        268,
+        "74844f1a81d99dd17f85b96cad3388b926a96f12045104480cb65cd524939a82"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPLAYER1BALLOON": {
+    "bindings": {
+      "77": [
+        278,
+        "e11edab03dc44e7cefdf4947e96f561dca17e01298d9c38c8c1d0584a31baf42"
+      ],
+      "80": [
+        278,
+        "e11edab03dc44e7cefdf4947e96f561dca17e01298d9c38c8c1d0584a31baf42"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPLAYER2BALLOON": {
+    "bindings": {
+      "77": [
+        279,
+        "430a4cfea147d146a0a5e65e08acfc3e075c2b89c7aa96fc2dfd255a33e3380b"
+      ],
+      "80": [
+        279,
+        "430a4cfea147d146a0a5e65e08acfc3e075c2b89c7aa96fc2dfd255a33e3380b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPLAYER3BALLOON": {
+    "bindings": {
+      "77": [
+        280,
+        "5b3a4fb8d5bac77261f0082b5644fce56286721c0bc2a545205e76991993f711"
+      ],
+      "80": [
+        280,
+        "5b3a4fb8d5bac77261f0082b5644fce56286721c0bc2a545205e76991993f711"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPLAYER4BALLOON": {
+    "bindings": {
+      "77": [
+        281,
+        "96fd66569e60857ac0a1fbbd660fd4cd29ec708b0b3a3e3afbc1582f087f731b"
+      ],
+      "80": [
+        281,
+        "96fd66569e60857ac0a1fbbd660fd4cd29ec708b0b3a3e3afbc1582f087f731b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETAPROAM64HOTAIRBALLOON": {
+    "bindings": {
+      "77": [
+        374,
+        "c7b6b6e1d372f390954be28fb6ed0f88b14c9bb05aa426148ada4f046782521b"
+      ],
+      "80": [
+        374,
+        "c7b6b6e1d372f390954be28fb6ed0f88b14c9bb05aa426148ada4f046782521b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETATIMBERBALLOON": {
+    "bindings": {
+      "77": [
+        273,
+        "140f4ec345dba8be5c30d0e95c2ea3f17c61ef347d7e45bf7589d4d68bc2d6c0"
+      ],
+      "80": [
+        273,
+        "140f4ec345dba8be5c30d0e95c2ea3f17c61ef347d7e45bf7589d4d68bc2d6c0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETATIPTUPBALLOON": {
+    "bindings": {
+      "77": [
+        272,
+        "dc233c8cfd3471001fd84fd41dca973db17991536975b08db84d5e727b92de2c"
+      ],
+      "80": [
+        272,
+        "dc233c8cfd3471001fd84fd41dca973db17991536975b08db84d5e727b92de2c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BETATIPTUPICON": {
+    "bindings": {
+      "77": [
+        269,
+        "aa23a2f8d5e7173497d07cde2ef58de24838b41cf7225a6e2eb75fe5501dafd7"
+      ],
+      "80": [
+        269,
+        "aa23a2f8d5e7173497d07cde2ef58de24838b41cf7225a6e2eb75fe5501dafd7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BIGBOSSDOOR_0": {
+    "bindings": {
+      "77": [
+        336,
+        "ea6bd9a24d30a0d6d6646813422372900817c974581d10b4bc431d46c2752705"
+      ],
+      "80": [
+        336,
+        "ea6bd9a24d30a0d6d6646813422372900817c974581d10b4bc431d46c2752705"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BIGBOSSDOOR_1": {
+    "bindings": {
+      "77": [
+        337,
+        "43c9e344e2430c162f9ff394c349c21af110ed6ad155a2c6685b880a5738b866"
+      ],
+      "80": [
+        337,
+        "43c9e344e2430c162f9ff394c349c21af110ed6ad155a2c6685b880a5738b866"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BIGPLANET": {
+    "bindings": {
+      "77": [
+        223,
+        "51fe7b3b3f54aa1fd315e15b1bac2fe02828553831cfeb08eb87f392262005f0"
+      ],
+      "80": [
+        223,
+        "51fe7b3b3f54aa1fd315e15b1bac2fe02828553831cfeb08eb87f392262005f0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BONUS": {
+    "bindings": {
+      "77": [
+        292,
+        "d3a321e01cbd0261921475444fe588e7d9563d25e76a3754c3a58165c4750564"
+      ],
+      "80": [
+        292,
+        "d3a321e01cbd0261921475444fe588e7d9563d25e76a3754c3a58165c4750564"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BOSSDOOR_0": {
+    "bindings": {
+      "77": [
+        340,
+        "e48178189b0b42a16afa16c750963616e2e89b1e96d9f7eebc1ab31d11a324b1"
+      ],
+      "80": [
+        340,
+        "e48178189b0b42a16afa16c750963616e2e89b1e96d9f7eebc1ab31d11a324b1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BOSSDOOR_1": {
+    "bindings": {
+      "77": [
+        341,
+        "0ead23a202f676e57212e208260e73b0b353b8786945843884a22a871b84d228"
+      ],
+      "80": [
+        341,
+        "0ead23a202f676e57212e208260e73b0b353b8786945843884a22a871b84d228"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BOSSDOOR_2": {
+    "bindings": {
+      "77": [
+        342,
+        "c0ac728464de73f00ecfb84f294c1b9ef3ac9c54671ba9065fc3224b71b61ba6"
+      ],
+      "80": [
+        342,
+        "c0ac728464de73f00ecfb84f294c1b9ef3ac9c54671ba9065fc3224b71b61ba6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BOULDER": {
+    "bindings": {
+      "77": [
+        259,
+        "ccd880cfad0bed104789bda41ce35b3da238376beb466a4f020452312e61020e"
+      ],
+      "80": [
+        259,
+        "ccd880cfad0bed104789bda41ce35b3da238376beb466a4f020452312e61020e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BOULDERANIM": {
+    "bindings": {
+      "77": [
+        372,
+        "d4a4e8ec27aec3c0522f95e38b8c56ca44198373f0eff685d26647dda49ef14a"
+      ],
+      "80": [
+        372,
+        "d4a4e8ec27aec3c0522f95e38b8c56ca44198373f0eff685d26647dda49ef14a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_BRIDGE": {
+    "bindings": {
+      "77": [
+        330,
+        "69e1ea8782cd12542dda4ca251ef65c5e5a8e4a7cdba6fc9538e1abae30ca36a"
+      ],
+      "80": [
+        330,
+        "69e1ea8782cd12542dda4ca251ef65c5e5a8e4a7cdba6fc9538e1abae30ca36a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHALDOOR_0": {
+    "bindings": {
+      "77": [
+        338,
+        "83737668278306bd56a402e99a5cb290cb76a1d584905476eb9141e1c489b182"
+      ],
+      "80": [
+        338,
+        "83737668278306bd56a402e99a5cb290cb76a1d584905476eb9141e1c489b182"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHALDOOR_1": {
+    "bindings": {
+      "77": [
+        339,
+        "eab7d20e22d05429929a647e9a8b3fbc0e7a6caca82c1dc282aa88f1fadad0c3"
+      ],
+      "80": [
+        339,
+        "eab7d20e22d05429929a647e9a8b3fbc0e7a6caca82c1dc282aa88f1fadad0c3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHECKPOINT": {
+    "bindings": {
+      "77": [
+        288,
+        "68fd7a3c57c8c63174d8b556d4b6c5573f7ac3d65c56ac96a816bea37a012051"
+      ],
+      "80": [
+        288,
+        "68fd7a3c57c8c63174d8b556d4b6c5573f7ac3d65c56ac96a816bea37a012051"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_0": {
+    "bindings": {
+      "77": [
+        67,
+        "ef2afbd56a1af2dee5666a447da50263c21de824edda0ee1157089df825f2952"
+      ],
+      "80": [
+        67,
+        "ef2afbd56a1af2dee5666a447da50263c21de824edda0ee1157089df825f2952"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_1": {
+    "bindings": {
+      "77": [
+        68,
+        "79592ec00b00a157dad25b686016fc246c73288b1e5d4c4423a92d7a71985412"
+      ],
+      "80": [
+        68,
+        "79592ec00b00a157dad25b686016fc246c73288b1e5d4c4423a92d7a71985412"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_2": {
+    "bindings": {
+      "77": [
+        69,
+        "0a0be456f94d1438a719ea9b699cbfe04554c81f4a8550c961e27a0cd5640d4d"
+      ],
+      "80": [
+        69,
+        "0a0be456f94d1438a719ea9b699cbfe04554c81f4a8550c961e27a0cd5640d4d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_3": {
+    "bindings": {
+      "77": [
+        70,
+        "3b58a039abda08ac46ae19d49d026a45e46800b7a8701da4d5e80ee8df9d1e87"
+      ],
+      "80": [
+        70,
+        "3b58a039abda08ac46ae19d49d026a45e46800b7a8701da4d5e80ee8df9d1e87"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_4": {
+    "bindings": {
+      "77": [
+        71,
+        "19594748396fe2b88482d7af50660b1b98ef1849d6f111585a0f1131ced5f460"
+      ],
+      "80": [
+        71,
+        "19594748396fe2b88482d7af50660b1b98ef1849d6f111585a0f1131ced5f460"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENCAR_5": {
+    "bindings": {
+      "77": [
+        72,
+        "4089d92b04f0504d24bff507c09777e46ab5446e8d990e9a8076ebb6afba74a6"
+      ],
+      "80": [
+        72,
+        "4089d92b04f0504d24bff507c09777e46ab5446e8d990e9a8076ebb6afba74a6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_0": {
+    "bindings": {
+      "77": [
+        121,
+        "87b9cec3b8eef86c5d59e87ee4d69e81a7770e9cfea9f0f815b49077d2974c3c"
+      ],
+      "80": [
+        121,
+        "87b9cec3b8eef86c5d59e87ee4d69e81a7770e9cfea9f0f815b49077d2974c3c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_1": {
+    "bindings": {
+      "77": [
+        122,
+        "0f41b2a8480fa7e060e8f5bd75930de7ed9d18141a70b1f6e804a2ba45ed6fbc"
+      ],
+      "80": [
+        122,
+        "0f41b2a8480fa7e060e8f5bd75930de7ed9d18141a70b1f6e804a2ba45ed6fbc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_2": {
+    "bindings": {
+      "77": [
+        123,
+        "9adab558db86b9ab190fcb80a5b9ef2a5caafe19f272ac3611e0544c927a2e9c"
+      ],
+      "80": [
+        123,
+        "9adab558db86b9ab190fcb80a5b9ef2a5caafe19f272ac3611e0544c927a2e9c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_3": {
+    "bindings": {
+      "77": [
+        124,
+        "5952c27c45a007a1e42b7f3fa69e6d8fcd4d8ba24898a5b5809f4d6b0c342656"
+      ],
+      "80": [
+        124,
+        "5952c27c45a007a1e42b7f3fa69e6d8fcd4d8ba24898a5b5809f4d6b0c342656"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_4": {
+    "bindings": {
+      "77": [
+        125,
+        "cb60692b8c18c640a9e48a2092c8128663cb1d19494794a5a58520457cdf2fd3"
+      ],
+      "80": [
+        125,
+        "cb60692b8c18c640a9e48a2092c8128663cb1d19494794a5a58520457cdf2fd3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENHOVER_5": {
+    "bindings": {
+      "77": [
+        126,
+        "92453e19444f66c0d005a7c4ce906c4d7abd8c51f4213eda98dc413ba27bcab9"
+      ],
+      "80": [
+        126,
+        "92453e19444f66c0d005a7c4ce906c4d7abd8c51f4213eda98dc413ba27bcab9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_0": {
+    "bindings": {
+      "77": [
+        188,
+        "25e4d05101b867691bc92a4c67bf18814e20d8613b83a0563d45964232e5daf3"
+      ],
+      "80": [
+        188,
+        "25e4d05101b867691bc92a4c67bf18814e20d8613b83a0563d45964232e5daf3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_1": {
+    "bindings": {
+      "77": [
+        189,
+        "cfe85e0c4306603e700efd78f9d01c5e54202a48b1e75c08382bade972c1759c"
+      ],
+      "80": [
+        189,
+        "cfe85e0c4306603e700efd78f9d01c5e54202a48b1e75c08382bade972c1759c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_2": {
+    "bindings": {
+      "77": [
+        190,
+        "3b7b9567af74f2ea406ab4492a9e4bbfda61f57f688a3fd7789368eba5ac4b74"
+      ],
+      "80": [
+        190,
+        "3b7b9567af74f2ea406ab4492a9e4bbfda61f57f688a3fd7789368eba5ac4b74"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_3": {
+    "bindings": {
+      "77": [
+        191,
+        "3eb7ddfd3f1057c55dc74ba7b9c12898f304913e568952be946442bc4554b83a"
+      ],
+      "80": [
+        191,
+        "3eb7ddfd3f1057c55dc74ba7b9c12898f304913e568952be946442bc4554b83a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_4": {
+    "bindings": {
+      "77": [
+        192,
+        "69fe249ea3898676b0671d0c1fe2d57948582753bbdae544beb98fbe8a23ed8f"
+      ],
+      "80": [
+        192,
+        "69fe249ea3898676b0671d0c1fe2d57948582753bbdae544beb98fbe8a23ed8f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKENPLANE_5": {
+    "bindings": {
+      "77": [
+        193,
+        "fabac370cc14985d05a7b51df732a24fd304eb58b5ffda9288ca4807d122dda8"
+      ],
+      "80": [
+        193,
+        "fabac370cc14985d05a7b51df732a24fd304eb58b5ffda9288ca4807d122dda8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CHICKSELECT": {
+    "bindings": {
+      "77": [
+        309,
+        "8907545b5168325c173891df0a47b08a895b868d4ec85c27f7330dfd943ed416"
+      ],
+      "80": [
+        309,
+        "8907545b5168325c173891df0a47b08a895b868d4ec85c27f7330dfd943ed416"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_0": {
+    "bindings": {
+      "77": [
+        55,
+        "699bdc426399d896c49ebb1b5b1fd06d72c076a77a7b8d8e1306e5657b1ee796"
+      ],
+      "80": [
+        55,
+        "699bdc426399d896c49ebb1b5b1fd06d72c076a77a7b8d8e1306e5657b1ee796"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_1": {
+    "bindings": {
+      "77": [
+        56,
+        "f076d985bb41a7d67e3afdae609d20563326d315d8795a338f85de83147b9e7e"
+      ],
+      "80": [
+        56,
+        "f076d985bb41a7d67e3afdae609d20563326d315d8795a338f85de83147b9e7e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_2": {
+    "bindings": {
+      "77": [
+        57,
+        "7522f14fb8ab3563bf4e4ffadd4c944017baf8f9d340102a8be83fdfea92b988"
+      ],
+      "80": [
+        57,
+        "7522f14fb8ab3563bf4e4ffadd4c944017baf8f9d340102a8be83fdfea92b988"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_3": {
+    "bindings": {
+      "77": [
+        58,
+        "429f5212980b0fe1b577aaeafc7476138cf37e490b2b14b263f831bc12ae8431"
+      ],
+      "80": [
+        58,
+        "429f5212980b0fe1b577aaeafc7476138cf37e490b2b14b263f831bc12ae8431"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_4": {
+    "bindings": {
+      "77": [
+        59,
+        "fc1806daffb19d2188a2ca2085f29364c0676117f28d2bd342deaea53b0c803c"
+      ],
+      "80": [
+        59,
+        "fc1806daffb19d2188a2ca2085f29364c0676117f28d2bd342deaea53b0c803c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKACAR_5": {
+    "bindings": {
+      "77": [
+        60,
+        "e104767eadc079fe98600597b91bad43a798cab99ed0007a65778792c0487bdf"
+      ],
+      "80": [
+        60,
+        "e104767eadc079fe98600597b91bad43a798cab99ed0007a65778792c0487bdf"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_0": {
+    "bindings": {
+      "77": [
+        97,
+        "df96f12485d8cbb5ca24aa980081774e109e12cc971e6723f86be166f6124f26"
+      ],
+      "80": [
+        97,
+        "df96f12485d8cbb5ca24aa980081774e109e12cc971e6723f86be166f6124f26"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_1": {
+    "bindings": {
+      "77": [
+        98,
+        "98f63f4e4ef7d70b8278bb1100a11840b59afad6589d91d0d35af5adb85f5629"
+      ],
+      "80": [
+        98,
+        "98f63f4e4ef7d70b8278bb1100a11840b59afad6589d91d0d35af5adb85f5629"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_2": {
+    "bindings": {
+      "77": [
+        99,
+        "8a1dded905c89a6fbb7e78acd1cc728bbe8b025113f23b3906f1052d0e741cb2"
+      ],
+      "80": [
+        99,
+        "8a1dded905c89a6fbb7e78acd1cc728bbe8b025113f23b3906f1052d0e741cb2"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_3": {
+    "bindings": {
+      "77": [
+        100,
+        "1f0cbd3b1d74958266d0be9b057d5a644f33154cf29cee5b722b12580f82139b"
+      ],
+      "80": [
+        100,
+        "1f0cbd3b1d74958266d0be9b057d5a644f33154cf29cee5b722b12580f82139b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_4": {
+    "bindings": {
+      "77": [
+        101,
+        "bdd952720bf9b733ba9f8b0eea4d49d2cef382fc70fd85424160f63ff02c7c61"
+      ],
+      "80": [
+        101,
+        "bdd952720bf9b733ba9f8b0eea4d49d2cef382fc70fd85424160f63ff02c7c61"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKAHOVER_5": {
+    "bindings": {
+      "77": [
+        102,
+        "e8b0a1993cc148b9e0d4ef602f86c955c1d8ca58eb5cba3d8912f5d702c72abd"
+      ],
+      "80": [
+        102,
+        "e8b0a1993cc148b9e0d4ef602f86c955c1d8ca58eb5cba3d8912f5d702c72abd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_0": {
+    "bindings": {
+      "77": [
+        170,
+        "987764b970b87680dff0ed44be9dc864ff0e67ed1e3158573e77af91c080b78d"
+      ],
+      "80": [
+        170,
+        "987764b970b87680dff0ed44be9dc864ff0e67ed1e3158573e77af91c080b78d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_1": {
+    "bindings": {
+      "77": [
+        171,
+        "8c51f08ce14c867aed0f39c0f57e9bb21b35aec221dc5131842ac6ce892539bc"
+      ],
+      "80": [
+        171,
+        "8c51f08ce14c867aed0f39c0f57e9bb21b35aec221dc5131842ac6ce892539bc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_2": {
+    "bindings": {
+      "77": [
+        172,
+        "f6b4aa306d5db8cc09b7ea8ab408bc95c30e61cf005bcc2fea99dadb68683c8e"
+      ],
+      "80": [
+        172,
+        "f6b4aa306d5db8cc09b7ea8ab408bc95c30e61cf005bcc2fea99dadb68683c8e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_3": {
+    "bindings": {
+      "77": [
+        173,
+        "e87788cc7b41f146642827ec595432661eca9d88339487efc62af4407a9b1cbc"
+      ],
+      "80": [
+        173,
+        "e87788cc7b41f146642827ec595432661eca9d88339487efc62af4407a9b1cbc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_4": {
+    "bindings": {
+      "77": [
+        174,
+        "157a724f0652fe217acc2c167d5e2dd73f78e623ef38e1b72feea53db23cf352"
+      ],
+      "80": [
+        174,
+        "157a724f0652fe217acc2c167d5e2dd73f78e623ef38e1b72feea53db23cf352"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKA_5": {
+    "bindings": {
+      "77": [
+        175,
+        "c76eceb79b7122cdbc6cf22a8cf3a6ec9559163fa3edd4526e73c487b43bb286"
+      ],
+      "80": [
+        175,
+        "c76eceb79b7122cdbc6cf22a8cf3a6ec9559163fa3edd4526e73c487b43bb286"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_CONKSELECT": {
+    "bindings": {
+      "77": [
+        311,
+        "faf46cb0822b6614578125a722d13ab6d4ae561c7485dda126360d5efba631af"
+      ],
+      "80": [
+        311,
+        "faf46cb0822b6614578125a722d13ab6d4ae561c7485dda126360d5efba631af"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_0": {
+    "bindings": {
+      "77": [
+        19,
+        "6be7d3f4d69407af84bed60763d6131d2f8782128d7920f28fab939e9c709d53"
+      ],
+      "80": [
+        19,
+        "6be7d3f4d69407af84bed60763d6131d2f8782128d7920f28fab939e9c709d53"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_1": {
+    "bindings": {
+      "77": [
+        20,
+        "fb53012fd9dcf7d0bb1ea2a2efded5df596bb4726168e0301af53a5b3f3095f0"
+      ],
+      "80": [
+        20,
+        "fb53012fd9dcf7d0bb1ea2a2efded5df596bb4726168e0301af53a5b3f3095f0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_2": {
+    "bindings": {
+      "77": [
+        21,
+        "2d78ce81b9ff47596d9b8c5680cc3a9f26b07d63774abdbf49522379c9ed50e1"
+      ],
+      "80": [
+        21,
+        "2d78ce81b9ff47596d9b8c5680cc3a9f26b07d63774abdbf49522379c9ed50e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_3": {
+    "bindings": {
+      "77": [
+        22,
+        "5e2d881e051ddaf59651360509caed57355532259ab01ac29e5599f4c713c92e"
+      ],
+      "80": [
+        22,
+        "5e2d881e051ddaf59651360509caed57355532259ab01ac29e5599f4c713c92e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_4": {
+    "bindings": {
+      "77": [
+        23,
+        "c7ff44c9c1cf1e16863cbde7a27f44f179c7a912743e42dfdbf7a71ea7812d2f"
+      ],
+      "80": [
+        23,
+        "c7ff44c9c1cf1e16863cbde7a27f44f179c7a912743e42dfdbf7a71ea7812d2f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYCAR_5": {
+    "bindings": {
+      "77": [
+        24,
+        "72414484f2b1f0845e849eb8a3464f3492bdc4235ca2db3ebcda32dec4373978"
+      ],
+      "80": [
+        24,
+        "72414484f2b1f0845e849eb8a3464f3492bdc4235ca2db3ebcda32dec4373978"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_0": {
+    "bindings": {
+      "77": [
+        133,
+        "4cfa634c44d428d5ba370db38d6d16907c3ff522399d2f8bcb261c82bb447e54"
+      ],
+      "80": [
+        133,
+        "4cfa634c44d428d5ba370db38d6d16907c3ff522399d2f8bcb261c82bb447e54"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_1": {
+    "bindings": {
+      "77": [
+        134,
+        "df37974961751cead3e927e586081685e07a922263a392b060dc6e8a28b4b4f0"
+      ],
+      "80": [
+        134,
+        "df37974961751cead3e927e586081685e07a922263a392b060dc6e8a28b4b4f0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_2": {
+    "bindings": {
+      "77": [
+        135,
+        "f5c4246aa576448b76d74ea26a953fc52896770aa2bb1115aa70ea211fb11d64"
+      ],
+      "80": [
+        135,
+        "f5c4246aa576448b76d74ea26a953fc52896770aa2bb1115aa70ea211fb11d64"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_3": {
+    "bindings": {
+      "77": [
+        136,
+        "04f67c7895975ddd9b7a60799087cdf70bef513e3b4cce54db6a1a245760157c"
+      ],
+      "80": [
+        136,
+        "04f67c7895975ddd9b7a60799087cdf70bef513e3b4cce54db6a1a245760157c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_4": {
+    "bindings": {
+      "77": [
+        137,
+        "ec84921611510c76e46eb4bb30cdfa850f6b14b7f1a4c81f5432b8275b87e5dc"
+      ],
+      "80": [
+        137,
+        "ec84921611510c76e46eb4bb30cdfa850f6b14b7f1a4c81f5432b8275b87e5dc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYHOVER_5": {
+    "bindings": {
+      "77": [
+        138,
+        "5f1c4c05a3647fd90c87c64a460a4c6f8290dfa19e289f863f6e49abe689edee"
+      ],
+      "80": [
+        138,
+        "5f1c4c05a3647fd90c87c64a460a4c6f8290dfa19e289f863f6e49abe689edee"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_0": {
+    "bindings": {
+      "77": [
+        139,
+        "85b5420a8c5074e53a171448873004c46e8f44dfa444e618766b51539bfdf388"
+      ],
+      "80": [
+        139,
+        "85b5420a8c5074e53a171448873004c46e8f44dfa444e618766b51539bfdf388"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_1": {
+    "bindings": {
+      "77": [
+        140,
+        "3819086beb30aea119f4858a2255b64c17efd1d555e63497b93bf159737288cb"
+      ],
+      "80": [
+        140,
+        "3819086beb30aea119f4858a2255b64c17efd1d555e63497b93bf159737288cb"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_2": {
+    "bindings": {
+      "77": [
+        141,
+        "99fda18dc0763093dcbd81b0a8711662c7e0331454b613dbd6a7662be756a782"
+      ],
+      "80": [
+        141,
+        "99fda18dc0763093dcbd81b0a8711662c7e0331454b613dbd6a7662be756a782"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_3": {
+    "bindings": {
+      "77": [
+        142,
+        "255d221dc489452fbeb6a1d8cfa9b48cba13fe74c0da753b43fefc39c614ff74"
+      ],
+      "80": [
+        142,
+        "255d221dc489452fbeb6a1d8cfa9b48cba13fe74c0da753b43fefc39c614ff74"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_4": {
+    "bindings": {
+      "77": [
+        143,
+        "6303da3707940298e334e20b8091f61943fa4db64734cd695db85fedc53700f8"
+      ],
+      "80": [
+        143,
+        "6303da3707940298e334e20b8091f61943fa4db64734cd695db85fedc53700f8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYPLANE_5": {
+    "bindings": {
+      "77": [
+        144,
+        "b02816232e8430586cf99d02d37d7369ce2a6be927a549c772a50575d776e594"
+      ],
+      "80": [
+        144,
+        "b02816232e8430586cf99d02d37d7369ce2a6be927a549c772a50575d776e594"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DIDDYSELECT": {
+    "bindings": {
+      "77": [
+        302,
+        "e7ce281c457da1e17544487a511f47fd8a8c7c935816541e933060eb7073ec4f"
+      ],
+      "80": [
+        302,
+        "e7ce281c457da1e17544487a511f47fd8a8c7c935816541e933060eb7073ec4f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DINOISLE": {
+    "bindings": {
+      "77": [
+        264,
+        "18105fceddf6fa2200c7ef6f0f038a238fdc33874f6adbc37dab77cff8353de1"
+      ],
+      "80": [
+        264,
+        "18105fceddf6fa2200c7ef6f0f038a238fdc33874f6adbc37dab77cff8353de1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DINOSAUR1": {
+    "bindings": {
+      "77": [
+        239,
+        "d88a21e176f53164d5aeb40ef0bb97e4cd15d7890f92e5471eff97a69f819779"
+      ],
+      "80": [
+        239,
+        "d88a21e176f53164d5aeb40ef0bb97e4cd15d7890f92e5471eff97a69f819779"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DINOSAUR2": {
+    "bindings": {
+      "77": [
+        240,
+        "28f38b7ad70d0be1493b653bfb2e300087e2a66082b6a6f077ccad4e8e08a521"
+      ],
+      "80": [
+        240,
+        "28f38b7ad70d0be1493b653bfb2e300087e2a66082b6a6f077ccad4e8e08a521"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DINOSAUR3": {
+    "bindings": {
+      "77": [
+        241,
+        "41fda554f407a46460b9ca612c2a32ce958ff619fbbc3c68c7f19dfb09bf2ce9"
+      ],
+      "80": [
+        241,
+        "41fda554f407a46460b9ca612c2a32ce958ff619fbbc3c68c7f19dfb09bf2ce9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME": {
+    "bindings": {
+      "77": [
+        0,
+        "6b61c75f63a31ed9acf0d9653ef7a32163777badc676f5465ee90a2513d4a6bd"
+      ],
+      "80": [
+        0,
+        "6b61c75f63a31ed9acf0d9653ef7a32163777badc676f5465ee90a2513d4a6bd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME1": {
+    "bindings": {
+      "77": [
+        1,
+        "f353da376091ba201350ef43506994f5d772fa1664f30dc6a8d2ffc271cfda92"
+      ],
+      "80": [
+        1,
+        "f353da376091ba201350ef43506994f5d772fa1664f30dc6a8d2ffc271cfda92"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME10": {
+    "bindings": {
+      "77": [
+        10,
+        "7ea53d5925a3ad1ea845e74a869fd350f98988886ef00cc6c8057a1168a39727"
+      ],
+      "80": [
+        10,
+        "7ea53d5925a3ad1ea845e74a869fd350f98988886ef00cc6c8057a1168a39727"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME11": {
+    "bindings": {
+      "77": [
+        11,
+        "ba3d4f1204c3b34d694b4040747eb6529c1f9efa0c5a495abd6132dcd800efa1"
+      ],
+      "80": [
+        11,
+        "ba3d4f1204c3b34d694b4040747eb6529c1f9efa0c5a495abd6132dcd800efa1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME12": {
+    "bindings": {
+      "77": [
+        12,
+        "c932d17bd3d8bb14760c498ce33fea5fd3aba87b68a7387c3eb501bf7c697937"
+      ],
+      "80": [
+        12,
+        "c932d17bd3d8bb14760c498ce33fea5fd3aba87b68a7387c3eb501bf7c697937"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME13": {
+    "bindings": {
+      "77": [
+        13,
+        "8ce6c96b969b8eb2bc60e418409bd5d5305cc8249b5ec88ff2c856b707be5415"
+      ],
+      "80": [
+        13,
+        "8ce6c96b969b8eb2bc60e418409bd5d5305cc8249b5ec88ff2c856b707be5415"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME14": {
+    "bindings": {
+      "77": [
+        14,
+        "e4f449789347b1093f4d13414938a3a029d07fa51b09349ace5cf3200726b605"
+      ],
+      "80": [
+        14,
+        "e4f449789347b1093f4d13414938a3a029d07fa51b09349ace5cf3200726b605"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME15": {
+    "bindings": {
+      "77": [
+        15,
+        "4101302e1b4cf6728611122ff8bd22dcf01647de04228889926fd15c650dfb42"
+      ],
+      "80": [
+        15,
+        "4101302e1b4cf6728611122ff8bd22dcf01647de04228889926fd15c650dfb42"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME16": {
+    "bindings": {
+      "77": [
+        16,
+        "6f6c766d86dd3ab6c027be30be2a541040a829af8e6e90b2b043a61bc5eaf3a9"
+      ],
+      "80": [
+        16,
+        "6f6c766d86dd3ab6c027be30be2a541040a829af8e6e90b2b043a61bc5eaf3a9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME17": {
+    "bindings": {
+      "77": [
+        17,
+        "274d81ad84a1f8ef6466b9163f24666bd07b52a2bca9cd2c3104cd846ddc1784"
+      ],
+      "80": [
+        17,
+        "274d81ad84a1f8ef6466b9163f24666bd07b52a2bca9cd2c3104cd846ddc1784"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME2": {
+    "bindings": {
+      "77": [
+        2,
+        "fbabf4130857cb0b1a2679350f446861ddff9d4e45234b9617d897a76c54fe43"
+      ],
+      "80": [
+        2,
+        "fbabf4130857cb0b1a2679350f446861ddff9d4e45234b9617d897a76c54fe43"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME3": {
+    "bindings": {
+      "77": [
+        3,
+        "76c35ef357eb57455c4c91902b405086a54bd76f113124e430663c8ba1a103e7"
+      ],
+      "80": [
+        3,
+        "76c35ef357eb57455c4c91902b405086a54bd76f113124e430663c8ba1a103e7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME4": {
+    "bindings": {
+      "77": [
+        4,
+        "87ec0609a4e83c26926df1ffa4cf24410b5496155acd649f4e32e5a940ec6146"
+      ],
+      "80": [
+        4,
+        "87ec0609a4e83c26926df1ffa4cf24410b5496155acd649f4e32e5a940ec6146"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME5": {
+    "bindings": {
+      "77": [
+        5,
+        "c5929e4814ab3e4109e7059201e1b2c1528a0430af9853a8d07c19d4b0cb7248"
+      ],
+      "80": [
+        5,
+        "c5929e4814ab3e4109e7059201e1b2c1528a0430af9853a8d07c19d4b0cb7248"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME6": {
+    "bindings": {
+      "77": [
+        6,
+        "8f1a59984d11b13b22455258de7b4bdc86e743a58a611757f800a143e419c0bc"
+      ],
+      "80": [
+        6,
+        "8f1a59984d11b13b22455258de7b4bdc86e743a58a611757f800a143e419c0bc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME7": {
+    "bindings": {
+      "77": [
+        7,
+        "a90a589a874ce66d8053e5a3bc1ed16d26c267819ea37927abf964f351b4be83"
+      ],
+      "80": [
+        7,
+        "a90a589a874ce66d8053e5a3bc1ed16d26c267819ea37927abf964f351b4be83"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME8": {
+    "bindings": {
+      "77": [
+        8,
+        "b482406c5870a0e992eeae3fb3f03c4d6823a5eb7c20f5151a525d685bed1f8f"
+      ],
+      "80": [
+        8,
+        "b482406c5870a0e992eeae3fb3f03c4d6823a5eb7c20f5151a525d685bed1f8f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DOME9": {
+    "bindings": {
+      "77": [
+        9,
+        "6a1aeca9439a08d239702c627d5896cc6c563425c1082a48e22c6b6293adcd33"
+      ],
+      "80": [
+        9,
+        "6a1aeca9439a08d239702c627d5896cc6c563425c1082a48e22c6b6293adcd33"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DRAGONANIM": {
+    "bindings": {
+      "77": [
+        230,
+        "428073ac0a86e0074d48c2299642e2ddf0b10ba488e87b0d96bc4bcdc8681c56"
+      ],
+      "80": [
+        230,
+        "428073ac0a86e0074d48c2299642e2ddf0b10ba488e87b0d96bc4bcdc8681c56"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_DRAGONBOSS": {
+    "bindings": {
+      "77": [
+        229,
+        "c0ce8deacd090a5e7214059d5157695fb5dae5b8c850c43a82e112094a1db46d"
+      ],
+      "80": [
+        229,
+        "c0ce8deacd090a5e7214059d5157695fb5dae5b8c850c43a82e112094a1db46d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_EFFECTBOX": {
+    "bindings": {
+      "77": [
+        348,
+        "428b34ad497b11cce8ca1f39600b39b6ae9b60fe93170102bc44b12831eedbe0"
+      ],
+      "80": [
+        348,
+        "428b34ad497b11cce8ca1f39600b39b6ae9b60fe93170102bc44b12831eedbe0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ELECTRICITY": {
+    "bindings": {
+      "77": [
+        303,
+        "144c52cecb9a99b0f8d35b1c551db8c641288d7d658bf24f323a402c2ef1ee36"
+      ],
+      "80": [
+        303,
+        "144c52cecb9a99b0f8d35b1c551db8c641288d7d658bf24f323a402c2ef1ee36"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_EMPTYCAR": {
+    "bindings": {
+      "77": [
+        201,
+        "c9fe1046834221f5f7a61f40f60358002522dcfdd2c14b7ea6ce91df739b5872"
+      ],
+      "80": [
+        201,
+        "c9fe1046834221f5f7a61f40f60358002522dcfdd2c14b7ea6ce91df739b5872"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_EMPTYHOVER": {
+    "bindings": {
+      "77": [
+        202,
+        "bada44686772a1a1c6e0a3688405b25cc4a52f978a9b51240d11bab286587d79"
+      ],
+      "80": [
+        202,
+        "bada44686772a1a1c6e0a3688405b25cc4a52f978a9b51240d11bab286587d79"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_EMPTYPLANE": {
+    "bindings": {
+      "77": [
+        200,
+        "9d286cb6c077b0a7f6b5b1b2b0126ba94295f9da200adbe2f856dd463245cb7e"
+      ],
+      "80": [
+        200,
+        "9d286cb6c077b0a7f6b5b1b2b0126ba94295f9da200adbe2f856dd463245cb7e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_EXIT": {
+    "bindings": {
+      "77": [
+        291,
+        "33662422f12e34e466d431fd11a76790414d4fccf851d6906432567bb1fa617e"
+      ],
+      "80": [
+        291,
+        "33662422f12e34e466d431fd11a76790414d4fccf851d6906432567bb1fa617e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_FIRSTPLACE": {
+    "bindings": {
+      "77": [
+        18,
+        "5078dc1b4af320caa3fdc17b16cbc924ee23f18e0db85c3511d3b8bee415c746"
+      ],
+      "80": [
+        18,
+        "5078dc1b4af320caa3fdc17b16cbc924ee23f18e0db85c3511d3b8bee415c746"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_FROG_0": {
+    "bindings": {
+      "77": [
+        286,
+        "67704ad6fe276d0dad4219ea93f4cb0fc208c9771c28c8f5aa1c9516223c167e"
+      ],
+      "80": [
+        286,
+        "67704ad6fe276d0dad4219ea93f4cb0fc208c9771c28c8f5aa1c9516223c167e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_FROG_1": {
+    "bindings": {
+      "77": [
+        287,
+        "ce8099e86c709f347a6b9df515496003b96df3cbc3de0c459a6e73509c0345b6"
+      ],
+      "80": [
+        287,
+        "ce8099e86c709f347a6b9df515496003b96df3cbc3de0c459a6e73509c0345b6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_GENIEHEAD": {
+    "bindings": {
+      "77": [
+        210,
+        "4de0774ac1f48006a6ce4911f2eba1392f629327639afaf65a20d2ee1d9e6e89"
+      ],
+      "80": [
+        210,
+        "4de0774ac1f48006a6ce4911f2eba1392f629327639afaf65a20d2ee1d9e6e89"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_GOLDTROPHY": {
+    "bindings": {
+      "77": [
+        376,
+        "bbac8a3688e7344f9c7c76192f555666d397ce4560fce5abb9eebe65907b0dac"
+      ],
+      "80": [
+        376,
+        "bbac8a3688e7344f9c7c76192f555666d397ce4560fce5abb9eebe65907b0dac"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_GROUNDZIPPER2": {
+    "bindings": {
+      "77": [
+        262,
+        "2e55c9d574814d38fa21fed15bf6ec7d721da8d846908820c503377fa8d395cd"
+      ],
+      "80": [
+        262,
+        "2e55c9d574814d38fa21fed15bf6ec7d721da8d846908820c503377fa8d395cd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_HAYSTACK": {
+    "bindings": {
+      "77": [
+        373,
+        "b6a659500f4c51d07de1f7dc8610af339850e72823cb140e703aa0b0e60a8a15"
+      ],
+      "80": [
+        373,
+        "b6a659500f4c51d07de1f7dc8610af339850e72823cb140e703aa0b0e60a8a15"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KEITHPIGDOOR": {
+    "bindings": {
+      "77": [
+        388,
+        "9f92de1481391a235087617ce5f1afd2115e1cfba16b6e632d7c632dff98cc4f"
+      ],
+      "80": [
+        388,
+        "9f92de1481391a235087617ce5f1afd2115e1cfba16b6e632d7c632dff98cc4f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_0": {
+    "bindings": {
+      "77": [
+        43,
+        "abd83efd60e192c672c70634a785d93239921e40e9e253da7ea63314ce70611e"
+      ],
+      "80": [
+        43,
+        "abd83efd60e192c672c70634a785d93239921e40e9e253da7ea63314ce70611e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_1": {
+    "bindings": {
+      "77": [
+        44,
+        "c9e83486b8e65b5d290915557b5e17bed3864bb32c75dfdc469c865a14dddd39"
+      ],
+      "80": [
+        44,
+        "c9e83486b8e65b5d290915557b5e17bed3864bb32c75dfdc469c865a14dddd39"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_2": {
+    "bindings": {
+      "77": [
+        45,
+        "5b880c6fc54d58b2792a4fc524c55710ff48cdd10edcc3767841728a96d2c592"
+      ],
+      "80": [
+        45,
+        "5b880c6fc54d58b2792a4fc524c55710ff48cdd10edcc3767841728a96d2c592"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_3": {
+    "bindings": {
+      "77": [
+        46,
+        "baecc6682c3befd5d1c7eca9c8b364080f41a4c0c29af3b7ba0a8900a58136b7"
+      ],
+      "80": [
+        46,
+        "baecc6682c3befd5d1c7eca9c8b364080f41a4c0c29af3b7ba0a8900a58136b7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_4": {
+    "bindings": {
+      "77": [
+        47,
+        "80d5e8ff625623da9b31df063771f7efc31f85b9061d7947dfff389b54b6170d"
+      ],
+      "80": [
+        47,
+        "80d5e8ff625623da9b31df063771f7efc31f85b9061d7947dfff389b54b6170d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMCAR_5": {
+    "bindings": {
+      "77": [
+        48,
+        "4f4fd9af9d38d02a5e9325fe8788196d6b0a1e4a4136d83168f90584df8833ee"
+      ],
+      "80": [
+        48,
+        "4f4fd9af9d38d02a5e9325fe8788196d6b0a1e4a4136d83168f90584df8833ee"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_0": {
+    "bindings": {
+      "77": [
+        85,
+        "90d03f3553d85495c96da456640d55a913e011df76c6f8e4093a75ee1275e0ca"
+      ],
+      "80": [
+        85,
+        "90d03f3553d85495c96da456640d55a913e011df76c6f8e4093a75ee1275e0ca"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_1": {
+    "bindings": {
+      "77": [
+        86,
+        "7497fe0879099f0042dafc603166b1f3bec2d8cfa41ec0e00b447a5f6e5ace6a"
+      ],
+      "80": [
+        86,
+        "7497fe0879099f0042dafc603166b1f3bec2d8cfa41ec0e00b447a5f6e5ace6a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_2": {
+    "bindings": {
+      "77": [
+        87,
+        "01a62df999346badb24e5c88ea19be082b1d8bf902763ef8df596560c32b7082"
+      ],
+      "80": [
+        87,
+        "01a62df999346badb24e5c88ea19be082b1d8bf902763ef8df596560c32b7082"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_3": {
+    "bindings": {
+      "77": [
+        88,
+        "d585100aea63d98034188eb5781bf30be955c499e079d4a7a904011759d3e927"
+      ],
+      "80": [
+        88,
+        "d585100aea63d98034188eb5781bf30be955c499e079d4a7a904011759d3e927"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_4": {
+    "bindings": {
+      "77": [
+        89,
+        "0ebe9e856382326ca866a42b5f3e9a889ff02bae450ad04fc1f6777ec796d11a"
+      ],
+      "80": [
+        89,
+        "0ebe9e856382326ca866a42b5f3e9a889ff02bae450ad04fc1f6777ec796d11a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMLINHOVER_5": {
+    "bindings": {
+      "77": [
+        90,
+        "138c34bdf6e13c401efae04a913c50ffa4e561eee9148f3ac9bdc1617a830834"
+      ],
+      "80": [
+        90,
+        "138c34bdf6e13c401efae04a913c50ffa4e561eee9148f3ac9bdc1617a830834"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_0": {
+    "bindings": {
+      "77": [
+        152,
+        "304cfde0547cf89346826f74741d05e9b19cf072a46aee03c096547298511cba"
+      ],
+      "80": [
+        152,
+        "304cfde0547cf89346826f74741d05e9b19cf072a46aee03c096547298511cba"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_1": {
+    "bindings": {
+      "77": [
+        153,
+        "d729dda58a93e7e823e3be20f22f8a58c5e33b26fcfc27aa278c2cc06e320090"
+      ],
+      "80": [
+        153,
+        "d729dda58a93e7e823e3be20f22f8a58c5e33b26fcfc27aa278c2cc06e320090"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_2": {
+    "bindings": {
+      "77": [
+        154,
+        "c4737521796b2b0f9a4b49f566177451b6e08b818cf1b52a1ac2ee463e77aa17"
+      ],
+      "80": [
+        154,
+        "c4737521796b2b0f9a4b49f566177451b6e08b818cf1b52a1ac2ee463e77aa17"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_3": {
+    "bindings": {
+      "77": [
+        155,
+        "5b7037743e3f49a8ac04f3ef0dc032dcff2173c30a8ef41b2fd4c0c27de8a1cc"
+      ],
+      "80": [
+        155,
+        "5b7037743e3f49a8ac04f3ef0dc032dcff2173c30a8ef41b2fd4c0c27de8a1cc"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_4": {
+    "bindings": {
+      "77": [
+        156,
+        "557dccd8c8ffe3c91445e08aded9c0dff7eb1ce756ea59d803f21e9e9da72d7a"
+      ],
+      "80": [
+        156,
+        "557dccd8c8ffe3c91445e08aded9c0dff7eb1ce756ea59d803f21e9e9da72d7a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMPLANE_5": {
+    "bindings": {
+      "77": [
+        157,
+        "f26545224253cf9ff0ffeef9ec21b0470d008b3daf363949496b8c33537449c1"
+      ],
+      "80": [
+        157,
+        "f26545224253cf9ff0ffeef9ec21b0470d008b3daf363949496b8c33537449c1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_KREMSELECT": {
+    "bindings": {
+      "77": [
+        304,
+        "8649a315669bdffd68a5c92c621258e610e1a6dc5fb2fbfb7395408b37059479"
+      ],
+      "80": [
+        304,
+        "8649a315669bdffd68a5c92c621258e610e1a6dc5fb2fbfb7395408b37059479"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LASERBOLT": {
+    "bindings": {
+      "77": [
+        351,
+        "48feca21e733d236cd138d77219b28e61f967fc43b64b0a04882c79ba4fd09a8"
+      ],
+      "80": [
+        351,
+        "48feca21e733d236cd138d77219b28e61f967fc43b64b0a04882c79ba4fd09a8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEEFAN": {
+    "bindings": {
+      "77": [
+        325,
+        "13f598b9f778aff6c6869869afa7a1c2934f5560488e12de31b92b75b97ce716"
+      ],
+      "80": [
+        325,
+        "13f598b9f778aff6c6869869afa7a1c2934f5560488e12de31b92b75b97ce716"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LETTER": {
+    "bindings": {
+      "77": [
+        355,
+        "49df0416c550fc9bc4ba184c0bf0f1304677a711dd393681d9e947a2555f4922"
+      ],
+      "80": [
+        355,
+        "49df0416c550fc9bc4ba184c0bf0f1304677a711dd393681d9e947a2555f4922"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_0": {
+    "bindings": {
+      "77": [
+        247,
+        "89ee2e2f26840f82205bb5413df21ce4a4e5b5d2168b4eb1cf53bacc27c45410"
+      ],
+      "80": [
+        247,
+        "89ee2e2f26840f82205bb5413df21ce4a4e5b5d2168b4eb1cf53bacc27c45410"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_1": {
+    "bindings": {
+      "77": [
+        249,
+        "5fa754b19642dfa9bc04350a3030764fc7ca2164eb7dab4c419ddf4b2884a8f8"
+      ],
+      "80": [
+        249,
+        "5fa754b19642dfa9bc04350a3030764fc7ca2164eb7dab4c419ddf4b2884a8f8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_2": {
+    "bindings": {
+      "77": [
+        245,
+        "036ca7b0312f6bac5ecd345e2d806fc7bc7f411fc73562de31664294060bb714"
+      ],
+      "80": [
+        245,
+        "036ca7b0312f6bac5ecd345e2d806fc7bc7f411fc73562de31664294060bb714"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_3": {
+    "bindings": {
+      "77": [
+        246,
+        "30f6fd6f9c48829d12275203ec2be02bd638757f118eab388b9185b848c72527"
+      ],
+      "80": [
+        246,
+        "30f6fd6f9c48829d12275203ec2be02bd638757f118eab388b9185b848c72527"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_4": {
+    "bindings": {
+      "77": [
+        248,
+        "39e73bd5d0be2ffcfb62f733aed2df045b68092b0983c1e10fbaf1c6692ce87c"
+      ],
+      "80": [
+        248,
+        "39e73bd5d0be2ffcfb62f733aed2df045b68092b0983c1e10fbaf1c6692ce87c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_5": {
+    "bindings": {
+      "77": [
+        252,
+        "e5266b5ddfbbeef25b32b3d682bcd358dea7a3c5ab0d91f2d47084bd05c8187d"
+      ],
+      "80": [
+        252,
+        "e5266b5ddfbbeef25b32b3d682bcd358dea7a3c5ab0d91f2d47084bd05c8187d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_6": {
+    "bindings": {
+      "77": [
+        253,
+        "686e1d4efc5c7d4a0462f49669a4069939191b36c01756eb64501547392c18d7"
+      ],
+      "80": [
+        253,
+        "686e1d4efc5c7d4a0462f49669a4069939191b36c01756eb64501547392c18d7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_7": {
+    "bindings": {
+      "77": [
+        250,
+        "115a57610f4fad4ab5fb00a1e95df87695a0190d19cb223774120963676fd7e1"
+      ],
+      "80": [
+        250,
+        "115a57610f4fad4ab5fb00a1e95df87695a0190d19cb223774120963676fd7e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LEVELDOOR_8": {
+    "bindings": {
+      "77": [
+        251,
+        "211b9ae335c99c411cbc8530dbbd505eb1b3dfd5f51f7451573224ac2b413386"
+      ],
+      "80": [
+        251,
+        "211b9ae335c99c411cbc8530dbbd505eb1b3dfd5f51f7451573224ac2b413386"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LIGHTHOUSE": {
+    "bindings": {
+      "77": [
+        313,
+        "5b0c1b0d28da1f1686de0393ffd8367c9e612da60b2e5ea243bb1842a1d10305"
+      ],
+      "80": [
+        313,
+        "5b0c1b0d28da1f1686de0393ffd8367c9e612da60b2e5ea243bb1842a1d10305"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LIGHTHOUSE1": {
+    "bindings": {
+      "77": [
+        314,
+        "72dff76282b92444d0a28a799f41ab57a411188b68c878da9f16c6bccea7a319"
+      ],
+      "80": [
+        314,
+        "72dff76282b92444d0a28a799f41ab57a411188b68c878da9f16c6bccea7a319"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_LOG": {
+    "bindings": {
+      "77": [
+        258,
+        "a533118f8c0f13031a75e9f2fd7a92a07028a5b53273a7333d24028e2c8513d4"
+      ],
+      "80": [
+        258,
+        "a533118f8c0f13031a75e9f2fd7a92a07028a5b53273a7333d24028e2c8513d4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MAGICCARPET": {
+    "bindings": {
+      "77": [
+        203,
+        "bd042e1f9ce56825ed9cc3f1bebe3b11bc6ce96871423868f05261161f2a60d9"
+      ],
+      "80": [
+        203,
+        "bd042e1f9ce56825ed9cc3f1bebe3b11bc6ce96871423868f05261161f2a60d9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MAGICRING": {
+    "bindings": {
+      "77": [
+        324,
+        "11c27a6d8b29fac8b59a9465d89962e6adf55e76b284f898771abf15d3144764"
+      ],
+      "80": [
+        324,
+        "11c27a6d8b29fac8b59a9465d89962e6adf55e76b284f898771abf15d3144764"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MAGNETFX": {
+    "bindings": {
+      "77": [
+        389,
+        "d45925f33e52a87ab63f2680284eb08ce1b87d7657cd040ad8a6ceec15510a6e"
+      ],
+      "80": [
+        389,
+        "d45925f33e52a87ab63f2680284eb08ce1b87d7657cd040ad8a6ceec15510a6e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MIDIFADE": {
+    "bindings": {
+      "77": [
+        289,
+        "8c6ae661481ced4c6b631ad8ec62838073ed2c227526706d51c4a60a96e03427"
+      ],
+      "80": [
+        289,
+        "8c6ae661481ced4c6b631ad8ec62838073ed2c227526706d51c4a60a96e03427"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MINISHIP": {
+    "bindings": {
+      "77": [
+        375,
+        "001aca6f5b09de337cb43cbf34ef2704f4f2e6d8b979551ef5de17bef0e2e524"
+      ],
+      "80": [
+        375,
+        "001aca6f5b09de337cb43cbf34ef2704f4f2e6d8b979551ef5de17bef0e2e524"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MISSILE": {
+    "bindings": {
+      "77": [
+        380,
+        "3dc28b655e1a40d8459d661450aa355f388f581ad27c7a7db128defd103ad209"
+      ],
+      "80": [
+        380,
+        "3dc28b655e1a40d8459d661450aa355f388f581ad27c7a7db128defd103ad209"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MODECHANGE": {
+    "bindings": {
+      "77": [
+        290,
+        "aeba8c0c2b7e51f4cb7b241017df586d8eb3f5d94ae54c2571c806bdd40ac380"
+      ],
+      "80": [
+        290,
+        "aeba8c0c2b7e51f4cb7b241017df586d8eb3f5d94ae54c2571c806bdd40ac380"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MONORAIL": {
+    "bindings": {
+      "77": [
+        329,
+        "30230dca6d56133e1092e14d0d2f26ab0cb088866bf3a0fe63f7e452d8f9a5b5"
+      ],
+      "80": [
+        329,
+        "30230dca6d56133e1092e14d0d2f26ab0cb088866bf3a0fe63f7e452d8f9a5b5"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_0": {
+    "bindings": {
+      "77": [
+        73,
+        "1fc58141881c83a25dc77722b6a971fef9c096d817e68f083bee5c953c3f58b3"
+      ],
+      "80": [
+        73,
+        "1fc58141881c83a25dc77722b6a971fef9c096d817e68f083bee5c953c3f58b3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_1": {
+    "bindings": {
+      "77": [
+        74,
+        "6a85ba74cb33351f1e69aa116dd3c361b8e80373dde241efb2aec4789c92d832"
+      ],
+      "80": [
+        74,
+        "6a85ba74cb33351f1e69aa116dd3c361b8e80373dde241efb2aec4789c92d832"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_2": {
+    "bindings": {
+      "77": [
+        75,
+        "198e787e859c6f578661c18df94f9d5e42f837a4d6ca18c6fda79e4cd2ea295c"
+      ],
+      "80": [
+        75,
+        "198e787e859c6f578661c18df94f9d5e42f837a4d6ca18c6fda79e4cd2ea295c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_3": {
+    "bindings": {
+      "77": [
+        76,
+        "a0ff37490e7581bfc232eb13d1291eed76ee6877f0db5d623afe43e84689a067"
+      ],
+      "80": [
+        76,
+        "a0ff37490e7581bfc232eb13d1291eed76ee6877f0db5d623afe43e84689a067"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_4": {
+    "bindings": {
+      "77": [
+        77,
+        "e6e7839ae878e0e912bf940c3454385dc85ac4411d893c78bad2a631bf0bc7e5"
+      ],
+      "80": [
+        77,
+        "e6e7839ae878e0e912bf940c3454385dc85ac4411d893c78bad2a631bf0bc7e5"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSECAR_5": {
+    "bindings": {
+      "77": [
+        78,
+        "0dbaa21baf1d128f3c6a414d972460b092418831705bf5bbeb0b9a766cfca50c"
+      ],
+      "80": [
+        78,
+        "0dbaa21baf1d128f3c6a414d972460b092418831705bf5bbeb0b9a766cfca50c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_0": {
+    "bindings": {
+      "77": [
+        127,
+        "98866a4f18ed193c73db95b55945b41cea88bc7d3c144faf6c86acba496bda07"
+      ],
+      "80": [
+        127,
+        "98866a4f18ed193c73db95b55945b41cea88bc7d3c144faf6c86acba496bda07"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_1": {
+    "bindings": {
+      "77": [
+        128,
+        "edd6fa2fb219d318f5228ae69bbb75b8624ddd337434ee14e7b617f6290a9528"
+      ],
+      "80": [
+        128,
+        "edd6fa2fb219d318f5228ae69bbb75b8624ddd337434ee14e7b617f6290a9528"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_2": {
+    "bindings": {
+      "77": [
+        129,
+        "f6e972f67767d6c959fbd2b97bdf6cc30821ea14dae8768cd2f39323123c0f6c"
+      ],
+      "80": [
+        129,
+        "f6e972f67767d6c959fbd2b97bdf6cc30821ea14dae8768cd2f39323123c0f6c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_3": {
+    "bindings": {
+      "77": [
+        130,
+        "5e6d493071ce0eb1652799b6a9f5a6cbe00e0203b10fbe0c7f396e94e1d2dd79"
+      ],
+      "80": [
+        130,
+        "5e6d493071ce0eb1652799b6a9f5a6cbe00e0203b10fbe0c7f396e94e1d2dd79"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_4": {
+    "bindings": {
+      "77": [
+        131,
+        "395ac64f14bb2e5474d8483b3520d1041e17edc058ea0fe79cdde4d69c28766a"
+      ],
+      "80": [
+        131,
+        "395ac64f14bb2e5474d8483b3520d1041e17edc058ea0fe79cdde4d69c28766a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEHOVER_5": {
+    "bindings": {
+      "77": [
+        132,
+        "83a639a73cc6f13a41fee5f2dae2a4ae4e75ce03a8c1f1a563acc636a7758c60"
+      ],
+      "80": [
+        132,
+        "83a639a73cc6f13a41fee5f2dae2a4ae4e75ce03a8c1f1a563acc636a7758c60"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_0": {
+    "bindings": {
+      "77": [
+        194,
+        "784690cad113ebf003d001d95bb0b4fa14f09812dffb373fa1c134286b672411"
+      ],
+      "80": [
+        194,
+        "784690cad113ebf003d001d95bb0b4fa14f09812dffb373fa1c134286b672411"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_1": {
+    "bindings": {
+      "77": [
+        195,
+        "801ce42c2a1783048df2cec8d61210138ec9191928971569db88b357fc67b9e6"
+      ],
+      "80": [
+        195,
+        "801ce42c2a1783048df2cec8d61210138ec9191928971569db88b357fc67b9e6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_2": {
+    "bindings": {
+      "77": [
+        196,
+        "cc121b399ad0b8313a104c6821ebfe8473f635b994dabc93bd667ff29166fad1"
+      ],
+      "80": [
+        196,
+        "cc121b399ad0b8313a104c6821ebfe8473f635b994dabc93bd667ff29166fad1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_3": {
+    "bindings": {
+      "77": [
+        197,
+        "ca62f1c0f37972edcfbdc4ab40613ff81a5113127dd96b5051cb800de563d721"
+      ],
+      "80": [
+        197,
+        "ca62f1c0f37972edcfbdc4ab40613ff81a5113127dd96b5051cb800de563d721"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_4": {
+    "bindings": {
+      "77": [
+        198,
+        "7968b000677117c78af5454961678a0fddba8651f91d6f21411ee1e35ca48855"
+      ],
+      "80": [
+        198,
+        "7968b000677117c78af5454961678a0fddba8651f91d6f21411ee1e35ca48855"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSEPLANE_5": {
+    "bindings": {
+      "77": [
+        199,
+        "9b1ce5bb61c64e23d3961235e1aeb16f1532d9c76964bcd6d7ffdec793bf1796"
+      ],
+      "80": [
+        199,
+        "9b1ce5bb61c64e23d3961235e1aeb16f1532d9c76964bcd6d7ffdec793bf1796"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_MOUSESELECT": {
+    "bindings": {
+      "77": [
+        310,
+        "2400668afe1c461ee6cf22859a4b064f6f96d19dc21a0489ee4cc62623fb8cc6"
+      ],
+      "80": [
+        310,
+        "2400668afe1c461ee6cf22859a4b064f6f96d19dc21a0489ee4cc62623fb8cc6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_N64LOGO": {
+    "bindings": {
+      "77": [
+        299,
+        "5567ed3572c0b839382d099cfa0e972c117caada3930aea9fd5cab84850a33d1"
+      ],
+      "80": [
+        299,
+        "5567ed3572c0b839382d099cfa0e972c117caada3930aea9fd5cab84850a33d1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_OCTOPUS": {
+    "bindings": {
+      "77": [
+        234,
+        "340b8aa93527a6c7369dc80b7ac843634b62297875736c137b38b2b9d82f84c8"
+      ],
+      "80": [
+        234,
+        "340b8aa93527a6c7369dc80b7ac843634b62297875736c137b38b2b9d82f84c8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PARKTROPHY": {
+    "bindings": {
+      "77": [
+        377,
+        "be42917803ab61fcfcbc73de0355e0eb23cb1b4e18b0e53ef2345620a458da88"
+      ],
+      "80": [
+        377,
+        "be42917803ab61fcfcbc73de0355e0eb23cb1b4e18b0e53ef2345620a458da88"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PARKWARDEN": {
+    "bindings": {
+      "77": [
+        208,
+        "96f5028b83b91eb6d93e664a493ea8b28724f893e575514cecc50ae62f256f68"
+      ],
+      "80": [
+        208,
+        "96f5028b83b91eb6d93e664a493ea8b28724f893e575514cecc50ae62f256f68"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOSS": {
+    "bindings": {
+      "77": [
+        211,
+        "e04dd7263bcb54598f18eb1b64c3b6b0a9f4bef9920d5a8e90d54b92630b4e0f"
+      ],
+      "80": [
+        211,
+        "e04dd7263bcb54598f18eb1b64c3b6b0a9f4bef9920d5a8e90d54b92630b4e0f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOSS2": {
+    "bindings": {
+      "77": [
+        212,
+        "936d9719c3e2b93cf8c9bc876e0035d804fadcea8a847c1764241edcb1e12993"
+      ],
+      "80": [
+        212,
+        "936d9719c3e2b93cf8c9bc876e0035d804fadcea8a847c1764241edcb1e12993"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOULDER": {
+    "bindings": {
+      "77": [
+        218,
+        "286ca003d87e6f49686135acb8eeeb1ad5a9b3bcab025be527b035bf321ee9cd"
+      ],
+      "80": [
+        218,
+        "286ca003d87e6f49686135acb8eeeb1ad5a9b3bcab025be527b035bf321ee9cd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOULDER2": {
+    "bindings": {
+      "77": [
+        219,
+        "0fda65c0c5e3e4f79ab2e652e145457e4c9a61fff70970da6876ac9694db5ac6"
+      ],
+      "80": [
+        219,
+        "0fda65c0c5e3e4f79ab2e652e145457e4c9a61fff70970da6876ac9694db5ac6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOULDER3": {
+    "bindings": {
+      "77": [
+        220,
+        "b53ac706a206539a071f2c896a683d413b591b378a3869087258e76f4399b70a"
+      ],
+      "80": [
+        220,
+        "b53ac706a206539a071f2c896a683d413b591b378a3869087258e76f4399b70a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOULDER4": {
+    "bindings": {
+      "77": [
+        221,
+        "f3ea5dd60a6a84eee54d9ea312434b9f97264df38256b2abcfdff5d410997499"
+      ],
+      "80": [
+        221,
+        "f3ea5dd60a6a84eee54d9ea312434b9f97264df38256b2abcfdff5d410997499"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGBOULDER5": {
+    "bindings": {
+      "77": [
+        222,
+        "e1a9f27c5da9552105ceab21281bdee4964adc74d7b3d91af8186c9816c0b3fd"
+      ],
+      "80": [
+        222,
+        "e1a9f27c5da9552105ceab21281bdee4964adc74d7b3d91af8186c9816c0b3fd"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGFACEANIMATOR": {
+    "bindings": {
+      "77": [
+        370,
+        "8f9e45000d4102efc0680c3a6cdc3a8d6c1227bc262b09a2d234570b8275ac2d"
+      ],
+      "80": [
+        370,
+        "8f9e45000d4102efc0680c3a6cdc3a8d6c1227bc262b09a2d234570b8275ac2d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGHEADCOLOURS_0": {
+    "bindings": {
+      "77": [
+        356,
+        "27a9a3d426bf005bb5a4ef4bc4d00c9214333fad48dd12519c4d0f37175e112d"
+      ],
+      "80": [
+        356,
+        "27a9a3d426bf005bb5a4ef4bc4d00c9214333fad48dd12519c4d0f37175e112d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGHEADCOLOURS_1": {
+    "bindings": {
+      "77": [
+        357,
+        "4d68b1987e79bfb73cafa01fbb842db061764264fd253164ac97b4e31ab17a68"
+      ],
+      "80": [
+        357,
+        "4d68b1987e79bfb73cafa01fbb842db061764264fd253164ac97b4e31ab17a68"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGHEADCOLOURS_2": {
+    "bindings": {
+      "77": [
+        358,
+        "badb696a1c51d0e65493b18d8cee3ea1e5eec95323db66aebc8b0a27314d3519"
+      ],
+      "80": [
+        358,
+        "badb696a1c51d0e65493b18d8cee3ea1e5eec95323db66aebc8b0a27314d3519"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGHEADCOLOURS_3": {
+    "bindings": {
+      "77": [
+        359,
+        "d74da1ace43bd8196c91282e4537a9694e7e6c384d5005db05d35b4b2ea5601b"
+      ],
+      "80": [
+        359,
+        "d74da1ace43bd8196c91282e4537a9694e7e6c384d5005db05d35b4b2ea5601b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGHEADCOLOURS_4": {
+    "bindings": {
+      "77": [
+        360,
+        "b3606e735ff861dc9e1804a4137ab0307da126feb7bce94d9aca7643fe381864"
+      ],
+      "80": [
+        360,
+        "b3606e735ff861dc9e1804a4137ab0307da126feb7bce94d9aca7643fe381864"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGLOG": {
+    "bindings": {
+      "77": [
+        387,
+        "47c03f0090f1c952054aef522f9b073166e9b78e480f3d4a33347462f0745eb3"
+      ],
+      "80": [
+        387,
+        "47c03f0090f1c952054aef522f9b073166e9b78e480f3d4a33347462f0745eb3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIGROCKETEER": {
+    "bindings": {
+      "77": [
+        214,
+        "6d71baa5358309f5e009cc933ec856eb9cb79dcea03b7bf37ccd06dc5b6f6c26"
+      ],
+      "80": [
+        214,
+        "6d71baa5358309f5e009cc933ec856eb9cb79dcea03b7bf37ccd06dc5b6f6c26"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PILLAR": {
+    "bindings": {
+      "77": [
+        371,
+        "2b32c55a41294dad8e7f4a5f09140987f895ea5138b520ab633adaa9ea35fad3"
+      ],
+      "80": [
+        371,
+        "2b32c55a41294dad8e7f4a5f09140987f895ea5138b520ab633adaa9ea35fad3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PIRATESHIP": {
+    "bindings": {
+      "77": [
+        331,
+        "1169242d491a6c8d0464b392e01e9ac053fdadbe66f562d8120cc79f49974124"
+      ],
+      "80": [
+        331,
+        "1169242d491a6c8d0464b392e01e9ac053fdadbe66f562d8120cc79f49974124"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_POLYGOLDBALOON_0": {
+    "bindings": {
+      "77": [
+        204,
+        "650077b1c3d6adf5f20adec6c6306e6e323a504a9d89fea478e38bf1646b745f"
+      ],
+      "80": [
+        204,
+        "650077b1c3d6adf5f20adec6c6306e6e323a504a9d89fea478e38bf1646b745f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_POLYGOLDBALOON_1": {
+    "bindings": {
+      "77": [
+        205,
+        "0085faec261c87a1c20dff0d09ff24449ed92a6376d6e55ca64ca46667c418e1"
+      ],
+      "80": [
+        205,
+        "0085faec261c87a1c20dff0d09ff24449ed92a6376d6e55ca64ca46667c418e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_POSTFORPARTY": {
+    "bindings": {
+      "77": [
+        312,
+        "1a52ce235028931079ebe46da56f42636c32410ca2ac156c0f6543d21fca4200"
+      ],
+      "80": [
+        312,
+        "1a52ce235028931079ebe46da56f42636c32410ca2ac156c0f6543d21fca4200"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_PTERODACTYL": {
+    "bindings": {
+      "77": [
+        361,
+        "054c63ef2af316f807221c979c574f309e4c21026a80694165d142c9a0ce2640"
+      ],
+      "80": [
+        361,
+        "054c63ef2af316f807221c979c574f309e4c21026a80694165d142c9a0ce2640"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RARELOGO": {
+    "bindings": {
+      "77": [
+        316,
+        "f2e3ba3f5b1aab47a6edf9fcdd65eed7a1459c4e95f3ad1d4039d1f13f10c4b0"
+      ],
+      "80": [
+        316,
+        "f2e3ba3f5b1aab47a6edf9fcdd65eed7a1459c4e95f3ad1d4039d1f13f10c4b0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RAREWARELOGO": {
+    "bindings": {
+      "77": [
+        285,
+        "1fb6ed3718b431fc09d1761bc032ecbc5e7750239a6de0d5f2ab183fd4f97f80"
+      ],
+      "80": [
+        285,
+        "1fb6ed3718b431fc09d1761bc032ecbc5e7750239a6de0d5f2ab183fd4f97f80"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RGBALIGHT_0": {
+    "bindings": {
+      "77": [
+        295,
+        "cc3ab321469a97f67dafea7d6b36d1e1b6606f1cef4552c9b90305c308680ad2"
+      ],
+      "80": [
+        295,
+        "cc3ab321469a97f67dafea7d6b36d1e1b6606f1cef4552c9b90305c308680ad2"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RGBALIGHT_1": {
+    "bindings": {
+      "77": [
+        296,
+        "8364895967853331c42925f93dec5b72513580fb9e9a4379fca03f724681c75c"
+      ],
+      "80": [
+        296,
+        "8364895967853331c42925f93dec5b72513580fb9e9a4379fca03f724681c75c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RGBALIGHT_2": {
+    "bindings": {
+      "77": [
+        297,
+        "794a8c63567f977f3ef33662c316e556e61f343d6e8faef1f1fbf9fa2aefd2c5"
+      ],
+      "80": [
+        297,
+        "794a8c63567f977f3ef33662c316e556e61f343d6e8faef1f1fbf9fa2aefd2c5"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_RGBALIGHT_3": {
+    "bindings": {
+      "77": [
+        298,
+        "1003291b5d11a0fb1d1dfc3f0454b7866cfb3a846573982e12306056fd0dd6ec"
+      ],
+      "80": [
+        298,
+        "1003291b5d11a0fb1d1dfc3f0454b7866cfb3a846573982e12306056fd0dd6ec"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETBIT1": {
+    "bindings": {
+      "77": [
+        216,
+        "5fd8befe95e68b377ecf4109be80d89c47ff6881664f1d282e5e3bb03df0d445"
+      ],
+      "80": [
+        216,
+        "5fd8befe95e68b377ecf4109be80d89c47ff6881664f1d282e5e3bb03df0d445"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETBIT2": {
+    "bindings": {
+      "77": [
+        217,
+        "06f1c28d3a8799c98ade1e423133ddfc88ac2833f3f538c2126e8c6810ae97b4"
+      ],
+      "80": [
+        217,
+        "06f1c28d3a8799c98ade1e423133ddfc88ac2833f3f538c2126e8c6810ae97b4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETSIGNPOST_0": {
+    "bindings": {
+      "77": [
+        319,
+        "189c29e61bf3e57511409b18becab798c0e10e10a18a4af0c7b209870abced9f"
+      ],
+      "80": [
+        319,
+        "189c29e61bf3e57511409b18becab798c0e10e10a18a4af0c7b209870abced9f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETSIGNPOST_1": {
+    "bindings": {
+      "77": [
+        320,
+        "615e33743f59d7972cb6d17430d36a8430810335cdb381921859b53efd7111be"
+      ],
+      "80": [
+        320,
+        "615e33743f59d7972cb6d17430d36a8430810335cdb381921859b53efd7111be"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETSIGNPOST_2": {
+    "bindings": {
+      "77": [
+        321,
+        "058f1a9d91b50ed31d0a7b4c21acae6557664ba06c7ec6ffd37f432ca19bb514"
+      ],
+      "80": [
+        321,
+        "058f1a9d91b50ed31d0a7b4c21acae6557664ba06c7ec6ffd37f432ca19bb514"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETSIGNPOST_3": {
+    "bindings": {
+      "77": [
+        322,
+        "2f2db157bf71da8f2ff67c9f7c2b7423788e952c4f358b3eb2f1094815e97a8a"
+      ],
+      "80": [
+        322,
+        "2f2db157bf71da8f2ff67c9f7c2b7423788e952c4f358b3eb2f1094815e97a8a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_ROCKETSIGNPOST_4": {
+    "bindings": {
+      "77": [
+        323,
+        "3d49d5970a2930f4cb86c7bae11e66bd77eb15aba17456399ab8e3ab076aee40"
+      ],
+      "80": [
+        323,
+        "3d49d5970a2930f4cb86c7bae11e66bd77eb15aba17456399ab8e3ab076aee40"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SEAMONSTER": {
+    "bindings": {
+      "77": [
+        242,
+        "676237558d9fbefbe15a3a00245f30542ea6a61edc53bac69d5685b5ff996a4f"
+      ],
+      "80": [
+        242,
+        "676237558d9fbefbe15a3a00245f30542ea6a61edc53bac69d5685b5ff996a4f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SELECTIONHILL": {
+    "bindings": {
+      "77": [
+        315,
+        "2b7605b141c22b420409d1e467f4f879dece2155fad5117a15c2d0ac7ad22248"
+      ],
+      "80": [
+        315,
+        "2b7605b141c22b420409d1e467f4f879dece2155fad5117a15c2d0ac7ad22248"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SELECTIONSHADOW": {
+    "bindings": {
+      "77": [
+        277,
+        "821b2be7e30ac6808e496db13793e56f8516e0042eadffa7fa373482877ac59d"
+      ],
+      "80": [
+        277,
+        "821b2be7e30ac6808e496db13793e56f8516e0042eadffa7fa373482877ac59d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SHIELD_0": {
+    "bindings": {
+      "77": [
+        382,
+        "eb21381470658b8e1b3f3f2b2550af5729111c5bbae31be525574ff18fce784e"
+      ],
+      "80": [
+        382,
+        "eb21381470658b8e1b3f3f2b2550af5729111c5bbae31be525574ff18fce784e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SHIELD_1": {
+    "bindings": {
+      "77": [
+        381,
+        "5a81d099f05bd5eb9f43b98b43a5f99518d11a5e836ed12a4b74b108e76b614e"
+      ],
+      "80": [
+        381,
+        "5a81d099f05bd5eb9f43b98b43a5f99518d11a5e836ed12a4b74b108e76b614e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SHIELD_2": {
+    "bindings": {
+      "77": [
+        383,
+        "a434977eae5d8f83cf66e6f3f69e3c0e7ee6adcbc01e53dbc51b42eff6f7cdea"
+      ],
+      "80": [
+        383,
+        "a434977eae5d8f83cf66e6f3f69e3c0e7ee6adcbc01e53dbc51b42eff6f7cdea"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SIGNS_0": {
+    "bindings": {
+      "77": [
+        254,
+        "8587b78b3a6fd81c8c8c7b91667bb731bda0b4348a3886806c0046e0a6e8f88c"
+      ],
+      "80": [
+        254,
+        "8587b78b3a6fd81c8c8c7b91667bb731bda0b4348a3886806c0046e0a6e8f88c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SIGNS_1": {
+    "bindings": {
+      "77": [
+        255,
+        "b304ac266a164dba20b5927eb18c7c6d705a1d8c42bdb0d24044d32156cf27e9"
+      ],
+      "80": [
+        255,
+        "b304ac266a164dba20b5927eb18c7c6d705a1d8c42bdb0d24044d32156cf27e9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SIGNS_2": {
+    "bindings": {
+      "77": [
+        256,
+        "97568901eac34c08771a178a57de562f13ebb9cca894adf92e8e6e8bcf1384ab"
+      ],
+      "80": [
+        256,
+        "97568901eac34c08771a178a57de562f13ebb9cca894adf92e8e6e8bcf1384ab"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SIGNS_3": {
+    "bindings": {
+      "77": [
+        257,
+        "ec437e73133ea5664b7b273c457e81af12d10d3de2c6d62225e8d355abb06f02"
+      ],
+      "80": [
+        257,
+        "ec437e73133ea5664b7b273c457e81af12d10d3de2c6d62225e8d355abb06f02"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SNOWBALL": {
+    "bindings": {
+      "77": [
+        237,
+        "b4b360066b0978df6d963c9e5ec3a5aea2cd965c746166a7a7290cfdea0ef617"
+      ],
+      "80": [
+        237,
+        "b4b360066b0978df6d963c9e5ec3a5aea2cd965c746166a7a7290cfdea0ef617"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SNOWBALL2": {
+    "bindings": {
+      "77": [
+        238,
+        "fb11fe796e2500fa876576c97d44dd9beb3739490a30b92490309786f6b59048"
+      ],
+      "80": [
+        238,
+        "fb11fe796e2500fa876576c97d44dd9beb3739490a30b92490309786f6b59048"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACECOLUMN1": {
+    "bindings": {
+      "77": [
+        343,
+        "1aa5d213bc760139f26b091812933ce7a5744f176fc7304dee63a124bb6d646f"
+      ],
+      "80": [
+        343,
+        "1aa5d213bc760139f26b091812933ce7a5744f176fc7304dee63a124bb6d646f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACECOLUMN2": {
+    "bindings": {
+      "77": [
+        344,
+        "288921b883ac8651257002508a2ae9a50214cffc94bb935d277a1afa37a45b4e"
+      ],
+      "80": [
+        344,
+        "288921b883ac8651257002508a2ae9a50214cffc94bb935d277a1afa37a45b4e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACECOLUMN3": {
+    "bindings": {
+      "77": [
+        345,
+        "62793d83088c9289d9ccf010d59b3736b0af40031e10cad10c465b9e3d98a3ef"
+      ],
+      "80": [
+        345,
+        "62793d83088c9289d9ccf010d59b3736b0af40031e10cad10c465b9e3d98a3ef"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACEDOME": {
+    "bindings": {
+      "77": [
+        379,
+        "9e3452df729032d5d00f19d386b8545ad3fcf987620c4892fd21e6a29e491bd8"
+      ],
+      "80": [
+        379,
+        "9e3452df729032d5d00f19d386b8545ad3fcf987620c4892fd21e6a29e491bd8"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACESHIP1": {
+    "bindings": {
+      "77": [
+        326,
+        "14fe75863e498a738e3c335b1513e6f8cc4e6295170ca4cfc1582a7fb1886cb5"
+      ],
+      "80": [
+        326,
+        "14fe75863e498a738e3c335b1513e6f8cc4e6295170ca4cfc1582a7fb1886cb5"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACESHIP2": {
+    "bindings": {
+      "77": [
+        327,
+        "8abcb0cf63c45f289fa5d7550edc6bfedd863f97e94bf8dc2cf8460b474fd604"
+      ],
+      "80": [
+        327,
+        "8abcb0cf63c45f289fa5d7550edc6bfedd863f97e94bf8dc2cf8460b474fd604"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SPACESHIP3": {
+    "bindings": {
+      "77": [
+        328,
+        "287033074da77d6c67dd2f0f281d7fbd971ecd90cd4fddac3a85e8b2a2032d77"
+      ],
+      "80": [
+        328,
+        "287033074da77d6c67dd2f0f281d7fbd971ecd90cd4fddac3a85e8b2a2032d77"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_STOPWATCHHAND": {
+    "bindings": {
+      "77": [
+        236,
+        "ae8fe7a3502dbf78ebbee3214040d5bf69a1a6200cdabc15b5ca2f38bbb910bf"
+      ],
+      "80": [
+        236,
+        "ae8fe7a3502dbf78ebbee3214040d5bf69a1a6200cdabc15b5ca2f38bbb910bf"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_STOPWATCHICON": {
+    "bindings": {
+      "77": [
+        235,
+        "503d54bca579f7ec213e19e550106f1fc0ea0d10287883d5044da8b16d50f9ba"
+      ],
+      "80": [
+        235,
+        "503d54bca579f7ec213e19e550106f1fc0ea0d10287883d5044da8b16d50f9ba"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_STOPWATCHMAN": {
+    "bindings": {
+      "77": [
+        206,
+        "7462050e0043f291783d3e7fbc8f72260440a1a565426e50c4d3a911923fbfc3"
+      ],
+      "80": [
+        206,
+        "7462050e0043f291783d3e7fbc8f72260440a1a565426e50c4d3a911923fbfc3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_STOPWATCHSELECT": {
+    "bindings": {
+      "77": [
+        207,
+        "fa465806491f5d1990bf8f466f85f86ea4c36948d2cff2a3ccff8fea697971b3"
+      ],
+      "80": [
+        207,
+        "fa465806491f5d1990bf8f466f85f86ea4c36948d2cff2a3ccff8fea697971b3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWAMULET1": {
+    "bindings": {
+      "77": [
+        366,
+        "34846c70695068c81e4bb46e9ba15398223829bb2459e129930c97d149302266"
+      ],
+      "80": [
+        366,
+        "34846c70695068c81e4bb46e9ba15398223829bb2459e129930c97d149302266"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWAMULET2": {
+    "bindings": {
+      "77": [
+        367,
+        "57b1b11717e102ec8ae356d1a7bf9c14c78780629231962812a6f31aa9fab354"
+      ],
+      "80": [
+        367,
+        "57b1b11717e102ec8ae356d1a7bf9c14c78780629231962812a6f31aa9fab354"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWAMULET3": {
+    "bindings": {
+      "77": [
+        368,
+        "cf4a094d23fd7dc09f8aa18a5f522b62ec58ea0c091e00bc7eeeea1227bf783d"
+      ],
+      "80": [
+        368,
+        "cf4a094d23fd7dc09f8aa18a5f522b62ec58ea0c091e00bc7eeeea1227bf783d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWAMULET4": {
+    "bindings": {
+      "77": [
+        369,
+        "5c23a821379f3a0097eb82391e5a7070e27d405ac32bc9c015d28273bc7473c4"
+      ],
+      "80": [
+        369,
+        "5c23a821379f3a0097eb82391e5a7070e27d405ac32bc9c015d28273bc7473c4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_0": {
+    "bindings": {
+      "77": [
+        25,
+        "38d58dd84255e9ddc860c5477d06c189e564094a2b56c7072ddef1211a2167d9"
+      ],
+      "80": [
+        25,
+        "38d58dd84255e9ddc860c5477d06c189e564094a2b56c7072ddef1211a2167d9"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_1": {
+    "bindings": {
+      "77": [
+        26,
+        "b2aa3de2340626c70e78c83dcf9624db03d0aefb9d318ee09f007ad1afbec213"
+      ],
+      "80": [
+        26,
+        "b2aa3de2340626c70e78c83dcf9624db03d0aefb9d318ee09f007ad1afbec213"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_2": {
+    "bindings": {
+      "77": [
+        27,
+        "9368df22155b24b57359bf6ac66cb4bd8cb62a8351e62f45960d1c49dd00ca3e"
+      ],
+      "80": [
+        27,
+        "9368df22155b24b57359bf6ac66cb4bd8cb62a8351e62f45960d1c49dd00ca3e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_3": {
+    "bindings": {
+      "77": [
+        28,
+        "8a3d3544e52c4e9c457f20bd25528b5c5c97ee631e073481d5ca954c02b82f36"
+      ],
+      "80": [
+        28,
+        "8a3d3544e52c4e9c457f20bd25528b5c5c97ee631e073481d5ca954c02b82f36"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_4": {
+    "bindings": {
+      "77": [
+        29,
+        "53d80263c48adbf4df3be39733da28ba1296d1f4db631c79fb8149467f9d68da"
+      ],
+      "80": [
+        29,
+        "53d80263c48adbf4df3be39733da28ba1296d1f4db631c79fb8149467f9d68da"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_SWCAR_5": {
+    "bindings": {
+      "77": [
+        30,
+        "cf6066028167b08268ba109728c510bde0a17dd9bdb09976caa4878b5791fae3"
+      ],
+      "80": [
+        30,
+        "cf6066028167b08268ba109728c510bde0a17dd9bdb09976caa4878b5791fae3"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TERRYBOSS": {
+    "bindings": {
+      "77": [
+        231,
+        "34910b018dc08f089bd7b364c6292d19529203e8bfc9fcd7f844d11c95015d9d"
+      ],
+      "80": [
+        231,
+        "34910b018dc08f089bd7b364c6292d19529203e8bfc9fcd7f844d11c95015d9d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_0": {
+    "bindings": {
+      "77": [
+        79,
+        "b8e77ef0b1f2b87bec21d9b19d3c5d823131d2e78feb58c9598ac4e247061a47"
+      ],
+      "80": [
+        79,
+        "b8e77ef0b1f2b87bec21d9b19d3c5d823131d2e78feb58c9598ac4e247061a47"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_1": {
+    "bindings": {
+      "77": [
+        80,
+        "aafaf0b3e18cf53bdccd80dca8b873efd89d414a303ec3997d4b8ad62ca66b49"
+      ],
+      "80": [
+        80,
+        "aafaf0b3e18cf53bdccd80dca8b873efd89d414a303ec3997d4b8ad62ca66b49"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_2": {
+    "bindings": {
+      "77": [
+        81,
+        "f9876ee74f690edc2b6624daf15b93c4a88fd16d586cc382b92f578f51255aa7"
+      ],
+      "80": [
+        81,
+        "f9876ee74f690edc2b6624daf15b93c4a88fd16d586cc382b92f578f51255aa7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_3": {
+    "bindings": {
+      "77": [
+        82,
+        "19c1fe56e1d0790079591007a95ab439cdd0f15750af1f0cfdf2ca2432980997"
+      ],
+      "80": [
+        82,
+        "19c1fe56e1d0790079591007a95ab439cdd0f15750af1f0cfdf2ca2432980997"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_4": {
+    "bindings": {
+      "77": [
+        83,
+        "3c9bc27c793962ed7ae8a7de1994f418dbc0fdfaf85ef35553a9cfd43a1ec7f6"
+      ],
+      "80": [
+        83,
+        "3c9bc27c793962ed7ae8a7de1994f418dbc0fdfaf85ef35553a9cfd43a1ec7f6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKHOVER_5": {
+    "bindings": {
+      "77": [
+        84,
+        "8e3b779e3cadb8217dbe6ff68de49d6c4dc936212cee455eaacd7c3459568258"
+      ],
+      "80": [
+        84,
+        "8e3b779e3cadb8217dbe6ff68de49d6c4dc936212cee455eaacd7c3459568258"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_0": {
+    "bindings": {
+      "77": [
+        146,
+        "c093f8f1c42b2981e3a16014a642521af20625589045c295133f3aaecce61a72"
+      ],
+      "80": [
+        146,
+        "c093f8f1c42b2981e3a16014a642521af20625589045c295133f3aaecce61a72"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_1": {
+    "bindings": {
+      "77": [
+        147,
+        "eb4ed93f835510fc30ad8acad6c1fdf5f3d0e4e76ff9948c8a921e23311f172a"
+      ],
+      "80": [
+        147,
+        "eb4ed93f835510fc30ad8acad6c1fdf5f3d0e4e76ff9948c8a921e23311f172a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_2": {
+    "bindings": {
+      "77": [
+        148,
+        "4be7d29947db0215b50a796df75098abba5aff03af042c5ef2b6c07bdeedb13a"
+      ],
+      "80": [
+        148,
+        "4be7d29947db0215b50a796df75098abba5aff03af042c5ef2b6c07bdeedb13a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_3": {
+    "bindings": {
+      "77": [
+        149,
+        "5bcc932f0b3dd86bda231f0319c42159890aa4b28a22cc4a689e7e1a1eac96e0"
+      ],
+      "80": [
+        149,
+        "5bcc932f0b3dd86bda231f0319c42159890aa4b28a22cc4a689e7e1a1eac96e0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_4": {
+    "bindings": {
+      "77": [
+        150,
+        "b62d5b72e19fe0e8ec8aadece07be13cc5dce60b64c141de04bf39a595b8fd60"
+      ],
+      "80": [
+        150,
+        "b62d5b72e19fe0e8ec8aadece07be13cc5dce60b64c141de04bf39a595b8fd60"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTOCKPLANE_5": {
+    "bindings": {
+      "77": [
+        151,
+        "598dd7f4267c77a6bac35462a28a00c23c41a3726ac34545f28dd56324a541f1"
+      ],
+      "80": [
+        151,
+        "598dd7f4267c77a6bac35462a28a00c23c41a3726ac34545f28dd56324a541f1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TICKTROPHY": {
+    "bindings": {
+      "77": [
+        378,
+        "72c7a26895bab766661ce037d7f879be80843b4b7990235a94c5aab6707b6711"
+      ],
+      "80": [
+        378,
+        "72c7a26895bab766661ce037d7f879be80843b4b7990235a94c5aab6707b6711"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERANIMPLANE": {
+    "bindings": {
+      "77": [
+        145,
+        "4f012fbae4a5056b7572a7241b295965fa75caba4c237e270b0b7f5c7559d5b4"
+      ],
+      "80": [
+        145,
+        "4f012fbae4a5056b7572a7241b295965fa75caba4c237e270b0b7f5c7559d5b4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_0": {
+    "bindings": {
+      "77": [
+        49,
+        "3a33acc909825f786c8b73a1bd428e2c56337b2c7271e53234b02de8c53f4d1c"
+      ],
+      "80": [
+        49,
+        "3a33acc909825f786c8b73a1bd428e2c56337b2c7271e53234b02de8c53f4d1c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_1": {
+    "bindings": {
+      "77": [
+        50,
+        "9125548aa53ed81f263a9bfeec731982e63ff5df0f8560e1938529f81ed0f912"
+      ],
+      "80": [
+        50,
+        "9125548aa53ed81f263a9bfeec731982e63ff5df0f8560e1938529f81ed0f912"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_2": {
+    "bindings": {
+      "77": [
+        51,
+        "e413c3986dc8733f8970d0243782c39cba08c2bba87e019daac87f9d68414732"
+      ],
+      "80": [
+        51,
+        "e413c3986dc8733f8970d0243782c39cba08c2bba87e019daac87f9d68414732"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_3": {
+    "bindings": {
+      "77": [
+        52,
+        "051b37af10a757b985d154ab19e2363132b9ed1ab22171bd520df7de33981bcb"
+      ],
+      "80": [
+        52,
+        "051b37af10a757b985d154ab19e2363132b9ed1ab22171bd520df7de33981bcb"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_4": {
+    "bindings": {
+      "77": [
+        53,
+        "57db1b6c6d6c0d1442d739d68249d2dc77634669a8298fcfd5ba0c9e694742a1"
+      ],
+      "80": [
+        53,
+        "57db1b6c6d6c0d1442d739d68249d2dc77634669a8298fcfd5ba0c9e694742a1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERCAR_5": {
+    "bindings": {
+      "77": [
+        54,
+        "ea790223ebf50ef098d7ed4c1ec400fc7cecb42b01f1957b77723626f477afed"
+      ],
+      "80": [
+        54,
+        "ea790223ebf50ef098d7ed4c1ec400fc7cecb42b01f1957b77723626f477afed"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_0": {
+    "bindings": {
+      "77": [
+        115,
+        "681c1e00889a93b3cf83aeb10f085c7cd5c84aaa978a88e1e8c02bdd5539ef05"
+      ],
+      "80": [
+        115,
+        "681c1e00889a93b3cf83aeb10f085c7cd5c84aaa978a88e1e8c02bdd5539ef05"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_1": {
+    "bindings": {
+      "77": [
+        116,
+        "5c47d0647d264b3764e2edc55e7264d23642d6a0acc1e2d90c401b4835772e6d"
+      ],
+      "80": [
+        116,
+        "5c47d0647d264b3764e2edc55e7264d23642d6a0acc1e2d90c401b4835772e6d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_2": {
+    "bindings": {
+      "77": [
+        117,
+        "2cca4bdada2d7ae25701a41dbc907e6af4560affd4e0d66747cb2c64c1faae01"
+      ],
+      "80": [
+        117,
+        "2cca4bdada2d7ae25701a41dbc907e6af4560affd4e0d66747cb2c64c1faae01"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_3": {
+    "bindings": {
+      "77": [
+        118,
+        "c074323854b3e25184eee8584163d98ac43d478c2a1597931df12dfb79f6f8e7"
+      ],
+      "80": [
+        118,
+        "c074323854b3e25184eee8584163d98ac43d478c2a1597931df12dfb79f6f8e7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_4": {
+    "bindings": {
+      "77": [
+        119,
+        "23c5d10b5b27bd5cfa4dd69f61cb66216e05d4cb356ad71c772a626f1e3a03eb"
+      ],
+      "80": [
+        119,
+        "23c5d10b5b27bd5cfa4dd69f61cb66216e05d4cb356ad71c772a626f1e3a03eb"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERHOVER_5": {
+    "bindings": {
+      "77": [
+        120,
+        "bfa594a7314e620ec34d26bf325e96dae4c68a10d8096f921e3a87a5db5fd281"
+      ],
+      "80": [
+        120,
+        "bfa594a7314e620ec34d26bf325e96dae4c68a10d8096f921e3a87a5db5fd281"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGERSELECT": {
+    "bindings": {
+      "77": [
+        308,
+        "82f1e0492ca24703f0a42890ddef6dded7236bb93c11acc3b913dae4ba22e7ff"
+      ],
+      "80": [
+        308,
+        "82f1e0492ca24703f0a42890ddef6dded7236bb93c11acc3b913dae4ba22e7ff"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_0": {
+    "bindings": {
+      "77": [
+        176,
+        "bc4b38a89db04a94e2eefcdffa0578ed75c2eae208e18ae321c0daa2e25142ca"
+      ],
+      "80": [
+        176,
+        "bc4b38a89db04a94e2eefcdffa0578ed75c2eae208e18ae321c0daa2e25142ca"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_1": {
+    "bindings": {
+      "77": [
+        177,
+        "f3282cc85b72f548205c45ff44c42189d1591151f990d05b0d95024ece4ba9e6"
+      ],
+      "80": [
+        177,
+        "f3282cc85b72f548205c45ff44c42189d1591151f990d05b0d95024ece4ba9e6"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_2": {
+    "bindings": {
+      "77": [
+        178,
+        "7b8b26b88325855714389e0162ace367f9bd73b74082c73a3c2c9519e66bd762"
+      ],
+      "80": [
+        178,
+        "7b8b26b88325855714389e0162ace367f9bd73b74082c73a3c2c9519e66bd762"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_3": {
+    "bindings": {
+      "77": [
+        179,
+        "5172e321a66214e121793e7a8894659e868c8184851a50f17e7f0cbbac766aaf"
+      ],
+      "80": [
+        179,
+        "5172e321a66214e121793e7a8894659e868c8184851a50f17e7f0cbbac766aaf"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_4": {
+    "bindings": {
+      "77": [
+        180,
+        "324a4bfb285d8a47ca50bccb0f5df0ff9d7447a6dd50a2c714beb9574d5565d4"
+      ],
+      "80": [
+        180,
+        "324a4bfb285d8a47ca50bccb0f5df0ff9d7447a6dd50a2c714beb9574d5565d4"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIGPLANE_5": {
+    "bindings": {
+      "77": [
+        181,
+        "165287f5d72411b32640ce8febf71d9f3149e56ac0e2455ae2635267c8ec4757"
+      ],
+      "80": [
+        181,
+        "165287f5d72411b32640ce8febf71d9f3149e56ac0e2455ae2635267c8ec4757"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIMBERDANCER": {
+    "bindings": {
+      "77": [
+        283,
+        "24691340e5e1916429d3b9e7b3bf4a61f23d642a413db8c47d9db95a0efbc249"
+      ],
+      "80": [
+        283,
+        "24691340e5e1916429d3b9e7b3bf4a61f23d642a413db8c47d9db95a0efbc249"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TIPTUPDANCER": {
+    "bindings": {
+      "77": [
+        284,
+        "11eb8db96fe3868cbd3cfb7159a54939c3ddb523c1da6ee1c2f244476a26ffc1"
+      ],
+      "80": [
+        284,
+        "11eb8db96fe3868cbd3cfb7159a54939c3ddb523c1da6ee1c2f244476a26ffc1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_0": {
+    "bindings": {
+      "77": [
+        37,
+        "248ec2244a8e2396cb694d3df8283df2e982ad6a2f7690839200b0ed3438808e"
+      ],
+      "80": [
+        37,
+        "248ec2244a8e2396cb694d3df8283df2e982ad6a2f7690839200b0ed3438808e"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_1": {
+    "bindings": {
+      "77": [
+        38,
+        "c0e0b7a966138ffeecbb582231dd678c5c8d19300bf8fa44d35edb61961469e1"
+      ],
+      "80": [
+        38,
+        "c0e0b7a966138ffeecbb582231dd678c5c8d19300bf8fa44d35edb61961469e1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_2": {
+    "bindings": {
+      "77": [
+        39,
+        "0aa168942a74f2aadc252c44a03fe984364d6f006a265f0742f569cebfc6959d"
+      ],
+      "80": [
+        39,
+        "0aa168942a74f2aadc252c44a03fe984364d6f006a265f0742f569cebfc6959d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_3": {
+    "bindings": {
+      "77": [
+        40,
+        "3b94c05cd1b243d68146971b18ef587f5fbf81b09e5d972384f83808afeaac01"
+      ],
+      "80": [
+        40,
+        "3b94c05cd1b243d68146971b18ef587f5fbf81b09e5d972384f83808afeaac01"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_4": {
+    "bindings": {
+      "77": [
+        41,
+        "34020d78fbaa93ec7d3f262172df9c2e0f43e47694c47be1af4fd461615c439f"
+      ],
+      "80": [
+        41,
+        "34020d78fbaa93ec7d3f262172df9c2e0f43e47694c47be1af4fd461615c439f"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTCAR_5": {
+    "bindings": {
+      "77": [
+        42,
+        "9e74905feefb382068490f5fc18007158bb9bf019237c1dcd95e76940fe74e46"
+      ],
+      "80": [
+        42,
+        "9e74905feefb382068490f5fc18007158bb9bf019237c1dcd95e76940fe74e46"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_0": {
+    "bindings": {
+      "77": [
+        103,
+        "0909e6febf851bd2d0168c4f14cc50066996d34b9c2a20fa9c2d7d71b9a3b02c"
+      ],
+      "80": [
+        103,
+        "0909e6febf851bd2d0168c4f14cc50066996d34b9c2a20fa9c2d7d71b9a3b02c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_1": {
+    "bindings": {
+      "77": [
+        104,
+        "5ae66876f1dac609a7d01282d187701b42a058d766898b64d74dc778ae9acd2a"
+      ],
+      "80": [
+        104,
+        "5ae66876f1dac609a7d01282d187701b42a058d766898b64d74dc778ae9acd2a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_2": {
+    "bindings": {
+      "77": [
+        105,
+        "3f6756913c990f9aa994385d30dcc484f96b12246f7651eb1b711f0b0a9635f2"
+      ],
+      "80": [
+        105,
+        "3f6756913c990f9aa994385d30dcc484f96b12246f7651eb1b711f0b0a9635f2"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_3": {
+    "bindings": {
+      "77": [
+        106,
+        "b7ad77c73c33c2dccaa3488fdcd4777197a852ef09f92b8bc692fd6ae8aca4ac"
+      ],
+      "80": [
+        106,
+        "b7ad77c73c33c2dccaa3488fdcd4777197a852ef09f92b8bc692fd6ae8aca4ac"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_4": {
+    "bindings": {
+      "77": [
+        107,
+        "5969a4329b01d64b325d83041ec8347ab2f188c2b68241bacd919d731d0280ec"
+      ],
+      "80": [
+        107,
+        "5969a4329b01d64b325d83041ec8347ab2f188c2b68241bacd919d731d0280ec"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTHOVER_5": {
+    "bindings": {
+      "77": [
+        108,
+        "8bde8ead7b16f518d4cd48edd6766626542bb25864dc3d1df2e2dc0e98db5151"
+      ],
+      "80": [
+        108,
+        "8bde8ead7b16f518d4cd48edd6766626542bb25864dc3d1df2e2dc0e98db5151"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_0": {
+    "bindings": {
+      "77": [
+        164,
+        "bd74acce61fa0559e9e3ac3dbc0168b790b7291cceafa11dc2dbbb3f733ba940"
+      ],
+      "80": [
+        164,
+        "bd74acce61fa0559e9e3ac3dbc0168b790b7291cceafa11dc2dbbb3f733ba940"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_1": {
+    "bindings": {
+      "77": [
+        165,
+        "6486c34f6c1b1f9d48f5d2edb4d6a2eef2c0a3251531682a16ddc601b2f3b7a7"
+      ],
+      "80": [
+        165,
+        "6486c34f6c1b1f9d48f5d2edb4d6a2eef2c0a3251531682a16ddc601b2f3b7a7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_2": {
+    "bindings": {
+      "77": [
+        166,
+        "bff5224e93ea3ed40bd184ef791d408f25de0775d4b757cf956c07aa01105e28"
+      ],
+      "80": [
+        166,
+        "bff5224e93ea3ed40bd184ef791d408f25de0775d4b757cf956c07aa01105e28"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_3": {
+    "bindings": {
+      "77": [
+        167,
+        "13a56370eb475673c1a2a12a3564ec0b1bdddf2069a639df19a79c70fcee1c65"
+      ],
+      "80": [
+        167,
+        "13a56370eb475673c1a2a12a3564ec0b1bdddf2069a639df19a79c70fcee1c65"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_4": {
+    "bindings": {
+      "77": [
+        168,
+        "c67728a7338406f2001abcee8b3e0c92100a6be9d6ab1e24dd9b0057656b1ffe"
+      ],
+      "80": [
+        168,
+        "c67728a7338406f2001abcee8b3e0c92100a6be9d6ab1e24dd9b0057656b1ffe"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTPLANE_5": {
+    "bindings": {
+      "77": [
+        169,
+        "2cabd8d23f3c3b3ec60470d140a4842f448c2a873d6160f9c55d4d569e7ee7c1"
+      ],
+      "80": [
+        169,
+        "2cabd8d23f3c3b3ec60470d140a4842f448c2a873d6160f9c55d4d569e7ee7c1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TORTSELECT": {
+    "bindings": {
+      "77": [
+        306,
+        "131d938fafcc2c5adc138235d52693ff82abb338916b6f3822e829da18659c51"
+      ],
+      "80": [
+        306,
+        "131d938fafcc2c5adc138235d52693ff82abb338916b6f3822e829da18659c51"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRACKSELECTFRAME": {
+    "bindings": {
+      "77": [
+        346,
+        "b4bf825702ed8f80335cf6264519c78c6230f03b7e801ce37c0bc5090dabf306"
+      ],
+      "80": [
+        346,
+        "b4bf825702ed8f80335cf6264519c78c6230f03b7e801ce37c0bc5090dabf306"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRACKSELECTFRAMECHALLENGE": {
+    "bindings": {
+      "77": [
+        353,
+        "f87bc100b65ce23fb7d33acfdb95d4ce783a7fef02998af027661884ec447613"
+      ],
+      "80": [
+        353,
+        "f87bc100b65ce23fb7d33acfdb95d4ce783a7fef02998af027661884ec447613"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRACKSELECTFRAMETROPHYRACE": {
+    "bindings": {
+      "77": [
+        354,
+        "6412c3f4fd320898038f06dad49f183c98e26584e74a49abd86ee565a5ec2090"
+      ],
+      "80": [
+        354,
+        "6412c3f4fd320898038f06dad49f183c98e26584e74a49abd86ee565a5ec2090"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRACKSELECTFRAMEUNKNOWN": {
+    "bindings": {
+      "77": [
+        352,
+        "ce7e01c49cd8067475e7ef00f587f966962fc3a97a34460904006118e43efbda"
+      ],
+      "80": [
+        352,
+        "ce7e01c49cd8067475e7ef00f587f966962fc3a97a34460904006118e43efbda"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRICKYANIM": {
+    "bindings": {
+      "77": [
+        226,
+        "b7eae2c33fdcc80e969b7ba2861b24475d869c733eeb55f2ac40bc36d00ae525"
+      ],
+      "80": [
+        226,
+        "b7eae2c33fdcc80e969b7ba2861b24475d869c733eeb55f2ac40bc36d00ae525"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRICKYANIM2": {
+    "bindings": {
+      "77": [
+        227,
+        "4a8c467f8c7e766d2e1ca482e8dc6002fd2f2d37a788133a54bb74e36804f8c2"
+      ],
+      "80": [
+        227,
+        "4a8c467f8c7e766d2e1ca482e8dc6002fd2f2d37a788133a54bb74e36804f8c2"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRICKYANIM3": {
+    "bindings": {
+      "77": [
+        228,
+        "9e0a4e801f3f0c2f3f1e8c9f5d3373c92ca9b4e9276f75b4bce45bee878f1d41"
+      ],
+      "80": [
+        228,
+        "9e0a4e801f3f0c2f3f1e8c9f5d3373c92ca9b4e9276f75b4bce45bee878f1d41"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TRICKYTOPS": {
+    "bindings": {
+      "77": [
+        225,
+        "f27c75242128950d3f3f3dc75b1df06a6aee0a63fba587cda572cea03cd0a3b1"
+      ],
+      "80": [
+        225,
+        "f27c75242128950d3f3f3dc75b1df06a6aee0a63fba587cda572cea03cd0a3b1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TROPHYCAB": {
+    "bindings": {
+      "77": [
+        350,
+        "c2b07f7f706efd24c7740c7eea386537dc52a1a17e93e1eb1d808fc2a06b625b"
+      ],
+      "80": [
+        350,
+        "c2b07f7f706efd24c7740c7eea386537dc52a1a17e93e1eb1d808fc2a06b625b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TTDOOR_0": {
+    "bindings": {
+      "77": [
+        384,
+        "003f68705f8131013186aa95b9e95ce8b2110d12475bc6ef4f3cc4d48775fcd7"
+      ],
+      "80": [
+        384,
+        "003f68705f8131013186aa95b9e95ce8b2110d12475bc6ef4f3cc4d48775fcd7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TTDOOR_1": {
+    "bindings": {
+      "77": [
+        385,
+        "e5dc688b99481b8fdbcb760b7ca446fdb90832f1981e074a601f9db55bec01e0"
+      ],
+      "80": [
+        385,
+        "e5dc688b99481b8fdbcb760b7ca446fdb90832f1981e074a601f9db55bec01e0"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_TTDOOR_2": {
+    "bindings": {
+      "77": [
+        386,
+        "e1d122086d1ace64ead8f66e41e67043f99c242a04b85646294b42ae1cb78dff"
+      ],
+      "80": [
+        386,
+        "e1d122086d1ace64ead8f66e41e67043f99c242a04b85646294b42ae1cb78dff"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WALRUS": {
+    "bindings": {
+      "77": [
+        232,
+        "494affcb6432fd3db096cb9cde3afe3c217c1b80c4b34032055f57e2caec483d"
+      ],
+      "80": [
+        232,
+        "494affcb6432fd3db096cb9cde3afe3c217c1b80c4b34032055f57e2caec483d"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WALRUS_ANIM": {
+    "bindings": {
+      "77": [
+        233,
+        "e0de12835fd4136a77970581410da28e22f90ed4611c88dedb466f2f3053ee5a"
+      ],
+      "80": [
+        233,
+        "e0de12835fd4136a77970581410da28e22f90ed4611c88dedb466f2f3053ee5a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WATERZIPPERS": {
+    "bindings": {
+      "77": [
+        261,
+        "a382f79122d3327e1d7925ff5410299bdb61c6bf34f732fa25d4b3ada0326813"
+      ],
+      "80": [
+        261,
+        "a382f79122d3327e1d7925ff5410299bdb61c6bf34f732fa25d4b3ada0326813"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WHALE": {
+    "bindings": {
+      "77": [
+        244,
+        "7293a7f5976a388adaf941e032f7fef85dc15f81aac64abe6d5617a0ecb1c676"
+      ],
+      "80": [
+        244,
+        "7293a7f5976a388adaf941e032f7fef85dc15f81aac64abe6d5617a0ecb1c676"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WIDESCREEN": {
+    "bindings": {
+      "77": [
+        300,
+        "ce7a3d412e9aa3cef7adbbd094aabb3336bd7606a106e67c17a3ce18b32e7408"
+      ],
+      "80": [
+        300,
+        "ce7a3d412e9aa3cef7adbbd094aabb3336bd7606a106e67c17a3ce18b32e7408"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WINDSAIL": {
+    "bindings": {
+      "77": [
+        347,
+        "577686dfe8d1c06c8f764f2e7b4a9d4e03ed6de3093d5bd1e07048341cdef66c"
+      ],
+      "80": [
+        347,
+        "577686dfe8d1c06c8f764f2e7b4a9d4e03ed6de3093d5bd1e07048341cdef66c"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WIZPIG": {
+    "bindings": {
+      "77": [
+        213,
+        "81c6179e2a1e80c97fca484007266623b46b0a5c6f9e28f94feeb70e1c94aba1"
+      ],
+      "80": [
+        213,
+        "81c6179e2a1e80c97fca484007266623b46b0a5c6f9e28f94feeb70e1c94aba1"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WIZPIGROCKET": {
+    "bindings": {
+      "77": [
+        215,
+        "051ced21542a97c1fec1cca93c4bfdca02dc068b5b4c586fe822a52f7f8cf059"
+      ],
+      "80": [
+        215,
+        "051ced21542a97c1fec1cca93c4bfdca02dc068b5b4c586fe822a52f7f8cf059"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WIZPIGSHIP": {
+    "bindings": {
+      "77": [
+        224,
+        "8ae90d5cff17370dcc7f37f9a50f9e62f58900284fcd98d638680959c646b18a"
+      ],
+      "80": [
+        224,
+        "8ae90d5cff17370dcc7f37f9a50f9e62f58900284fcd98d638680959c646b18a"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WOODBLOCK": {
+    "bindings": {
+      "77": [
+        243,
+        "121c478a0a7fd666cf6354df50060d5552c4016038d0acbe6ac7aafe512a2e20"
+      ],
+      "80": [
+        243,
+        "121c478a0a7fd666cf6354df50060d5552c4016038d0acbe6ac7aafe512a2e20"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WORLDGATE_0": {
+    "bindings": {
+      "77": [
+        332,
+        "a756b3944869a4184a821cd201a743515d79e4d92beed7d94bad29c6bb834464"
+      ],
+      "80": [
+        332,
+        "a756b3944869a4184a821cd201a743515d79e4d92beed7d94bad29c6bb834464"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WORLDGATE_1": {
+    "bindings": {
+      "77": [
+        333,
+        "acea1d2087416866e78a3de999fe7c98ae9cd3888c1ea116aef4adbcea75c8b7"
+      ],
+      "80": [
+        333,
+        "acea1d2087416866e78a3de999fe7c98ae9cd3888c1ea116aef4adbcea75c8b7"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WORLDGATE_2": {
+    "bindings": {
+      "77": [
+        334,
+        "da569efbaa3f35e52036c94080d460e29517086af16a5e8156b10d983802b89b"
+      ],
+      "80": [
+        334,
+        "da569efbaa3f35e52036c94080d460e29517086af16a5e8156b10d983802b89b"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WORLDGATE_3": {
+    "bindings": {
+      "77": [
+        335,
+        "e878e5e47638ed829076f259524d62e2242339305f4adb334250a331d29d0e41"
+      ],
+      "80": [
+        335,
+        "e878e5e47638ed829076f259524d62e2242339305f4adb334250a331d29d0e41"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_OBJECTMODEL_WORLDKEY": {
+    "bindings": {
+      "77": [
+        317,
+        "48716974da94c9ce810ed0abcaf6d28302bf7b5201d7bbbb83a4840aebd66991"
+      ],
+      "80": [
+        317,
+        "48716974da94c9ce810ed0abcaf6d28302bf7b5201d7bbbb83a4840aebd66991"
+      ]
+    },
+    "kind": "model"
+  },
+  "ASSET_SPRITE_FLOWERS_BLUEBUTTERCUP": {
+    "bindings": {
+      "77": [
+        123,
+        "2ad6fab6cfb633aa3bf1322336103a40c0ad9fc8679aa2f3ef41df1c78fb01b6"
+      ],
+      "80": [
+        123,
+        "990a1e045ad69a3e350a2e49864b9cb51d66234268788fdd7bbf719062a4b852"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_FLOWERS_WATERLILY": {
+    "bindings": {
+      "77": [
+        124,
+        "38f36a626d8805fdeb7c173fb84b3c4fa8ec6034629d740e892ece65d88922ac"
+      ],
+      "80": [
+        124,
+        "9426b27aff9236b05ab02131c1584408028e87ad0e6d29637a6824d490dcf2d5"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_FLOWERS_WHITEBUTTERCUP": {
+    "bindings": {
+      "77": [
+        120,
+        "f20b790039226d3e376bcd54cf1635402dc9ece60260194cfb2d87121026c5f8"
+      ],
+      "80": [
+        120,
+        "71876dbf078c89b23041a6626b2664d1a75737ab07305803aa1deb48e91b0521"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_FLOWERS_YELLOWBELLFLOWER": {
+    "bindings": {
+      "77": [
+        121,
+        "eaa144fc91ccc557dd5deb0bfaf3dfabd1b20b48d31b41daabfb4e23fa3f7709"
+      ],
+      "80": [
+        121,
+        "1e1c08c070bcf2ba992fc7cf10622550c2f02d879bb94a7219eca95abb239b62"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_FLOWERS_YELLOWBUTTERCUP": {
+    "bindings": {
+      "77": [
+        122,
+        "cd792df6366a38cf86481022cf4424bba80fd40c5caafcb6e3a258c546c27841"
+      ],
+      "80": [
+        122,
+        "2cd1dfba6aecd662f2a3ac055732c92e2ff94f11ad9401c4388eded8e65f24df"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_BANANAICON": {
+    "bindings": {
+      "77": [
+        161,
+        "13d0b29f3e71ad0e07cdb37ace5d0f73a79ee4e1549b8a46a0690111963df1fa"
+      ],
+      "80": [
+        161,
+        "ba11466a861b1cc1f666dbdb96a628aa350bd6ac82c38df1c02f83cedf476b61"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FINAL": {
+    "bindings": {
+      "77": [
+        90,
+        "86d81a259efff723573d6c6ce8bb46e343b77ae03e3a9839370d1a71def85034"
+      ],
+      "80": [
+        90,
+        "86d81a259efff723573d6c6ce8bb46e343b77ae03e3a9839370d1a71def85034"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FINALLAPFLAG": {
+    "bindings": {
+      "77": [
+        89,
+        "e9ed58e2177ab56f2bb4926672d2c1997552361510179bff07d138d73703b78e"
+      ],
+      "80": [
+        89,
+        "e9ed58e2177ab56f2bb4926672d2c1997552361510179bff07d138d73703b78e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FINALSMALL": {
+    "bindings": {
+      "77": [
+        75,
+        "c4c7ee3607345f328aff3cf0486ffa429a8e23b49877ae6046102b50d31b9e35"
+      ],
+      "80": [
+        75,
+        "c4c7ee3607345f328aff3cf0486ffa429a8e23b49877ae6046102b50d31b9e35"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FINISH": {
+    "bindings": {
+      "77": [
+        62,
+        "61721c37a3a4c245a47ae9b06e5c7b0a5229818f0fcf8e46172369bb39f50b8c"
+      ],
+      "80": [
+        62,
+        "61721c37a3a4c245a47ae9b06e5c7b0a5229818f0fcf8e46172369bb39f50b8c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FINISHSMALL": {
+    "bindings": {
+      "77": [
+        76,
+        "952676e1be4987d92eba2ea37c5a42fa7972156d4d36474a22116e97d425a131"
+      ],
+      "80": [
+        76,
+        "952676e1be4987d92eba2ea37c5a42fa7972156d4d36474a22116e97d425a131"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FIRSTPLACEONE": {
+    "bindings": {
+      "77": [
+        97,
+        "725db431f3c2d349aa02ed1ecc34ddd7d386fcb33f7358cffeb088be4e6d3f1b"
+      ],
+      "80": [
+        97,
+        "725db431f3c2d349aa02ed1ecc34ddd7d386fcb33f7358cffeb088be4e6d3f1b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FIRSTPLACEST": {
+    "bindings": {
+      "77": [
+        98,
+        "e7a5abc66cf71294a403d751bb31be1062c43ae5d46cb3f1263b772eff54d98e"
+      ],
+      "80": [
+        98,
+        "e7a5abc66cf71294a403d751bb31be1062c43ae5d46cb3f1263b772eff54d98e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_FORWARDSLASH": {
+    "bindings": {
+      "77": [
+        66,
+        "01f62c0f4a42086c35fea68ab086d0055dcfcd2634df12f67057f7e34765dc15"
+      ],
+      "80": [
+        66,
+        "01f62c0f4a42086c35fea68ab086d0055dcfcd2634df12f67057f7e34765dc15"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_GETREADY": {
+    "bindings": {
+      "77": [
+        63,
+        "28a58922a8b87e27e78a81cd948bad1f153c7c1e74904020b3ca0206faa87779"
+      ],
+      "80": [
+        63,
+        "28a58922a8b87e27e78a81cd948bad1f153c7c1e74904020b3ca0206faa87779"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_GETREADY2": {
+    "bindings": {
+      "77": [
+        74,
+        "b54f3654dd5babd93b2fa5d85665c9fd893fb80bba42fe3ade1dd4e2345c2e48"
+      ],
+      "80": [
+        74,
+        "b54f3654dd5babd93b2fa5d85665c9fd893fb80bba42fe3ade1dd4e2345c2e48"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_GO": {
+    "bindings": {
+      "77": [
+        64,
+        "e1fc0b3032abf2d5d873c6482af59aaa9d2101348cf0d41168cd7e374a0e0d83"
+      ],
+      "80": [
+        64,
+        "e1fc0b3032abf2d5d873c6482af59aaa9d2101348cf0d41168cd7e374a0e0d83"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_GOLDENBALLOONICON": {
+    "bindings": {
+      "77": [
+        81,
+        "c6d862546e6ac7860befa15dcb0ff46ea271169ac01bff8dfd3decb4b839db73"
+      ],
+      "80": [
+        81,
+        "c6d862546e6ac7860befa15dcb0ff46ea271169ac01bff8dfd3decb4b839db73"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_GOSMALL": {
+    "bindings": {
+      "77": [
+        72,
+        "434e1035ffce75f1788eacc02e1f7b529714df0a2aa0bd1a5042beeb7c95ea8a"
+      ],
+      "80": [
+        72,
+        "434e1035ffce75f1788eacc02e1f7b529714df0a2aa0bd1a5042beeb7c95ea8a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_INDICATORICONCAUTION": {
+    "bindings": {
+      "77": [
+        165,
+        "575dbe2c50ce784cf47007ee95129b620cea92287230f88c17cb262833a306aa"
+      ],
+      "80": [
+        165,
+        "0d7b717304e0376a836a6f602bc9a448016b6e9ce66343f7d419211c45097017"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_INDICATORICONDOWN": {
+    "bindings": {
+      "77": [
+        166,
+        "78fdca1391be8d4f4df1791e04dcb5b85ef7e122945f4b0d9193b94cafc78a88"
+      ],
+      "80": [
+        166,
+        "b683b687ad80bd2e9ba0c000b4cfb4ff277eb3aebc7e4976b3e0acaa1f27faef"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_INDICATORICONSLIGHTTURN": {
+    "bindings": {
+      "77": [
+        169,
+        "7456a6d5a22f286f9633999df8cac8a4bf515cc57c26536ac50b4635c367d757"
+      ],
+      "80": [
+        169,
+        "95f38fe92405cb85e33529e4fbbcab08a842cbe6b640b3b91d27bc5b3542ce9c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_INDICATORICONTURN": {
+    "bindings": {
+      "77": [
+        168,
+        "477fedff4a5b63bc80fa2af3b5d210d48dfe584a1ae09aa1d229113e32f2efc9"
+      ],
+      "80": [
+        168,
+        "1ab027ad3835b25064deedd6d7919db0c104a0fb4526bfeaf54f4ef6bdb7e835"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_INDICATORICONUTURN": {
+    "bindings": {
+      "77": [
+        167,
+        "0ef29c6010f43ce9257e805d0e608ed22ca0ae6db8380632ab58189c0e33ae6c"
+      ],
+      "80": [
+        167,
+        "42df2778d928b41fe7f6d372e529b0d16f3fe384e7cfd22e4e601377dcac9713"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_LAP": {
+    "bindings": {
+      "77": [
+        65,
+        "e71bae7fb170d27fc96e6301293fee1896a0db9b461e0904185026dba85fcbf2"
+      ],
+      "80": [
+        65,
+        "e71bae7fb170d27fc96e6301293fee1896a0db9b461e0904185026dba85fcbf2"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_LAP22": {
+    "bindings": {
+      "77": [
+        92,
+        "e7487a1c2111b0f816e8f977777c156b513bec3235fc054f55c30eea9866abf8"
+      ],
+      "80": [
+        92,
+        "e7487a1c2111b0f816e8f977777c156b513bec3235fc054f55c30eea9866abf8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_LAP2SMALL": {
+    "bindings": {
+      "77": [
+        77,
+        "06344b9af687d70ecc784ec7eb545804cdf052abf50f8f9572a42fb0a0af3632"
+      ],
+      "80": [
+        77,
+        "06344b9af687d70ecc784ec7eb545804cdf052abf50f8f9572a42fb0a0af3632"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_LAPLARGE": {
+    "bindings": {
+      "77": [
+        91,
+        "1da53f04a1d057352f1b1180551ef87f6db315b26e8ceeab47c4f6b8e12f3e69"
+      ],
+      "80": [
+        91,
+        "1da53f04a1d057352f1b1180551ef87f6db315b26e8ceeab47c4f6b8e12f3e69"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_LAPSMALL": {
+    "bindings": {
+      "77": [
+        73,
+        "f6763a4f8280ffdfc7e0a13e431c25afae2e8d4787f8ee29718a75c90bd1b9e1"
+      ],
+      "80": [
+        73,
+        "f6763a4f8280ffdfc7e0a13e431c25afae2e8d4787f8ee29718a75c90bd1b9e1"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_PLACENUMBERS": {
+    "bindings": {
+      "77": [
+        68,
+        "040e543650a518b45f675125bda32ed0ddffe110bec23ebaf6e190ea0cd3ed93"
+      ],
+      "80": [
+        68,
+        "040e543650a518b45f675125bda32ed0ddffe110bec23ebaf6e190ea0cd3ed93"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_RETICALHOMING": {
+    "bindings": {
+      "77": [
+        60,
+        "34d6020de88b1bb784c27ef3f69846bc1f5dc8092b58f2d982551c54b1a885f8"
+      ],
+      "80": [
+        60,
+        "34d6020de88b1bb784c27ef3f69846bc1f5dc8092b58f2d982551c54b1a885f8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_SILVERBALLOONICON": {
+    "bindings": {
+      "77": [
+        82,
+        "be41fae76f89b9436b85ac76870b2a7154a6f11008610ee9ecceb59028156fbb"
+      ],
+      "80": [
+        82,
+        "be41fae76f89b9436b85ac76870b2a7154a6f11008610ee9ecceb59028156fbb"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_SPEEDOMETERARROW": {
+    "bindings": {
+      "77": [
+        96,
+        "bddc6f4914efff016cee88b59a3ab913d45d49003b6ae43e4c05aa35928ac746"
+      ],
+      "80": [
+        96,
+        "bddc6f4914efff016cee88b59a3ab913d45d49003b6ae43e4c05aa35928ac746"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_TIME": {
+    "bindings": {
+      "77": [
+        67,
+        "9fcc0eaf7ee8bf329d19a59e4c72617dc0289319c4e2f726c047a1094efe08e8"
+      ],
+      "80": [
+        67,
+        "9fcc0eaf7ee8bf329d19a59e4c72617dc0289319c4e2f726c047a1094efe08e8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_TIMERCOLON": {
+    "bindings": {
+      "77": [
+        59,
+        "2a2c9dd74014abe31f080c27a925083e99ac429a1428806d3a77cde23d3ebd31"
+      ],
+      "80": [
+        59,
+        "2a2c9dd74014abe31f080c27a925083e99ac429a1428806d3a77cde23d3ebd31"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_TIMERCOLORSMALL": {
+    "bindings": {
+      "77": [
+        70,
+        "19bef4b7f69d1ae17b31e4691744a0566c4ee1b68a2fc422526770df1aef0f02"
+      ],
+      "80": [
+        70,
+        "19bef4b7f69d1ae17b31e4691744a0566c4ee1b68a2fc422526770df1aef0f02"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_TIMERNUMBERS": {
+    "bindings": {
+      "77": [
+        69,
+        "c9c08c6e75f957ce997a8c0568bb634c045c5def20abc2b84e88361b58c0ed62"
+      ],
+      "80": [
+        69,
+        "c9c08c6e75f957ce997a8c0568bb634c045c5def20abc2b84e88361b58c0ed62"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_TIMERNUMBERSSMALL": {
+    "bindings": {
+      "77": [
+        71,
+        "7fe00ba04ffd762a3186ab592c350946a3ec780abd7ee2351726ebbdbcedf595"
+      ],
+      "80": [
+        71,
+        "7fe00ba04ffd762a3186ab592c350946a3ec780abd7ee2351726ebbdbcedf595"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WAY": {
+    "bindings": {
+      "77": [
+        93,
+        "2535f49b295141b0b2f2773df2f753328ca4199028a327642549a70f85a5328a"
+      ],
+      "80": [
+        93,
+        "2535f49b295141b0b2f2773df2f753328ca4199028a327642549a70f85a5328a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WAYSMALL": {
+    "bindings": {
+      "77": [
+        78,
+        "7139b5614e872965015532547e6039ef83d21cd2d084bd47afa17b32d295e55c"
+      ],
+      "80": [
+        78,
+        "7139b5614e872965015532547e6039ef83d21cd2d084bd47afa17b32d295e55c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WEAPONICONNUMBERS": {
+    "bindings": {
+      "77": [
+        87,
+        "adca488d60190f5f35bec345342ddc65a1fe99af55f943b858cb32372323fd84"
+      ],
+      "80": [
+        87,
+        "adca488d60190f5f35bec345342ddc65a1fe99af55f943b858cb32372323fd84"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WEAPONICONS": {
+    "bindings": {
+      "77": [
+        86,
+        "233ba484b74204fcfb7b454b32acb155b9ca71b9ec4474c0be7c5e483b64c4ab"
+      ],
+      "80": [
+        86,
+        "233ba484b74204fcfb7b454b32acb155b9ca71b9ec4474c0be7c5e483b64c4ab"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WRONG": {
+    "bindings": {
+      "77": [
+        94,
+        "70bde3e449339bb701bccb69b6e94d96f3a871a59e304edeedf7109bcb47c92f"
+      ],
+      "80": [
+        94,
+        "70bde3e449339bb701bccb69b6e94d96f3a871a59e304edeedf7109bcb47c92f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_HUD_WRONGSMALL": {
+    "bindings": {
+      "77": [
+        79,
+        "130566bbe474f105c475af2faefba7e6ccf2aad1c7eed3ca90c7936f163481a0"
+      ],
+      "80": [
+        79,
+        "130566bbe474f105c475af2faefba7e6ccf2aad1c7eed3ca90c7936f163481a0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MENU_ICONKEY": {
+    "bindings": {
+      "77": [
+        190,
+        "2b6f4f4503bca86dcb528052f45e1edff4716ed2ae467f4bceea6e95f3f298a0"
+      ],
+      "80": [
+        190,
+        "05ff24b46f7b39e23d2f83006d3501d81a64ee796e20ec5f58356501b4ea4406"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MENU_ICONTROPHY": {
+    "bindings": {
+      "77": [
+        189,
+        "c95e2209154de73bd8af6d5614e6eef4b97dca2f2ec1d99fbd45aa804db3b326"
+      ],
+      "80": [
+        189,
+        "ea67296d3da77092a29022865eff5c4114ad7dbab179c1216aa79f3f9163eb80"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MENU_ICONTTAMULET": {
+    "bindings": {
+      "77": [
+        192,
+        "3add856adf0e32da3ab58eeddfa5fb21be272302d0f1fb706ef078b2429793b2"
+      ],
+      "80": [
+        191,
+        "3add856adf0e32da3ab58eeddfa5fb21be272302d0f1fb706ef078b2429793b2"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MENU_ICONWIZPIGAMULET": {
+    "bindings": {
+      "77": [
+        191,
+        "9ee1f44d7489f481c1c66e7a7dc948a73d73657d8c4de5c4ea9da495e1d05b45"
+      ],
+      "80": [
+        192,
+        "c673048f0ff4433fad3e4c381923d2e28fe561c37c41d99a053a9359c9700077"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_ANCIENTLAKE": {
+    "bindings": {
+      "77": [
+        1,
+        "f07670c1d29eb7cf7a86aaf9d85b72880f82200d9ea7100901b9d3bb417749e8"
+      ],
+      "80": [
+        1,
+        "f07670c1d29eb7cf7a86aaf9d85b72880f82200d9ea7100901b9d3bb417749e8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_BLUEY": {
+    "bindings": {
+      "77": [
+        28,
+        "28798d11617312ac6773b87bb6a14c70de4a734530b4aed73fbdb0c3f2fe540f"
+      ],
+      "80": [
+        28,
+        "28798d11617312ac6773b87bb6a14c70de4a734530b4aed73fbdb0c3f2fe540f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_BOULDERCANYON": {
+    "bindings": {
+      "77": [
+        12,
+        "c8b40ab1cc796f10138824e4038931501f56a1f27a18a057be9ce809a43fe84e"
+      ],
+      "80": [
+        12,
+        "c8b40ab1cc796f10138824e4038931501f56a1f27a18a057be9ce809a43fe84e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_BUBBLER": {
+    "bindings": {
+      "77": [
+        29,
+        "9dc2623bf7bf29abd04684be36d4eaa79aeb1f8b5ec41debcfdc43a86456fb20"
+      ],
+      "80": [
+        29,
+        "9dc2623bf7bf29abd04684be36d4eaa79aeb1f8b5ec41debcfdc43a86456fb20"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_CENTRALAREA": {
+    "bindings": {
+      "77": [
+        14,
+        "2f17e96233e1bbc0ff1ee6dffa973e43ebaf86bba3a7f87cb2229ae6effcbf7c"
+      ],
+      "80": [
+        14,
+        "2f17e96233e1bbc0ff1ee6dffa973e43ebaf86bba3a7f87cb2229ae6effcbf7c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_CRESCENTISLAND": {
+    "bindings": {
+      "77": [
+        6,
+        "372eb8c87d54c315412808b4176125e9cc3fa5f4cc907ef7c5e70459b15a5bcb"
+      ],
+      "80": [
+        6,
+        "372eb8c87d54c315412808b4176125e9cc3fa5f4cc907ef7c5e70459b15a5bcb"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_DARKMOONCAVERNS": {
+    "bindings": {
+      "77": [
+        20,
+        "4c8edab7c37ad74707ca9ee5303a4c60041b987228f2a0af517b3169e6ea041b"
+      ],
+      "80": [
+        20,
+        "4c8edab7c37ad74707ca9ee5303a4c60041b987228f2a0af517b3169e6ea041b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_DARKWATERBEACH": {
+    "bindings": {
+      "77": [
+        24,
+        "56f66674990a61435a56de9b1425dae307f1b08e6b52b868405d1aa40110c4b9"
+      ],
+      "80": [
+        24,
+        "56f66674990a61435a56de9b1425dae307f1b08e6b52b868405d1aa40110c4b9"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_EVERFROSTPEAK": {
+    "bindings": {
+      "77": [
+        8,
+        "e1aabc3c4db6fb4b9698449ec485fea3ae8d430536359e8d6f553ecdfc08aee5"
+      ],
+      "80": [
+        8,
+        "e1aabc3c4db6fb4b9698449ec485fea3ae8d430536359e8d6f553ecdfc08aee5"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_FIREMOUNTAIN": {
+    "bindings": {
+      "77": [
+        15,
+        "d0644b3653ca97deb1f4133b0c6ebe44023a0b2129f75ce7ed8a23ecc66d20a5"
+      ],
+      "80": [
+        15,
+        "d0644b3653ca97deb1f4133b0c6ebe44023a0b2129f75ce7ed8a23ecc66d20a5"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_FOSSILCANYON": {
+    "bindings": {
+      "77": [
+        0,
+        "9ba5641180a99a92cdffba3db5324715100babbb375215e03249156f3be76cdb"
+      ],
+      "80": [
+        0,
+        "9ba5641180a99a92cdffba3db5324715100babbb375215e03249156f3be76cdb"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_FROSTYVILLAGE": {
+    "bindings": {
+      "77": [
+        23,
+        "dd6d9e058a676c5d352212b32463d672e8c7356c0727f676333d353496b39279"
+      ],
+      "80": [
+        23,
+        "dd6d9e058a676c5d352212b32463d672e8c7356c0727f676333d353496b39279"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_GREENWOODVILLAGE": {
+    "bindings": {
+      "77": [
+        19,
+        "988d2daa2a4dde0866405de8947e493d48fde4d4457b6a22f27d8c356ae7050e"
+      ],
+      "80": [
+        19,
+        "988d2daa2a4dde0866405de8947e493d48fde4d4457b6a22f27d8c356ae7050e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_HAUNTEDWOODS": {
+    "bindings": {
+      "77": [
+        27,
+        "db927de2982f627d87ccb2adb9ca1ed0bd4c4aa542de4581799d1c2b21f6efe4"
+      ],
+      "80": [
+        27,
+        "db927de2982f627d87ccb2adb9ca1ed0bd4c4aa542de4581799d1c2b21f6efe4"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_HOTTOPVOLCANO": {
+    "bindings": {
+      "77": [
+        5,
+        "99cbafe45853fe31ea5b5ed5934181b7c79ea7949d9b47cf00ba947be4e1453d"
+      ],
+      "80": [
+        5,
+        "99cbafe45853fe31ea5b5ed5934181b7c79ea7949d9b47cf00ba947be4e1453d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_ICICLEPYRAMID": {
+    "bindings": {
+      "77": [
+        26,
+        "5be538ce002f0c10541a676c417dc472c7cd9284c25d6feed6afad06531c319f"
+      ],
+      "80": [
+        26,
+        "5be538ce002f0c10541a676c417dc472c7cd9284c25d6feed6afad06531c319f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_JUNGLEFALLS": {
+    "bindings": {
+      "77": [
+        25,
+        "cd8dba05a04b720ddf8362f364642ffd68e9b54f711eba740ebb04eec1cf7b8a"
+      ],
+      "80": [
+        25,
+        "cd8dba05a04b720ddf8362f364642ffd68e9b54f711eba740ebb04eec1cf7b8a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_NPC": {
+    "bindings": {
+      "77": [
+        84,
+        "3ef9ac0702baeb778b7b76c9d3c34718d57a9bbce6df4ec2c96490bfa2ecc788"
+      ],
+      "80": [
+        84,
+        "3ef9ac0702baeb778b7b76c9d3c34718d57a9bbce6df4ec2c96490bfa2ecc788"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_PIRATELAGOON": {
+    "bindings": {
+      "77": [
+        2,
+        "5c96f0c744e4ad8398199b0bc270d56c46fd7a2a9824ec9d400bf480d36e573c"
+      ],
+      "80": [
+        2,
+        "5c96f0c744e4ad8398199b0bc270d56c46fd7a2a9824ec9d400bf480d36e573c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_PLAYER": {
+    "bindings": {
+      "77": [
+        85,
+        "fd584558ff3401a1c46fd26b6d69f06a67bf6e460982b17c42468518409a07ec"
+      ],
+      "80": [
+        85,
+        "fd584558ff3401a1c46fd26b6d69f06a67bf6e460982b17c42468518409a07ec"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_SMOKEY": {
+    "bindings": {
+      "77": [
+        30,
+        "dc54f4b1d9e736308bc2f8b0da2e9058358cf7ee1d24de5d2f2011e965f9001c"
+      ],
+      "80": [
+        30,
+        "dc54f4b1d9e736308bc2f8b0da2e9058358cf7ee1d24de5d2f2011e965f9001c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_SMOKEYCASTLE": {
+    "bindings": {
+      "77": [
+        13,
+        "7911fafff44b5574df24445a673c2a8d6b1e41fe373842f4c878e0c65e1166a6"
+      ],
+      "80": [
+        13,
+        "7911fafff44b5574df24445a673c2a8d6b1e41fe373842f4c878e0c65e1166a6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_SNOWBALLVALLEY": {
+    "bindings": {
+      "77": [
+        4,
+        "5525966639ab2e3747cb01782ad829018a004c1b7d62c592da9144089ddf647c"
+      ],
+      "80": [
+        4,
+        "5525966639ab2e3747cb01782ad829018a004c1b7d62c592da9144089ddf647c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_SPACEDUSTALLEY": {
+    "bindings": {
+      "77": [
+        17,
+        "c6e8e1f8803d533e41e152320d30ad47e998d74ffc6c68ddcd64b9cd35ed7af8"
+      ],
+      "80": [
+        17,
+        "c6e8e1f8803d533e41e152320d30ad47e998d74ffc6c68ddcd64b9cd35ed7af8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_SPACEPORTALPHA": {
+    "bindings": {
+      "77": [
+        16,
+        "721dd3216e05aae2631596f44ee13ed07aeb8c445ef6e7a1d8051efd576dde2a"
+      ],
+      "80": [
+        16,
+        "721dd3216e05aae2631596f44ee13ed07aeb8c445ef6e7a1d8051efd576dde2a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_STARCITY": {
+    "bindings": {
+      "77": [
+        21,
+        "06709894552e1eeb321049b56e6223d6c2a97abfbbf8a9c656fd37670c41be00"
+      ],
+      "80": [
+        21,
+        "06709894552e1eeb321049b56e6223d6c2a97abfbbf8a9c656fd37670c41be00"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_TREASURECAVES": {
+    "bindings": {
+      "77": [
+        18,
+        "8d1f5f24775b03ca3e8cdc56c85a6580ee26d751c54cac861fdadca36e92585a"
+      ],
+      "80": [
+        18,
+        "8d1f5f24775b03ca3e8cdc56c85a6580ee26d751c54cac861fdadca36e92585a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_TRICKYTOPS": {
+    "bindings": {
+      "77": [
+        31,
+        "b461bdd6169ed24bb747e9917eb183d21d45b33dca5349e1e56e6c6a6de36de8"
+      ],
+      "80": [
+        31,
+        "b461bdd6169ed24bb747e9917eb183d21d45b33dca5349e1e56e6c6a6de36de8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_UNUSED": {
+    "bindings": {
+      "77": [
+        7,
+        "f1727f12fe98a719208e239f59fe67587ccc61a28c8d13e99d272e2b6abd3f95"
+      ],
+      "80": [
+        7,
+        "f1727f12fe98a719208e239f59fe67587ccc61a28c8d13e99d272e2b6abd3f95"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_UNUSED2": {
+    "bindings": {
+      "77": [
+        9,
+        "0cb1322c9d98749ad08e6989de87357d208617b67f23f81c3f7e8417790c097e"
+      ],
+      "80": [
+        9,
+        "0cb1322c9d98749ad08e6989de87357d208617b67f23f81c3f7e8417790c097e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_UNUSED3": {
+    "bindings": {
+      "77": [
+        11,
+        "b9157c9a2dbb9f8bafd414adababdd317f082848103c2c6cee1f1c2a2f1cc0ae"
+      ],
+      "80": [
+        11,
+        "b9157c9a2dbb9f8bafd414adababdd317f082848103c2c6cee1f1c2a2f1cc0ae"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_WALRUSCOVE": {
+    "bindings": {
+      "77": [
+        10,
+        "2f25625067a153402924bf1d1749d7dcd8be0eccd405808ac7e7aa02fdcbf7b4"
+      ],
+      "80": [
+        10,
+        "2f25625067a153402924bf1d1749d7dcd8be0eccd405808ac7e7aa02fdcbf7b4"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_WHALEBAY": {
+    "bindings": {
+      "77": [
+        3,
+        "48ce32503067ab6fe764fb67210438633020c5f24177f5cd94dc1faa7c51e2a6"
+      ],
+      "80": [
+        3,
+        "48ce32503067ab6fe764fb67210438633020c5f24177f5cd94dc1faa7c51e2a6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_WINDMILLPLAINS": {
+    "bindings": {
+      "77": [
+        22,
+        "5730046fd176d9df13250381e7f90279b6e1ff8c4221d1dadeb7c0c0d7746f4a"
+      ],
+      "80": [
+        22,
+        "5730046fd176d9df13250381e7f90279b6e1ff8c4221d1dadeb7c0c0d7746f4a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_WIZPIG1": {
+    "bindings": {
+      "77": [
+        32,
+        "67bfb687db8aa020bff7dc8a9002e55261c350fc3b8d70078acf13d7de82300f"
+      ],
+      "80": [
+        32,
+        "67bfb687db8aa020bff7dc8a9002e55261c350fc3b8d70078acf13d7de82300f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_MINIMAP_WIZPIG2": {
+    "bindings": {
+      "77": [
+        33,
+        "d54b017908be5cd532b00f0c7d1803dfdb2af0d514ec95c009973c53994e1f28"
+      ],
+      "80": [
+        33,
+        "d54b017908be5cd532b00f0c7d1803dfdb2af0d514ec95c009973c53994e1f28"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_ALPINESNOWTREE": {
+    "bindings": {
+      "77": [
+        112,
+        "387155d14dcb045db5c1f170b61aaffd7276fd93529d6473e19518e6696bb438"
+      ],
+      "80": [
+        112,
+        "80f6b24afb7003f71475d94521bb4d710ebee9589ef84b77e4c2dd39fad58f8b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONBOOST": {
+    "bindings": {
+      "77": [
+        147,
+        "925f742ed9b6f503d40dbd02e3fb69756a76ece5a963748649b68e1196c84e4a"
+      ],
+      "80": [
+        147,
+        "aaa020d6dcaa73209c22d7d93dc3fa3e607a9eef02261d177f9ff723d869e1f3"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONGOLD": {
+    "bindings": {
+      "77": [
+        154,
+        "8ad3e6885177185b0266f8d272b8e2a801371fdfd2f2c546e264e3cddd87e9e4"
+      ],
+      "80": [
+        154,
+        "7c7b078edd6f703a27edb0554c2f5f181bd9e8113fb2e1f1fd28dfb672e0aa52"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONMAGNET": {
+    "bindings": {
+      "77": [
+        151,
+        "4b4ce64bd09e20b4f999871a367e1fd191871f459db37944ddfff863ebd0971d"
+      ],
+      "80": [
+        151,
+        "e1601ca5e54f4853ff237c6d042ad8737d69d236fc6450b151d31fc325cc5346"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONMISSLE": {
+    "bindings": {
+      "77": [
+        148,
+        "56662543af7a45e5935aca90d20d64343e818c3b929fb9384f319ffbac1e61d9"
+      ],
+      "80": [
+        148,
+        "539d356b9510ec9aecb47c9dee7f3236d519f5900257b4775ea44a123dcdf848"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONSHIELD": {
+    "bindings": {
+      "77": [
+        150,
+        "e7f0e6454cc72337db894d1b1ffc5c96e149f699340c7b8ba1203d3abd4e50bf"
+      ],
+      "80": [
+        150,
+        "491f7e44d5b8017919d328e52a74f77640305ce3dc17616273fcd90a847ab342"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONSILVER": {
+    "bindings": {
+      "77": [
+        155,
+        "24d11de866571d85c079c97c5ee1c4654be01fd975c2e624b995c0cbed37f62a"
+      ],
+      "80": [
+        155,
+        "9bb3214f924c528967858331bd90c37521fc136cbe96d4cec7bd4cabf9aeb935"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONSTRING": {
+    "bindings": {
+      "77": [
+        99,
+        "69941793241fb0faad4a2d17d53e0d7dc460a422fb785361b035e47aba9dc59b"
+      ],
+      "80": [
+        99,
+        "69941793241fb0faad4a2d17d53e0d7dc460a422fb785361b035e47aba9dc59b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BALLOONTRAP": {
+    "bindings": {
+      "77": [
+        149,
+        "f1db7902952b71f8a8040de57374fd7416c1f439bb924749d63ee1b6c33f5574"
+      ],
+      "80": [
+        149,
+        "bea0842e2df29ef978778b257835440536b39c2600ee5de02457deb0c8441bfa"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BANANA": {
+    "bindings": {
+      "77": [
+        156,
+        "450142632e7a5f3d710b40fd9924b486e6225a6cb7ad75736ea50bd176dd775d"
+      ],
+      "80": [
+        156,
+        "b1418a124bb1b3d614bc53b214461286a7146347c6473bfc9354bf54bee46b50"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BEACHTREE": {
+    "bindings": {
+      "77": [
+        107,
+        "45b0b39e8f1688796affc734b28e7077312152c1b737b5af1605e90bacab60a1"
+      ],
+      "80": [
+        107,
+        "a7f6e78a5435933e75e09175f780eabeff9ccca31ea2173409650b5bf8654160"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BELL": {
+    "bindings": {
+      "77": [
+        129,
+        "10c03303f6114a83d04968303d08f9f49d9a5269deb8ef5a8da0a036fe0ac186"
+      ],
+      "80": [
+        129,
+        "c98d353b619e63c32acdace069158da9ff9f700aa7c5702a5258a6f940993fd8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BLUEBERRYBUSH": {
+    "bindings": {
+      "77": [
+        108,
+        "cc36cc840f2df1f48fb1bcd186966a0397ccee245075d708e9baad88e47479d9"
+      ],
+      "80": [
+        108,
+        "9aa4dcb01dedf8308e8b1ec916b753b1f841da37eebe139271cd06cf18748835"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOLTGLOW": {
+    "bindings": {
+      "77": [
+        188,
+        "c26481e8ce32756f63102d1d6c502fccfa0ac1038eea96bcaf999cd6e622bfbe"
+      ],
+      "80": [
+        188,
+        "6ea3b170ddcc9a50f7ac32b7b8935b643a703cc2085b5dcce3599d0ea61fa98d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMB": {
+    "bindings": {
+      "77": [
+        56,
+        "6617c37fee14c8d01c40681b09cb62e07f7650ab3bdd25b82eeb07e34d900f1c"
+      ],
+      "80": [
+        56,
+        "6617c37fee14c8d01c40681b09cb62e07f7650ab3bdd25b82eeb07e34d900f1c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONBLUE": {
+    "bindings": {
+      "77": [
+        46,
+        "4aced28bf77dfaf7afec47d9bed1ef00ba8514bd21ca207a8486fcc957d0cd13"
+      ],
+      "80": [
+        46,
+        "4aced28bf77dfaf7afec47d9bed1ef00ba8514bd21ca207a8486fcc957d0cd13"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONCYAN": {
+    "bindings": {
+      "77": [
+        50,
+        "db6f4d6862bfaefcc85401352ad926dff60ae3c10cbf5d23c38cfd0c4a2d1c3f"
+      ],
+      "80": [
+        50,
+        "db6f4d6862bfaefcc85401352ad926dff60ae3c10cbf5d23c38cfd0c4a2d1c3f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONGREEN": {
+    "bindings": {
+      "77": [
+        49,
+        "52c54d0f6d32d34fb6cb01f89a1cbdc079a8338ea8764cb1286b12e5108553a0"
+      ],
+      "80": [
+        49,
+        "52c54d0f6d32d34fb6cb01f89a1cbdc079a8338ea8764cb1286b12e5108553a0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONORANGE": {
+    "bindings": {
+      "77": [
+        52,
+        "193d0500f4e8f3dc6e476576d86bd509e3beccad61f0bfbcf87de34e8adce260"
+      ],
+      "80": [
+        52,
+        "193d0500f4e8f3dc6e476576d86bd509e3beccad61f0bfbcf87de34e8adce260"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONPURPLE": {
+    "bindings": {
+      "77": [
+        53,
+        "d0188fd22c81b22e27fedbe6602194ef23d7b61c3d0c0af0217a42a0fd0ce598"
+      ],
+      "80": [
+        53,
+        "d0188fd22c81b22e27fedbe6602194ef23d7b61c3d0c0af0217a42a0fd0ce598"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONRED": {
+    "bindings": {
+      "77": [
+        48,
+        "1c19af405e4a36f4c56d74c4f9ba09aae4685edfcfdd6c7da89c4d68beb885ed"
+      ],
+      "80": [
+        48,
+        "1c19af405e4a36f4c56d74c4f9ba09aae4685edfcfdd6c7da89c4d68beb885ed"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONWHITE": {
+    "bindings": {
+      "77": [
+        51,
+        "ad5ac10b20a6e5ebb2effce4111f4ed26d57eef7cce6474fd29e46a9a3f0db1d"
+      ],
+      "80": [
+        51,
+        "ad5ac10b20a6e5ebb2effce4111f4ed26d57eef7cce6474fd29e46a9a3f0db1d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BOMBEXPLOSIONYELLOW": {
+    "bindings": {
+      "77": [
+        47,
+        "0edcc1e33ce22f96a32435365f0be79e46d5f94664cbe4e9c37d4f9c502b239f"
+      ],
+      "80": [
+        47,
+        "0edcc1e33ce22f96a32435365f0be79e46d5f94664cbe4e9c37d4f9c502b239f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BUBBLEWEAPON": {
+    "bindings": {
+      "77": [
+        44,
+        "2cb672da3ebdef3175a712f800e2a2b355eebe24ff191269b61e23f6a04ccc4f"
+      ],
+      "80": [
+        44,
+        "2cb672da3ebdef3175a712f800e2a2b355eebe24ff191269b61e23f6a04ccc4f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_BUOY": {
+    "bindings": {
+      "77": [
+        105,
+        "eda5b1a8c1443eb5876b89f69dc83844479de9608c44f9eef774d1e6fd716dd5"
+      ],
+      "80": [
+        105,
+        "960f99203ad298732829ac00565fd32cbcbc9e846f865301f0eed292822d6379"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_CHECKPOINTFLAG": {
+    "bindings": {
+      "77": [
+        158,
+        "323f301da6af99e38a9f0fd381d814ec50f51d013427898832ebb09316ea7e56"
+      ],
+      "80": [
+        158,
+        "ea9b3a06cf42bc79ad676d3ba5fee8843942d55957f48c4e09f087b42900e0b1"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGANIMATOR": {
+    "bindings": {
+      "77": [
+        141,
+        "c949457e7d2b6b344466a8de8efdf21d325377c0da01d5d2f873e18c5aec824c"
+      ],
+      "80": [
+        141,
+        "405ccb9ca3ece3c397843b3c3c39029ec1f4ccaeaf3793463328261c26d2df66"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGANIMCAR": {
+    "bindings": {
+      "77": [
+        136,
+        "3fc0f17eca80f4a3b1140d3ab7f72bf2a6f6e3f25d3a8c1381cd69c4be838486"
+      ],
+      "80": [
+        136,
+        "ca9868b82057bda9cbd0e1caf538b8f13bc58d2ab768f577022cf154aa7798c0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGAUDIO": {
+    "bindings": {
+      "77": [
+        142,
+        "c5eff445c3a6825fe43b318d35533a78e113035f4173fa4385d2c51dd8ededdc"
+      ],
+      "80": [
+        142,
+        "6642e1be4201509a142c001f5ea469c6ffd3382ce5808af3580e976204369f09"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGAUDIOLINE": {
+    "bindings": {
+      "77": [
+        143,
+        "9e21c8f613e91dfe07e05f2f413fb6423e91de450dd50ecb91a2308ee643cdf1"
+      ],
+      "80": [
+        143,
+        "63715d2dce04a3a4077e3e9d1718871402b48b1ca24a4a3e5fb9d740ec432ca9"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGAUDIOREVERB": {
+    "bindings": {
+      "77": [
+        146,
+        "72f485e2eb3b1c224e43bccfac68101fb7799dc4e9a911c163af4f2a29130cbf"
+      ],
+      "80": [
+        146,
+        "f35a8b459fdfee521c80b51031e01d16f17f02663f1440a56d70ae953359cc60"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGAUDIOSEQ": {
+    "bindings": {
+      "77": [
+        145,
+        "68b80b7c4b2ac4cbd41810f76bf307ae177bde1be444d0dec76b066ba31b767c"
+      ],
+      "80": [
+        135,
+        "68b80b7c4b2ac4cbd41810f76bf307ae177bde1be444d0dec76b066ba31b767c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGAUDIOSEQLINE": {
+    "bindings": {
+      "77": [
+        144,
+        "96023d843a82689aeb46130b9d12b8a1d71d19e0a7e985167140d9b5b16ee7b4"
+      ],
+      "80": [
+        144,
+        "40cde5872602e4f76cfe562ff3acf1595054f0ea4d3e06c598cdcb4fe23403bf"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGCAMERACONTROL": {
+    "bindings": {
+      "77": [
+        138,
+        "eaf6026dbe1002807978cf65e5a75377831c4374737d83257cd2395583a06355"
+      ],
+      "80": [
+        132,
+        "eaf6026dbe1002807978cf65e5a75377831c4374737d83257cd2395583a06355"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGEGGCREATOR": {
+    "bindings": {
+      "77": [
+        163,
+        "4d8b088fa2282673636fb44f1412e0cc7e811bc7268048c7115188d3183800f8"
+      ],
+      "80": [
+        163,
+        "a19efc10edd8a8265c3115928a27f2d5a34cabd87c05ca505704fa33880ab371"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGFOGCHANGER": {
+    "bindings": {
+      "77": [
+        135,
+        "c8ac626ff77e27948cf710682cae86f22bd885b01bd1a97fb5578790f6bba9bf"
+      ],
+      "80": [
+        140,
+        "97b469a6638498ef5aee9fc8d4ac93b7e999add57a1b8117e9e21a5a02ed7413"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGORBRED": {
+    "bindings": {
+      "77": [
+        132,
+        "dc318b717b1d7cca964a3817eab5a89983912db20982954e7d3da665137f6621"
+      ],
+      "80": [
+        138,
+        "6484e2676f22c77c7b92a3cc469a099c92de5648257631800ccfa9bff3af8e6f"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGORBYELLOW": {
+    "bindings": {
+      "77": [
+        133,
+        "c95e10d84a955b19a21542a12f0b741f8dab6abf0b336f16de30c7723365fe80"
+      ],
+      "80": [
+        139,
+        "97b7eac0687b2770b48b2b3295b56cee860f85c9961dbee9b6aad294162a99b1"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGREDSPHERE": {
+    "bindings": {
+      "77": [
+        61,
+        "b9b078b8e2729b317505363e9e395e342cf91ff0a28c931e25a86a215c102480"
+      ],
+      "80": [
+        61,
+        "b9b078b8e2729b317505363e9e395e342cf91ff0a28c931e25a86a215c102480"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_DEBUGSKYCONTROL": {
+    "bindings": {
+      "77": [
+        137,
+        "31b240bf26471255059b0049497097c2f7f4d5ceb4329b803efc5c5a28592506"
+      ],
+      "80": [
+        137,
+        "3f5464db9130f1be1d9b055716696b4a6757cf090ee75fdb5107a1ff166f5334"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_EGG": {
+    "bindings": {
+      "77": [
+        55,
+        "be21f31df062fe166fe37adad3e8cde45302a4f5b95c02a8227b961909eb76b6"
+      ],
+      "80": [
+        55,
+        "be21f31df062fe166fe37adad3e8cde45302a4f5b95c02a8227b961909eb76b6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_EYESINDARK": {
+    "bindings": {
+      "77": [
+        58,
+        "2693fe7afe51926ecee74c6261db3a644f6f829e6e351f27d66a3d787b50870d"
+      ],
+      "80": [
+        58,
+        "2693fe7afe51926ecee74c6261db3a644f6f829e6e351f27d66a3d787b50870d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_FIREBALL": {
+    "bindings": {
+      "77": [
+        101,
+        "c472215464851d4c76a127f049ca18f09c2cdbb87432f0d05f3ff4f85e6a695d"
+      ],
+      "80": [
+        101,
+        "0e167703d1f982171176f826e99e9129f3514f280cfb822c4e418605b4d48d69"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_FIRTREE": {
+    "bindings": {
+      "77": [
+        117,
+        "7ec85f6e79876f8bb73d2e86b95b846f6febff2b585016bf038490871900c15b"
+      ],
+      "80": [
+        117,
+        "7823a08519028d5416982a3526c42ff080a81513ace1a69e0390eae51f673983"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_FLAMINGTORCH": {
+    "bindings": {
+      "77": [
+        174,
+        "5c71dfcf5033ccf9d9f3d6f21505013e848a1e4fb392e8d1a7314bbc2e01de28"
+      ],
+      "80": [
+        174,
+        "17e8e06369d2aa0262b01527743bfc983f8b6c76a1bd05d76a764f455e54fbf6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LAMPPOST": {
+    "bindings": {
+      "77": [
+        119,
+        "7c7fb0bc1d51c233221b2f4e2197ba3152ae13cd28e9816179006a75c795a38d"
+      ],
+      "80": [
+        119,
+        "ef9e3384b4b7f81bd249cb9d23e96cc9ab44d63c1a922dd5debc3a7f2b966083"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LAVASPURT": {
+    "bindings": {
+      "77": [
+        177,
+        "e33aa10b16ac813b3c5b68d911b8dc041f59befc2270dbfa77cb03f67085baf7"
+      ],
+      "80": [
+        177,
+        "5ae0b9ecee363c4aa252bccd11105e13f62607062c36f73952a784e2166325c3"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LENSFLARE1": {
+    "bindings": {
+      "77": [
+        36,
+        "54ea264c6c7b8b8be3f2ec3285d0bf0d20065953334ce40061e7c89dbf4755d9"
+      ],
+      "80": [
+        36,
+        "54ea264c6c7b8b8be3f2ec3285d0bf0d20065953334ce40061e7c89dbf4755d9"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LENSFLARE2": {
+    "bindings": {
+      "77": [
+        37,
+        "106c7365d1ff4b555e860a4d91b188aed28e741602418bc05a18b49711f093a3"
+      ],
+      "80": [
+        37,
+        "106c7365d1ff4b555e860a4d91b188aed28e741602418bc05a18b49711f093a3"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LENSFLARE3": {
+    "bindings": {
+      "77": [
+        38,
+        "7ba788c0c715510d70c0b56e3814cc31d876c4fdd666fb77d601bb8c20c17572"
+      ],
+      "80": [
+        38,
+        "7ba788c0c715510d70c0b56e3814cc31d876c4fdd666fb77d601bb8c20c17572"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_LEVELNAME": {
+    "bindings": {
+      "77": [
+        83,
+        "90ffdbf74ee02f03ab8ceb713a7ce9b578e7ea9087bbb08d884b1afee648e2c1"
+      ],
+      "80": [
+        83,
+        "90ffdbf74ee02f03ab8ceb713a7ce9b578e7ea9087bbb08d884b1afee648e2c1"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_MIST": {
+    "bindings": {
+      "77": [
+        173,
+        "a89c8942ac5c7fcba38641d358c83485fb017842cba0915507b09308824069d6"
+      ],
+      "80": [
+        173,
+        "b0c33680837804c85c83cfe65ba3530e464778c387539d8ceb7d43c614486783"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_OILSLICK": {
+    "bindings": {
+      "77": [
+        57,
+        "73a7f2fb2d0de6f1dd0efb74363746d059abcef19c29b4fe722f255f6a76f933"
+      ],
+      "80": [
+        57,
+        "73a7f2fb2d0de6f1dd0efb74363746d059abcef19c29b4fe722f255f6a76f933"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_PALMPLANT": {
+    "bindings": {
+      "77": [
+        115,
+        "85816d6d52f7c9adb0987753c79620f6722becd3abf997415046a619e6503247"
+      ],
+      "80": [
+        115,
+        "9b42de941ec8ea783d6c98a35fde2407dbf43e0844a216be35d3b6ba89bf4184"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_PALMTREETOP": {
+    "bindings": {
+      "77": [
+        114,
+        "1a4f460428f0ed78414ca5ccf422f428f454278b5f1931c299b35a3361dddc5e"
+      ],
+      "80": [
+        114,
+        "51b82fcc08d0355f7368110a41bcfddb010833257570a002a2ed01afd115ddc9"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_PALMTREETOPCHEA": {
+    "bindings": {
+      "77": [
+        116,
+        "c0a557a6311380b93460a5f37152ee0e8c40032c1b9250cf7527d5038baab357"
+      ],
+      "80": [
+        116,
+        "0a29ed2e22092d35158e726b1c87840655d51eaf4b1547a931299d958a246cbc"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_POSITIONARROW": {
+    "bindings": {
+      "77": [
+        80,
+        "67995f67205c27e1c0134914b170931d291766a1a0627f10f7f3b50f0cc4e31b"
+      ],
+      "80": [
+        80,
+        "67995f67205c27e1c0134914b170931d291766a1a0627f10f7f3b50f0cc4e31b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_RAINBOW": {
+    "bindings": {
+      "77": [
+        54,
+        "e56e716a38947c5fb29a7cadd96baef994ec829b4c1d15e10c8515bafdf66115"
+      ],
+      "80": [
+        54,
+        "e56e716a38947c5fb29a7cadd96baef994ec829b4c1d15e10c8515bafdf66115"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_READONELEAF": {
+    "bindings": {
+      "77": [
+        127,
+        "076429201f6ba2cd8106bbe6a057725680dbb84bd91a8b63084d3705f4340e8a"
+      ],
+      "80": [
+        127,
+        "5588ded2e39a34722c30e94fe77f241df8099b490e794e4bc0fa7795e63b945c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_REEDLEAVES": {
+    "bindings": {
+      "77": [
+        126,
+        "5c513f4c249a08425a43cb11b2900bf1f8ddeb0cf81d60211fc7c0ce27bc28c2"
+      ],
+      "80": [
+        126,
+        "a9ff890bae7f2cd89837bec2275cafa2ef18c4671186af2e2d9bf00f39723560"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_REEDNOLEAF": {
+    "bindings": {
+      "77": [
+        125,
+        "1667c48a3f898e10075ef99793a717d7953637719c4f25f1cf1dc4e7a8753f85"
+      ],
+      "80": [
+        125,
+        "91c709c417315d700319c65470cebc4fd717318c32a69e8fc0d204b781c66ec0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_RUBBERSNOWTREE": {
+    "bindings": {
+      "77": [
+        109,
+        "5aa72f9aa48857a91fd47277aad9d2b28d1510218ec5802de6ccc2e917f11c55"
+      ],
+      "80": [
+        109,
+        "4e4e990566309ff74560c9cc5c2b917434b94d965b83cfedf81353a47c0f340e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_RUBBERTREE": {
+    "bindings": {
+      "77": [
+        113,
+        "f92dadd7a6a515c24f836f8e6e5987aba29d7c26b7a4ab0580f7bc04c8ad58db"
+      ],
+      "80": [
+        113,
+        "05eb63ce3a231d80e5170f15fc7a8f2e722b9e1d42045542943445f664d03a4e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SILVERCOIN": {
+    "bindings": {
+      "77": [
+        157,
+        "76064a017694ca7a55edf414ce0cfe299336cb47bd31aac877d12e84e7741dfc"
+      ],
+      "80": [
+        157,
+        "0d53bc0e766147f5a149ab9a9a6a49791cad1f20fa3a9edadb53cdc124e2f7ea"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SKINNYSNOWTREE": {
+    "bindings": {
+      "77": [
+        110,
+        "3d320dde8589946339457371ff71d2e47b010df478fbeb6032be991cfc0a531d"
+      ],
+      "80": [
+        110,
+        "7bedbadc2ec6df6aa6e2749508ba85076a94a65481f862786437b715cff948dd"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SMARTIETREE": {
+    "bindings": {
+      "77": [
+        106,
+        "93102a8c79b6fe5f4c35bd3a9bda72c039cd5f773229ea214a7b5b18c12421bb"
+      ],
+      "80": [
+        106,
+        "a34ad47b2657e6477ca5e10a3bac9c79fe1111af6d7e20da58b86af03f4a5451"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SMOKECLOUD": {
+    "bindings": {
+      "77": [
+        171,
+        "14b954c10a302b1f6fe2ce1e8b3ce1613e71e9db4ec2109d4a45a09cf20ca5de"
+      ],
+      "80": [
+        171,
+        "587b7aad0d627e900306d3d5b3c549c2248c10bfe3a1b07bf8df1128431814f7"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SMOKEGRASS": {
+    "bindings": {
+      "77": [
+        172,
+        "7d4a014e84052518789f3b8db5da61f18c028de41b712879fbb1504de3d57535"
+      ],
+      "80": [
+        172,
+        "ea7b67ed8015bbdd74f5c796180ca1ef40cf94723af095064aabebe8f0b4827b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SMOKEOBJECT": {
+    "bindings": {
+      "77": [
+        170,
+        "439f2914a26059166e712c62528f491c1311edbcba5bc2559848325e99ddb02c"
+      ],
+      "80": [
+        170,
+        "5af020ea79c2239ce99304525c98c48d24aef0d824aee74102e63dc1c9abaa34"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SNOWMAN": {
+    "bindings": {
+      "77": [
+        130,
+        "2676e2e73ad5333937f3af4906b7b56acd77f311d8cf71f3a33e9a4d7d178931"
+      ],
+      "80": [
+        130,
+        "6f434ae8c0e54826d0dcc65709d91500032fec0cc5b4263c66944766de2d2c65"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SNOWMANTOPHAT": {
+    "bindings": {
+      "77": [
+        128,
+        "ef026b7a4daf92dc97f0f03674fe379276dcf10640acf9d895630627cb42eab7"
+      ],
+      "80": [
+        128,
+        "5d87123f09582f23f10ffa2e91e42a93c47d837e96215414072b17d1edbd80ce"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SPACETREE": {
+    "bindings": {
+      "77": [
+        118,
+        "d57e8a9cff5d0341373ba2e980a29ec52f23f40c828dc3c87d7c4cb0c8fcbf6b"
+      ],
+      "80": [
+        118,
+        "ee074cc2bc65b185bd2c562989b6dc190a6ebec1cebdcde4049b9775b7e4cb79"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_SPARKLE": {
+    "bindings": {
+      "77": [
+        45,
+        "5ed90c9bab022753049db09e8e9b380634ad3028815ca770ed96329561c22386"
+      ],
+      "80": [
+        45,
+        "5ed90c9bab022753049db09e8e9b380634ad3028815ca770ed96329561c22386"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_WIZGHOST": {
+    "bindings": {
+      "77": [
+        102,
+        "768efe6c9a255ef1aeca9d0f99f4928d00b483fd418bef8da42036ff74ebddba"
+      ],
+      "80": [
+        102,
+        "242372de9df3acafbe9cfd2f6e80072c0dff8a542a3676e799652bbe34bc04a1"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_OBJECTS_XMASTREE": {
+    "bindings": {
+      "77": [
+        111,
+        "b10dd1d44cab6e34d37ac18cd93884538fad00bad2a3c0185f9178bb7ab988a6"
+      ],
+      "80": [
+        111,
+        "943c3ab920e41da5a17d6c393b774894797e815d4da716a1c0b9495987aaabdf"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_PARTICLES_BUBBLESSMALL": {
+    "bindings": {
+      "77": [
+        42,
+        "e37841804c209fcfadb1865c76d54664f20a7dcce53ac4d35de7c40ac887b06e"
+      ],
+      "80": [
+        42,
+        "e37841804c209fcfadb1865c76d54664f20a7dcce53ac4d35de7c40ac887b06e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_PARTICLES_SMOKE": {
+    "bindings": {
+      "77": [
+        40,
+        "9356ed0d781b960ee47122a599d4491a5ceb358d71f83715cda6d7b8413b22b0"
+      ],
+      "80": [
+        40,
+        "9356ed0d781b960ee47122a599d4491a5ceb358d71f83715cda6d7b8413b22b0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_PARTICLES_SMOKE2": {
+    "bindings": {
+      "77": [
+        41,
+        "bfd202c67218886bda663ffc46426bfd4c9f9f61c67afefe962ed27e1d2c8d8b"
+      ],
+      "80": [
+        41,
+        "bfd202c67218886bda663ffc46426bfd4c9f9f61c67afefe962ed27e1d2c8d8b"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_PARTICLES_SMOKE3": {
+    "bindings": {
+      "77": [
+        43,
+        "77e4d150dff00ce390d2fe12bd58122766e50b8adeb0f7a2161e8f38857e8fd6"
+      ],
+      "80": [
+        43,
+        "77e4d150dff00ce390d2fe12bd58122766e50b8adeb0f7a2161e8f38857e8fd6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_PARTICLES_SPARKLE": {
+    "bindings": {
+      "77": [
+        162,
+        "dd5a60017c6223025c4d3f43d73f07a6b844661b7165638bee32983af4462048"
+      ],
+      "80": [
+        162,
+        "69b7cc5925fbbf369d9c8dd5b280e49f90a23015e51d32279fdc36b8e1e03d48"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNKNOWN_BROWNEGG": {
+    "bindings": {
+      "77": [
+        39,
+        "8a809fc668d1ff08dec2da9b8abbc32e77ac3a2f8575175260c85c96fa38a2af"
+      ],
+      "80": [
+        39,
+        "8a809fc668d1ff08dec2da9b8abbc32e77ac3a2f8575175260c85c96fa38a2af"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNKNOWN_FIREBALLUNKNOWN": {
+    "bindings": {
+      "77": [
+        100,
+        "a1276e7f1ddd32137e7060a9c15ab44be974f2f752394657f5565c90b1aee152"
+      ],
+      "80": [
+        100,
+        "02ca5ef7c0cd0f6fa1007a7b0cc576329db1c0692695d885464809825d342934"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNKNOWN_SMALLSTAR": {
+    "bindings": {
+      "77": [
+        104,
+        "85d7eec65dc84ab88b9ca0d7ae74f9de8228fa01ba6ac6059cd3d3902e353406"
+      ],
+      "80": [
+        104,
+        "5bef3370771a6a77b498cd56279895c1ed062cd2fa005226987fe49eaf9d19db"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNKNOWN_UNKNOWNLIGHT": {
+    "bindings": {
+      "77": [
+        103,
+        "b5c540d185daaaf7b801cbf76c0a08482188fc9c983d6ce8255b22111ee8c501"
+      ],
+      "80": [
+        103,
+        "19e8c64d5da84a5795b217ca69761ddc67d1c84bc62d42245e82c483847af03d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNKNOWN_UNKNOWNSMALLPOP": {
+    "bindings": {
+      "77": [
+        178,
+        "3d5b3b687f67114e307667887d52f3875376282ccd2819f30f0d9b49646bcca2"
+      ],
+      "80": [
+        178,
+        "2cc852c9b451d2d9e5d1b3129b9f2b8bdda7c525bea994b33b295d6787c132f9"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_BALLOONBOOSTGIFT": {
+    "bindings": {
+      "77": [
+        153,
+        "075eba099e1efb56db9721a13e785ece165b7f8d8759d6fb884107d791954ea9"
+      ],
+      "80": [
+        153,
+        "80fa7611e90989fe940dcd5c25c0f04dbc355b5a6ccc6c42bb55e5cf3c162e2d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_BALLOONMISSLEGIFT": {
+    "bindings": {
+      "77": [
+        152,
+        "055009c4285a7126cbee7a8f225f8d71c3d1e88fa8bbff5d4febd7f0a09a7c26"
+      ],
+      "80": [
+        152,
+        "88f8a0f8488a8a739e98a4e75a23be7ea1074fd6aa8a774795645a7b517cc0bb"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_BETAANCIENTLAKESIGN": {
+    "bindings": {
+      "77": [
+        134,
+        "6c2dc932739ffb2397352f5f867b637f704f5644de42d9b14ac741e430a0835c"
+      ],
+      "80": [
+        134,
+        "9779b0bf93acc31c0a56956358c5939f87687858240f008e3d00458f372eea1a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_BETACHARACTERICON": {
+    "bindings": {
+      "77": [
+        88,
+        "c6d1bc7aa841006cde4a36212c29d518d7fe7d009fb5d784e4463563e711a49a"
+      ],
+      "80": [
+        88,
+        "c6d1bc7aa841006cde4a36212c29d518d7fe7d009fb5d784e4463563e711a49a"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_BONUSGEM": {
+    "bindings": {
+      "77": [
+        164,
+        "7cf1ed00e686b54ac0f5c8f6108f282701ccf8e4764dfbe474f77d5b6699cdfe"
+      ],
+      "80": [
+        164,
+        "51885440ca519c1f27bc301bd97f6db6451d15c846c58030c92c667c98311eb7"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_DEBUGUNKNOWNEXIT": {
+    "bindings": {
+      "77": [
+        139,
+        "d8c4527a84ddc1819c9c9de4b67304c213f7fd5b444952ce4c0a447c771b9955"
+      ],
+      "80": [
+        133,
+        "d8c4527a84ddc1819c9c9de4b67304c213f7fd5b444952ce4c0a447c771b9955"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_DEBUGUNKNOWNTRAFFICLIGHT": {
+    "bindings": {
+      "77": [
+        140,
+        "ae621de04ff95d1ec06a1955271d8bb74a3175fdc9f2d8201ff0e799dc7122aa"
+      ],
+      "80": [
+        145,
+        "9a010e39efe8ef7bc55140a93f2d119d2aac42b35bca31f755c683fe5e4c3be8"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_PROAMLOGO": {
+    "bindings": {
+      "77": [
+        95,
+        "7b2b09ef5ee44620913f76405ea7eff1d31e63f832a1f5dda7a594dc619e8b29"
+      ],
+      "80": [
+        95,
+        "7b2b09ef5ee44620913f76405ea7eff1d31e63f832a1f5dda7a594dc619e8b29"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_RARELETTERS": {
+    "bindings": {
+      "77": [
+        187,
+        "51280293e1c3d455eba609f8877055fb5b86dcc43f26d3eb5bfe0414bfaa4eee"
+      ],
+      "80": [
+        187,
+        "3abc083d74823b1156e9790ef72afa58574d8de34ff612cf8b83740a41b24866"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_RAREWARECOIN": {
+    "bindings": {
+      "77": [
+        159,
+        "940325fd4d443e4e4e8b74145a781e0b513413fa63876b1c55413f673e13ad93"
+      ],
+      "80": [
+        159,
+        "1bc3af1090b6790dad50026345cb6ec4a495df4f15fbe488d714bb948808d73c"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_SILVERCOINVERTICAL": {
+    "bindings": {
+      "77": [
+        160,
+        "a406e5cc252b84547bc121bbc5882c0cb09aad7d035e12e7d2ee1720c54cf458"
+      ],
+      "80": [
+        160,
+        "109aac3109aa2f62b386442e9e2c8d36262959de2820af35ed5902ca640364b6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_SPLASH": {
+    "bindings": {
+      "77": [
+        175,
+        "c4ed6be18fe6462162ba3e35f360a0543f681ff4f74b0071ac5cac2b90d8961d"
+      ],
+      "80": [
+        175,
+        "983806ca82c4e559181b7aa3a754d58bf0f170acd6c701de9abc130b2cc1eafa"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_TORCHWITHEYES": {
+    "bindings": {
+      "77": [
+        131,
+        "e7750d89dd940def1ec428ba4e0f9c7b999cc1715b1e94e8c141add741c2be58"
+      ],
+      "80": [
+        131,
+        "829316e271a16d527a25997e15ce90ae658367ff33b482116fcadd6530d65fd0"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_UNUSED_WEAPONBALLOONPOP": {
+    "bindings": {
+      "77": [
+        176,
+        "d9aa686735be1f7f0c4758bdd79ccd81c7a35970c9fc06b8738924b3b1fe61f4"
+      ],
+      "80": [
+        176,
+        "6e29993024d77ebd6af3794ab5b28f23230c57ff0052febf759e28e80082ac16"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_FAN0": {
+    "bindings": {
+      "77": [
+        183,
+        "0cb32f0cf1a535c121a50b1abc8ef78b2221368f085c24fead272447d8df6b8b"
+      ],
+      "80": [
+        183,
+        "507697215f0fd31e17878d939832c7ecb64f9673156f9f839da5939d8ca86fd6"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_FAN1": {
+    "bindings": {
+      "77": [
+        184,
+        "c21c100a4bac59f41cfd872da7afa18c87dbf22ae3b855284ba1748cd5e51b02"
+      ],
+      "80": [
+        184,
+        "31171247583de06136e179576af7d7089690f4e1d55d342c1eb0196c7db8f76d"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_PROPELLER0": {
+    "bindings": {
+      "77": [
+        185,
+        "257b172cbe63e1a5d07c33853a801f0b41f1158edf0775efd0750d1a921faa6c"
+      ],
+      "80": [
+        185,
+        "3bda271429177473c0cf4fde7220e7dec5f04314be97976f266f080f35439050"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_PROPELLER1": {
+    "bindings": {
+      "77": [
+        186,
+        "6c0a9be5daceca4309b16eba687aa884e2d50a610c7fc23099b8e6537d7b84e1"
+      ],
+      "80": [
+        186,
+        "5a20b74e52003a0b0f215a9a7d5926608776fca6093020c9e26b911c7725dba7"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_TYRE0": {
+    "bindings": {
+      "77": [
+        179,
+        "e3b0aa90e0801e2a2786ca59ead160a665af4824484dfdc52c453aaec60bbf40"
+      ],
+      "80": [
+        179,
+        "665aa961c52d31d11a7274bdaee99cddf52d0d32274fb20508ead7e2562cdd11"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_TYRE1": {
+    "bindings": {
+      "77": [
+        180,
+        "92ecc695622e8fd0a78fc8971d3d3785d47c679266273eb7c81b15a90eb564cf"
+      ],
+      "80": [
+        180,
+        "c950bc13a3a89fb304650323c8535c43678151beef5304b10a1da9260127ead4"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_TYRE2": {
+    "bindings": {
+      "77": [
+        181,
+        "3eea6354a054f037d40d83e472791741afaf23a855176e90bf11d3c36fff03a0"
+      ],
+      "80": [
+        181,
+        "d6a119a7f0df71ce105bb884393fa992f1f356f88ba3911c4e71a2006a86068e"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_VEHICLE_PARTS_TYRE3": {
+    "bindings": {
+      "77": [
+        182,
+        "a73737cc3dce55f66b87e4204d1900b2c9a292240ecec534eaf779bb38dad502"
+      ],
+      "80": [
+        182,
+        "098aba13ec98eca7d8b5748d086a5face702acb04e8605ec95988d0b2f896890"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_WEATHER_RAINDROP": {
+    "bindings": {
+      "77": [
+        34,
+        "394e5769d4f52f9dc1684a2f6f8a104b84a8a5fa7d7c06b95165c1459699bf15"
+      ],
+      "80": [
+        34,
+        "394e5769d4f52f9dc1684a2f6f8a104b84a8a5fa7d7c06b95165c1459699bf15"
+      ]
+    },
+    "kind": "sprite"
+  },
+  "ASSET_SPRITE_WEATHER_SNOWFLAKE": {
+    "bindings": {
+      "77": [
+        35,
+        "d1060052ec092658f87571e56f73d21048bc3fc0116df693f4880711b8e12d3c"
+      ],
+      "80": [
+        35,
+        "d1060052ec092658f87571e56f73d21048bc3fc0116df693f4880711b8e12d3c"
+      ]
+    },
+    "kind": "sprite"
+  }
+}

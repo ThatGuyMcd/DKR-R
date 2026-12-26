@@ -316,8 +316,8 @@
       "reason": "online identity changed to 93c85be7a3cb"
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "6e287c5cf1887ecfc67736ea7fc5a2527306325630c211484e4ff16f74e77845",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "efbebf3948e7be5b652d3c1aa8416314e1ed6e8b79de8eafab53bb597331ea5d",
+      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "058b4c2f56c271a062933dc5288159d0d9d1293dd2f2b0769622de85492a436b",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "32fe0b9022d4b2be8db6f56654c12c2a97f8b1c92b11fe536f7e5d9f603921e6",
+      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -536,8 +536,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/owned_game.hpp": {
-      "sha256": "0d7c75241e9c04e7e9c66a93250f1c25a766b0e5ebf63dc9a3db4e97cb0306dc",
-      "reason": "Official eight-seat picture budgeting, timing counters and vehicle menu overlays only. No simulation, input, protocol, save or checkpoint changes."
+      "sha256": "adb394a90456f4dbb5942f3a28838295ee7272f19e059b05b377102c512ad691",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/tests/replay_probe/probe_audio.c": {
       "sha256": "51793a68a6f51bbf82f5bf4319ceb60a8a39bc02b0976470e5e22a8d42152ef1",
@@ -580,8 +580,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "9907bb37a31146c88ce59264876b4e71daddafd36704f6619b7ba4dfac0c4cfb",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "a336224bc2a0d62c463c118e1fc386aa338443624201eacbb0bfe10aa539164f",
+      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -760,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "c5bdc1b080be8f6ffe8135463efefbedd6e5525cddd02e573a323815b052b061",
-      "reason": "Only the reviewed virtual_pak.cpp source digest changes in the generator. Guest code and wire format stay unchanged. Expanded official boots use the existing default blank Pak and keep all state checks."
+      "sha256": "6c5b3ac61b5749f825328c38321029d0af93ad3555db663cbd08622fbd93312e",
+      "reason": "Offline Modern visual assets only. Added presentation yaw metadata and temporary road wheel draw correction with restoration. No online protocol, input, gameplay or checkpoint format changes."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

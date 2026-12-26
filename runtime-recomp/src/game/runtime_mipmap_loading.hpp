@@ -2,13 +2,15 @@
 #include "hle/rt64_application.h"
 #include "render/rt64_generated_mip_config.h"
 #include "runtime_ui.hpp"
+#include "texture_warm_cache.hpp"
 #include <mutex>
 
 namespace dkr::runtime {
 // Called only by the renderer thread, with its presentation mutex held, while
 // TextureCache has RELEASED the upload lock. Never submit/replay a game workload.
 inline void present_mipmap_loading(RT64::Application& app) {
-    if (!RT64::mipLoadingVisible() || !app.presentQueue || !app.sharedQueueResources ||
+    if (!texture_warm::show_feedback(RT64::mipLoadingVisible(), RT64::MipConfiguration::blockingWait.load()) ||
+        !app.presentQueue || !app.sharedQueueResources ||
         app.sharedQueueResources->totalPresentations.load(std::memory_order_acquire) == 0)
         return;
     auto& present = *app.presentQueue;

@@ -1,0 +1,10 @@
+diff --git a/src/render/rt64_buffer_uploader.cpp b/src/render/rt64_buffer_uploader.cpp
+--- a/src/render/rt64_buffer_uploader.cpp
++++ b/src/render/rt64_buffer_uploader.cpp
+@@ -129,5 +129,5 @@
+                 }
+             }
+-            current = std::move(next);
++            policy::replace_buffers(current, std::move(next));
+             u.srcDataIndexRange.first = 0;
+         }

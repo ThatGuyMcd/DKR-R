@@ -1574,6 +1574,17 @@ class Component final : public SceneSimulation {
         OwnedSceneView view{menu_tick_active(), menu_for_test(), std::uint8_t(owner_count_for_test())};
         view.level = std::int32_t(word(rev80 ? 0x1216E4 : 0x121164));
         view.race_type = race_type();
+        // Music selected by the room already exists in confirmed PCM. Supply
+        // only a missing stock cue, never another copy of a host's score.
+        if (!view.menu && view.owners >= 3 && (view.race_type == 0 || view.race_type == 5) &&
+            !(native_.restore_multiplayer_music & DKR_PROBE_POLICY_MULTIPLAYER_MUSIC)) {
+            const auto header = word(rev80 ? 0x1216E8 : 0x121168);
+            if (header >= 0x80000000U && header - 0x80000000U <= ram_.size() - 0x58) {
+                const auto base = header - 0x80000000U;
+                view.local_music = ram_[(base + 0x52) ^ 3U];
+                view.music_channels = std::uint16_t((ram_[(base + 0x54) ^ 3U] << 8) | ram_[(base + 0x55) ^ 3U]);
+            }
+        }
         view.viewports = views <= 4 ? std::uint8_t(views) : 0;
         view.two_player_adventure = word(rev80 ? 0xDFA40 : 0xDF4C0) != 0;
         const auto finished = word(rev80 ? 0x11B340 : 0x11ADC0);

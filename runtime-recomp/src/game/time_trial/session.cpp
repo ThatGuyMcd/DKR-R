@@ -725,6 +725,16 @@ bool start(Mode requested, const std::filesystem::path& replay, std::string& err
             transport.speed = speedrunning::playback_speeds[options.get(Option::ReplaySpeed)];
             transport.pause_on_open = options.get(Option::StartPaused) != 0;
         }
+        // Allocate recording storage before gameplay. Even the longest Full Game
+        // needs under 2.5 MiB of packed input. Never reallocate a growing ghost
+        // or input stream on a timed frame. Checkpoint bytes are reused.
+        const bool full_game = adventure_goal != Adventure::None;
+        observations.reserve(full_game ? 1024U * 1024U : CheckpointInterval * (12U + kMaximumLapCount) * 4U);
+        if (requested == Mode::Record || requested == Mode::SelfTest || requested == Mode::Takeover) {
+            inputs.reserve((full_game ? kAdventureMaxUpdates : MaxUpdates) * 4U);
+            if (!full_game)
+                recorded_poses.reserve(MaxUpdates);
+        }
         mode.store(requested);
         return true;
     } catch (const std::exception& failure) {
@@ -1373,14 +1383,14 @@ Progress progress() {
     return watching() ? visible_progress : current_progress;
 }
 
-std::vector<AdventureSplit> adventure_splits() {
+bool update_adventure_splits(std::vector<AdventureSplit>& rows) {
     std::scoped_lock lock(progress_mutex);
+    std::span<const AdventureSplit> visible = reached_splits.entries;
     if (watching()) {
-        const auto end =
-            std::ranges::upper_bound(reached_splits.entries, visible_progress.clock, {}, &AdventureSplit::clock);
-        return {reached_splits.entries.begin(), end};
+        const auto end = std::ranges::upper_bound(visible, visible_progress.clock, {}, &AdventureSplit::clock);
+        visible = visible.first(static_cast<std::size_t>(end - visible.begin()));
     }
-    return reached_splits.entries;
+    return refresh_split_rows(rows, visible);
 }
 
 std::vector<unsigned> adventure_timeline_markers() {

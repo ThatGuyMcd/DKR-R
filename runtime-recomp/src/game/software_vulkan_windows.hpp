@@ -3,6 +3,7 @@
 #if defined(_WIN32)
 #include "software_renderer.hpp"
 
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 
@@ -13,7 +14,7 @@ namespace dkr::runtime::software_renderer {
 // device. Regular Vulkan launches keep using the system's loader and drivers.
 class WindowsVulkanDriver {
   public:
-    explicit WindowsVulkanDriver(bool software) {
+    explicit WindowsVulkanDriver(bool software, bool prepare_title = false) {
         if (!software)
             return;
         std::wstring application(32768, L'\0');
@@ -43,6 +44,11 @@ class WindowsVulkanDriver {
             // Windows Lavapipe compiles the CPU shaders again on each launch.
             // Skipping LLVM's optional optimization passes cuts cold stalls.
             compiler_override_ = set_default(L"GALLIVM_PERF", L"nopt");
+            // The native shader workers read this CRT setting after setup.
+            // Keep it for the lifetime of this game process, just as if it
+            // was supplied on launch. Never overwrite an explicit opt-out.
+            if (prepare_title && available_cpu_threads() >= 4 && std::getenv("DKR_CPU_TITLE_PREP") == nullptr)
+                _putenv_s("DKR_CPU_TITLE_PREP", "1");
         }
     }
 

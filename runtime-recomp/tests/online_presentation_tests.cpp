@@ -146,6 +146,15 @@ int main() {
                 const auto plan = focus_plan(dkr::runtime::online_view::plan(session, rows), decision, owner, true,
                                              dkr::runtime::online_view::Labels::NameAndPosition, 100);
                 assert(plan.eligible && plan.focus && plan.owner == owner && plan.layout == players - 1);
+                const float midpoint = players == 2 ? 160.F : (owner & 1U) ? 208.F : 103.F;
+                assert(midpoint + dkr::runtime::online_view::wrong_way_offset(players - 1, owner) == 160.F);
+                assert(midpoint + wrong_way_offset(plan) == 160.F);
+                auto split = plan;
+                split.focus = false;
+                assert(wrong_way_offset(split) == 0.F);
+                auto fullscreen = plan;
+                fullscreen.own_view = true;
+                assert(wrong_way_offset(fullscreen) == 0.F);
             }
             if (players == 3) {
                 events[4] = events[3];

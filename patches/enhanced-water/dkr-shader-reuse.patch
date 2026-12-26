@@ -1,0 +1,28 @@
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -121,11 +121,11 @@
+     void RasterShaderCache::submit(const ShaderDescription &desc) {
+         ShaderDescription key = desc;
+-        if (device->getDescription().type == RenderDeviceType::CPU) {
+-            key.maskUnusedParameters();
+-        }
++        // The inactive RDP selector fields are identical on every backend.
++        // Use the existing software key for compilation and lookup alike.
++        key.maskUnusedParameters();
++        const uint64_t shaderHash = key.hash();
+         {
+             std::unique_lock<std::mutex> queueLock(submissionMutex);
+ 
+             // Verify if an entry with the same hash was already submitted before.
+-            const uint64_t shaderHash = key.hash();
+             bool &found = shaderHashes[shaderHash];
+@@ -169,7 +169,5 @@
+     RasterShader *RasterShaderCache::getGPUShader(const ShaderDescription &desc) {
+         ShaderDescription key = desc;
+-        if (device->getDescription().type == RenderDeviceType::CPU) {
+-            key.maskUnusedParameters();
+-        }
++        key.maskUnusedParameters();
+         const uint64_t shaderHash = key.hash();
+ 

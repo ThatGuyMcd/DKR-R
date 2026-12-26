@@ -1,0 +1,6 @@
+# Match the parent SDK baseline for these byte-identical bundled tools.
+extend = "../../../pyproject.toml"
+
+[lint.extend-per-file-ignores]
+"DKR-R-Modding-SDK-2.[12]/relocations.py" = ["E731"]
+"DKR-R-Modding-SDK-2.[12]/tools.py" = ["E402"]

@@ -16,6 +16,9 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-26" type="stable">
+      <description><p>Guard renderer uploads and prevent unfinished frames accumulating.</p></description>
+    </release>
     <release version="1.0.24" date="2026-12-25" type="stable">
       <description><p>Match the Memory Pak at startup in official online lobbies and show join progress.</p></description>
     </release>

@@ -787,7 +787,12 @@ extern "C" void dkr_vehicle_part_matrix_identity(std::uint8_t* rdram, recomp_con
     // Keep those histories distinct instead of inferring handedness from a
     // camera- or frame-dependent transform.
     const bool mirrored = MEM_W(0x30, context->r29) == 0U;
-    dkr::runtime::presentation::register_active_vehicle_part_matrix(transform, matrix, mirrored);
+    // Retain steering with this matrix before the shared camera transform
+    // replaces the original attachment pointer. Never reread a live object
+    // on the graphics thread.
+    if (transform >= 0x80000000U && transform <= 0x807FFFFEU && (transform & 1U) == 0)
+        dkr::runtime::presentation::register_active_vehicle_part_matrix(
+            transform, matrix, mirrored, static_cast<std::int16_t>(MEM_H(0, RdramAddress(transform))));
 #else
     (void)rdram;
     (void)context;

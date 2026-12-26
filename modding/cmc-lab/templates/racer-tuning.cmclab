@@ -1,0 +1,237 @@
+{
+  "format": "cmclab",
+  "formatVersion": 1,
+  "sdk": "2.1",
+  "projectId": "30deb7a3215f400d8972062358cfb984",
+  "metadata": {
+    "id": "racer_tuning",
+    "name": "Racer Tuning",
+    "version": "1.0.0",
+    "authors": [
+      "Your name"
+    ],
+    "description": "",
+    "minimumVersion": "1.0.14"
+  },
+  "target": {
+    "api": 2,
+    "domain": "simulation",
+    "revisions": [
+      "us.v77",
+      "us.v80"
+    ],
+    "online": "offline-only",
+    "development": false,
+    "profile": "standard"
+  },
+  "settings": [
+    {
+      "id": "weight",
+      "name": "Weight",
+      "kind": "number",
+      "min": 0.1,
+      "max": 4,
+      "default": 1,
+      "live": false
+    },
+    {
+      "id": "handling",
+      "name": "Handling",
+      "kind": "number",
+      "min": 0.1,
+      "max": 4,
+      "default": 1,
+      "live": false
+    },
+    {
+      "id": "acceleration",
+      "name": "Acceleration",
+      "kind": "number",
+      "min": 0.1,
+      "max": 4,
+      "default": 1,
+      "live": false
+    },
+    {
+      "id": "cap",
+      "name": "Speed cap",
+      "kind": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "live": false
+    }
+  ],
+  "variables": [],
+  "graphs": [
+    {
+      "id": "main",
+      "name": "Main Graph",
+      "nodes": [
+        {
+          "id": "event",
+          "type": "frame",
+          "version": 1,
+          "x": 25,
+          "y": 70,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "guard",
+          "type": "branch",
+          "version": 1,
+          "x": 240,
+          "y": 70,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "race",
+          "type": "race_scene",
+          "version": 1,
+          "x": 25,
+          "y": 210,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "each",
+          "type": "entities",
+          "version": 1,
+          "x": 450,
+          "y": 70,
+          "params": {
+            "filter": "Racers",
+            "limit": 8
+          },
+          "literals": {}
+        },
+        {
+          "id": "tune",
+          "type": "tune",
+          "version": 1,
+          "x": 690,
+          "y": 70,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "weight",
+          "type": "setting",
+          "version": 1,
+          "x": 210,
+          "y": 280,
+          "params": {
+            "setting": "weight"
+          },
+          "literals": {}
+        },
+        {
+          "id": "handling",
+          "type": "setting",
+          "version": 1,
+          "x": 435,
+          "y": 280,
+          "params": {
+            "setting": "handling"
+          },
+          "literals": {}
+        },
+        {
+          "id": "acceleration",
+          "type": "setting",
+          "version": 1,
+          "x": 210,
+          "y": 440,
+          "params": {
+            "setting": "acceleration"
+          },
+          "literals": {}
+        },
+        {
+          "id": "cap",
+          "type": "setting",
+          "version": 1,
+          "x": 435,
+          "y": 440,
+          "params": {
+            "setting": "cap"
+          },
+          "literals": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "event",
+          "out": "next",
+          "to": "guard",
+          "in": "in"
+        },
+        {
+          "from": "race",
+          "out": "value",
+          "to": "guard",
+          "in": "condition"
+        },
+        {
+          "from": "guard",
+          "out": "true",
+          "to": "each",
+          "in": "in"
+        },
+        {
+          "from": "each",
+          "out": "body",
+          "to": "tune",
+          "in": "in"
+        },
+        {
+          "from": "each",
+          "out": "handle",
+          "to": "tune",
+          "in": "handle"
+        },
+        {
+          "from": "weight",
+          "out": "value",
+          "to": "tune",
+          "in": "weight"
+        },
+        {
+          "from": "handling",
+          "out": "value",
+          "to": "tune",
+          "in": "handling"
+        },
+        {
+          "from": "acceleration",
+          "out": "value",
+          "to": "tune",
+          "in": "acceleration"
+        },
+        {
+          "from": "cap",
+          "out": "value",
+          "to": "tune",
+          "in": "cap"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "tools": {
+    "schema": 2,
+    "title": "Custom Tools",
+    "pages": []
+  },
+  "editor": {
+    "activeGraphId": "main",
+    "pan": [
+      0,
+      0
+    ],
+    "zoom": 1
+  }
+}

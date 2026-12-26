@@ -10,6 +10,7 @@
 #include "online_stability/battle_view.hpp"
 #include "vehicle_binding.hpp"
 #include "rt64_renderer.hpp"
+#include "raster_shader_warmup.hpp"
 #include "software_renderer.hpp"
 #include "software_vulkan_windows.hpp"
 #include "time_trial/session.hpp"
@@ -25,6 +26,7 @@
 #include "enhanced_water_settings.hpp"
 #endif
 #include "graphics_health.hpp"
+#include "renderer_upload_policy.hpp"
 #if defined(__ANDROID__)
 #include "android_surface_state.hpp"
 #include "android_frame_budget.hpp"
@@ -654,13 +656,22 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
     const auto initialize = [&](const char* step) {
         apply_presentation_profile();
         const bool cpu_only = mode == Mode::CpuOnly;
-        const software_renderer::DeviceSelection device_selection(cpu_only);
+        namespace warmup = dkr::runtime::raster_shader_warmup;
+        const bool offline = software_renderer::supported && !probe && !owned_mode_ && !netplay::session().active() &&
+                             !time_trial::exporting_video();
+        const auto plan = warmup::choose(offline, time_trial::active(), software_renderer::available_cpu_threads(),
+                                         std::getenv("DKR_RASTER_WARMUP"));
+        const bool prepare_trial = plan == warmup::Plan::Trial && !std::getenv("DKR_CPU_TITLE_PREP");
+        const software_renderer::DeviceSelection device_selection(cpu_only, prepare_trial);
 #if defined(_WIN32)
-        const software_renderer::WindowsVulkanDriver windows_software_driver(cpu_only);
+        const software_renderer::WindowsVulkanDriver windows_software_driver(cpu_only, plan != warmup::Plan::None);
 #endif
         create_application();
         const auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
-        setup_result = MapSetupResult(application_->setup(thread_id));
+        {
+            const warmup::Setup prepare(plan);
+            setup_result = MapSetupResult(application_->setup(thread_id));
+        }
         if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
             setup_result = ultramodern::renderer::SetupResult::DynamicLibrariesNotFound;
         dkr::runtime::startup_performance::report(step, setup_started_at);
@@ -765,7 +776,7 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
     if (application_->textureCache && application_->device) {
         constexpr std::uint64_t MiB = 1024ULL * 1024;
         const auto dedicated = application_->device->getDescription().dedicatedVideoMemory;
-        const auto budget = std::clamp<std::uint64_t>(dedicated / 2, 512 * MiB, 3072 * MiB);
+        const auto budget = upload_policy::texture_pool(dedicated);
         application_->textureCache->setReplacementPoolMaxSize(budget);
         std::fprintf(stderr, "[texture-packs][budget] effective=%llu MiB; scene and mip-upload headroom reserved\n",
                      static_cast<unsigned long long>(budget / MiB));
@@ -1082,12 +1093,10 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             camera_pass_->select_eye(camera_decoder_, {display::StereoMode::Off, 0, 384}, false);
     }
 #endif
-#if defined(__ANDROID__)
     if (dkr::runtime::graphics_health::failed())
         return;
     try {
         dkr::runtime::graphics_health::TaskBoundary boundary;
-#endif
         if (track_performance::enabled()) {
             const auto start = track_performance::Clock::now();
 #if defined(__ANDROID__)
@@ -1099,8 +1108,8 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             }
             android_frame_budget::report();
 #else
-        f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
-                        camera_requested ? camera_pass_.get() : nullptr);
+            f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
+                            camera_requested ? camera_pass_.get() : nullptr);
 #endif
             record_track_performance(rdram_snapshot, start);
         } else {
@@ -1108,7 +1117,6 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             f3ddkr_.process(*application_, *task, nullptr, ghost_names, detail_requested ? &ordinary_models : nullptr,
                             camera_requested ? camera_pass_.get() : nullptr);
         }
-#if defined(__ANDROID__)
     } catch (const dkr::runtime::graphics_health::TaskAborted&) {
         // fullSync may have scheduled CPU uploads before descriptor creation.
         // Drain them while the task snapshot and its draw buffers still live.
@@ -1118,9 +1126,9 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         application_->state->framebufferRenderer->waitForUploaders();
         // Return normally so the runtime still completes this task's DP edge.
         // The SDL thread reports the retained failure and requests shutdown.
-        std::fprintf(stderr, "[android][graphics] stopped failed display-list task\n");
+        std::fprintf(stderr, "[graphics] stopped failed display-list task\n");
+        return;
     }
-#endif
     if (software_single_raster) {
         // Keep DP completion tied to the actual draw. Advancing the guest
         // after decode alone made it skip buffer swaps under load.
@@ -1277,10 +1285,8 @@ bool dkr::runtime::RT64Renderer::present_theatre_frame(std::chrono::steady_clock
 }
 
 void dkr::runtime::RT64Renderer::update_screen() {
-#if defined(__ANDROID__) || defined(_WIN32)
     if (dkr::runtime::graphics_health::failed())
         return;
-#endif
     std::scoped_lock presentation_lock(presentation_mutex_);
     if (application_ == nullptr) {
         return;
@@ -1810,6 +1816,15 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                             hud::reference::anchor(p[2], hud::Widget(p[3]), scenario, p[0] == 1, p[6] != 0,
                                                    std::bit_cast<float>(p[7])),
                             float(std::int32_t(p[8])), p[9] != 0);
+                        // Personal pictures already use the single-player HUD
+                        // markers. Their banner retains the original column's
+                        // slide, even when the camera is remapped to port 0.
+                        if (hud::Widget(p[3]) == hud::Widget::WrongWay && owned_decode_scratch_->online.personal() &&
+                            online_view_session_.valid()) {
+                            marker.hud_transform.x +=
+                                online_view::wrong_way_offset(std::min(online_view_session_.players, 4U) - 1,
+                                                              online_view_session_.ports[online_view_session_.owner]);
+                        }
                     }
                 }
                 break;
@@ -1891,30 +1906,26 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
             application_->state->rdramCheckPending = true;
         {
             netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Process);
-#if defined(__ANDROID__)
             try {
                 graphics_health::TaskBoundary boundary;
-#endif
                 f3ddkr_.process(*application_, task, &owned_decode_scratch_->local_scenery,
                                 &owned_decode_scratch_->online
 #if defined(DKR_LOCAL_MODEL_DETAIL)
                                 ,
                                 &owned_decode_scratch_->local_models
 #else
-                            ,
-                            nullptr
+                                ,
+                                nullptr
 #endif
                                 ,
                                 camera_pass_.get());
-#if defined(__ANDROID__)
             } catch (const graphics_health::TaskAborted&) {
                 // DrainOnExit retains the immutable image, decode workspace and
                 // upload buffers until their actual consumers finish. No failed
                 // frame is marked queued/completed or recycled early.
-                std::fprintf(stderr, "[android][graphics] stopped failed owned display-list task\n");
+                std::fprintf(stderr, "[graphics] stopped failed owned display-list task\n");
                 return;
             }
-#endif
         }
         auto& c = application_->core;
         *c.VI_STATUS_REG = presentation::kRetailNtscViStatus;
@@ -1933,6 +1944,13 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
         *c.VI_Y_SCALE_REG = 0x400;
         application_->state->lastScreenVI = RT64::VI{};
     }
+    auto probe_path = dkr::online_stability::render_probe_due(lease->epoch(), d.frame);
+#if defined(_WIN32)
+    const bool final_probe = !probe_path.empty() && dkr::online_stability::PresentProbe::enabled() &&
+                             application_->chosenGraphicsAPI == RT64::UserConfiguration::GraphicsAPI::D3D12;
+    if (final_probe)
+        dkr::online_stability::PresentProbe::pending.store(dkr::online_stability::OverlayReadback::copy);
+#endif
     {
         netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Present);
         update_screen();
@@ -1956,9 +1974,15 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     if (!mailbox.finish_decode(lease))
         throw std::runtime_error("Owned decoder lease could not retire its CPU readers.");
     queued = true;
-    if (dkr::online_stability::render_probe_due(lease->epoch(), d.frame)) {
+    if (!probe_path.empty()) {
         drain();
-        dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes());
+#if defined(_WIN32)
+        if (final_probe) {
+            if (!dkr::online_stability::OverlayReadback::save(probe_path))
+                std::fprintf(stderr, "[online][render-probe] missing final presentation\n");
+        } else
+#endif
+            dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes(), probe_path);
     }
     const auto now = std::chrono::steady_clock::now();
     last_wait_presentation_ = now;

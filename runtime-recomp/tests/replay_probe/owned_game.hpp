@@ -64,6 +64,9 @@ struct OwnedSceneView {
     // A JOINTVENTURE Adventure level runs (probe_jointventure.cpp).
     bool jointventure = false;
     minigames::CameraPorts ports = minigames::kDefaultPorts; // Settings slot -> controller, view only.
+    // Read-only presentation metadata. Never checkpointed or used for input.
+    std::uint8_t local_music = 0;
+    std::uint16_t music_channels = 0;
 };
 class OwnedGame : public SceneSimulation {
   public:

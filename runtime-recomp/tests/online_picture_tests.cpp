@@ -1,4 +1,5 @@
 #include "online_presentation/frame_policy.hpp"
+#include "vulkan_rectangle.hpp"
 #include "netplay/experimental_presentation.hpp"
 #include "netplay/experimental_present_gate.hpp"
 #include <array>
@@ -9,6 +10,20 @@
 #include <vector>
 using namespace dkr::runtime::netplay::experimental;
 int main() {
+    using dkr::runtime::graphics::vulkan_rectangle;
+    // Fit to Window at 1280x800 produces signed HUD overscan. Preserve the
+    // right edge when clipping and retain empty dynamic scissors as empty.
+    constexpr auto hud = vulkan_rectangle(-128, 0, 1408, 800);
+    static_assert(hud.x == 0 && hud.y == 0 && hud.width == 1408 && hud.height == 800);
+    constexpr auto clear = vulkan_rectangle(0, 0, 1284, 800, 1280, 800);
+    static_assert(clear.width == 1280 && clear.height == 800);
+    constexpr auto partial = vulkan_rectangle(112, -6, 310, 241, 320, 240);
+    static_assert(partial.x == 112 && partial.y == 0 && partial.width == 198 && partial.height == 240);
+    static_assert(vulkan_rectangle(0, 0, 0, 0).empty());
+    static_assert(vulkan_rectangle(12, 2, 6, 4).empty());
+    static_assert(vulkan_rectangle(-30, -14, -2, 17).empty());
+    static_assert(vulkan_rectangle(321, 0, 390, 20, 320, 240).empty());
+    static_assert(vulkan_rectangle(INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX, 320, 240).width == 320);
     int state = 0, slot = 0;
     present_gate::Registration registration(&state);
     std::vector<std::uint8_t> ram(PresentationMailbox::kImageBytes);

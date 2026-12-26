@@ -70,6 +70,35 @@ struct Fixture {
 void near(float a, float b) {
     assert(std::abs(a - b) < 1e-5F);
 }
+void stock_mount() {
+    for (unsigned i = 0; i < 4; ++i) {
+        Fixture f;
+        w::StockMount mount;
+        constexpr unsigned rest = 0x8000f100;
+        f.put(Model + 4, rest);
+        for (unsigned j = 0; j < 4; ++j) {
+            f.put(rest + 10 * j, f.g.get(Vertices + 10 * j, 2), 2);
+            f.real(Fixture::wheel(j) + 12, 1.25F);
+        }
+        const auto child = Fixture::wheel(i);
+        const float original = std::int16_t(f.g.get(rest + 10 * i, 2)) + 1.25F;
+        f.real(child + 12, original);
+        mount.begin(f.ram, P, false);
+        assert(!mount.enter(f.ram, child, Sprite));
+        f.put(Vertices + 10 * i, 0, 2);
+        f.real(child + 12, 1.25F);
+        const auto before = f.ram;
+        assert(mount.enter(f.ram, child, Sprite));
+        near(std::bit_cast<float>(f.g.get(child + 12)), original);
+        mount.leave(f.ram, child);
+        assert(f.ram == before);
+        mount.begin(f.ram, P, true);
+        assert(!mount.enter(f.ram, child, Sprite));
+        mount.begin(f.ram, P, false);
+        f.put(Vertices + 10 * ((i + 1) % 4), 0, 2);
+        assert(!mount.enter(f.ram, child, Sprite));
+    }
+}
 void physical_light() {
     l::Sample sample;
     sample.flags = 1;
@@ -253,6 +282,7 @@ void raw_orientation_packet() {
 }
 } // namespace
 int main() {
+    stock_mount();
     physical_light();
     scoped_commands();
     exclusions_and_worlds();

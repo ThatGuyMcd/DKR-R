@@ -1,0 +1,207 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -948,4 +948,24 @@
+     }
+ 
++    namespace warm = dkr::runtime::texture_warm;
++
++    // The menu and user layers cannot evict each other. CPU pixels only,
++    // keyed by the exact compressed file, never by a stale path or layer.
++    static warm::Image decodePackPNG(const std::vector<uint8_t> &bytes, bool menu = false) {
++        static warm::Cache userImages(64 * warm::MiB), menuImages(64 * warm::MiB);
++        if (bytes.empty() || bytes.size() > size_t(INT_MAX)) {
++            return {};
++        }
++        auto &images = menu ? menuImages : userImages;
++        return images.get(XXH3_64bits(bytes.data(), bytes.size()), bytes, [&]() {
++            warm::Image image;
++            auto *pixels = stbi_load_from_memory(bytes.data(), int(bytes.size()), &image.width, &image.height, nullptr, 4);
++            if (pixels) {
++                image.pixels.reset(pixels, stbi_image_free);
++            }
++            return image;
++        });
++    }
++
+     Texture *TextureCache::loadTextureFromBytes(RenderDevice *device, RenderCommandList *commandList, const std::vector<uint8_t> &fileBytes, std::unique_ptr<RenderBuffer> &dstUploadResource, RenderPool *resourcePool, std::mutex *uploadResourcePoolMutex, bool generateMipmaps) {
+         const uint32_t PNG_MAGIC = 0x474E5089;
+@@ -960,6 +980,7 @@
+         case PNG_MAGIC: {
+             MipActivity mipActivity(generateMipmaps ? 1U : 0U);
+-            int width, height;
+-            stbi_uc *data = stbi_load_from_memory(fileBytes.data(), fileBytes.size(), &width, &height, nullptr, 4);
++            const auto image = decodePackPNG(fileBytes);
++            const int width = image.width, height = image.height;
++            auto *data = image.pixels.get();
+             if (data != nullptr) {
+                 uint32_t rowPitch = uint32_t(width) * 4;
+@@ -968,5 +989,4 @@
+                 if(!loadedTexture)
+                     loadedTexture=GeneratedMips::uploadRGBA32(*replacementTexture,device,commandList,data,byteCount,uint32_t(width),uint32_t(height),rowPitch,dstUploadResource,true);
+-                stbi_image_free(data);
+                 if(!loadedTexture)GeneratedMips::upload_failure();
+             }
+@@ -1328,5 +1348,5 @@
+         while (!uploadQueue.empty()) {
+             if (uploadQueueFinished.wait_for(queueLock, std::chrono::milliseconds(33), [this]() { return uploadQueue.empty(); })) break;
+-            if (std::chrono::steady_clock::now()-started >= std::chrono::milliseconds(250)) {
++            if (std::chrono::steady_clock::now()-started >= std::chrono::milliseconds(1000)) {
+                 MipConfiguration::blockingWait=true;
+                 queueLock.unlock(); // Never hold the upload/cache lock while presenting UI.
+@@ -1462,15 +1482,18 @@
+     }
+ 
+-    void TextureCache::clearReplacementDirectories() {
++    template <class Retire>
++    static void retireLayers(TextureCache &cache, Retire retire) {
++        auto &textureMap = cache.textureMap;
++        auto &streamResultQueue = cache.streamResultQueue;
+         // Wait for the streaming threads to be finished.
+-        waitForAllStreamThreads(true);
++        cache.waitForAllStreamThreads(true);
+ 
+         // Reset the benchmark counters.
+-        resetStreamPerformanceCounters();
++        cache.resetStreamPerformanceCounters();
+ 
+         // Flush the current stream result queue and delete all the textures in it.
+         {
+-            std::unique_lock queueLock(uploadQueueMutex);
+-            for (const StreamResult &result : streamResultQueue) {
++            std::unique_lock queueLock(cache.uploadQueueMutex);
++            for (const TextureCache::StreamResult &result : streamResultQueue) {
+                 delete result.texture;
+             }
+@@ -1487,7 +1510,11 @@
+         // Lock the texture map and start changing replacements. This function is assumed to be called from the only
+         // thread that is capable of submitting new textures and must've waited beforehand for all textures to be uploaded.
+-        std::unique_lock lock(textureMapMutex);
++        std::unique_lock lock(cache.textureMapMutex);
+         textureMap.clearReplacements();
+-        textureMap.replacementMap.clear(textureMap.evictedTextures);
++        retire(textureMap);
++    }
++
++    void TextureCache::clearReplacementDirectories() {
++        retireLayers(*this, [](TextureMap &map) { map.replacementMap.clear(map.evictedTextures); });
+     }
+ 
+@@ -1557,5 +1584,5 @@
+     struct PreparedMenuTexture {
+         std::string path;
+-        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> rgba{nullptr, stbi_image_free};
++        std::shared_ptr<stbi_uc> rgba;
+         uint32_t width = 0;
+         uint32_t height = 0;
+@@ -1582,4 +1609,40 @@
+     };
+ 
++    // Only called on the existing async preparation job. Limit time, I/O,
++    // and decoded bytes across the whole set, independent of pack count.
++    static void warmPackImages(PreparedTextureReplacements &prepared, const std::atomic<bool> &cancel) {
++        using Clock = std::chrono::steady_clock;
++        const auto deadline = Clock::now() + std::chrono::milliseconds(140);
++        size_t budget = 24 * warm::MiB, readBudget = 12 * warm::MiB, inspected = 0, warmed = 0;
++        std::vector<uint8_t> bytes;
++        for (size_t i = prepared.fileSystems.size(); i-- > 0;) {
++            if (prepared.menuIndex == i || !prepared.fileSystems[i]) continue;
++            auto &files = *prepared.fileSystems[i];
++            size_t layer = 0;
++            for (const auto &item : prepared.resolvedPaths[i]) {
++                if (cancel.load(std::memory_order_relaxed) || Clock::now() >= deadline || inspected >= 384 ||
++                    budget < 4096 || readBudget < 1024 || warmed >= 96) break;
++                if (++layer > 96) break;
++                ++inspected;
++                const auto &path = item.second.relativePath;
++                const size_t n = files.getSize(path);
++                if (n < 24 || n > readBudget || n > 2 * warm::MiB) continue;
++                readBudget -= n;
++                bytes.resize(n);
++                if (!files.load(path, bytes.data(), bytes.size()) || bytes[0] != 0x89 || bytes[1] != 'P' ||
++                    bytes[2] != 'N' || bytes[3] != 'G') continue;
++                int w = 0, h = 0;
++                if (!stbi_info_from_memory(bytes.data(), int(n), &w, &h, nullptr) || w <= 0 || h <= 0 ||
++                    uint64_t(w) * h * 4 > std::min<size_t>(budget, 4 * warm::MiB)) continue;
++                const auto image = decodePackPNG(bytes);
++                if (image.pixels && image.size() <= budget) {
++                    budget -= image.size();
++                    ++warmed;
++                }
++            }
++        }
++        if (warmed) std::fprintf(stderr, "[texture-packs] warm requests=%zu decoded-bytes=%zu\n", warmed, 24 * warm::MiB - budget);
++    }
++
+     std::shared_ptr<PreparedTextureReplacements>
+     prepareTextureReplacements(const std::vector<ReplacementDirectory> &directories, const std::atomic<bool> *cancel,
+@@ -1680,5 +1743,5 @@
+                     PreparedMenuTexture texture;
+                     texture.path = path;
+-                    texture.rgba.reset(stbi_load_from_memory(bytes.data(), int(bytes.size()), &width, &height, nullptr, 4));
++                    texture.rgba = decodePackPNG(bytes, true).pixels;
+                     if (texture.rgba) {
+                         texture.width = uint32_t(width);
+@@ -1690,4 +1753,12 @@
+             }
+ 
++            if (cache && cancel && !cancel->load(std::memory_order_relaxed)) {
++                try {
++                    warmPackImages(*prepared, *cancel);
++                }
++                catch (const std::exception &) {
++                    // A failed speculative read falls back to the normal stream.
++                }
++            }
+             prepared->resolvedHashVersions.assign(knownHashVersions.begin(), knownHashVersions.end());
+             return prepared;
+@@ -1721,4 +1792,5 @@
+             for (size_t i = 0; i < count; ++i) {
+                 auto &image = images[start + i];
++                if (image.uploaded) continue;
+                 auto texture = std::make_unique<Texture>();
+                 MipActivity mipActivity(cache.generateMipmaps ? 1U : 0U);
+@@ -1733,5 +1805,5 @@
+                     uploaded = true;
+                 }
+-                image.rgba.reset();
++
+             }
+             cache.loaderCommandList->end();
+@@ -1756,8 +1828,18 @@
+     }
+ 
+-    bool installTextureReplacements(TextureCache &cache, PreparedTextureReplacements &prepared) {
++    bool installTextureReplacements(TextureCache &cache, PreparedTextureReplacements &prepared, warm::Menu *menu) {
+         {
+             const dkr::runtime::performance_trace::Scope timing(dkr::runtime::performance_trace::Region::TexturePackRetire);
+-            cache.clearReplacementDirectories();
++            retireLayers(cache, [&](TextureMap &textures) {
++                auto &old = textures.replacementMap;
++                auto clear = [&] { old.clear(textures.evictedTextures); };
++                if (menu && prepared.menuIndex) {
++                    const size_t kept = menu->retire(old, prepared.menuTextures, uint32_t(*prepared.menuIndex), clear);
++                    if (kept) std::fprintf(stderr, "[texture-packs] retained menu uploads=%zu\n", kept);
++                }
++                else {
++                    clear();
++                }
++            });
+         }
+ 
+@@ -1805,6 +1887,14 @@
+         }
+ 
+-        if (!prepared.menuTextures.empty()) {
++        if (std::any_of(prepared.menuTextures.begin(), prepared.menuTextures.end(),
++                        [](const auto &image) { return !image.uploaded; })) {
+             uploadPreparedMenuTextures(cache, prepared);
++        }
++        if (menu) {
++            menu->uploaded.clear();
++            menu->layer = prepared.menuIndex;
++            for (const auto &image : prepared.menuTextures) {
++                if (image.uploaded) menu->uploaded.emplace(image.path, image.rgba);
++            }
+         }
+ 

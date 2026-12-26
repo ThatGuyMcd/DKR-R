@@ -1,0 +1,159 @@
+{
+  "format": "cmclab",
+  "formatVersion": 1,
+  "sdk": "2.1",
+  "projectId": "94ba955aac1d475f9d4a2ab5a776f7ab",
+  "metadata": {
+    "id": "starting_bananas",
+    "name": "Starting Bananas",
+    "version": "1.0.0",
+    "authors": [
+      "Your name"
+    ],
+    "description": "",
+    "minimumVersion": "1.0.14"
+  },
+  "target": {
+    "api": 2,
+    "domain": "simulation",
+    "revisions": [
+      "us.v77",
+      "us.v80"
+    ],
+    "online": "offline-only",
+    "development": false,
+    "profile": "standard"
+  },
+  "settings": [
+    {
+      "id": "bananas",
+      "name": "Starting bananas",
+      "kind": "number",
+      "min": 0,
+      "max": 10,
+      "default": 10,
+      "live": false
+    }
+  ],
+  "variables": [],
+  "graphs": [
+    {
+      "id": "main",
+      "name": "Main Graph",
+      "nodes": [
+        {
+          "id": "event",
+          "type": "race_setup",
+          "version": 1,
+          "x": 35,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "guard",
+          "type": "branch",
+          "version": 1,
+          "x": 280,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "race",
+          "type": "race_scene",
+          "version": 1,
+          "x": 35,
+          "y": 220,
+          "params": {},
+          "literals": {}
+        },
+        {
+          "id": "racers",
+          "type": "racers",
+          "version": 1,
+          "x": 510,
+          "y": 80,
+          "params": {
+            "filter": "Human players",
+            "limit": 8
+          },
+          "literals": {}
+        },
+        {
+          "id": "value",
+          "type": "setting",
+          "version": 1,
+          "x": 280,
+          "y": 320,
+          "params": {
+            "setting": "bananas"
+          },
+          "literals": {}
+        },
+        {
+          "id": "set",
+          "type": "set_bananas",
+          "version": 1,
+          "x": 760,
+          "y": 80,
+          "params": {},
+          "literals": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "event",
+          "out": "next",
+          "to": "guard",
+          "in": "in"
+        },
+        {
+          "from": "race",
+          "out": "value",
+          "to": "guard",
+          "in": "condition"
+        },
+        {
+          "from": "guard",
+          "out": "true",
+          "to": "racers",
+          "in": "in"
+        },
+        {
+          "from": "racers",
+          "out": "body",
+          "to": "set",
+          "in": "in"
+        },
+        {
+          "from": "racers",
+          "out": "racer",
+          "to": "set",
+          "in": "racer"
+        },
+        {
+          "from": "value",
+          "out": "value",
+          "to": "set",
+          "in": "amount"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "tools": {
+    "schema": 2,
+    "title": "Custom Tools",
+    "pages": []
+  },
+  "editor": {
+    "activeGraphId": "main",
+    "pan": [
+      0,
+      0
+    ],
+    "zoom": 1
+  }
+}

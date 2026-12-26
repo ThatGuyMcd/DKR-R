@@ -5,6 +5,7 @@ add_library(
     STATIC
     EXCLUDE_FROM_ALL
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_package.cpp"
+    "${DKRPORT_ROOT}/runtime-recomp/src/game/visual_assets/catalogue.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_vm.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_link.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_world.cpp"
@@ -45,6 +46,13 @@ target_link_libraries(DKRMagicCodeInspect PRIVATE DKRCustomMagicCodes)
 target_compile_definitions(DKRMagicCodeInspect PRIVATE DKR_CODE_HOST_VERSION="${DKR_RELEASE_VERSION}")
 set_target_properties(DKRMagicCodeInspect PROPERTIES OUTPUT_NAME DKR-MagicCode-Inspect)
 if(BUILD_TESTING AND NOT ANDROID)
+    add_executable(DKRVisualAssetsTests "${DKRPORT_ROOT}/runtime-recomp/tests/visual_assets_tests.cpp")
+    target_link_libraries(DKRVisualAssetsTests PRIVATE DKRCustomMagicCodes)
+    add_test(NAME DKRVisualAssets COMMAND DKRVisualAssetsTests)
+    add_test(
+        NAME DKRVisualAssetTools
+        COMMAND "${Python3_EXECUTABLE}" -B "${DKRPORT_ROOT}/runtime-recomp/tests/visual_asset_tools_tests.py"
+    )
     add_executable(DKRCodeModHandoffTests "${DKRPORT_ROOT}/runtime-recomp/tests/code_mod_handoff_tests.cpp")
     target_link_libraries(DKRCodeModHandoffTests PRIVATE DKRCustomMagicCodes)
     add_test(NAME DKRCodeModHandoff COMMAND DKRCodeModHandoffTests)
