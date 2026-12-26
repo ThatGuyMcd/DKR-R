@@ -4,6 +4,29 @@
 # which keeps gaps in tidy coverage visible. Remove an entry once its translation
 # unit builds in that preset.
 # Paths are repo-relative, one per line, exact match.
+# Freestanding MIPS mod examples and SDK runtimes use modding/build.py or the
+# matching bundled SDK compiler. They cannot link into the Linux host.
+modding/cmc-lab/examples/Starting-Bananas-Generated/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/ai-boss-difficulty/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/analogue-driving/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/core-boot/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/custom-soundtracks/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/custom-trophy-races/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/dev-menu/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/guide-starting-bananas/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/examples/live-ai-difficulty/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.1/runtime.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/ai-boss-difficulty/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/analogue-driving/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/billboard-plus-plus/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/core-boot/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/custom-soundtracks/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/custom-trophy-races/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/dev-menu/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/guide-starting-bananas/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/examples/live-ai-difficulty/main.c
+modding/cmc-lab/sdk/DKR-R-Modding-SDK-2.2/runtime.c
+modding/examples/billboard-plus-plus/main.c
 modding/examples/ai-boss-difficulty/main.c
 modding/examples/analogue-driving/main.c
 modding/examples/core-boot/main.c
