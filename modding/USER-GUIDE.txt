@@ -1,5 +1,14 @@
-DKR-R MODDING SDK 2.1
+DKR-R MODDING SDK 2.2
 Executable APIs 1 and 2
+
+VISUAL ASSETS PREVIEW
+---------------------
+
+Read VISUAL-ASSETS.txt for the offline Modern visual-assets module, the
+Billboard++ CMC and the rigid GLB and PNG importer. Run visual_assets.py
+with Python 3.11 or later. The artist-pack example generates original art
+and can run independently of a Custom Magic Code. This feature needs a
+matching runtime build from the SDK 2.2 visual assets branch.
 
 Right - start with the Modding Bible. It explains both executable APIs, the
 authoring workflow, settings, hooks, game behaviour, tools UI, online commands,
@@ -28,7 +37,7 @@ Do not enable it alongside the original AI difficulty mod: both own ai-pace.
 The existing API 1 examples and per-revision references remain available.
 DKR-R-Dev-Menu.nrm is manually importable; it is never enabled automatically.
 
-The authoring kit is SDK 2.1. Old packages may remain api: 1. Only new packages
+The authoring kit is SDK 2.2. Old packages may remain api: 1. Only new packages
 that need API 2 opt into api: 2 and named version-2 modules. Do not change all
 old requires entries to 2 or rewrite existing trophy/difficulty/camera mods.
 

@@ -2028,6 +2028,7 @@ struct MatrixInterpolation {
     std::uint8_t water_scroll_tag = 0U;
     WorldProjection world_projection{};
     bool camera_root = false;
+    std::int16_t attachment_yaw = 0;
 };
 
 MatrixInterpolation matrix_interpolation(std::uint32_t physical_matrix_address);
@@ -2045,7 +2046,8 @@ struct VehiclePartPresentationKey {
 VehiclePartPresentationKey active_vehicle_part_presentation_key(std::uint32_t attachment_matrix_address);
 
 std::uint32_t register_active_vehicle_part_matrix(std::uint32_t attachment_transform_address,
-                                                  std::uint32_t attachment_matrix_address, bool mirrored);
+                                                  std::uint32_t attachment_matrix_address, bool mirrored,
+                                                  std::int16_t yaw = 0);
 
 struct ShadowPresentationKey {
     std::uint16_t token = 0U;

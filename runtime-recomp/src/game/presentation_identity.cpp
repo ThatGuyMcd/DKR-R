@@ -140,6 +140,7 @@ struct MatrixBinding {
     std::uint8_t water_scroll_tag = 0U;
     dkr::runtime::presentation::WorldProjection world_projection{};
     bool camera_root = false;
+    std::int16_t attachment_yaw = 0;
 };
 
 struct SubmittedFrame {
@@ -675,7 +676,7 @@ dkr::runtime::presentation::matrix_interpolation(std::uint32_t physical_matrix_a
         return {
             binding->matrix_identity,   binding->interpolate_vertices, binding->interpolate_texcoords,
             binding->interpolate_tiles, binding->procedural_water,     binding->water_scroll_tag,
-            binding->world_projection,  binding->camera_root,
+            binding->world_projection,  binding->camera_root,          binding->attachment_yaw,
         };
     }
     return {};
@@ -743,8 +744,10 @@ dkr::runtime::presentation::active_vehicle_part_presentation_key(std::uint32_t a
     return {attachment_token, slot};
 }
 
-std::uint32_t dkr::runtime::presentation::register_active_vehicle_part_matrix(
-    std::uint32_t attachment_transform_address, std::uint32_t attachment_matrix_address, bool mirrored) {
+std::uint32_t
+dkr::runtime::presentation::register_active_vehicle_part_matrix(std::uint32_t attachment_transform_address,
+                                                                std::uint32_t attachment_matrix_address, bool mirrored,
+                                                                std::int16_t yaw) {
     if (g_capture_depth == 0U || g_capture_overflow_depth != 0U || !ValidObjectAddress(attachment_transform_address) ||
         !ValidObjectAddress(attachment_matrix_address))
         return kIgnoredIdentity;
@@ -759,7 +762,7 @@ std::uint32_t dkr::runtime::presentation::register_active_vehicle_part_matrix(
     std::scoped_lock lock(g_identity_mutex);
     g_matrix_maps[capture.buffer & 1U].insert_or_assign(
         matrix, MatrixBinding{with_camera_continuity(identity, capture.camera_identity), capture.identity, false, false,
-                              false, false, 0U, capture.world_projection});
+                              false, false, 0U, capture.world_projection, false, yaw});
     return identity;
 }
 
@@ -1047,7 +1050,8 @@ dkr::runtime::presentation::TaskIdentityScope::TaskIdentityScope(std::span<const
                                   i.procedural_water,
                                   i.water_scroll_tag,
                                   i.world_projection,
-                                  i.camera_root};
+                                  i.camera_root,
+                                  i.attachment_yaw};
         if (binding.weak)
             g_active_owned_matrices.try_emplace(Physical(binding.address), value);
         else
@@ -1515,7 +1519,7 @@ extern "C" void dkr_presentation_task_submitted(std::uint8_t* rdram, recomp_cont
                           capture_motion && binding.interpolate_texcoords, capture_motion && binding.interpolate_tiles,
                           capture_motion && binding.procedural_water,
                           capture_motion ? binding.water_scroll_tag : std::uint8_t{0}, binding.world_projection,
-                          binding.camera_root}});
+                          binding.camera_root, binding.attachment_yaw}});
                 }
                 for (const auto& [key, motion] : g_shadow_owner_motion_maps[buffer]) {
                     const auto policy = g_rigid_shadow_owner_policies.find(key);

@@ -24,6 +24,8 @@ def main():
         sdk / name
         for name in (
             "SDK.txt",
+            "VISUAL-ASSETS.txt",
+            "visual_assets.py",
             "USER-GUIDE.txt",
             "MODDERS-GUIDE.txt",
             "build.py",

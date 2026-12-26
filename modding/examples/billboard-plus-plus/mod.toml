@@ -1,0 +1,86 @@
+[manifest]
+id = "billboard_plus_plus"
+version = "0.1.0"
+display_name = "Billboard++"
+authors = ["ThatGuyMcd"]
+description = "Turn world sprites into textured volumes. Modern graphics, offline only. Artist packs take priority. Changes apply next game. Requires the SDK 2.2 visual-assets runtime."
+minimum_recomp_version = "1.0.24"
+game_id = "dkr"
+dependencies = []
+
+[[manifest.config_options]]
+id = "vegetation"
+name = "Trees and plants"
+type = "Enum"
+options = ['Off', 'On']
+default = "On"
+
+[[manifest.config_options]]
+id = "wheels"
+name = "3D road tyres"
+type = "Enum"
+options = ['Off', 'On']
+default = "On"
+
+[[manifest.config_options]]
+id = "quality"
+name = "Mesh detail"
+type = "Enum"
+options = ['Low', 'Balanced', 'High']
+default = "Balanced"
+
+[[manifest.config_options]]
+id = "diagnostics"
+name = "Log matched assets"
+type = "Enum"
+options = ['Off', 'On']
+default = "Off"
+
+[[manifest.config_options]]
+id = "depth"
+name = "Foliage depth (%)"
+type = "Number"
+default = 100.0
+min = 25.0
+max = 150.0
+
+[[manifest.config_options]]
+id = "density"
+name = "Branch density (%)"
+type = "Number"
+default = 100.0
+min = 50.0
+max = 150.0
+
+[[manifest.config_options]]
+id = "width"
+name = "Tyre width (%)"
+type = "Number"
+default = 100.0
+min = 60.0
+max = 160.0
+
+[[manifest.config_options]]
+id = "distance"
+name = "Detail distance (%)"
+type = "Number"
+default = 100.0
+min = 25.0
+max = 200.0
+
+[[manifest.config_options]]
+id = "props"
+name = "Solid props and pickups"
+type = "Enum"
+options = ['Off', 'On']
+default = "On"
+
+[[manifest.config_options]]
+id = "relief"
+name = "Voxel pickups, flags and rotors (experimental)"
+type = "Enum"
+options = ['Off', 'On']
+default = "On"
+
+[build]
+sources = ["main.c"]

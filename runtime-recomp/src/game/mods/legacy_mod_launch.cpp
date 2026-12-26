@@ -1,4 +1,5 @@
 #include "session_content/policy.hpp"
+#include "../visual_assets/catalogue.hpp"
 #include "../shared_saves.hpp"
 #include "legacy_mod_launch.hpp"
 #include <cstdio>
@@ -106,6 +107,34 @@ std::shared_ptr<const PreparedModLaunch> prepare_mod_launch(const std::filesyste
             out->code = std::move(frozen);
     }
     auto finish = [&]() -> std::shared_ptr<const PreparedModLaunch> {
+        // Resolve presentation resources on the launch worker before guest startup.
+        const auto art = config / "mods" / "visual-assets";
+        const auto visual_code = [](const auto& p) { return p->modules.contains("visual-assets"); };
+        const bool profiles =
+            out->code && std::any_of(out->code->ordered.begin(), out->code->ordered.end(), visual_code);
+        std::error_code ec;
+        if (profiles || std::filesystem::is_directory(art, ec)) {
+            try {
+                auto bank = out->session ? out->session->boot_bank() : AssetBank::stock(read_file(rom, MaxImage));
+                out->visuals = visual::prepare(art, *bank, out->code.get());
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "[visual-assets] keeping originals (%s)\n", e.what());
+            }
+        }
+        if (profiles) {
+            auto game = std::make_shared<code::FrozenSet>(*out->code);
+            std::erase_if(game->ordered, [&](const auto& p) {
+                if (!visual_code(p))
+                    return false;
+                game->payloads.erase(p->digest);
+                game->settings.erase(p->id);
+                game->data.erase(p->id);
+                return true;
+            });
+            game->identity =
+                code::session_identity(game->ordered, game->settings, online::asset_revision(revision), game->data);
+            out->code = game->ordered.empty() ? nullptr : game;
+        }
         if (out->code) {
             if (std::any_of(out->code->ordered.begin(), out->code->ordered.end(), [](const auto& p) {
                     return (p->api == 2 && p->modules.contains("catalogues2")) || p->modules.contains("trophies") ||

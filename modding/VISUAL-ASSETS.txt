@@ -1,0 +1,124 @@
+DKR-R SDK 2.2 | Visual assets developer preview
+=============================================
+
+Use a DKR-R build from feature/sdk-2.2-visual-assets. A stock 1.0.24
+executable lacks the visual-assets module. This preview targets offline
+Modern graphics on the two US revisions. Accurate, online and Time Trial
+sessions keep their original presentation. CPU Only selects Accurate.
+On Linux with a Vulkan software adapter select Vulkan explicitly.
+
+Try Billboard++
+---------------
+
+Import billboard_plus_plus.nrm as a Custom Magic Code. Approve it, enable
+it, enable session mods and start a new offline game. In Ancient Lake look
+at the trees on both sides of the start line and the road tyres as the
+camera moves into place. Switch the code off and start again to compare.
+Your settings apply at the next session start.
+
+The example uses API 2 with visual-assets version 1, an offline profile
+resource and no hooks or executable imports. The host generates reusable
+geometry from the player's own sprite tiles. It never needs a redistributed
+copy of the game art. The 47 profiles cover 21 plant and tree
+entries, four tyre variants and 22 other prop and attachment sources.
+They are enumerated in examples/billboard-plus-plus/profiles.json. The settings
+control vegetation, wheels, detail, density, depth, wheel width and LOD
+distance. Enable diagnostic logging briefly to identify a placement.
+Search logs/runtime.log for [visual-assets]. Diagnostics can be verbose.
+
+Create an independent artist pack
+---------------------------------
+
+Use Python 3.11 or later. Run these commands from the SDK directory. Replace
+PROFILE with the DKR-R configuration folder containing mods and saves.
+Use a new output folder and a new output filename on each build.
+
+  python examples/artist-pack/create.py garden
+  python visual_assets.py find BEACHTREE
+  python visual_assets.py validate garden/garden.json
+  python visual_assets.py pack garden/garden.json garden.dkrassets
+  python visual_assets.py inspect garden.dkrassets
+  python visual_assets.py install garden.dkrassets PROFILE --priority 10
+  python visual_assets.py list PROFILE
+  python visual_assets.py disable PROFILE 010-garden-study.dkrassets
+  python visual_assets.py enable PROFILE 010-garden-study.dkrassets
+
+The sample generator writes original GLB geometry (20,000 and 288 triangles),
+a 2048 by 2048 weave texture and a JSON manifest. Only the selected beach
+tree on Ancient Lake should turn into a coiled sculpture. It also swaps the
+3D log on Boulder Canyon and repaints slot 5 on Darkwater Beach. To see
+the original log again, disable the pack. The game may render a
+similar-looking feature as part of the track itself. The asset index is
+an identity catalogue, not a list of guaranteed placements.
+
+The .dkrassets file contains data only. A pack can run with Billboard++
+disabled. Files are read from PROFILE/mods/visual-assets at game start.
+Lower numeric prefixes win, with filename order breaking ties. Move a
+file out of that directory or rename its suffix to .disabled to deactivate
+it. Restore the suffix to enable it. To roll back an update, restore the
+previous file with the game stopped. Cache entries under cache are derived
+PNG data. They can be removed when DKR-R is closed. Never put packs in cache.
+
+Authoring a rule
+----------------
+
+A manifest contains schema (1), id (up to 64 lowercase letters, digits,
+periods, dashes and underscores), version and rules. Use find to get the
+exact source identifier. One example is
+
+  {
+    "schema": 1, "id": "my-scenery", "version": "1.0.0",
+    "rules": [
+      {"source": "ASSET_SPRITE_OBJECTS_BEACHTREE", "course": 5,
+       "position": [-969, 51, -7253], "mesh": ["near.glb", "far.glb"],
+       "scale": 120, "pivot": [0,0,0]},
+      {"source": "ASSET_OBJECTMODEL_HAYSTACK", "mesh": "hay.glb",
+       "materials": {"Straw": "straw.png"}},
+      {"source": "ASSET_OBJECTMODEL_SIGNS_0", "slot": 0, "texture": "paint.png"}
+    ]
+  }
+
+The extra props and relief switches control balloons and static props,
+plus voxel pickups, flags and rotors. These extra families are experimental.
+Relief merges opaque runs of pixels, using the active frame for animation.
+
+Use one to three mesh paths ordered near to far. In Blender apply all
+object transforms, export a rigid triangle mesh as GLB 2.0, Y up, with
+float POSITION, UV0 in [0,1], optional float NORMAL, and embedded base
+colour PNGs. A named materials override supplies an external PNG instead.
+Use 8-bit RGB or RGBA non-interlaced PNG. Opaque and cutout artwork only.
+The runtime uses vertex shading and the source render pass. There is no
+PBR, skinning, morph animation, wrapping or blended material support.
+Subtract pivot in model coordinates before applying scale. Model units
+are native model units. Billboard units are source pixels around its
+original anchor. Each replacement follows the original draw transform.
+A repaint uses a zero-based native texture slot, or the tile index of a
+sprite. It keeps the native UVs. A whole-mesh rule owns all its materials.
+
+Omit course to select all maps. Position restricts a sprite to a particular
+integer world anchor on one map. Within a file, exact placement outranks
+course, then global. Duplicate selections are errors. Authored packs load
+ahead of generated profiles. Keep project files beneath the manifest's
+folder. The pack contains SHA-256 bindings to source records for each
+revision. The game checks the active bank before accepting the pack.
+
+Limits and fallback
+-------------------
+
+Up to 32 packs, 128 rules per pack, 128 textures, 4096 per texture side,
+128 MiB encoded pack, 128 MiB decoded texture budget per pack and 256 MiB
+combined accounting. LODs allow 64 materials, 131072 triangles total and
+131072 vertices per primitive. The renderer uses a 450000 replacement
+triangle budget per graphics task. Extra draws keep the stock geometry.
+The importer checks accessors, index ranges, image integrity and paths.
+The runtime checks bindings, resources and bounds again. A failed pack is
+skipped. If a draw cannot acquire its resources, the native draw remains.
+There is no in-race live reload.
+
+Rigid swaps require a validated resident model with standard batches,
+no sockets, no animations and no animated materials. A replacement changes
+rendering only. It does not replace collision, physics, AI or sound.
+Shared world geometry baked into a course, custom namespaces, animated
+characters, interface art, particles and independent online overrides are
+outside this preview. A tyre uses the car matrix and the four native tyre
+sprite variants. This is not a continuous tyre simulation.

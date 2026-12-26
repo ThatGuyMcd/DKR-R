@@ -1,11 +1,20 @@
-DKR-R Modding Bible - SDK 2.1
+DKR-R Modding Bible - SDK 2.2
 =============================
 Executable APIs 1 and 2
+
+VISUAL ASSETS PREVIEW
+---------------------
+
+Read VISUAL-ASSETS.txt for the offline Modern visual-assets module, the
+Billboard++ CMC and the rigid GLB and PNG importer. Run visual_assets.py
+with Python 3.11 or later. The artist-pack example generates original art
+and can run independently of a Custom Magic Code. This feature needs a
+matching runtime build from the SDK 2.2 visual assets branch.
 
 RIGHT - LET'S GET STARTED
 -------------------------
 
-SDK 2.1 gives Custom Magic Codes a proper development toolset. We can inspect
+SDK 2.2 gives Custom Magic Codes a proper development toolset. We can inspect
 racers and objects, change supported values while a game is running, build our
 own controller-friendly tools, probe collision, rebuild checkpoints and send
 agreed edits through DKR-R Online. The Dev Menu is an ordinary mod using these
@@ -13,10 +22,10 @@ public services. There is no secret Dev Menu package ID unlocking extra powers.
 
 We have kept API 1. Existing trophy cups, AI difficulty mods, code packages and
 ModernCamera++ do not need to be rewritten just because the authoring kit now
-says SDK 2.1. New executable API 2 packages opt into the additional services.
+says SDK 2.2. New executable API 2 packages opt into the additional services.
 The exact supported modules and limits are part of the reference below.
 
-This book covers SDK 2.1 and both executable APIs. Compilation and package inspection are
+This book covers SDK 2.2 and both executable APIs. Compilation and package inspection are
 not a promise that every possible combination of mods is bug free. Gameplay,
 visual, performance, multiplayer and headset testing are carried out by the
 players testing the build. Keep backups, work in a development session and
@@ -166,7 +175,7 @@ overlay entry remains available if a controller already uses that combination.
 API 1 IS STILL HERE
 -------------------
 
-SDK 2.1 is the authoring kit name. Executable API 1 still reports 1 from
+SDK 2.2 is the authoring kit name. Executable API 1 still reports 1 from
 dkr_sdk_version. Executable API 2 reports 2. Old import names, struct layouts,
 settings, callbacks, dependency ordering and .nrm metadata have not been
 renamed. You do not need to convert every existing mod to use the new kit.
@@ -1193,7 +1202,7 @@ should report app version, mod digest/edition, ROM revision, backend and the
 first useful runtime error.
 
 Do not advertise 'changes absolutely anything safely' or 'bug free' just because
-the VM admitted a package. The point of SDK 2.1 is that we can do a lot more,
+the VM admitted a package. The point of SDK 2.2 is that we can do a lot more,
 with proper tools and explicit ownership. Keep the power, keep the limits
 honest, and give the next modder enough information to build on your work.
 
@@ -1362,7 +1371,7 @@ EXACT PUBLIC HEADER REFERENCE
 -----------------------------
 
 The following appendices are extracted from the same staged kit as the packaged
-SDK 2.1. They include the original API, convenience game snapshots/setters,
+SDK 2.2. They include the original API, convenience game snapshots/setters,
 new development services, C++ helpers, bounded JSON writer/reader and local
 presentation ABI. Read the comments as part of the contract, not optional hints.
 

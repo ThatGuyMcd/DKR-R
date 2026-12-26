@@ -1,0 +1,714 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "source": "ASSET_SPRITE_OBJECTS_FIRTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          117,
+          "7ec85f6e79876f8bb73d2e86b95b846f6febff2b585016bf038490871900c15b"
+        ],
+        "80": [
+          117,
+          "7823a08519028d5416982a3526c42ff080a81513ace1a69e0390eae51f673983"
+        ]
+      },
+      "shape": "conifer"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BLUEBERRYBUSH",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          108,
+          "cc36cc840f2df1f48fb1bcd186966a0397ccee245075d708e9baad88e47479d9"
+        ],
+        "80": [
+          108,
+          "9aa4dcb01dedf8308e8b1ec916b753b1f841da37eebe139271cd06cf18748835"
+        ]
+      },
+      "shape": "bush"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_ALPINESNOWTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          112,
+          "387155d14dcb045db5c1f170b61aaffd7276fd93529d6473e19518e6696bb438"
+        ],
+        "80": [
+          112,
+          "80f6b24afb7003f71475d94521bb4d710ebee9589ef84b77e4c2dd39fad58f8b"
+        ]
+      },
+      "shape": "conifer"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_RUBBERSNOWTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          109,
+          "5aa72f9aa48857a91fd47277aad9d2b28d1510218ec5802de6ccc2e917f11c55"
+        ],
+        "80": [
+          109,
+          "4e4e990566309ff74560c9cc5c2b917434b94d965b83cfedf81353a47c0f340e"
+        ]
+      },
+      "shape": "conifer"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SKINNYSNOWTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          110,
+          "3d320dde8589946339457371ff71d2e47b010df478fbeb6032be991cfc0a531d"
+        ],
+        "80": [
+          110,
+          "7bedbadc2ec6df6aa6e2749508ba85076a94a65481f862786437b715cff948dd"
+        ]
+      },
+      "shape": "conifer"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_XMASTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          111,
+          "b10dd1d44cab6e34d37ac18cd93884538fad00bad2a3c0185f9178bb7ab988a6"
+        ],
+        "80": [
+          111,
+          "943c3ab920e41da5a17d6c393b774894797e815d4da716a1c0b9495987aaabdf"
+        ]
+      },
+      "shape": "conifer"
+    },
+    {
+      "source": "ASSET_SPRITE_FLOWERS_BLUEBUTTERCUP",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          123,
+          "2ad6fab6cfb633aa3bf1322336103a40c0ad9fc8679aa2f3ef41df1c78fb01b6"
+        ],
+        "80": [
+          123,
+          "990a1e045ad69a3e350a2e49864b9cb51d66234268788fdd7bbf719062a4b852"
+        ]
+      },
+      "shape": "flower"
+    },
+    {
+      "source": "ASSET_SPRITE_FLOWERS_WHITEBUTTERCUP",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          120,
+          "f20b790039226d3e376bcd54cf1635402dc9ece60260194cfb2d87121026c5f8"
+        ],
+        "80": [
+          120,
+          "71876dbf078c89b23041a6626b2664d1a75737ab07305803aa1deb48e91b0521"
+        ]
+      },
+      "shape": "flower"
+    },
+    {
+      "source": "ASSET_SPRITE_FLOWERS_YELLOWBELLFLOWER",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          121,
+          "eaa144fc91ccc557dd5deb0bfaf3dfabd1b20b48d31b41daabfb4e23fa3f7709"
+        ],
+        "80": [
+          121,
+          "1e1c08c070bcf2ba992fc7cf10622550c2f02d879bb94a7219eca95abb239b62"
+        ]
+      },
+      "shape": "flower"
+    },
+    {
+      "source": "ASSET_SPRITE_FLOWERS_YELLOWBUTTERCUP",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          122,
+          "cd792df6366a38cf86481022cf4424bba80fd40c5caafcb6e3a258c546c27841"
+        ],
+        "80": [
+          122,
+          "2cd1dfba6aecd662f2a3ac055732c92e2ff94f11ad9401c4388eded8e65f24df"
+        ]
+      },
+      "shape": "flower"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_PALMTREETOP",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          114,
+          "1a4f460428f0ed78414ca5ccf422f428f454278b5f1931c299b35a3361dddc5e"
+        ],
+        "80": [
+          114,
+          "51b82fcc08d0355f7368110a41bcfddb010833257570a002a2ed01afd115ddc9"
+        ]
+      },
+      "shape": "fronds"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_PALMTREETOPCHEA",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          116,
+          "c0a557a6311380b93460a5f37152ee0e8c40032c1b9250cf7527d5038baab357"
+        ],
+        "80": [
+          116,
+          "0a29ed2e22092d35158e726b1c87840655d51eaf4b1547a931299d958a246cbc"
+        ]
+      },
+      "shape": "fronds"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_PALMPLANT",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          115,
+          "85816d6d52f7c9adb0987753c79620f6722becd3abf997415046a619e6503247"
+        ],
+        "80": [
+          115,
+          "9b42de941ec8ea783d6c98a35fde2407dbf43e0844a216be35d3b6ba89bf4184"
+        ]
+      },
+      "shape": "fronds"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_READONELEAF",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          127,
+          "076429201f6ba2cd8106bbe6a057725680dbb84bd91a8b63084d3705f4340e8a"
+        ],
+        "80": [
+          127,
+          "5588ded2e39a34722c30e94fe77f241df8099b490e794e4bc0fa7795e63b945c"
+        ]
+      },
+      "shape": "blades"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_REEDLEAVES",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          126,
+          "5c513f4c249a08425a43cb11b2900bf1f8ddeb0cf81d60211fc7c0ce27bc28c2"
+        ],
+        "80": [
+          126,
+          "a9ff890bae7f2cd89837bec2275cafa2ef18c4671186af2e2d9bf00f39723560"
+        ]
+      },
+      "shape": "blades"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_REEDNOLEAF",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          125,
+          "1667c48a3f898e10075ef99793a717d7953637719c4f25f1cf1dc4e7a8753f85"
+        ],
+        "80": [
+          125,
+          "91c709c417315d700319c65470cebc4fd717318c32a69e8fc0d204b781c66ec0"
+        ]
+      },
+      "shape": "blades"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BEACHTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          107,
+          "45b0b39e8f1688796affc734b28e7077312152c1b737b5af1605e90bacab60a1"
+        ],
+        "80": [
+          107,
+          "a7f6e78a5435933e75e09175f780eabeff9ccca31ea2173409650b5bf8654160"
+        ]
+      },
+      "shape": "crown"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_RUBBERTREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          113,
+          "f92dadd7a6a515c24f836f8e6e5987aba29d7c26b7a4ab0580f7bc04c8ad58db"
+        ],
+        "80": [
+          113,
+          "05eb63ce3a231d80e5170f15fc7a8f2e722b9e1d42045542943445f664d03a4e"
+        ]
+      },
+      "shape": "crown"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SMARTIETREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          106,
+          "93102a8c79b6fe5f4c35bd3a9bda72c039cd5f773229ea214a7b5b18c12421bb"
+        ],
+        "80": [
+          106,
+          "a34ad47b2657e6477ca5e10a3bac9c79fe1111af6d7e20da58b86af03f4a5451"
+        ]
+      },
+      "shape": "crown"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SPACETREE",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          118,
+          "d57e8a9cff5d0341373ba2e980a29ec52f23f40c828dc3c87d7c4cb0c8fcbf6b"
+        ],
+        "80": [
+          118,
+          "ee074cc2bc65b185bd2c562989b6dc190a6ebec1cebdcde4049b9775b7e4cb79"
+        ]
+      },
+      "shape": "crown"
+    },
+    {
+      "source": "ASSET_SPRITE_FLOWERS_WATERLILY",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          124,
+          "38f36a626d8805fdeb7c173fb84b3c4fa8ec6034629d740e892ece65d88922ac"
+        ],
+        "80": [
+          124,
+          "9426b27aff9236b05ab02131c1584408028e87ad0e6d29637a6824d490dcf2d5"
+        ]
+      },
+      "shape": "flower"
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_TYRE0",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          179,
+          "e3b0aa90e0801e2a2786ca59ead160a665af4824484dfdc52c453aaec60bbf40"
+        ],
+        "80": [
+          179,
+          "665aa961c52d31d11a7274bdaee99cddf52d0d32274fb20508ead7e2562cdd11"
+        ]
+      },
+      "shape": "wheel",
+      "phase": 0
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_TYRE1",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          180,
+          "92ecc695622e8fd0a78fc8971d3d3785d47c679266273eb7c81b15a90eb564cf"
+        ],
+        "80": [
+          180,
+          "c950bc13a3a89fb304650323c8535c43678151beef5304b10a1da9260127ead4"
+        ]
+      },
+      "shape": "wheel",
+      "phase": 1
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_TYRE2",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          181,
+          "3eea6354a054f037d40d83e472791741afaf23a855176e90bf11d3c36fff03a0"
+        ],
+        "80": [
+          181,
+          "d6a119a7f0df71ce105bb884393fa992f1f356f88ba3911c4e71a2006a86068e"
+        ]
+      },
+      "shape": "wheel",
+      "phase": 2
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_TYRE3",
+      "kind": "sprite",
+      "bindings": {
+        "77": [
+          182,
+          "a73737cc3dce55f66b87e4204d1900b2c9a292240ecec534eaf779bb38dad502"
+        ],
+        "80": [
+          182,
+          "098aba13ec98eca7d8b5748d086a5face702acb04e8605ec95988d0b2f896890"
+        ]
+      },
+      "shape": "wheel",
+      "phase": 3
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONBOOST",
+      "bindings": {
+        "77": [
+          147,
+          "925f742ed9b6f503d40dbd02e3fb69756a76ece5a963748649b68e1196c84e4a"
+        ],
+        "80": [
+          147,
+          "aaa020d6dcaa73209c22d7d93dc3fa3e607a9eef02261d177f9ff723d869e1f3"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONGOLD",
+      "bindings": {
+        "77": [
+          154,
+          "8ad3e6885177185b0266f8d272b8e2a801371fdfd2f2c546e264e3cddd87e9e4"
+        ],
+        "80": [
+          154,
+          "7c7b078edd6f703a27edb0554c2f5f181bd9e8113fb2e1f1fd28dfb672e0aa52"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONMAGNET",
+      "bindings": {
+        "77": [
+          151,
+          "4b4ce64bd09e20b4f999871a367e1fd191871f459db37944ddfff863ebd0971d"
+        ],
+        "80": [
+          151,
+          "e1601ca5e54f4853ff237c6d042ad8737d69d236fc6450b151d31fc325cc5346"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONMISSLE",
+      "bindings": {
+        "77": [
+          148,
+          "56662543af7a45e5935aca90d20d64343e818c3b929fb9384f319ffbac1e61d9"
+        ],
+        "80": [
+          148,
+          "539d356b9510ec9aecb47c9dee7f3236d519f5900257b4775ea44a123dcdf848"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONSHIELD",
+      "bindings": {
+        "77": [
+          150,
+          "e7f0e6454cc72337db894d1b1ffc5c96e149f699340c7b8ba1203d3abd4e50bf"
+        ],
+        "80": [
+          150,
+          "491f7e44d5b8017919d328e52a74f77640305ce3dc17616273fcd90a847ab342"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONSILVER",
+      "bindings": {
+        "77": [
+          155,
+          "24d11de866571d85c079c97c5ee1c4654be01fd975c2e624b995c0cbed37f62a"
+        ],
+        "80": [
+          155,
+          "9bb3214f924c528967858331bd90c37521fc136cbe96d4cec7bd4cabf9aeb935"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONSTRING",
+      "bindings": {
+        "77": [
+          99,
+          "69941793241fb0faad4a2d17d53e0d7dc460a422fb785361b035e47aba9dc59b"
+        ],
+        "80": [
+          99,
+          "69941793241fb0faad4a2d17d53e0d7dc460a422fb785361b035e47aba9dc59b"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BALLOONTRAP",
+      "bindings": {
+        "77": [
+          149,
+          "f1db7902952b71f8a8040de57374fd7416c1f439bb924749d63ee1b6c33f5574"
+        ],
+        "80": [
+          149,
+          "bea0842e2df29ef978778b257835440536b39c2600ee5de02457deb0c8441bfa"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BANANA",
+      "bindings": {
+        "77": [
+          156,
+          "450142632e7a5f3d710b40fd9924b486e6225a6cb7ad75736ea50bd176dd775d"
+        ],
+        "80": [
+          156,
+          "b1418a124bb1b3d614bc53b214461286a7146347c6473bfc9354bf54bee46b50"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BOMB",
+      "bindings": {
+        "77": [
+          56,
+          "6617c37fee14c8d01c40681b09cb62e07f7650ab3bdd25b82eeb07e34d900f1c"
+        ],
+        "80": [
+          56,
+          "6617c37fee14c8d01c40681b09cb62e07f7650ab3bdd25b82eeb07e34d900f1c"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_CHECKPOINTFLAG",
+      "bindings": {
+        "77": [
+          158,
+          "323f301da6af99e38a9f0fd381d814ec50f51d013427898832ebb09316ea7e56"
+        ],
+        "80": [
+          158,
+          "ea9b3a06cf42bc79ad676d3ba5fee8843942d55957f48c4e09f087b42900e0b1"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_EGG",
+      "bindings": {
+        "77": [
+          55,
+          "be21f31df062fe166fe37adad3e8cde45302a4f5b95c02a8227b961909eb76b6"
+        ],
+        "80": [
+          55,
+          "be21f31df062fe166fe37adad3e8cde45302a4f5b95c02a8227b961909eb76b6"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SILVERCOIN",
+      "bindings": {
+        "77": [
+          157,
+          "76064a017694ca7a55edf414ce0cfe299336cb47bd31aac877d12e84e7741dfc"
+        ],
+        "80": [
+          157,
+          "0d53bc0e766147f5a149ab9a9a6a49791cad1f20fa3a9edadb53cdc124e2f7ea"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BELL",
+      "bindings": {
+        "77": [
+          129,
+          "10c03303f6114a83d04968303d08f9f49d9a5269deb8ef5a8da0a036fe0ac186"
+        ],
+        "80": [
+          129,
+          "c98d353b619e63c32acdace069158da9ff9f700aa7c5702a5258a6f940993fd8"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_BUOY",
+      "bindings": {
+        "77": [
+          105,
+          "eda5b1a8c1443eb5876b89f69dc83844479de9608c44f9eef774d1e6fd716dd5"
+        ],
+        "80": [
+          105,
+          "960f99203ad298732829ac00565fd32cbcbc9e846f865301f0eed292822d6379"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_LAMPPOST",
+      "bindings": {
+        "77": [
+          119,
+          "7c7fb0bc1d51c233221b2f4e2197ba3152ae13cd28e9816179006a75c795a38d"
+        ],
+        "80": [
+          119,
+          "ef9e3384b4b7f81bd249cb9d23e96cc9ab44d63c1a922dd5debc3a7f2b966083"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SNOWMAN",
+      "bindings": {
+        "77": [
+          130,
+          "2676e2e73ad5333937f3af4906b7b56acd77f311d8cf71f3a33e9a4d7d178931"
+        ],
+        "80": [
+          130,
+          "6f434ae8c0e54826d0dcc65709d91500032fec0cc5b4263c66944766de2d2c65"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_OBJECTS_SNOWMANTOPHAT",
+      "bindings": {
+        "77": [
+          128,
+          "ef026b7a4daf92dc97f0f03674fe379276dcf10640acf9d895630627cb42eab7"
+        ],
+        "80": [
+          128,
+          "5d87123f09582f23f10ffa2e91e42a93c47d837e96215414072b17d1edbd80ce"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "prop"
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_FAN0",
+      "bindings": {
+        "77": [
+          183,
+          "0cb32f0cf1a535c121a50b1abc8ef78b2221368f085c24fead272447d8df6b8b"
+        ],
+        "80": [
+          183,
+          "507697215f0fd31e17878d939832c7ecb64f9673156f9f839da5939d8ca86fd6"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_FAN1",
+      "bindings": {
+        "77": [
+          184,
+          "c21c100a4bac59f41cfd872da7afa18c87dbf22ae3b855284ba1748cd5e51b02"
+        ],
+        "80": [
+          184,
+          "31171247583de06136e179576af7d7089690f4e1d55d342c1eb0196c7db8f76d"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_PROPELLER0",
+      "bindings": {
+        "77": [
+          185,
+          "257b172cbe63e1a5d07c33853a801f0b41f1158edf0775efd0750d1a921faa6c"
+        ],
+        "80": [
+          185,
+          "3bda271429177473c0cf4fde7220e7dec5f04314be97976f266f080f35439050"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    },
+    {
+      "source": "ASSET_SPRITE_VEHICLE_PARTS_PROPELLER1",
+      "bindings": {
+        "77": [
+          186,
+          "6c0a9be5daceca4309b16eba687aa884e2d50a610c7fc23099b8e6537d7b84e1"
+        ],
+        "80": [
+          186,
+          "5a20b74e52003a0b0f215a9a7d5926608776fca6093020c9e26b911c7725dba7"
+        ]
+      },
+      "kind": "sprite",
+      "shape": "relief"
+    }
+  ]
+}

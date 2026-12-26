@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "api": 2,
+  "activation": "restart",
+  "online": "offline-only",
+  "requires": {"core": 1, "visual-assets": 1},
+  "resources": {"visual_rules": "profiles.json"},
+  "revisions": ["us.v77", "us.v80"]
+}

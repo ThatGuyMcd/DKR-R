@@ -1,0 +1,351 @@
+#include "catalogue.hpp"
+#include <bit>
+#include <charconv>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <tuple>
+#include <stb/stb_image.h>
+
+namespace dkr::visual {
+namespace {
+using namespace mods;
+using code::Json;
+namespace fs = std::filesystem;
+void require(bool condition, const char* message) {
+    if (!condition)
+        throw Error(message);
+}
+unsigned number(const Json& n, unsigned max) {
+    require(n.is_number_unsigned() && n.get<std::uint64_t>() <= max, "invalid asset count");
+    return n.get<unsigned>();
+}
+int bounded(const Json& n, int min, int max) {
+    require(n.is_number_integer() && n.get<double>() >= min && n.get<double>() <= max, "invalid asset integer");
+    return n.get<int>();
+}
+std::uint32_t read32(View v, std::size_t offset) {
+    require(offset <= v.size() && v.size() - offset >= 4, "truncated data");
+    return unsigned(v[offset]) | (unsigned(v[offset + 1]) << 8) | (unsigned(v[offset + 2]) << 16) |
+           (unsigned(v[offset + 3]) << 24);
+}
+std::uint64_t texture_key(const std::string& digest) {
+    std::uint64_t h = 0;
+    require(digest.size() == 64 && std::from_chars(digest.data(), digest.data() + 16, h, 16).ec == std::errc{} && h,
+            "invalid texture key");
+    return h;
+}
+Rule binding(const Json& row, const AssetBank& bank) {
+    Rule r;
+    r.source = row.at("source").get<std::string>();
+    const auto kind = row.at("kind").get<std::string>();
+    r.sprite = kind == "sprite";
+    require(r.sprite || kind == "model", "unknown target");
+    require(r.source.starts_with(r.sprite ? "ASSET_SPRITE_" : "ASSET_OBJECTMODEL_") && r.source.size() <= 160,
+            "invalid asset name");
+    const auto& b = row.at("bindings").at(bank.revision() == "us.v77" ? "77" : "80");
+    r.index = number(b.at(0), 65535);
+    require(sha256(bank.record(r.sprite ? 12 : 29, r.index)) == b.at(1).get<std::string>(),
+            "source record differs from pack binding");
+    if (row.contains("course"))
+        r.course = bounded(row.at("course"), -1, 255);
+    if (row.contains("slot"))
+        r.slot = bounded(row.at("slot"), -1, 127);
+    if (row.contains("position") && !row.at("position").empty()) {
+        const auto& pos = row.at("position");
+        require(pos.is_array() && pos.size() == 3 && r.course >= 0 && r.sprite, "bad sprite placement");
+        r.position = std::array<int, 3>{bounded(pos[0], -32768, 32767), bounded(pos[1], -32768, 32767),
+                                        bounded(pos[2], -32768, 32767)};
+    }
+    return r;
+}
+Rect tile_rect(View texture, int ax, int ay) {
+    require(texture.size() >= 32 && texture[0] >= 2 && texture[1] >= 2, "invalid tile");
+    int w = texture[0], h = texture[1];
+    Rect r{float(int(std::int8_t(texture[3])) - ax),
+           float(ay - int(std::int8_t(texture[4])) - 1),
+           float(w - 1),
+           float(h - 1),
+           {}};
+    Bytes decoded;
+    if (texture[29]) {
+        decoded = inflate_asset(texture.subspan(32), 512 * 1024);
+        texture = decoded;
+    }
+    if (texture.size() >= 32 + std::size_t(w * h * 2) && (texture[2] & 15) == 1) {
+        const bool interlaced = (be16(texture, 6) & 0x400) != 0;
+        for (int y = 0; y < h; ++y) {
+            int left = w - 1, right = 0, start = -1;
+            for (int x = 0; x < w; ++x) {
+                unsigned at = unsigned(y * w + x) * 2;
+                if (interlaced && (y & 1))
+                    at ^= 4U;
+                if (33 + at < texture.size() && (texture[33 + at] & 1)) {
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    if (start < 0)
+                        start = x;
+                } else if (start >= 0) {
+                    r.runs.push_back({y, start, x - 1});
+                    start = -1;
+                }
+            }
+            if (start >= 0)
+                r.runs.push_back({y, start, w - 1});
+            if (left > right)
+                left = right = w / 2;
+            r.silhouette.push_back({float(left) / r.w, float(right) / r.w});
+        }
+    }
+    return r;
+}
+void profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, const Json& config, unsigned priority) {
+    Options o;
+    const auto opt = [&](const char* name, int lo, int hi, int def) {
+        return std::clamp(config.value(name, double(def)), double(lo), double(hi));
+    };
+    o.vegetation = opt("vegetation", 0, 1, 1) > 0;
+    o.wheels = opt("wheels", 0, 1, 1) > 0;
+    o.quality = unsigned(opt("quality", 0, 2, 1));
+    o.diagnostics = opt("diagnostics", 0, 1, 0) > 0;
+    o.depth = float(opt("depth", 25, 150, 100) * .01);
+    o.width = float(opt("width", 60, 160, 100) * .01);
+    o.density = float(opt("density", 50, 150, 100) * .01);
+    o.distance = float(opt("distance", 25, 200, 100) * .01);
+    result.diagnostics |= o.diagnostics;
+    const auto doc = code::parse_document(p.resources.at("visual_rules"), 128 * 1024);
+    const auto& rows = doc.at("profiles");
+    require(doc.at("schema") == 1 && rows.is_array() && rows.size() <= 128, "profile limit");
+    const std::map<std::string, Shape> shapes{
+        {"conifer", Shape::Conifer}, {"crown", Shape::Crown},   {"bush", Shape::Bush},
+        {"flower", Shape::Flower},   {"fronds", Shape::Fronds}, {"blades", Shape::Blades},
+        {"wheel", Shape::Wheel},     {"prop", Shape::Prop},     {"relief", Shape::Relief}};
+    for (const auto& row : rows) {
+        try {
+            auto r = binding(row, bank);
+            require(r.sprite && r.slot == -1, "a generator needs a whole sprite");
+            r.priority = priority;
+            r.owner = p.id;
+            r.settings = o;
+            r.shape = shapes.at(row.at("shape").get<std::string>());
+            const bool wheel = r.shape == Shape::Wheel;
+            if (wheel)
+                r.phase = unsigned(bounded(row.value("phase", 0), 0, 3));
+            const bool prop = r.shape == Shape::Prop || r.shape == Shape::Relief;
+            if (!(wheel  ? o.wheels
+                  : prop ? opt(r.shape == Shape::Prop ? "props" : "relief", 0, 1, 1) > 0
+                         : o.vegetation))
+                continue;
+            auto bytes = bank.record(12, r.index);
+            require(bytes.size() >= 14, "short sprite header");
+            unsigned frames = be16(bytes, 2);
+            require(frames >= 1 && frames <= 32 && bytes.size() > 12 + frames && bytes[12] == 0 &&
+                        (prop || frames == (wheel ? 16U : 1U)),
+                    "unsupported sprite layout");
+            for (unsigned j = 0; j < frames; ++j)
+                require(bytes[13 + j] > bytes[12 + j], "empty frame");
+            const auto count = bytes[12 + (wheel ? 1 : frames)];
+            require(count <= 32, "tile budget");
+            r.lods.resize(2);
+            for (unsigned i = 0; i < count; ++i) {
+                auto rect = tile_rect(bank.record(4, be16(bytes, 0) + i), std::int16_t(be16(bytes, 4)),
+                                      std::int16_t(be16(bytes, 6)));
+                require(rect.runs.size() <= 2048, "tile too fragmented");
+                for (unsigned lod = 0; lod < 2; ++lod)
+                    r.lods[lod].push_back(revolve(rect, r.shape, o, lod));
+            }
+            result.add(std::move(r));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[visual-assets] skipped profile in %s (%s)\n", p.id.c_str(), e.what());
+        }
+    }
+}
+void cache_file(const fs::path& path, View bytes) {
+    if (fs::exists(path)) {
+        require(!fs::is_symlink(path) && fs::is_regular_file(path) &&
+                    sha256(read_file(path, bytes.size())) == sha256(bytes),
+                "cache entry differs");
+    } else
+        write_new_file(path, bytes);
+}
+} // namespace
+void Catalogue::add(Rule r) {
+    std::size_t cost = sizeof(Rule);
+    for (const auto& lod : r.lods)
+        for (const auto& m : lod)
+            cost += m.vertices.size() * sizeof(Vertex) + m.indices.size() * 4;
+    require(cost <= 256 * mods::MiB - bytes, "visual memory budget");
+    auto& group = rules[{r.sprite, r.index}];
+    for (const auto& prior : group)
+        require(std::tie(prior.priority, prior.slot, prior.course, prior.position) !=
+                    std::tie(r.priority, r.slot, r.course, r.position),
+                "conflicting rules");
+    bytes += cost;
+    group.push_back(std::move(r));
+}
+void Catalogue::sort() {
+    for (auto& entry : rules)
+        std::stable_sort(entry.second.begin(), entry.second.end(), [](const Rule& a, const Rule& b) {
+            return a.priority == b.priority ? a.specificity() > b.specificity() : a.priority < b.priority;
+        });
+}
+const Rule* Catalogue::find(bool sprite, unsigned index, int level, const std::array<int, 3>& xyz, int slot) const {
+    auto it = rules.find({sprite, index});
+    if (it != rules.end())
+        for (const auto& r : it->second)
+            if (r.slot == slot && r.matches(level, xyz))
+                return &r;
+    return nullptr;
+}
+Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
+    require(data.size() >= 12 && data.size() <= 128 * MiB && !std::memcmp(data.data(), "DKRART01", 8),
+            "invalid pack header");
+    unsigned size = read32(data, 8);
+    require(size <= MiB && size <= data.size() - 12, "invalid manifest size");
+    const auto doc = code::parse_document(data.subspan(12, size));
+    auto payload = data.subspan(12 + size);
+    auto span = [&](const Json& descriptor) {
+        const auto start = number(descriptor.at(0), unsigned(payload.size()));
+        const auto length = number(descriptor.at(1), unsigned(payload.size() - start));
+        require(length > 0, "empty resource");
+        return payload.subspan(start, length);
+    };
+    const auto id = doc.at("id").get<std::string>();
+    require(id.size() <= 64 && !id.empty() &&
+                id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-") == id.npos,
+            "invalid pack id");
+    const auto& images = doc.at("images");
+    const auto& rules = doc.at("rules");
+    require(doc.at("schema") == 1 && rules.is_array() && !rules.empty() && rules.size() <= 128 && images.is_object() &&
+                !images.empty() && images.size() <= 128,
+            "invalid pack tables");
+    Catalogue result;
+    Json db = {{"configuration",
+                {{"configurationVersion", 3},
+                 {"hashVersion", 5},
+                 {"autoPath", "rt64"},
+                 {"defaultOperation", "preload"},
+                 {"defaultShift", "none"}}},
+               {"textures", Json::array()}};
+    const auto dir = cache / sha256(data);
+    std::set<std::uint64_t> keys;
+    for (const auto& [digest, img] : images.items()) {
+        const auto bytes = span(img);
+        require(bytes.size() <= 64 * MiB && sha256(bytes) == digest && keys.insert(texture_key(digest)).second,
+                "incorrect texture digest");
+        int w = 0, h = 0, n = 0;
+        require(bytes.size() >= 33 && !std::memcmp(bytes.data(), "\211PNG\r\n\032\n", 8) &&
+                    stbi_info_from_memory(bytes.data(), int(bytes.size()), &w, &h, &n) && w >= 1 && h >= 1 &&
+                    w <= 4096 && h <= 4096 && w == bounded(img.at(2), 1, 4096) && h == bounded(img.at(3), 1, 4096),
+                "invalid PNG dimensions");
+        result.bytes += std::size_t(w) * h * 4;
+        require(result.bytes <= 128 * MiB, "decoded texture budget");
+        auto pixels = stbi_load_from_memory(bytes.data(), int(bytes.size()), &w, &h, &n, 4);
+        require(pixels != nullptr, "invalid PNG");
+        stbi_image_free(pixels);
+        db["textures"].push_back({{"path", digest + ".png"},
+                                  {"hashes", {{"rt64", digest.substr(0, 16)}}},
+                                  {"operation", "preload"},
+                                  {"shift", "none"}});
+    }
+    auto key = [&](const Json& d) {
+        auto digest = d.get<std::string>();
+        require(images.contains(digest), "missing material");
+        return texture_key(digest);
+    };
+    for (const auto& row : rules) {
+        auto r = binding(row, bank);
+        r.owner = id;
+        const auto& lods = row.at("lods");
+        require(lods.is_array() && lods.size() <= 3, "LOD limit");
+        if (r.slot >= 0) {
+            require(lods.empty(), "material cannot replace geometry");
+            r.paint = key(row.at("texture"));
+            r.shape = Shape::Paint;
+        } else {
+            require(!lods.empty(), "missing LOD");
+            for (const auto& lod : lods) {
+                require(lod.is_array() && !lod.empty() && lod.size() <= 64, "material count");
+                auto& groups = r.lods.emplace_back();
+                unsigned triangles = 0;
+                for (const auto& group : lod) {
+                    auto& mesh = groups.emplace_back();
+                    mesh.texture = key(group.at("texture"));
+                    auto vv = span(group.at("vertices")), ii = span(group.at("indices"));
+                    require(vv.size() % 24 == 0 && vv.size() / 24 <= 131072 && ii.size() % 12 == 0 &&
+                                ii.size() / 12 <= 131072 - triangles,
+                            "invalid geometry size");
+                    triangles += unsigned(ii.size() / 12);
+                    require(vv.size() + ii.size() <= 128 * MiB - result.bytes, "mesh budget");
+                    result.bytes += vv.size() + ii.size();
+                    for (std::size_t at = 0; at < vv.size(); at += 24) {
+                        auto scalar = [&](unsigned o) { return std::bit_cast<float>(read32(vv, at + o)); };
+                        Vertex v{scalar(0),  scalar(4),  scalar(8),
+                                 scalar(12), scalar(16), grey(float(read32(vv, at + 20)))};
+                        require(std::abs(v.x) <= 32767 && std::abs(v.y) <= 32767 && std::abs(v.z) <= 32767 &&
+                                    v.u >= 0 && v.u <= 1 && v.v >= 0 && v.v <= 1,
+                                "invalid vertex");
+                        mesh.vertices.push_back(v);
+                    }
+                    for (std::size_t i = 0; i < ii.size(); i += 4) {
+                        unsigned index = read32(ii, i);
+                        require(index < mesh.vertices.size(), "index out of range");
+                        mesh.indices.push_back(index);
+                    }
+                }
+            }
+        }
+        result.add(std::move(r));
+    }
+    require(!fs::is_symlink(cache) && !fs::is_symlink(dir), "invalid visual cache path");
+    fs::create_directories(dir);
+    for (const auto& [digest, img] : images.items())
+        cache_file(dir / (digest + ".png"), span(img));
+    auto database = db.dump();
+    cache_file(dir / "rt64.json", View(reinterpret_cast<const std::uint8_t*>(database.data()), database.size()));
+    result.directories.push_back(dir);
+    return result;
+}
+std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& bank, const code::FrozenSet* packages) {
+    auto out = std::make_shared<Catalogue>();
+    out->v80 = bank.revision() == "us.v80";
+    std::vector<fs::path> packs;
+    if (fs::is_directory(root) && !fs::is_symlink(root)) {
+        for (const auto& f : fs::directory_iterator(root))
+            if (!f.is_symlink() && f.is_regular_file() && f.path().extension() == ".dkrassets")
+                packs.push_back(f.path());
+    }
+    std::sort(packs.begin(), packs.end());
+    unsigned priority = 0;
+    for (const auto& path : packs) {
+        if (++priority > 32)
+            break;
+        try {
+            auto pack = read_pack(read_file(path, 128 * MiB), bank, root / "cache");
+            require(pack.bytes <= 256 * MiB - out->bytes, "aggregate visual budget");
+            out->bytes += pack.bytes;
+            for (auto& [target, group] : pack.rules)
+                for (auto& rule : group) {
+                    rule.priority = priority;
+                    out->rules[target].push_back(std::move(rule));
+                }
+            out->directories.push_back(pack.directories.at(0));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[visual-assets] pack skipped (%s)\n", e.what());
+        }
+    }
+    if (packages)
+        for (const auto& p : packages->ordered)
+            if (p->modules.contains("visual-assets")) {
+                try {
+                    profiles(*out, bank, *p, packages->settings.at(p->id), ++priority);
+                } catch (const std::exception& e) {
+                    std::fprintf(stderr, "[visual-assets] %s disabled (%s)\n", p->id.c_str(), e.what());
+                }
+            }
+    out->sort();
+    std::fprintf(stderr, "[visual-assets] %s, %zu targets, %zu packs\n", bank.revision().c_str(), out->rules.size(),
+                 out->directories.size());
+    return out;
+}
+} // namespace dkr::visual

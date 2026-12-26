@@ -3,6 +3,7 @@
 #include "session_content/policy.hpp"
 #include "mod_store_install.hpp"
 #include "runtime_texture_packs.hpp"
+#include "visual_assets/catalogue.hpp"
 #include "mod_store.hpp"
 #include "application_layout.hpp"
 #include "startup_performance.hpp"
@@ -1579,6 +1580,9 @@ ReplacementSelection SelectReplacementsLocked(bool modern) {
     selection.modern = modern;
     selection.exporting = time_trial::exporting_video();
     if (modern) {
+        if (auto visuals = dkr::visual::active.load())
+            for (const auto& path : visuals->directories)
+                selection.directories.emplace_back(path);
         for (const auto* pack : texture_priority::load_order(g_packs)) {
             selection.directories.emplace_back(pack->path, pack->zip_base_path);
             selection.ids.insert(pack->id);

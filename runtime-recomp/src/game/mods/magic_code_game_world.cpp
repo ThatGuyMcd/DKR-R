@@ -97,6 +97,8 @@ LinkPolicy GameWorld::policy(DispatchTable table, bool online) {
     p.events.insert({"on_cleanup", "on_reload"});
     p.modules.emplace("overrides2", 2);
     p.services.insert("dkr2_override");
+    if (!online)
+        p.modules.emplace("visual-assets", 1);
     p.modules.emplace("analogue-driving", 1);
     if (!online) {
         namespace soundtrack = dkr::runtime::soundtrack;

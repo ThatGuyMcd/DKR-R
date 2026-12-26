@@ -582,6 +582,17 @@ std::shared_ptr<const Package> inspect(View bytes, std::string_view host_version
         if (import.base.name == "recomp_change_save_file" || import.base.name == "recomp_get_mod_file_path")
             bad("code packages cannot bypass DKR-R save or resource routing");
     }
+    if (p->modules.contains("visual-assets")) {
+        if (p->api != 2 || p->modules.at("visual-assets") != 1 || p->deterministic || p->development ||
+            p->modules.contains("presentation") || !p->resources.contains("visual_rules") ||
+            !context->import_symbols.empty() || !context->callbacks.empty() || !context->hooks.empty() ||
+            !context->replacements.empty() || !p->dependencies.empty())
+            bad("visual-assets requires an offline API 2 profile with no executable imports or callbacks");
+        const auto rules = parse_document(p->resources.at("visual_rules"), 128 * 1024);
+        if (rules.value("schema", 0) != 1 || !rules.contains("profiles") || !rules["profiles"].is_array() ||
+            rules["profiles"].empty() || rules["profiles"].size() > 128)
+            bad("invalid visual asset profiles");
+    }
     p->symbols = std::move(context);
     p->digest = sha256(bytes);
     configuration(*p, Json::object());

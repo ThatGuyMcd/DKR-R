@@ -20,6 +20,8 @@
 #include "runtime_magic_codes.hpp"
 #include "runtime_platform.hpp"
 #include "modern_camera.hpp"
+#include "visual_assets/catalogue.hpp"
+#include "runtime_texture_packs.hpp"
 #include "runtime_portable.hpp"
 #include "updates/update_service.hpp"
 #include "updates/update_process.hpp"
@@ -1718,6 +1720,7 @@ int DkrMain(int argc, char** argv) {
         dkr::runtime::legacy::begin_session(nullptr);
         dkr::runtime::soundtrack::end_session();
         dkr::runtime::code_mods::reset();
+        dkr::visual::active.store(nullptr);
         dkr::runtime::camera::reset();
         bool selecting_save_owner = false;
         std::shared_ptr<const dkr::mods::online::RuntimeResources> online_mods;
@@ -1748,6 +1751,11 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::legacy::begin_prepared(prepared_mods);
             const auto online_save = dkr::runtime::netplay::session().runtime_view();
             const auto code_set = online_mods ? online_mods->code() : prepared_mods->code;
+#if DKR_RUNTIME_HAS_RT64
+            if (content_enabled && !online_content && !online_save.active && !time_trial::active() && !online_mods)
+                dkr::visual::active.store(prepared_mods->visuals);
+            dkr::runtime::texture_packs::request_reload();
+#endif
             dkr::runtime::achievements::begin(
                 online_save.active, 0, code_set && !code_set->ordered.empty(),
                 dkr::runtime::spectators::party_enabled(&dkr::runtime::netplay::session()) ||
@@ -1907,6 +1915,7 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::legacy::begin_session(nullptr);
                 dkr::runtime::soundtrack::end_session();
                 dkr::runtime::code_mods::reset();
+                dkr::visual::active.store(nullptr);
                 dkr::runtime::camera::reset();
                 prepared_mods.reset();
                 if (dkr::runtime::netplay::session().active())
@@ -2290,6 +2299,7 @@ int DkrMain(int argc, char** argv) {
         }
         dkr::runtime::soundtrack::end_session();
         dkr::runtime::code_mods::reset();
+        dkr::visual::active.store(nullptr);
         dkr::runtime::camera::reset();
         dkr::runtime::legacy::begin_session(nullptr);
         if (registered_revision == dkr::runtime::rom::Revision::UsV80) {

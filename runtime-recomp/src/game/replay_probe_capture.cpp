@@ -104,7 +104,8 @@ int private_map() {
         const long parsed = std::strtol(value, &end, 10);
         if (*end)
             return -1;
-        for (int allowed : {3, 4, 5, 7, 8, 10, 14, 26, 30, 40, 53})
+        // Boulder Canyon exercises log meshes and fir billboards in one offline fixture.
+        for (int allowed : {3, 4, 5, 7, 8, 10, 14, 19, 26, 30, 40, 53})
             if (parsed == allowed)
                 return allowed;
         return -1;

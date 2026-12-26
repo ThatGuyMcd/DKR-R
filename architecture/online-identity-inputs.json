@@ -760,8 +760,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "c5bdc1b080be8f6ffe8135463efefbedd6e5525cddd02e573a323815b052b061",
-      "reason": "Only the reviewed virtual_pak.cpp source digest changes in the generator. Guest code and wire format stay unchanged. Expanded official boots use the existing default blank Pak and keep all state checks."
+      "sha256": "6c5b3ac61b5749f825328c38321029d0af93ad3555db663cbd08622fbd93312e",
+      "reason": "Only the reviewed runtime_stubs source hash changed in the generator. The RT64 vehicle attachment callback reads steering into presentation metadata. No guest writes, owned simulation or wire format changes."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",
