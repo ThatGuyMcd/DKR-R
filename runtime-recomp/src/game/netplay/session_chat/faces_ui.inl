@@ -30,9 +30,21 @@ static void UpdateRaceFace() {
     Image image{};
     for (unsigned y = 0; y < Size; ++y)
         for (unsigned x = 0; x < Size; ++x) {
-            const auto sx = (2 * x + 1) * pixels->width / (2 * Size), sy = (2 * y + 1) * pixels->height / (2 * Size);
-            const auto* c = pixels->rgba.data() + 4 * (sy * pixels->width + sx);
-            image[y * Size + x] = pixel(c[0], c[1], c[2]);
+            // Average each source footprint once, when the profile picture
+            // changes. Preserve fine features instead of picking one texel.
+            const unsigned left = x * pixels->width / Size, top = y * pixels->height / Size;
+            const unsigned right = std::max(left + 1, (x + 1) * pixels->width / Size);
+            const unsigned bottom = std::max(top + 1, (y + 1) * pixels->height / Size);
+            unsigned r = 0, g = 0, b = 0;
+            for (auto j = top; j < bottom; ++j)
+                for (auto i = left; i < right; ++i) {
+                    const auto* c = pixels->rgba.data() + 4 * (j * pixels->width + i);
+                    r += c[0];
+                    g += c[1];
+                    b += c[2];
+                }
+            const auto n = (bottom - top) * (right - left);
+            image[y * Size + x] = pixel((r + n / 2) / n, (g + n / 2) / n, (b + n / 2) / n);
         }
     ready = true;
     room.own(true, image);
@@ -73,15 +85,31 @@ static void DrawRaceFaces() {
         draw->AddCircleFilled(centre, rad + edge * 1.7f, IM_COL32(6, 26, 40, 244), 24);
         draw->AddCircleFilled(centre, rad + edge,
                               p == view.local ? IM_COL32(255, 191, 59, 255) : IM_COL32(255, 250, 216, 255), 24);
-        const float step = 2.f * rad / f::Size;
-        for (unsigned y = 0; y < f::Size; ++y)
-            for (unsigned x = 0; x < f::Size; ++x) {
-                const int u = 2 * int(x) + 1 - int(f::Size), v = 2 * int(y) + 1 - int(f::Size);
-                if (u * u + v * v > int(f::Pixels))
-                    continue;
-                const auto a = centre.x - rad + x * step, b = centre.y - rad + y * step;
-                draw->AddRectFilled({std::round(a), std::round(b)}, {std::round(a + step), std::round(b + step)},
-                                    f::rgba(view.faces[p][y * f::Size + x]));
+        // Share vertices across the portrait. The GPU interpolates colour
+        // and edge coverage at display resolution without a texture upload.
+        constexpr unsigned side = f::Size + 2;
+        const auto uv = ImGui::GetFontTexUvWhitePixel();
+        draw->PrimReserve(6 * (side - 1) * (side - 1), side * side);
+        const auto base = draw->_VtxCurrentIdx;
+        for (unsigned y = 0; y < side; ++y)
+            for (unsigned x = 0; x < side; ++x) {
+                const float u = (float(x) - .5f) * (2.f / f::Size) - 1.f;
+                const float v = (float(y) - .5f) * (2.f / f::Size) - 1.f;
+                const auto col = std::clamp(x, 1U, f::Size) - 1;
+                const auto row = std::clamp(y, 1U, f::Size) - 1;
+                const auto rgb = f::rgba(view.faces[p][row * f::Size + col]);
+                const float alpha = std::clamp(.5f + (1.f - std::sqrt(u * u + v * v)) * f::Size * .5f, 0.f, 1.f);
+                draw->PrimWriteVtx({centre.x + u * rad, centre.y + v * rad}, uv,
+                                   (rgb & 0xffffffU) | (unsigned(alpha * 255.f + .5f) << 24));
+                if (x && y) {
+                    const auto i = base + y * side + x;
+                    draw->PrimWriteIdx(ImDrawIdx(i - side - 1));
+                    draw->PrimWriteIdx(ImDrawIdx(i - side));
+                    draw->PrimWriteIdx(ImDrawIdx(i));
+                    draw->PrimWriteIdx(ImDrawIdx(i - side - 1));
+                    draw->PrimWriteIdx(ImDrawIdx(i));
+                    draw->PrimWriteIdx(ImDrawIdx(i - 1));
+                }
             }
     }
 }

@@ -32,6 +32,7 @@
 #include "netplay/session_chat/input_policy.hpp"
 #include "netplay/peer_relay/settings.hpp"
 #include "online_stability/wait_notice.hpp"
+#include "online_stability/present_probe.hpp"
 #include "online_stability/control.hpp"
 #include "online_profile/display_name_save.hpp"
 #include "online_profile/profile_bridge.hpp"
@@ -10092,6 +10093,16 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
     if (show_time_trial)
         DrawRankedPodium();
     DrawSpeedrunningRestartConfirmation();
+#if defined(_WIN32)
+    if (dkr::online_stability::PresentProbe::enabled()) {
+        ImGui::GetForegroundDrawList()->AddCallback(
+            [](const ImDrawList*, const ImDrawCmd* cmd) {
+                if (auto capture = dkr::online_stability::PresentProbe::pending.exchange(nullptr))
+                    capture(cmd->UserCallbackData);
+            },
+            &application);
+    }
+#endif
     dkr::store::overlay::end();
     if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code && !show_mipmap_loading &&
         !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "present_probe.hpp"
 #include "hle/rt64_application.h"
 #include "render/rt64_render_target.h"
 #include <filesystem>
@@ -18,6 +19,74 @@
 #endif
 
 namespace dkr::online_stability {
+#ifdef _WIN32
+// Read the actual final backbuffer in the same command list as the overlay.
+// The normal RT64 colour target has no minimap portraits or ranking badges.
+// The private probe drains the presentation queue before mapping the buffer.
+struct OverlayReadback {
+    inline static std::unique_ptr<plume::RenderBuffer> buffer;
+    inline static unsigned width = 0, height = 0, pitch = 0;
+    inline static bool bgra = false;
+    static void copy(void* context) {
+        auto& app = *static_cast<RT64::Application*>(context);
+        auto& chain = *static_cast<plume::D3D12SwapChain*>(app.swapChain.get());
+        const auto index = chain.d3d->GetCurrentBackBufferIndex();
+        if (index >= chain.textures.size())
+            return;
+        auto* source = chain.textures[index].d3d;
+        const auto desc = source->GetDesc();
+        if (desc.Width == 0 || desc.Height == 0 || desc.Width > 4096 || desc.Height > 4096 ||
+            (desc.Format != DXGI_FORMAT_R8G8B8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM))
+            return;
+        bgra = desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM;
+        width = unsigned(desc.Width);
+        height = desc.Height;
+        pitch = (width * 4U + 255U) & ~255U;
+        buffer = app.device->createBuffer(plume::RenderBufferDesc::ReadbackBuffer(std::uint64_t(pitch) * height));
+        if (!buffer)
+            return;
+        auto* list = static_cast<plume::D3D12CommandList*>(app.presentGraphicsWorker->commandList.get())->d3d;
+        D3D12_RESOURCE_BARRIER barrier{};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition = {source, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                              D3D12_RESOURCE_STATE_COPY_SOURCE};
+        list->ResourceBarrier(1, &barrier);
+        D3D12_TEXTURE_COPY_LOCATION to{}, from{};
+        to.pResource = static_cast<plume::D3D12Buffer*>(buffer.get())->d3d;
+        to.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        to.PlacedFootprint.Footprint = {desc.Format, width, height, 1, pitch};
+        from.pResource = source;
+        from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+        std::swap(barrier.Transition.StateBefore, barrier.Transition.StateAfter);
+        list->ResourceBarrier(1, &barrier);
+    }
+    static bool save(const std::filesystem::path& path) {
+        PresentProbe::pending.store(nullptr);
+        auto current = std::move(buffer);
+        if (!current)
+            return false;
+        const plume::RenderRange range(0, std::uint64_t(pitch) * height);
+        const auto* data = static_cast<const std::uint8_t*>(current->map(0, &range));
+        if (!data)
+            return false;
+        std::ofstream image(path, std::ios::binary);
+        image << "P6\n" << width << " " << height << "\n255\n";
+        std::vector<char> row(width * 3);
+        for (unsigned y = 0; y < height; ++y) {
+            for (unsigned x = 0; x < width; ++x)
+                for (unsigned c = 0; c < 3; ++c)
+                    row[3 * x + c] = char(data[y * pitch + x * 4 + (bgra ? 2 - c : c)]);
+            image.write(row.data(), row.size());
+        }
+        const plume::RenderRange none(0, 0);
+        current->unmap(0, &none);
+        if (image)
+            std::fprintf(stderr, "[online][render-probe] final presentation %ux%u\n", width, height);
+        return bool(image);
+    }
+};
+#endif
 // Intrusive opt-in developer readback. Not a timing measurement: the caller
 // drains both queues before inspecting their target. No automatic capture.
 inline std::filesystem::path render_probe_due(std::uint64_t epoch, unsigned frame) {

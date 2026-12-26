@@ -1944,6 +1944,13 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
         *c.VI_Y_SCALE_REG = 0x400;
         application_->state->lastScreenVI = RT64::VI{};
     }
+    auto probe_path = dkr::online_stability::render_probe_due(lease->epoch(), d.frame);
+#if defined(_WIN32)
+    const bool final_probe = !probe_path.empty() && dkr::online_stability::PresentProbe::enabled() &&
+                             application_->chosenGraphicsAPI == RT64::UserConfiguration::GraphicsAPI::D3D12;
+    if (final_probe)
+        dkr::online_stability::PresentProbe::pending.store(dkr::online_stability::OverlayReadback::copy);
+#endif
     {
         netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Present);
         update_screen();
@@ -1967,9 +1974,15 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
     if (!mailbox.finish_decode(lease))
         throw std::runtime_error("Owned decoder lease could not retire its CPU readers.");
     queued = true;
-    if (auto path = dkr::online_stability::render_probe_due(lease->epoch(), d.frame); !path.empty()) {
+    if (!probe_path.empty()) {
         drain();
-        dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes(), path);
+#if defined(_WIN32)
+        if (final_probe) {
+            if (!dkr::online_stability::OverlayReadback::save(probe_path))
+                std::fprintf(stderr, "[online][render-probe] missing final presentation\n");
+        } else
+#endif
+            dkr::online_stability::render_probe(*application_, d.framebuffer, lease->bytes(), probe_path);
     }
     const auto now = std::chrono::steady_clock::now();
     last_wait_presentation_ = now;

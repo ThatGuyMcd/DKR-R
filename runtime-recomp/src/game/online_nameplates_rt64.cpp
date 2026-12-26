@@ -64,9 +64,22 @@ void write_portrait(std::uint8_t* destination, const dkr::faces::Image& image, b
                 continue;
             std::uint16_t colour = radius2 > 28 * 28 ? 0x0001U : (speaking ? 0xFF41U : 0xFFFFU);
             if (radius2 <= 24 * 24) {
-                const unsigned sx = (2 * (x - 4) + 1) * dkr::faces::Size / 48;
-                const unsigned sy = (2 * (y - 4) + 1) * dkr::faces::Size / 48;
-                const auto rgb = image[sy * dkr::faces::Size + sx];
+                constexpr auto side = dkr::faces::Size;
+                const auto source = [](unsigned pos) {
+                    return std::clamp((int(pos) - 4) * 6 - 1, 0, int(dkr::faces::Size - 1) * 8);
+                };
+                const unsigned u = source(x), v = source(y);
+                const unsigned x0 = u / 8, y0 = v / 8;
+                const auto x1 = std::min(x0 + 1, side - 1), y1 = std::min(y0 + 1, side - 1);
+                const unsigned fx = u % 8, fy = v % 8;
+                const auto channel = [&](unsigned shift, unsigned mask) {
+                    const auto row = [&](unsigned index) {
+                        return ((image[index * side + x0] >> shift) & mask) * (8 - fx) +
+                               ((image[index * side + x1] >> shift) & mask) * fx;
+                    };
+                    return ((row(y0) * (8 - fy) + row(y1) * fy + 32) / 64) << shift;
+                };
+                const auto rgb = channel(11, 31) | channel(5, 63) | channel(0, 31);
                 colour = std::uint16_t((rgb & 0xFFC0U) | ((rgb & 31U) << 1) | 1U); // RGB565 -> RGBA5551
             }
             pixels[(y * Height + x) ^ 1U] = colour;
