@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "058b4c2f56c271a062933dc5288159d0d9d1293dd2f2b0769622de85492a436b",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "e87415c06edfcf5bd9baa5c8d281fa3e6355ea21e7e7853ffaec6cae0e8767d9",
+      "reason": "Only the local wall-clock pacing tolerance of Auto clients on fresh relay paths changes. Simulation ticks, controller sampling rules, input order, state verification, archives and network messages are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",

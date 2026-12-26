@@ -171,6 +171,18 @@ void peer_clock_checks() {
     PeerClock clock;
     const auto start = Clock::time_point(std::chrono::seconds(100));
     assert(clock.period(1, start) == PeerClock::Tick);
+    {
+        PeerClock relay;
+        relay.observe_frontier(300, 75, start);
+        assert(relay.period(300, start) == PeerClock::Tick);
+        assert(relay.period(300, start, true) < PeerClock::Tick);
+        assert(relay.period(302, start, true) > PeerClock::Tick);
+        const auto stale = start + std::chrono::milliseconds(601);
+        assert(relay.period(318, stale, true) == relay.period(318, stale));
+        relay.reset();
+        relay.observe_frontier(300, 250, start);
+        assert(relay.period(303, start, true) == relay.period(303, start));
+    }
     // Whole-tick polling can look perfectly synchronised despite the
     // guest consistently trailing the host by a substantial part of a tick.
     for (int window : {1000, 7000, 20000}) {

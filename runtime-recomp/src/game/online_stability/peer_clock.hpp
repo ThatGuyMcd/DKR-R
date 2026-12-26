@@ -151,7 +151,7 @@ class PeerClock final {
             return {};
         return projected(now) - double(local);
     }
-    std::chrono::nanoseconds period(std::uint32_t local, Clock::time_point now) const {
+    std::chrono::nanoseconds period(std::uint32_t local, Clock::time_point now, bool auto_relay = false) const {
         const auto phase = error(local, now);
         if (!phase)
             return Tick;
@@ -159,7 +159,11 @@ class PeerClock final {
         // correction on almost every steering change. Keep a narrow band only
         // for fresh reports. Fall back to conservative correction on stale or
         // long routes. No simulation tick or published input is skipped.
-        const bool fresh = reference_rtt_ms_ < 40 && age_ms(now) <= 600;
+        // On a dedicated relay an early driver can otherwise be three ticks
+        // ahead of a late one even though both are inside the wide clock band.
+        // Align only fresh, measured Auto routes. A stale or distant clock
+        // still gets the conservative correction below.
+        const bool fresh = (reference_rtt_ms_ < 40 || (auto_relay && reference_rtt_ms_ <= 200)) && age_ms(now) <= 600;
         const double band = fresh ? .35 : 1.5;
         const double excess = *phase - std::clamp(*phase, -band, band);
         const auto adjustment = std::chrono::nanoseconds(

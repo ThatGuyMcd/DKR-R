@@ -1,6 +1,7 @@
 #include "online_mod_sync.hpp"
 #include "online_mod_runtime.hpp"
 #include "online_game_pak.hpp"
+#include "legacy_character_artifact.hpp"
 #include <json/json.hpp>
 #include <deque>
 #include <iostream>
@@ -18,6 +19,8 @@ void check(bool value, const std::source_location& site = std::source_location::
 }
 struct Hub {
     std::mutex mutex;
+    Bytes manifest_reply;
+    unsigned payload_requests = 0;
     bool hosting = false, game_active = false;
     unsigned host_slot = 0;
     std::optional<SyncOffer> offer;
@@ -69,6 +72,17 @@ class Link : public SyncLink {
         const auto to = host ? static_cast<unsigned>(target) : hub_.host_slot;
         if (to >= 4 || hub_.packets[to].size() >= 32)
             return false;
+        if (!host && op.operation == Operation::PayloadRequest)
+            ++hub_.payload_requests;
+        if (!host && op.operation == Operation::ManifestRequest && !hub_.manifest_reply.empty()) {
+            const auto& bytes = hub_.manifest_reply;
+            if (op.total != bytes.size() || op.offset >= bytes.size() || bytes.size() > chunk_budget())
+                return false;
+            Message response{Operation::ManifestChunk, op.manifest, op.payload, op.offset, op.total,
+                             Bytes(bytes.begin() + op.offset, bytes.end())};
+            hub_.packets[slot_].push_back({hub_.host_slot, 0, encode_message(response)});
+            return true;
+        }
         if (!host && op.operation == Operation::Progress)
             ++hub_.progress_reports[slot_];
         if (!host && op.operation == Operation::Consent && !hub_.consent_dropped[slot_]) {
@@ -164,7 +178,7 @@ void promote(ModSync& sync, const SyncSettings& settings) {
 int main(int argc, char** argv) {
     if (argc != 3 && argc != 4) {
         std::cerr
-            << "Supply a private original ROM, packaged worker, and optionally an older worker. No game is started.\n";
+            << "Supply a private original ROM, packaged worker, and optionally a worker without online preparation. No game is started.\n";
         return 2;
     }
     std::filesystem::path root;
@@ -362,23 +376,27 @@ int main(int argc, char** argv) {
         }
         if (argc == 4) {
             Hub stale;
-            Link host_link(stale, 0), client_link(stale, 1);
-            ModSync host(host_link), client(client_link);
+            Link client_link(stale, 1);
+            ModSync client(client_link);
             const auto imported = utf8_path(argv[1]);
             const auto revision = std::string(asset_revision(dkr::runtime::rom::inspect(imported).revision));
             RuntimePreparation proof = [&](auto profile,
                                            std::stop_token stop) -> std::shared_ptr<const RuntimeResources> {
                 return RuntimeResources::prepare(profile, imported, stop);
             };
-            check(host.prepare_host({root / "stale-host", utf8_path(argv[2]), {imported}}, root / "missing-legacy",
-                                    {lab}, revision, true, proof));
-            const auto ready = wait(host, SyncPhase::HostReady);
-            {
-                std::lock_guard lock(stale.mutex);
-                stale.offer =
-                    SyncOffer{identity(*ready.manifest), static_cast<std::uint32_t>(encode(*ready.manifest).size())};
-                stale.hosting = true;
-            }
+            // TrackLab is prepared in process. Only a delta offer requires the
+            // worker capability check. A rejected worker must precede any payload request.
+            Manifest offer;
+            offer.revision = revision;
+            const auto hash = sha256(header);
+            const auto id = sha256(Bytes{1});
+            offer.payloads.push_back({PayloadKind::Xdelta, hash, revision, header.size(), "Example"});
+            const auto artifact = sha256(Bytes{2});
+            offer.content.push_back({Kind::Character, id, "Example", hash, artifact, id, CharacterAdapterVersion});
+            stale.manifest_reply = encode(offer);
+            check(stale.manifest_reply.size() <= client_link.chunk_budget());
+            stale.offer = SyncOffer{identity(offer), static_cast<std::uint32_t>(stale.manifest_reply.size())};
+            stale.hosting = true;
             check(client.watch_client({root / "stale-client", utf8_path(argv[3]), {imported}}, proof));
             wait(client, SyncPhase::Review);
             client.consent(true);
@@ -387,7 +405,8 @@ int main(int argc, char** argv) {
                   failure.error.find("entire new release") != std::string::npos);
             {
                 std::lock_guard lock(stale.mutex);
-                check(stale.payload_bytes[1] == 0 && !stale.admitted[1] && stale.leave_calls[1] == 1);
+                check(stale.payload_requests == 0 && stale.payload_bytes[1] == 0 && !stale.admitted[1] &&
+                      stale.leave_calls[1] == 1);
             }
         }
         std::filesystem::remove_all(private_storage_path(root));

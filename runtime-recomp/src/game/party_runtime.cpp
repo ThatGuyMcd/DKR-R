@@ -2706,7 +2706,7 @@ struct PartyRuntime::Impl {
                 if (!server() && racing) {
                     const bool direct = responsive && !local_admission && !live_delay.host_lead();
                     period = direct ? peer_clock.direct_period(next().frame, schedule_now)
-                                    : peer_clock.period(next().frame, schedule_now);
+                                    : peer_clock.period(next().frame, schedule_now, local_admission && dynamic);
                 }
                 // Desktop and browser peers can briefly lose a timeslice under
                 // contention. Repay up to four ticks only during active eight-
