@@ -15,6 +15,7 @@ static std::atomic<bool> mac_app_active{false};
 #include "runtime_platform.hpp"
 #include "application_layout.hpp"
 #include "audio_equalizer.hpp"
+#include "voice_ducking.hpp"
 #include "controller_snapshot.hpp"
 #include "controller_mapping_policy.hpp"
 #include "custom_music.hpp"
@@ -184,6 +185,7 @@ std::vector<std::int16_t> g_audio_swap_buffer;
 // A custom track's music file, rendered per output block (custom_music).
 std::vector<float> g_custom_music_buffer;
 dkr::runtime::audio::StereoEqualizer g_audio_equalizer;
+dkr::runtime::audio::DuckRamp g_voice_duck_ramp;
 std::uint32_t g_audio_callback_frames = 0;
 bool g_audio_playback_started = false;
 std::size_t g_audio_nominal_block_frames = 0;
@@ -2074,10 +2076,16 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
             g_custom_music_buffer.assign(sample_count, 0.0F);
             dkr::runtime::custom_music::render(g_custom_music_buffer.data(), sample_count / 2U, g_audio_frequency);
         }
+        if (online_audio)
+            g_voice_duck_ramp.begin(dkr::runtime::audio::voice_ducking.target(std::chrono::steady_clock::now()),
+                                    g_audio_frequency);
+        else
+            g_voice_duck_ramp = {};
+        const float master = g_master_volume.load(std::memory_order_relaxed);
         for (std::size_t i = 0; i < sample_count; i += 2) {
             // RDRAM's 32-bit word swap leaves each native stereo pair in R,L
             // order. Restore conventional L,R order before sending it to SDL.
-            const float volume = g_master_volume.load(std::memory_order_relaxed);
+            const float volume = master * g_voice_duck_ramp.next();
             const auto filtered = g_audio_equalizer.process(
                 static_cast<float>(samples[i + 1]) + (custom_music_active ? g_custom_music_buffer[i] : 0.0F),
                 static_cast<float>(samples[i]) + (custom_music_active ? g_custom_music_buffer[i + 1] : 0.0F));
@@ -2347,6 +2355,7 @@ void dkr::runtime::platform::set_audio_frequency(std::uint32_t frequency) {
     g_audio_prime_target_frames = 0U;
     g_audio_cushion_blocks = 2U;
     g_audio_equalizer.reset();
+    g_voice_duck_ramp = {};
     std::fprintf(stderr, "[boot][audio] device opened requested=%u actual=%d format=%04X channels=%u\n", frequency,
                  obtained.freq, obtained.format, obtained.channels);
 #else

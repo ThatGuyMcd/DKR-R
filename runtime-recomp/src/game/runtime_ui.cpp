@@ -128,6 +128,7 @@
 #include "mods/online_library.hpp"
 #include "netplay/online_mod_sync_link.hpp"
 #include "netplay/session_chat/voice.hpp"
+#include "voice_ducking.hpp"
 #include "netplay/session_chat/race_faces.hpp"
 #include "netplay/session_chat/map_anchor.hpp"
 #include "runtime_enhancements.hpp"
@@ -1910,6 +1911,7 @@ void SaveSettings() {
         output << "online_save_policy=2\n";
         output << "online_save_seed_mode=" << g_online_save_seed_mode << '\n';
         output << "online_input_profile=" << g_online_input_profile << '\n';
+        output << "voice_ducking=" << dkr::runtime::audio::voice_ducking.setting.load() << '\n';
         if (!g_voice_input_device.empty())
             output << "voice_input_device=" << g_voice_input_device << '\n';
         output << "friend_online_notifications=" << (g_friend_online_notifications ? 1 : 0) << '\n';
@@ -2052,6 +2054,7 @@ bool LoadLegacyBindingSetting(const std::string& key, int number) {
 
 void LoadSettings() {
     g_voice_input_device.clear();
+    dkr::runtime::audio::voice_ducking.setting = dkr::runtime::audio::default_ducking;
     dkr::library_ui::skip_launcher = false;
     dkr::runtime::speedrunning::options.reset();
     dkr::localisation::detect_system_language();
@@ -2097,6 +2100,13 @@ void LoadSettings() {
         }
         const std::string key = line.substr(0, separator);
         const std::string value = line.substr(separator + 1);
+        if (key == "voice_ducking") {
+            int level = 0;
+            const auto parsed = std::from_chars(value.data(), value.data() + value.size(), level);
+            if (parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() && level >= 0 && level <= 3)
+                dkr::runtime::audio::voice_ducking.setting = level;
+            continue;
+        }
         if (key == "voice_input_device") {
             if (value.find_first_of("\r\n\0", 0, 3) == std::string::npos)
                 g_voice_input_device = value;

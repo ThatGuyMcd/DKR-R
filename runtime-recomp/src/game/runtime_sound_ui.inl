@@ -476,6 +476,15 @@ void DrawSoundMicrophone(float width, bool entered) {
     DrawSoundCard(width, [&](float inner) {
         DrawSoundCardHead("Microphone", "Choose the input for Race Voice and Proximity.", inner, 0.F, [] {});
         PaddockGap(10.F);
+        int ducking = dkr::runtime::audio::voice_ducking.setting.load();
+        if (OlSelect("voice-ducking", "Game audio ducking", &ducking,
+                     {"Off", "Light (40%)", "Normal (70%)", "Strong (85%)"}, inner)) {
+            dkr::runtime::audio::voice_ducking.setting = ducking;
+            SaveSettings();
+        }
+        OlParagraph("Lower music and effects while other players speak. Your microphone stays at its usual level.",
+                    14.F, kSndMuted, inner);
+        PaddockGap(12.F);
         std::vector<std::string> labels{"System default"};
         int selected = 0;
         for (const auto& name : inputs) {
