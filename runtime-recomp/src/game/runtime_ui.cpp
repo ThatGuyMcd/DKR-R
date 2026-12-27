@@ -9173,6 +9173,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             if (sidebar_selection < launcher_page_count) {
                 page = sidebar_selection;
                 focus_content = true;
+            } else {
+                // Restart, Exit and the navigation toggle take focus away from the page.
+                ImGui::SetWindowFocus(nullptr);
             }
         }
         if (LibraryTakeContentMotion(false))
@@ -9374,11 +9377,11 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             ImGui::EndDisabled();
             DrawUpdateNotice(result, running);
             if (request_restart_popup) {
-                ImGui::OpenPopup("Restart DKR-R?");
+                LibraryOpenRailConfirmation(false, "Restart DKR-R?");
                 request_restart_popup = false;
             }
             if (request_quit_popup) {
-                ImGui::OpenPopup("Quit DKR-R?");
+                LibraryOpenRailConfirmation(false, "Quit DKR-R?");
                 request_quit_popup = false;
             }
             if (BeginPaddedModal("Restart DKR-R?", ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -9808,6 +9811,8 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
             if (selected < kMenuPageCount) {
                 g_overlay_page.store(selected);
                 g_overlay_focus_requested.store(true);
+            } else {
+                ImGui::SetWindowFocus(nullptr);
             }
         }
     if (show_overlay && LibraryTakeContentMotion(true))
@@ -9982,10 +9987,10 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
             // Open the modal in the same parent ID scope where it is rendered.
             // Opening it inside overlay-nav creates a different ImGui popup ID,
             // which made the Exit to Desktop button appear to do nothing.
-            ImGui::OpenPopup("Quit DKR-R?");
+            LibraryOpenRailConfirmation(true, "Quit DKR-R?");
         }
         if (request_restart_popup) {
-            ImGui::OpenPopup("Restart DKR-R?");
+            LibraryOpenRailConfirmation(true, "Restart DKR-R?");
         }
         if (BeginPaddedModal("Restart DKR-R?", ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted("Restart DKR-R?");
