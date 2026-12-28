@@ -135,6 +135,8 @@ runtime-recomp/tests/replay_probe/probe_audio_rsp.cpp
 runtime-recomp/tests/replay_probe/probe_component.c
 runtime-recomp/tests/replay_probe/probe_driver.cpp
 runtime-recomp/tests/replay_probe/probe_eeprom.cpp
+# Built by the ROM-backed replay probe, outside host-full-nogen.
+runtime-recomp/tests/replay_probe/probe_eight.cpp
 runtime-recomp/tests/replay_probe/probe_input.c
 runtime-recomp/tests/replay_probe/probe_input.cpp
 runtime-recomp/tests/replay_probe/probe_link_canary.c

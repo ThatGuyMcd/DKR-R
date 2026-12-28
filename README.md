@@ -11,21 +11,54 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
-<h2 align="center">🎄 A Christmas present to the community! 🎄</h2>
+<h2 align="center">v1.0.26 · Online racing, graphics and sound</h2>
 
-We just want to thank everyone for the amazing response and support since DKR-R launched! Seeing the tracks you’ve built, the mods you’ve shared and the times you’ve been posting on the leaderboards has been absolutely brilliant.
+Thanks to everyone who got a group together for eight-player races, tried custom tracks on Steam Deck and told us exactly when things went wrong. The reports about tapping A, missing vehicle textures and struggling to hear each other made a real difference to this update!
 
-So here’s our Christmas Eve present to you all. **8 Player Online** and **8 Player Adventure**! Get seven of your mates together and we’ll see you on Timber Island!
-
-<p align="center"><strong>Merry Christmas everyone!</strong><br>From all of us on the DKR-R Team</p>
-
-<h2 align="center">What's new in v1.0.26</h2>
+**The DKR-R Team**
 
 **Tapping A online.** DKR-R now recognises repeated taps when predicting a remote racer's next input. Your timing still counts. The game also does less work when it has to correct a prediction.
 
 **Hear your friends.** Voice ducking turns the game down while a driver speaks and brings it back up afterwards. Choose **Off**, **Light**, **Normal** or **Strong** in Sound.
 
 **Set up your screen.** Choose **Auto**, **On** or **Off** for V-Sync, move and resize a borderless window, or play fullscreen. My Racer Fullscreen also gets updated lap banners and more consistent vehicle lighting.
+
+<details>
+<summary><strong>See all the v1.0.26 fixes and improvements</strong></summary>
+
+### DKR-R Online
+
+- Improved prediction for rapid A tapping. Remote racers can make fewer corrections while you tap, and the game still uses your actual button presses.
+- Send queued inputs more efficiently after packet loss and reuse unchanged memory when checking and restoring race state. A long network interruption can still pause the race.
+- Reuse validated controller batches, continue sending input during corrections and avoid restoring unchanged snapshot pages.
+- Show the app and platform beside supported players in the lobby, including a Steam Deck indicator. These labels are supplied by each client.
+- Reposition Lap 2 and Final Lap in My Racer Fullscreen. Keep detailed character and vehicle models consistent during lighting and drawing to reduce flickering and missing textures.
+- Apply the selected race camera in the Web Launcher when choosing Tracks with Adventure available.
+
+### Voice and sound
+
+- Choose Off, Light, Normal or Strong for voice ducking. Normal lowers game audio by 70% while another driver speaks and restores it afterwards. Your saved volume and microphone gain stay the same.
+- Refill voice playback more regularly at 30 FPS. Match game audio buffering to the device and fade back in after a gap.
+
+### Graphics and controls
+
+- Choose Auto, On or Off for V-Sync in Graphics. Restart the game for a change to take effect. Drivers and desktop compositors may still enforce sync.
+- Drag a Windowed Borderless window from the top centre and resize it from an edge or the lower-right grip. Fullscreen Borderless is also available.
+- Improve shader preparation, texture pack caching and Vulkan frame delivery. If an animated water replacement is incomplete, use a consistent set of original frames.
+- Prepare common CPU raster shaders on a spare Vulkan queue where supported. Avoid competing with gameplay when no spare queue is available.
+- Request 1280 x 800 on handhelds using the Quality preset at that window size. Keep existing saved preferences.
+- Fix controller focus on Restart and Quit confirmations. Exit ROM returns you to the launcher from offline play. Thanks to ChRoNbOx for the controller contribution.
+
+### Replays and mods
+
+- Respect the HUD setting in Replay Theatre. Watch and Take Over can use eligible local texture packs in Modern mode.
+- Reuse replay buffers to reduce allocations during runs. Checkpoint, finish and verification rules stay the same.
+- Update the offline Character Select stage for both supported US revisions. Thanks to Banjo and Stasi for the layout work.
+- Let compatible desktop visual mods carry their own models in a single .nrm file. Enabling or disabling the mod also controls its bundled models.
+- Add track editing, validation, vehicle selection and local course previews for authorised Track Lab administrators. The Blender add-on is still available to everyone.
+- Fix a Linux crash when migrating settings for older code mods and guard against invalid Direct3D 12 descriptor writes when allocation fails.
+
+</details>
 
 [Read the v1.0.26 release notes](docs/releases/1.0.26/RELEASE-NOTES.txt)
 
