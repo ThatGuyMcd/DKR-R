@@ -306,6 +306,10 @@
         {
           "path": "patches/rt64/0042-include-algorithm-for-cpu-raster-fallback.patch",
           "sha256": "5c75e6111c395223612a1f84c07194b25d2b46eac1cf66bc96d8cab1e59ac573"
+        },
+        {
+          "path": "patches/rt64/0043-prepare-native-cpu-raster-pipelines.patch",
+          "sha256": "f1c2d21a01e0c3263dcd4d8bad9ad11c2a4d7348d26f23ad401a1d47c7fbd321"
         }
       ]
     },

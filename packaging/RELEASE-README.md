@@ -1,4 +1,4 @@
-# DKR-R v1.0.25
+# DKR-R v1.0.26
 
 On Windows, extract the full ZIP and open **DKR-R.exe**. On Linux and Steam
 Deck, make the AppImage executable and launch it. Keep the Windows launcher,
@@ -27,7 +27,7 @@ Public Lobby 1 stays stock. In Lobbies 2 and 3, review the custom karts
 before downloading. Ready up in the lobby. To organise a session, open
 **DKR-R Online > Events**.
 Both expanded play and Compatibility Mode can find karts in Library bundles.
-Use **Sound > Microphone** to choose and test your input device.
+Use **Sound > Microphone** to choose and test your input device. Set Game audio ducking to lower music and effects while other drivers speak.
 Voice starts off in expanded lobbies. Choose Race chat or Proximity to
 listen. Select Push to talk or Open microphone to speak. Both modes reach
 all listening drivers in the waiting lobby. Proximity fades with distance
