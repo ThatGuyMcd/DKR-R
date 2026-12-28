@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "9dbb202dfd942edc67ef81c6cdb035d5ce11a86ad7734df051ff88a1c8ee8284",
-      "reason": "Prioritize one initial host repair for an eight-racer confirmation hole beyond rolling redundancy. Same input bytes, messages, leases, per-owner limits and retry interval."
+      "sha256": "6cdd4979ce74c155eb79a020d22e7518325d41e212e5a9b3933e2c44187cda06",
+      "reason": "Prioritize one initial host repair for an eight-racer confirmation hole beyond rolling redundancy. Same input bytes, messages, leases, per-owner limits and retry interval. Formatting also changed. The network contract is unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -600,8 +600,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "8ad5bd04122960dcb3f5173550f7587bfbc6f2d037bf367dd7e36dc397334706",
-      "reason": "Reuse the unpublished camera image for render entry, preserving ready views, canonical state, timing, checkpoint bytes and all inputs."
+      "sha256": "eb2bfe4d337b1a82b10e6ff1f2211b2a5a68a58edc1b980676b676d0c90c7ebe",
+      "reason": "Reuse the unpublished camera image for render entry, preserving ready views, canonical state, timing, checkpoint bytes and all inputs. Formatting also changed. The network contract is unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
       "sha256": "fd0c769ce2d1bc1d7c14a0e3b291ade4eb97ca8e898034f021e0c6bafba1c8c8",
@@ -764,8 +764,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "f584388e7e2ef5de1c9a1fc287440942d86347a034f3da33b3385f58401d0c7f",
-      "reason": "Offline Character Select adds a funcs-only scene hook for three custom racers. The generator change records the reviewed native source digest only. No owned hook, guest store, state, input, contract or protocol changes."
+      "sha256": "d113fc8d52e0032a32e85ace53236594cba21ab1a1fbf3e2a550a68949df467a",
+      "reason": "Refresh the source check for a space removed before WorldSlot's Member parameter in runtime_legacy_mods.cpp. Generator output and peer simulation are unchanged."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

@@ -798,7 +798,7 @@ REVIEWED_MAIN_MERGE_HASH = {
     # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
     # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "614f84f5f382384b293c625ef4c40ecb9a7929a574a1f582f8c8392545d44843",
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "74d469dd74038584b3dbc3a823f121a183b3d5d437446f6fa235797788f12f6a",
 }
 
 
