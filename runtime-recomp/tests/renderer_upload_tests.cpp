@@ -230,6 +230,8 @@ int main() {
     using dkr::runtime::vulkan_snapshot::required_workload;
     static_assert(required_workload(0, true) == 0 && required_workload(1, true) == 0);
     static_assert(required_workload(45, true) == 44 && required_workload(45, false) == 45);
+    using dkr::runtime::vulkan_snapshot::opt_in;
+    static_assert(!opt_in(nullptr) && !opt_in("") && !opt_in("0") && !opt_in("10") && opt_in("1"));
     using dkr::runtime::vulkan_snapshot::single_raster;
     static_assert(single_raster(true, false, false, false, false));
     static_assert(!single_raster(false, false, false, false, false));

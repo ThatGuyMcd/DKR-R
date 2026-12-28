@@ -1,0 +1,43 @@
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -227,6 +227,7 @@
+ 
+     void FramebufferRenderer::updateTextureCache(TextureCache *textureCache) {
+         const std::unique_lock<std::mutex> textureMapLock(textureCache->textureMapMutex);
++        dkr::runtime::water::streaming::frames()[this].shifted = textureCache->textureMap.textureReplacementShiftedByHalf;
+         textureCacheVersions = textureCache->textureMap.versions;
+         textureCacheTextures = textureCache->textureMap.textures;
+         textureCacheTextureReplacements = textureCache->textureMap.textureReplacements;
+@@ -277,17 +278,20 @@
+                 bool hasMipmaps = false;
+                 bool shiftedByHalf = false;
+                 bool generatedMipmaps = false;
+-                textureCache->useTexture(callTile.tmemHashOrID, submissionFrame, textureIndex, gpuTile.tcScale, gpuTile.textureDimensions, textureReplaced, hasMipmaps, shiftedByHalf, generatedMipmaps);
+-
+-                // The workload's descriptor snapshot is authoritative while a
+-                // liquid family streams. Native dimensions/flags MUST match
+-                // its native descriptor; toggling highRes alone is incorrect.
+-                if(dkr::runtime::water::streaming::blocked(this,callTile.tmemHashOrID) &&
+-                   textureIndex<textureCacheTextures.size() && textureCacheTextures[textureIndex]) {
+-                    const auto* native=textureCacheTextures[textureIndex];
+-                    textureReplaced=false;gpuTile.tcScale={1.0f,1.0f};
+-                    gpuTile.textureDimensions={float(native->width),float(native->height),float(std::max(native->mipmaps,1U))};
+-                    hasMipmaps=native->mipmaps>1;generatedMipmaps=native->generatedMipmaps;shiftedByHalf=false;
++                // Touch the LRU, then use the textures behind the frozen descriptors.
++                // A stream upload may finish after updateTextureCache().
++                if (textureCache->useTexture(callTile.tmemHashOrID, submissionFrame, textureIndex) &&
++                    textureIndex < textureCacheTextures.size() && textureCacheTextures[textureIndex]) {
++                    const auto *native = textureCacheTextures[textureIndex];
++                    const auto *replacement = textureCacheReplacementMapEnabled ? textureCacheTextureReplacements[textureIndex] : nullptr;
++                    const auto &shift = dkr::runtime::water::streaming::frames()[this].shifted;
++                    dkr::runtime::water::streaming::sample(*native, replacement, gpuTile, textureReplaced,
++                        hasMipmaps, generatedMipmaps, shiftedByHalf, textureIndex < shift.size() && shift[textureIndex]);
++                }
++                else {
++                    textureIndex = 0;
++                    gpuTile.tcScale = { 1.0f, 1.0f };
++                    gpuTile.textureDimensions = { 1.0f, 1.0f, 1.0f };
+                 }
+ 
+                 // Describe the GPU tile for a regular texture.

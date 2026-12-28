@@ -623,7 +623,8 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
 #if defined(__linux__) && !defined(__ANDROID__)
         const auto* raster_control = std::getenv("DKR_VULKAN_SNAPSHOT_RASTER");
         const bool vulkan = api == GraphicsApi::Vulkan || api == GraphicsApi::Auto;
-        private_raster = mode == Mode::Hardware && (!raster_control || std::string_view(raster_control) != "0") &&
+        // Keep the normal Vulkan sync path unless explicitly testing overlapped snapshots.
+        private_raster = mode == Mode::Hardware && vulkan_snapshot::opt_in(raster_control) &&
                          vulkan_snapshot::single_raster(vulkan, probe.has_value(), developer_mode,
                                                         time_trial::exporting_video() || time_trial::watching(),
                                                         netplay::session().active());
@@ -1052,8 +1053,9 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     camera_frame.online = camera_online.enabled;
     // The single-raster decoder coalesces unchanged culling state only
     // inside one authored triangle command. Never batch live peer views.
-    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && single_raster && !owned_mode_ &&
-                                           !camera_frame.online && !application_->userConfig.developerMode);
+    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && single_raster &&
+                                           render_mode_ != Mode::Hardware && !owned_mode_ && !camera_frame.online &&
+                                           !application_->userConfig.developerMode);
     bool try_stereo = false;
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     const auto stereo = display::published.load()->stereo;

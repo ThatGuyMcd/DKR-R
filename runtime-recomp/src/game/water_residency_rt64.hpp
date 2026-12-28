@@ -1,4 +1,5 @@
 #pragma once
+#include "water_frame_alias.hpp"
 #include <enhanced_water_rt64.hpp>
 #include <polish_symbols.hpp>
 #include <rice_texture_pack_policy.hpp>
@@ -22,6 +23,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
     std::vector<std::uint32_t> headers_;
     std::uint32_t waves_ = 0;
     streaming::SelectionPtr selection_;
+    std::shared_ptr<WaterFrames> frames_;
     typename Clock::time_point retry_after_{};
     unsigned retries_ = 0;
     bool pending_ = false;
@@ -81,6 +83,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         streaming::publish(workload, frame, selection_);
     }
     void prepare(RT64::State& state, const enhanced::Registry& materials, std::uint32_t scene, bool original) {
+        active_frames.reset();
         auto* cache = state.ext.textureCache;
         if (!cache || !original) {
             selection_.reset();
@@ -122,22 +125,25 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         const auto now = Clock::now();
         if (loaded == loaded_ && model == model_ && headers_ == materials.liquid_headers() && waves_ == waves &&
             selection_) {
+            active_frames = frames_;
             if (evictions != evictions_) {
                 evictions_ = evictions;
                 pending_ = true;
                 retries_ = 0;
             }
-            if (!pending_ || retries_ >= 5 || now < retry_after_)
+            if (!pending_ || now < retry_after_ || (retries_ >= 5 && now < retry_after_ + std::chrono::seconds(7)))
                 return;
             auto batch = missing(map);
-            ++retries_;
+            // Back off instead of abandoning a slow pack for the entire race.
+            if (retries_ < 5)
+                ++retries_;
             retry_after_ = now + std::chrono::seconds(1);
             map_lock.unlock();
             enqueue(*cache, batch);
-            if (!batch.empty())
+            if (!batch.empty() && retries_ < 5)
                 std::fprintf(stderr,
-                             "[water][reload] scene=%u queued=%zu attempt=%u/5; asynchronous residency recovery\n",
-                             scene, batch.size(), retries_);
+                             "[water][reload] scene=%u queued=%zu attempt=%u; asynchronous residency recovery\n", scene,
+                             batch.size(), retries_);
             return;
         }
         surgical::Scope timing(surgical::Region::LiquidWarmup);
@@ -159,15 +165,15 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
             headers.push_back({waves, true});
         std::vector<streaming::Family> families;
         unsigned inspected = 0, incomplete = 0, unsupported = 0;
+        frames_ = std::make_shared<WaterFrames>();
         for (const auto source : headers) {
             const auto first = source.address;
             if (!first || (first & 3U) || !m.valid(first, 32))
                 continue;
             const unsigned count = std::max(1U, unsigned(m.u16(first + 0x12) >> 8));
             const unsigned stride = m.u16(first + 0x16);
-            if (count < 2)
-                continue;
-            if (count > 64 || stride < 32 || !m.valid(first, std::uint64_t(count) * stride) ||
+            // A flat surface can have one image and no stride to the next frame.
+            if (count > 64 || (count > 1 && (stride < 32 || !m.valid(first, std::uint64_t(count) * stride))) ||
                 inspected + count > 512) {
                 ++unsupported;
                 continue;
@@ -187,7 +193,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
                 }
                 const unsigned size = sizes[format], row = width << size >> 1;
                 const auto bytes = std::uint64_t(row) * height;
-                if (row < 4 || (row & 3U) || !bytes || bytes > stride - 32 || bytes > 65536 ||
+                if (row < 4 || (row & 3U) || !bytes || (count > 1 && bytes > stride - 32) || bytes > 65536 ||
                     !m.valid(header + 32, bytes)) {
                     valid = false;
                     break;
@@ -221,26 +227,50 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
             }
             if (!matched)
                 continue;
+            // Hold the last supplied frame across gaps, wrapping at frame zero.
+            // Never borrow an image from a different sequence or pixel layout.
+            for (unsigned i = 0; i < count; ++i) {
+                const auto dst = first + i * stride;
+                for (unsigned back = 0; back < count; ++back) {
+                    const unsigned j = (i + count - back) % count;
+                    const auto src = first + j * stride;
+                    const auto& supplied = family.members[j];
+                    if (supplied.path.empty() || m.u8(src) != m.u8(dst) ||
+                        (!source.square && m.u8(src + 1) != m.u8(dst + 1)) ||
+                        (m.u8(src + 2) & 15U) != (m.u8(dst + 2) & 15U))
+                        continue;
+                    frames_->try_emplace((dst + 32) & 0x7FFFFFU, WaterFrame{supplied.hash});
+                    break;
+                }
+            }
             if (!family.complete) {
                 ++incomplete;
                 static unsigned reports = 0;
                 if (reports++ < 64)
                     std::fprintf(
                         stderr,
-                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; whole animation native because the pack is incomplete\n",
+                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; using supplied frames; holding matching pack frames across gaps\n",
                         scene, first, count, matched, count - matched, first_missing);
             }
+            // Missing aliases cannot stream. Exclude them from the readiness
+            // test so a partial pack does not suppress existing replacements.
+            family.members.erase(std::remove_if(family.members.begin(), family.members.end(),
+                                                [](const auto& member) { return member.path.empty(); }),
+                                 family.members.end());
+            family.complete = true;
             families.push_back(std::move(family));
         }
         const auto family_count = families.size();
         selection_ = streaming::select_families(&map, scene, std::move(families));
+        active_frames = frames_;
+        streaming::activate(selection_);
         auto batch = missing(map);
         retry_after_ = now + std::chrono::seconds(1);
         map_lock.unlock();
         enqueue(*cache, batch);
         std::fprintf(
             stderr,
-            "[water][residency] scene=%u headers=%zu identities=%u families=%zu queued=%zu incomplete=%u unsupported=%u; immutable workload families; asynchronous complete-family selection\n",
+            "[water][residency] scene=%u headers=%zu identities=%u families=%zu queued=%zu incomplete=%u unsupported=%u; per-frame replacement priority; bounded scene residency\n",
             scene, headers.size(), inspected, family_count, batch.size(), incomplete, unsupported);
     }
 };

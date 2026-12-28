@@ -1,0 +1,22 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -74,6 +74,7 @@
+     }
+ 
+     void ReplacementMap::evict(std::vector<Texture *> &evictedTextures) {
++        dkr::runtime::water::streaming::prefer_animation(*this);
+         while ((cachedTexturePoolSize > maxTexturePoolSize) && !unusedTextureList.empty()) {
+             // Push texture to the eviction list.
+             Texture *lastUnusedTexture = unusedTextureList.back();
+@@ -354,7 +355,9 @@
+             const uint64_t maxAge = std::clamp(it->second - creationFrames[it->first], MinimumMaxAge, MaximumMaxAge);
+ 
+             // Evict all entries that are present in the access list and are older than the frame by the specified margin.
+-            if (age >= maxAge) {
++            const bool pressure = replacementMap.cachedTexturePoolSize > replacementMap.maxTexturePoolSize;
++            if (age >= dkr::runtime::water::streaming::animation_age(maxAge, MaximumMaxAge,
++                    textureReplacements[it->first] != nullptr, pressure)) {
+                 const uint32_t textureIndex = it->first;
+                 const uint64_t textureHash = hashes[textureIndex];
+                 evictedTextures.emplace_back(textures[textureIndex]);

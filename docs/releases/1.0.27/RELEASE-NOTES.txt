@@ -1,0 +1,11 @@
+DKR-R v1.0.27
+Texture replacement hotfix
+
+- Restore the previous Vulkan rendering path by default on Linux and Steam Deck. Hardware rendering no longer opts into the software triangle batching shortcut.
+- Keep the image, UV scale, mip levels and half-texel alignment together for each draw. This targets flashes on animated props, flames, bananas and other sprites while packs are streaming.
+- Give recently used replacement textures more time between animation frames when there is space. Keep active flat and animated water textures in memory across frames, within a bounded allowance.
+- Use each available water replacement immediately, including a lower mip from the pack while the full image loads. One missing frame no longer forces the whole animation back to original textures.
+- Keep water on the selected pack when a surface is drawn in sections. If a pack replaces only some animation frames, hold the preceding matching frame from the same sequence until the next supplied frame. A single replacement stays visible throughout the cycle.
+
+Keep your existing texture packs and settings. No reimport is required.
+This update preserves the v1.0.26 network identities and does not change race physics, replay verification or mod formats.

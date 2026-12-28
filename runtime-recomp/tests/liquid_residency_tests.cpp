@@ -97,6 +97,10 @@ int main() {
         Clock::value += std::chrono::seconds(1);
         residency.prepare(state, materials, 1, true);
         check(cache.resolvedPathQueue.empty(), "Failed upload retry budget was unbounded");
+        Clock::value += std::chrono::seconds(7);
+        residency.prepare(state, materials, 1, true);
+        check(cache.resolvedPathQueue.size() == 1, "Slow stream was abandoned after the fifth retry");
+        cache.resolvedPathQueue.clear();
         map.resident.emplace(0, "B");
         w::streaming::changed(&map);
         map.resident.erase({0, "B"});
@@ -105,8 +109,10 @@ int main() {
         residency.prepare(state, materials, 1, true);
         check(cache.resolvedPathQueue.size() == 1, "A later eviction did not rearm recovery");
         // A new partial scene must not alter the already published complete scene.
-        header(0x2000, 0);
-        header(0x2030, 2);
+        // Deck trace: one supplied image over a 16-frame loop, including a gap before it.
+        for (unsigned i = 0; i < 16; ++i)
+            header(0x2000 + 48 * i, i == 8 ? 0 : 2);
+        half(0x2012, 16 << 8);
         materials.headers = {0x2000};
         cache.resolvedPathQueue.clear();
         residency.prepare(state, materials, 2, true);
@@ -115,10 +121,19 @@ int main() {
         {
             w::streaming::WorkloadScope scope(&new_slot, 2);
             const auto selected = w::streaming::current_workload().selection;
-            check(selected && selected != old && !selected->groups[0].complete, "Partial scene not isolated");
+            check(selected && selected != old && selected->groups.size() == 1 && selected->groups[0].complete &&
+                      selected->groups[0].members.size() == 1 && selected->groups[0].members.front().hash == a,
+                  "Missing pack frame suppressed the supplied water replacement");
         }
         check(old->groups[0].complete && old->scene == 1, "New scene mutated retained publication");
-        check(cache.resolvedPathQueue.empty(), "Unusable partial family consumed prefetch queue");
+        for (unsigned i = 0; i < 16; ++i) {
+            const auto* frame = w::frame_at(0x2020 + 48 * i);
+            check(frame && frame->alias == a, "Water loop lost its only supplied frame");
+        }
+        check(w::frame_at(0x2020) && w::frame_at(0x2020)->alias == a && w::frame_at(0x2050) &&
+                  w::frame_at(0x2050)->alias == a && !w::frame_at(0x1020),
+              "Sparse water must keep the supplied image without retaining a previous scene");
+        check(cache.resolvedPathQueue.empty(), "Resident partial animation consumed prefetch queue");
         Clock::value += std::chrono::seconds(2);
         residency.prepare(state, materials, 2, true);
         check(cache.resolvedPathQueue.empty(), "Partial family entered recovery loop");
@@ -142,6 +157,7 @@ int main() {
                            [](const auto& path) { return path.relativePath == "higher"; }),
               "Preload policy changed to streaming");
         residency.prepare(state, materials, 3, false);
+        check(!w::frame_at(0x2050), "Water aliases survived a change of optics");
         residency.publish(&new_slot, 4);
         {
             w::streaming::WorkloadScope scope(&new_slot, 4);
@@ -192,6 +208,18 @@ int main() {
         }
         check(p::counters[unsigned(p::Event::ResourceRebuild)].load() == era_before + 1,
               "Same-address new cache lifetime reused stale selection");
+        header(0x3000, 0);
+        half(0x3012, 0);
+        half(0x3016, 0);
+        materials.headers = {0x3000};
+        map.fileSystemResolvedPaths.resize(1);
+        map.fileSystems.resize(1);
+        map.resident.clear();
+        cache.resolvedPathQueue.clear();
+        ++cache.generation;
+        residency.prepare(state, materials, 9, true);
+        check(cache.resolvedPathQueue.size() == 1 && cache.resolvedPathQueue.front().relativePath == "A",
+              "Single-frame water did not get the pack replacement");
         w::streaming::forget(&map);
         std::cout
             << checks

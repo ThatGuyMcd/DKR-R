@@ -1615,6 +1615,8 @@ void dkr::runtime::F3DDKRRT64Bridge::process(RT64::Application& application, con
                 "[water][animation] independent vanilla flow interpolation; optics remain optional; native triangle UV history and fractional scroll phase\n");
             animation_notice = true;
         }
+    } else {
+        water::active_frames.reset();
     }
     if (data_->water_registry && enhanced_water) {
         struct GlowTaskCache {
