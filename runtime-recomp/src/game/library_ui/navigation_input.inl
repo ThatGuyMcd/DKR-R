@@ -10,14 +10,28 @@ struct LibraryNavContext {
     dkr::library_ui::NavigationRepeat repeat;
     dkr::library_ui::SidebarInput mode = dkr::library_ui::SidebarInput::Shoulders;
     int pending = 0, selection = 0;
+    ImGuiID confirm_popup = 0;
+    double confirm_until = 0;
     bool stick_armed = false, scroll_armed = false;
     bool content_motion = false;
+    bool editor_owns_input = false;
     std::array<bool, 4> focus_directions{};
     ImGuiWindow* content = nullptr;
     ImGuiWindow* scroll_content = nullptr;
     std::array<ImGuiID, 2> pinned_actions{};
 };
 std::array<LibraryNavContext, 2> g_library_navigation;
+// A pad can arrive via both SDL events and polling. Only guard the dialog this rail opened.
+void LibraryOpenRailConfirmation(bool live, const char* name) {
+    auto& state = g_library_navigation[live ? 1 : 0];
+    if (ImGui::IsPopupOpen(name))
+        return;
+    ImGui::OpenPopup(name);
+    if (state.selection >= dkr::library_ui::PageCount) {
+        state.confirm_popup = ImGui::GetID(name);
+        state.confirm_until = ImGui::GetTime() + 0.4;
+    }
+}
 bool LibraryNavigationActive(const LibraryNavContext& state) {
     return !state.context->IO.AppFocusLost && (&state != &g_library_navigation[1] || g_overlay_visible.load());
 }
@@ -90,6 +104,8 @@ void LibraryNavigationScroll(LibraryNavContext& state) {
 }
 void LibraryNavigationHook(ImGuiContext* context, ImGuiContextHook* hook) {
     auto& state = *static_cast<LibraryNavContext*>(hook->UserData);
+    if (state.editor_owns_input)
+        return;
     if (hook->Type == ImGuiContextHookType_NewFramePost) {
         LibraryNavigationEnterBody(state);
         LibraryNavigationScroll(state);
@@ -110,6 +126,18 @@ void LibraryNavigationHook(ImGuiContext* context, ImGuiContextHook* hook) {
         !entered_child) {
         ImGui::SetKeyOwner(ImGuiKey_GamepadFaceRight, owner);
         ImGui::SetKeyOwner(ImGuiKey_Escape, owner);
+    }
+    // Keep the opening press out of the content panel and any duplicate out of Cancel.
+    const bool rail_action = state.selection >= dkr::library_ui::PageCount && !context->OpenPopupStack.Size &&
+                             LibraryNavigationActive(state) && !LibrarySidebarInputBlocked();
+    if (rail_action)
+        ImGui::SetKeyOwner(ImGuiKey_GamepadFaceDown, owner, ImGuiInputFlags_LockUntilRelease);
+    if (state.confirm_popup && context->OpenPopupStack.Size &&
+        context->OpenPopupStack.back().PopupId == state.confirm_popup && ImGui::GetTime() < state.confirm_until) {
+        for (const auto key : {ImGuiKey_GamepadFaceDown, ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_Space})
+            ImGui::SetKeyOwner(key, owner, ImGuiInputFlags_LockUntilRelease);
+    } else {
+        state.confirm_popup = 0;
     }
     const int connected =
         PlayLaunchLayoutCheck() ? 1 : dkr::library_ui::navigation_connected.load(std::memory_order_relaxed);
@@ -141,7 +169,7 @@ void LibraryNavigationHook(ImGuiContext* context, ImGuiContextHook* hook) {
             return true;
         if (key >= ImGuiKey_GamepadDpadLeft && key <= ImGuiKey_GamepadDpadDown)
             return route_sticks || dpad;
-        if (key == ImGuiKey_GamepadFaceDown && state.selection >= 11 && !context->OpenPopupStack.Size)
+        if (key == ImGuiKey_GamepadFaceDown && rail_action)
             return true;
         return !dpad && (key == ImGuiKey_GamepadL1 || key == ImGuiKey_GamepadR1);
     };

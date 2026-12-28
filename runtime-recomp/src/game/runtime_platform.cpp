@@ -13,8 +13,11 @@ static std::atomic<bool> mac_app_active{false};
 #include "netplay/session_chat/input_policy.hpp"
 #include "invite_handoff.hpp"
 #include "runtime_platform.hpp"
+#include "display_delivery.hpp"
 #include "application_layout.hpp"
 #include "audio_equalizer.hpp"
+#include "voice_ducking.hpp"
+#include "audio_mix_policy.hpp"
 #include "controller_snapshot.hpp"
 #include "controller_mapping_policy.hpp"
 #include "custom_music.hpp"
@@ -184,6 +187,8 @@ std::vector<std::int16_t> g_audio_swap_buffer;
 // A custom track's music file, rendered per output block (custom_music).
 std::vector<float> g_custom_music_buffer;
 dkr::runtime::audio::StereoEqualizer g_audio_equalizer;
+dkr::runtime::audio::DuckRamp g_voice_duck_ramp;
+dkr::runtime::audio::AudioRestart g_audio_restart;
 std::uint32_t g_audio_callback_frames = 0;
 bool g_audio_playback_started = false;
 std::size_t g_audio_nominal_block_frames = 0;
@@ -1815,6 +1820,74 @@ void dkr::runtime::platform::toggle_fullscreen(bool renderer_active) {
     }
 }
 
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
+namespace {
+SDL_HitTestResult SDLCALL WindowGripHit(SDL_Window* win, const SDL_Point* p, void*) {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    using dkr::delivery::Hit;
+    switch (dkr::delivery::hit(p->x, p->y, w, h)) {
+    case Hit::Move:
+        return SDL_HITTEST_DRAGGABLE;
+    case Hit::N:
+        return SDL_HITTEST_RESIZE_TOP;
+    case Hit::S:
+        return SDL_HITTEST_RESIZE_BOTTOM;
+    case Hit::E:
+        return SDL_HITTEST_RESIZE_RIGHT;
+    case Hit::W:
+        return SDL_HITTEST_RESIZE_LEFT;
+    case Hit::NW:
+        return SDL_HITTEST_RESIZE_TOPLEFT;
+    case Hit::NE:
+        return SDL_HITTEST_RESIZE_TOPRIGHT;
+    case Hit::SE:
+        return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    case Hit::SW:
+        return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    default:
+        return SDL_HITTEST_NORMAL;
+    }
+}
+void RefreshWindowGrip(SDL_Window* win, bool full, bool focused, std::uint64_t now, std::uint64_t activity) {
+    static Uint32 id = 0;
+    static bool installed = false, attempted = false;
+    const auto current = win ? SDL_GetWindowID(win) : 0U;
+    if (id != current) {
+        id = current;
+        installed = attempted = false;
+        dkr::delivery::unsupported.store(false);
+    }
+    const bool wanted = win && !full && dkr::delivery::borderless.load();
+    if (wanted != attempted) {
+        attempted = wanted;
+        if (wanted) {
+            installed = SDL_SetWindowHitTest(win, WindowGripHit, nullptr) == 0;
+            if (installed)
+                SDL_SetWindowBordered(win, SDL_FALSE);
+            dkr::delivery::unsupported.store(!installed);
+        } else {
+            if (installed) {
+                SDL_SetWindowHitTest(win, nullptr, nullptr);
+                if (!full)
+                    SDL_SetWindowBordered(win, SDL_TRUE);
+            }
+            installed = false;
+            dkr::delivery::unsupported.store(false);
+        }
+    }
+    bool reveal = false;
+    if (installed && focused && now - activity < 1300) {
+        int x, y, w, h;
+        SDL_GetMouseState(&x, &y);
+        SDL_GetWindowSize(win, &w, &h);
+        reveal = (y < 48 && x >= w / 2 - 80 && x <= w / 2 + 80) || (x > w - 48 && y > h - 48);
+    }
+    dkr::delivery::grip.store(reveal, std::memory_order_relaxed);
+}
+} // namespace
+#endif
+
 void dkr::runtime::platform::update_fullscreen_cursor(const void* raw_event) {
     const auto* event = static_cast<const SDL_Event*>(raw_event);
     const std::uint64_t now = SDL_GetTicks64();
@@ -1846,6 +1919,10 @@ void dkr::runtime::platform::update_fullscreen_cursor(const void* raw_event) {
         }
     }
     g_cursor_was_fullscreen = fullscreen;
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
+    if (!event)
+        RefreshWindowGrip(g_window, fullscreen, focused, now, g_cursor_last_activity_ms);
+#endif
 
     const bool should_hide = fullscreen && focused && now - g_cursor_last_activity_ms >= kFullscreenCursorIdleMs;
     if (should_hide != g_cursor_hidden) {
@@ -2038,13 +2115,18 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
                     // emulated AI DMA state to DKR.
                     SDL_PauseAudioDevice(g_audio_device, 1);
                     g_audio_playback_started = false;
-                    const std::uint32_t maximum_cushion = online_audio ? 4U : 3U;
+                    if (online_audio)
+                        g_audio_restart.recover(g_audio_frequency);
+                    const std::uint32_t maximum_cushion = online_audio ? 5U : 3U;
                     g_audio_cushion_blocks = std::min(g_audio_cushion_blocks + 1U, maximum_cushion);
                     g_audio_prime_target_frames =
                         cushion_block_frames * static_cast<std::size_t>(g_audio_cushion_blocks);
                 }
             }
         }
+        if (online_audio)
+            g_audio_prime_target_frames = dkr::runtime::audio::online_prime_frames(
+                g_audio_frequency, g_audio_cushion_blocks, g_audio_callback_frames);
         g_audio_swap_buffer.resize(sample_count);
         g_audio_equalizer.configure(
             g_audio_frequency,
@@ -2074,10 +2156,16 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
             g_custom_music_buffer.assign(sample_count, 0.0F);
             dkr::runtime::custom_music::render(g_custom_music_buffer.data(), sample_count / 2U, g_audio_frequency);
         }
+        if (online_audio)
+            g_voice_duck_ramp.begin(dkr::runtime::audio::voice_ducking.target(std::chrono::steady_clock::now()),
+                                    g_audio_frequency);
+        else
+            g_voice_duck_ramp = {};
+        const float master = g_master_volume.load(std::memory_order_relaxed);
         for (std::size_t i = 0; i < sample_count; i += 2) {
             // RDRAM's 32-bit word swap leaves each native stereo pair in R,L
             // order. Restore conventional L,R order before sending it to SDL.
-            const float volume = g_master_volume.load(std::memory_order_relaxed);
+            const float volume = master * g_voice_duck_ramp.next() * g_audio_restart.next();
             const auto filtered = g_audio_equalizer.process(
                 static_cast<float>(samples[i + 1]) + (custom_music_active ? g_custom_music_buffer[i] : 0.0F),
                 static_cast<float>(samples[i]) + (custom_music_active ? g_custom_music_buffer[i + 1] : 0.0F));
@@ -2347,6 +2435,8 @@ void dkr::runtime::platform::set_audio_frequency(std::uint32_t frequency) {
     g_audio_prime_target_frames = 0U;
     g_audio_cushion_blocks = 2U;
     g_audio_equalizer.reset();
+    g_voice_duck_ramp = {};
+    g_audio_restart = {};
     std::fprintf(stderr, "[boot][audio] device opened requested=%u actual=%d format=%04X channels=%u\n", frequency,
                  obtained.freq, obtained.format, obtained.channels);
 #else

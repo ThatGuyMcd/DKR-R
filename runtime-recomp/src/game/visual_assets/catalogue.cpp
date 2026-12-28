@@ -1,4 +1,6 @@
 #include "catalogue.hpp"
+#include "../rice_texture_pack_policy.hpp"
+#include <algorithm>
 #include <bit>
 #include <charconv>
 #include <cstdio>
@@ -6,6 +8,8 @@
 #include <limits>
 #include <tuple>
 #include <stb/stb_image.h>
+#include <miniz/miniz.h>
+#include <memory>
 
 namespace dkr::visual {
 namespace {
@@ -58,6 +62,56 @@ Rule binding(const Json& row, const AssetBank& bank) {
                                         bounded(pos[2], -32768, 32767)};
     }
     return r;
+}
+// The sprite atlas rotates the coin and waves the flag. Use the original
+// front tile once, since the new geometry supplies that movement itself.
+// No sprite pixels are stored in the mod. Resolve through the same local
+// asset bank used to match the profile to this revision.
+Bytes stock_emblem(const AssetBank& bank, const Rule& rule, std::uint64_t& alias) {
+    auto sprite = bank.record(12, rule.index);
+    require(sprite.size() >= 14 && sprite[12] == 0 && sprite[13] == 1, "unexpected emblem layout");
+    auto tile = bank.record(4, be16(sprite, 0));
+    require(tile.size() >= 32, "short emblem texture");
+    Bytes inflated;
+    if (tile[29]) {
+        inflated = inflate_asset(tile.subspan(32), 512 * 1024);
+        tile = inflated;
+    }
+    constexpr unsigned width = 40, height = 37;
+    require(tile.size() >= 32 + width * height * 2 && tile[0] == width && tile[1] == height && (tile[2] & 15) == 1,
+            "unexpected emblem format");
+    // Match the Rice importer's 16-bit RGBA identity using unmodified
+    // interlaced source words, before expanding or rearranging the pixels.
+    std::uint32_t crc = 0;
+    for (unsigned y = 0; y < height; ++y) {
+        std::uint32_t value = 0;
+        for (int x = int(width * 2) - 4; x >= 0; x -= 4) {
+            const auto offset = 32 + y * width * 2 + unsigned(x);
+            value = ((std::uint32_t(be16(tile, offset)) << 16) | be16(tile, offset + 2)) ^ unsigned(x);
+            crc = std::rotl(crc, 4) + value;
+        }
+        crc += value ^ (height - 1 - y);
+    }
+    char identity[16];
+    std::snprintf(identity, sizeof(identity), "%08x#0#2", crc);
+    alias = runtime::rice_texture::native_alias(identity);
+    const bool interlaced = (be16(tile, 6) & 0x400) != 0;
+    std::array<std::uint8_t, width * height * 4> pixels{};
+    for (unsigned i = 0; i < width * height; ++i) {
+        const auto offset = i * 2 ^ (interlaced && ((i / width) & 1) ? 4U : 0U);
+        const auto texel = be16(tile, 32 + offset);
+        for (unsigned n = 0; n < 3; ++n) {
+            const unsigned channel = (texel >> (11 - n * 5)) & 31U;
+            pixels[4 * i + n] = std::uint8_t((channel << 3) | (channel >> 2));
+        }
+        pixels[4 * i + 3] = texel & 1 ? 255 : 0;
+    }
+    std::size_t length = 0;
+    std::unique_ptr<void, decltype(&mz_free)> png(
+        tdefl_write_image_to_png_file_in_memory(pixels.data(), width, height, 4, &length), &mz_free);
+    require(png && length, "emblem upload");
+    const auto* start = static_cast<const std::uint8_t*>(png.get());
+    return Bytes(start, start + length);
 }
 Rect tile_rect(View texture, int ax, int ay) {
     require(texture.size() >= 32 && texture[0] >= 2 && texture[1] >= 2, "invalid tile");
@@ -267,7 +321,12 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
                  {"defaultOperation", "preload"},
                  {"defaultShift", "none"}}},
                {"textures", Json::array()}};
-    const auto dir = cache / sha256(data);
+    struct Emblem {
+        std::string digest;
+        Bytes pixels;
+        std::uint64_t alias = 0;
+    };
+    std::map<std::string, Emblem> emblems;
     std::set<std::uint64_t> keys;
     for (const auto& [digest, img] : images.items()) {
         const auto bytes = span(img);
@@ -311,6 +370,23 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
                 for (const auto& group : lod) {
                     auto& mesh = groups.emplace_back();
                     mesh.texture = key(group.at("texture"));
+                    if (r.sprite && id == "billboard-sculpted" && group.contains("name") &&
+                        ((r.source == "ASSET_SPRITE_OBJECTS_SILVERCOIN" && group.at("name") == "stock-coin-face") ||
+                         (r.source == "ASSET_SPRITE_OBJECTS_CHECKPOINTFLAG" &&
+                          group.at("name") == "stock-checkpoint-flag"))) {
+                        auto& [digest, png, alias] = emblems[r.source];
+                        if (png.empty()) {
+                            png = stock_emblem(bank, r, alias);
+                            digest = sha256(png);
+                            if (keys.insert(texture_key(digest)).second)
+                                db["textures"].push_back({{"path", digest + ".png"},
+                                                          {"hashes", {{"rt64", digest.substr(0, 16)}}},
+                                                          {"operation", "preload"},
+                                                          {"shift", "none"}});
+                        }
+                        mesh.texture = texture_key(digest);
+                        mesh.rice_alias = alias;
+                    }
                     auto vv = span(group.at("vertices")), ii = span(group.at("indices"));
                     require(vv.size() % 24 == 0 && vv.size() / 24 <= 131072 && ii.size() % 12 == 0 &&
                                 ii.size() / 12 <= 131072 - triangles,
@@ -337,10 +413,16 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
         }
         result.add(std::move(r));
     }
+    auto folder = sha256(data);
+    if (!emblems.empty())
+        folder += "-" + std::string(bank.revision());
+    const auto dir = cache / folder;
     require(!fs::is_symlink(cache) && !fs::is_symlink(dir), "invalid visual cache path");
     fs::create_directories(dir);
     for (const auto& [digest, img] : images.items())
         cache_file(dir / (digest + ".png"), span(img));
+    for (const auto& [source, emblem] : emblems)
+        cache_file(dir / (emblem.digest + ".png"), emblem.pixels);
     auto database = db.dump();
     cache_file(dir / "rt64.json", View(reinterpret_cast<const std::uint8_t*>(database.data()), database.size()));
     result.directories.push_back(dir);
@@ -357,19 +439,39 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
     }
     std::sort(packs.begin(), packs.end());
     unsigned priority = 0;
+    auto include_pack = [&](View bytes, unsigned rank, unsigned profile_rank = 0) {
+        auto pack = read_pack(bytes, bank, root / "cache");
+        require(pack.bytes <= 256 * MiB - out->bytes, "aggregate visual budget");
+        const auto& directory = pack.directories.at(0);
+        if (std::find(out->directories.begin(), out->directories.end(), directory) != out->directories.end())
+            return;
+        bool used = false;
+        for (auto& [target, group] : pack.rules) {
+            // Bundled art may refine only a profile enabled by this package.
+            // A disabled category must not reappear through its model.
+            if (profile_rank) {
+                auto it = out->rules.find(target);
+                if (it == out->rules.end() || std::none_of(it->second.begin(), it->second.end(), [&](const auto& rule) {
+                        return rule.priority == profile_rank;
+                    }))
+                    continue;
+            }
+            for (auto& rule : group) {
+                rule.priority = rank;
+                out->rules[target].push_back(std::move(rule));
+                used = true;
+            }
+        }
+        if (used) {
+            out->bytes += pack.bytes;
+            out->directories.push_back(directory);
+        }
+    };
     for (const auto& path : packs) {
         if (++priority > 32)
             break;
         try {
-            auto pack = read_pack(read_file(path, 128 * MiB), bank, root / "cache");
-            require(pack.bytes <= 256 * MiB - out->bytes, "aggregate visual budget");
-            out->bytes += pack.bytes;
-            for (auto& [target, group] : pack.rules)
-                for (auto& rule : group) {
-                    rule.priority = priority;
-                    out->rules[target].push_back(std::move(rule));
-                }
-            out->directories.push_back(pack.directories.at(0));
+            include_pack(read_file(path, 128 * MiB), priority);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "[visual-assets] pack skipped (%s)\n", e.what());
         }
@@ -377,10 +479,22 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
     if (packages)
         for (const auto& p : packages->ordered)
             if (p->modules.contains("visual-assets")) {
+                const auto art_rank = ++priority;
+                const auto profile_rank = ++priority;
                 try {
-                    profiles(*out, bank, *p, packages->settings.at(p->id), ++priority);
+                    profiles(*out, bank, *p, packages->settings.at(p->id), profile_rank);
                 } catch (const std::exception& e) {
                     std::fprintf(stderr, "[visual-assets] %s disabled (%s)\n", p->id.c_str(), e.what());
+                    continue;
+                }
+                const auto art = p->resources.find("visual_pack");
+                if (art != p->resources.end() && out->directories.size() < 32) {
+                    try {
+                        include_pack(art->second, art_rank, profile_rank);
+                    } catch (const std::exception& e) {
+                        std::fprintf(stderr, "[visual-assets] %s using generated profiles (%s)\n", p->id.c_str(),
+                                     e.what());
+                    }
                 }
             }
     out->sort();

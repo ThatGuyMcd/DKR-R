@@ -160,6 +160,152 @@ bool CharacterStage::synchronize(std::span<std::uint8_t> memory, recomp_context&
     }
     return true;
 }
+void CharacterStage::measure_wide(std::span<std::uint8_t> memory, CharacterStageWideScene& scene) const {
+    scene = {};
+    if (actors_.size() != scene.objects.size())
+        return;
+    CharacterMenuMemory g(memory, fields_);
+    for (const auto& actor : actors_) {
+        if (actor.slot >= scene.objects.size() || actor.entry != actor.slot)
+            return;
+        const auto obj = actor.object, model = g.read(g.read(g.read(obj + 0x68)));
+        const auto vertices = g.read(model + 4), count = g.read(model + 0x24, 2);
+        const auto scale = std::bit_cast<float>(g.read(obj + 8));
+        if (!count || count > 32767 || !std::isfinite(scale) || scale <= 0)
+            return;
+        int low = 32767, high = -32768;
+        unsigned radius2 = 0;
+        for (unsigned i = 0; i < count; ++i) {
+            const auto vertex = vertices + 10 * i;
+            const auto axis = [&](unsigned offset) { return int(std::int16_t(g.read(vertex + offset, 2))); };
+            const int x = axis(0), y = axis(2), z = axis(4);
+            low = std::min(low, y);
+            high = std::max(high, y);
+            radius2 = std::max(radius2, unsigned(x * x) + unsigned(z * z));
+        }
+        scene.bounds[actor.slot] = {scale * low, scale * high, scale * std::sqrt(float(radius2))};
+        scene.objects[actor.slot] = obj;
+    }
+}
+
+bool CharacterStage::present_wide(std::span<std::uint8_t> memory, CharacterStageWideScene& scene,
+                                  const CharacterStageWideTrialInput& input,
+                                  const CharacterStageWideScene::Matrices& addresses, std::uint32_t camera) const {
+    if (!scene.armed || scene.changed || actors_.size() != 3 || !mixed_stage_bounds(scene.bounds))
+        return false;
+    scene.armed = false;
+    CharacterMenuMemory g(memory, fields_);
+    const auto scalar = [&](std::uint32_t address) { return std::bit_cast<float>(g.read(address)); };
+    const auto matrix = [&](std::uint32_t address) {
+        CharacterLabelMatrix values{};
+        for (unsigned i = 0; i < 16; ++i)
+            values[i] = scalar(address + i * 4);
+        return values;
+    };
+    if (g.read(camera + 4, 2) != 0)
+        return false;
+    auto trial = make_character_stage_wide_trial(input, matrix(addresses[0]), matrix(addresses[2]));
+    if (!trial)
+        return false;
+    const auto& view = trial->view;
+    const auto& projection = trial->projection;
+    // The guest uses row vectors. Transpose the unrolled rigid basis and
+    // apply the inverse translation. Reject a degenerate or scaled camera.
+    CharacterLabelMatrix inverse{}, combined{};
+    inverse[15] = 1;
+    for (unsigned i = 0; i < 3; ++i) {
+        for (unsigned j = 0; j < 3; ++j) {
+            float dot = 0;
+            for (unsigned k = 0; k < 3; ++k)
+                dot += view[4 * i + k] * view[4 * j + k];
+            if (!std::isfinite(dot) || std::fabs(dot - (i == j ? 1.F : 0.F)) > .002F)
+                return false;
+            inverse[4 * j + i] = view[4 * i + j];
+            inverse[12 + i] -= view[12 + j] * view[4 * i + j];
+        }
+    }
+    for (unsigned i = 0; i < 16; ++i) {
+        for (unsigned k = 0; k < 4; ++k)
+            combined[i] += view[(i & ~3U) + k] * projection[4 * k + i % 4];
+        const auto fits = [](float v) { return v >= -32768.F && v < 32768.F; };
+        if (!fits(inverse[i]) || !fits(projection[i]) || !fits(combined[i]))
+            return false;
+    }
+    // All bounds and reads precede the first write. The stage owns only
+    // these transforms until render_scene has emitted the world matrices.
+    unsigned count = 0;
+    const auto save = [&](std::uint32_t address, std::uint32_t value) {
+        scene.changes.at(count++) = {address, g.read(address), value};
+    };
+    const auto bits = [](float v) { return std::bit_cast<std::uint32_t>(v); };
+    constexpr int yaw_delta = -1456, pitch_delta = 728; // -8 and +4 degrees in binary angles
+    const auto yaw = (g.read(camera, 2) + yaw_delta) & 0xffffU;
+    save(camera, (yaw << 16) | ((g.read(camera + 2, 2) + pitch_delta) & 0xffffU));
+    for (unsigned i = 0; i < 3; ++i) {
+        const auto at = camera + 12 + 4 * i;
+        const float delta = scalar(at) - scalar(addresses[1] + 48 + 4 * i);
+        if (!std::isfinite(delta) || std::fabs(delta) > .01F)
+            return false;
+        save(at, bits(inverse[12 + i] + delta));
+    }
+    for (const auto& actor : actors_) {
+        const auto slot = actor.slot;
+        if (slot >= 3 || actor.entry != slot || actor.object != scene.objects[slot])
+            return false;
+        const auto& anchor = CustomStageAnchors[slot];
+        const float x = float(anchor.x + trial->custom_x_delta[slot]);
+        const float y = scalar(actor.object + 16), z = scalar(actor.object + 20);
+        if (y != float(anchor.y) || z != float(anchor.z))
+            return false;
+        const auto& shape = scene.bounds[slot];
+        trial->label_anchors[slot] = {x, y + (anchor.row ? shape.bottom : shape.top + 2.F), z};
+        // Reject models outside the reviewed canvas, including the
+        // outermost corner when a sign turns to face the camera.
+        constexpr float margin = 120.F * (16.F / 9.F) - 160.F;
+        for (const float dx : {-shape.radius, shape.radius})
+            for (const float dy : {shape.bottom, shape.top})
+                for (const float dz : {-shape.radius, shape.radius}) {
+                    const auto p = project_character_label({x + dx, y + dy, z + dz}, view, projection);
+                    if (!p || p->x < -margin || p->x > 320.F + margin || p->y < 0 || p->y > 240)
+                        return false;
+                }
+        save(actor.object + 12, bits(x));
+        save(actor.object, (yaw << 16) | g.read(actor.object + 2, 2));
+    }
+    for (unsigned i = 0; i < 16; ++i) {
+        save(addresses[0] + 4 * i, bits(view[i]));
+        save(addresses[1] + 4 * i, bits(inverse[i]));
+        save(addresses[2] + 4 * i, bits(projection[i]));
+        save(addresses[3] + 4 * i, bits(combined[i]));
+    }
+    // Retail mtxf_to_mtx packs adjacent integer halves and then fractions.
+    const auto fixed = [](float v) { return std::uint32_t(std::int32_t(v * 65536.F)); };
+    for (unsigned m = 4; m < 6; ++m) {
+        const auto& values = m == 4 ? inverse : projection;
+        for (unsigned i = 0; i < 16; i += 2) {
+            const auto a = fixed(values[i]), b = fixed(values[i + 1]);
+            save(addresses[m] + 2 * i, (a & 0xffff0000U) | (b >> 16));
+            save(addresses[m] + 2 * i + 32, (a << 16) | (b & 0xffffU));
+        }
+    }
+    for (unsigned i = 0; i < count; ++i)
+        g.write(scene.changes[i].address, scene.changes[i].after);
+    scene.changed = count;
+    scene.labels = trial;
+    return true;
+}
+
+void CharacterStage::restore_wide(std::span<std::uint8_t> memory, CharacterStageWideScene& scene) const {
+    scene.armed = false;
+    if (!scene.changed)
+        return;
+    CharacterMenuMemory g(memory, fields_);
+    while (scene.changed) {
+        const auto& word = scene.changes[--scene.changed];
+        g.write(word.address, word.before);
+    }
+}
+
 void CharacterStage::label_anchors(std::span<std::uint8_t> memory, CharacterMenuView& view) const {
     CharacterMenuMemory g(memory, fields_);
     for (const auto& actor : actors_) {

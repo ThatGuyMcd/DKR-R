@@ -1,5 +1,6 @@
 #pragma once
 #include "performance_observation.hpp"
+#include "performance_switches.hpp"
 #include "presentation_wait.hpp"
 #include <cmath>
 #include <thread>
@@ -26,7 +27,12 @@ inline void precise_present_wait(std::chrono::steady_clock::time_point end) {
     auto remaining = std::chrono::duration<double>(end - start).count();
     if (remaining <= 0)
         return;
-#if !defined(_WIN32) || defined(DKR_PRESENTATION_LEGACY_WAIT)
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(DKR_PRESENTATION_LEGACY_WAIT)
+    // Keep the Deck's final sleep tied to the same absolute deadline.
+    // Repeated 100 us sleeps otherwise compound scheduler jitter and wakeups.
+    if (remaining > 0.00015)
+        std::this_thread::sleep_until(end - std::chrono::microseconds(110));
+#elif !defined(_WIN32) || defined(DKR_PRESENTATION_LEGACY_WAIT)
     constexpr double sleep_seconds = 0.0001, upper = 0.002;
     static thread_local double estimate = sleep_seconds, mean = sleep_seconds, m2 = 0;
     static thread_local std::uint64_t samples = 1;
@@ -56,6 +62,11 @@ inline void precise_present_wait(std::chrono::steady_clock::time_point end) {
     }
 #endif
     while (Clock::now() < end) {
+#if defined(_WIN32) && !defined(DKR_PRESENTATION_LEGACY_WAIT)
+        YieldProcessor();
+#elif defined(__i386__) || defined(__x86_64__)
+        __builtin_ia32_pause();
+#endif
     }
 }
 class PresentationPacer {
@@ -65,6 +76,7 @@ class PresentationPacer {
     SourceStamp stamp_{};
     Clock::time_point submitted_{};
     int target_ = 0;
+    int remainder_ = 0;
 
   public:
     void wait(const void* owner, SourceStamp stamp, int target) {
@@ -72,10 +84,15 @@ class PresentationPacer {
         // Its changed source stamp invalidates this thread's local anchor.
         if (owner != owner_ || stamp != stamp_ || target != target_ || target <= 0)
             return;
-        precise_present_wait(submitted_ + std::chrono::nanoseconds(1000000000LL / target));
+        // Carry the fractional nanoseconds for non-divisors (60, 90, 144 Hz).
+        const auto ns = 1000000000LL + remainder_;
+        remainder_ = static_cast<int>(ns % target);
+        precise_present_wait(submitted_ + std::chrono::nanoseconds(ns / target));
     }
     void submitted(const void* owner, SourceStamp stamp, int target) noexcept {
         const auto now = Clock::now();
+        if (owner != owner_ || target != target_)
+            remainder_ = 0;
         submitted_ = owner == owner_ && target == target_ ? next_present(submitted_, now, target) : now;
         owner_ = owner;
         stamp_ = stamp;

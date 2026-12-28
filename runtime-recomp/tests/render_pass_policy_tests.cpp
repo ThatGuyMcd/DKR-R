@@ -1,5 +1,6 @@
 #include "../src/game/render_pass_policy.hpp"
 #include "../src/game/render_metrics.hpp"
+#include "../src/game/decode_task_trace.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -71,6 +72,37 @@ int main() {
     CHECK(!render_pass::redundant_binding<int>(nullptr, nullptr, true));
     CHECK(!render_pass::redundant_binding<int>(nullptr, &a, true));
     CHECK(performance_trace::enabled());
+    {
+        using namespace performance_trace;
+        struct State {
+            std::uint64_t workloadId = 4;
+        } state;
+        renderer_benchmark::DecodeTrace excluded(state, false);
+        CHECK(!DecodeTimings::current);
+        DecodeTimings task;
+        {
+            Scope decode(Region::DisplayListDecode);
+            task.finish(Region::DecodeSnapshotCopy, 17);
+            task.finish(Region::FramebufferFence, 11);
+            {
+                Scope sync(Region::FullSync);
+                task.finish(Region::FramebufferFence, 13);
+                task.finish(Region::Readback, 23);
+                task.finish(Region::WorkloadDependencyWait, 29);
+                { Scope nested(Region::FullSync); }
+                CHECK(task.sync_depth == 1 && task.sync_calls == 0);
+            }
+            { Scope sync(Region::FullSync); }
+            task.finish(Region::WorkloadDependencyWait, 31);
+            task.finish(Region::Readback, 41);
+            std::thread other([] { Scope unrelated(Region::FullSync); });
+            other.join();
+        }
+        CHECK(task.sync_depth == 0 && task.sync_calls == 2 && task.total >= task.sync);
+        CHECK(task.copy == 17 && task.framebuffer_in == 13 && task.framebuffer_out == 11);
+        CHECK(task.readback_in == 23 && task.workload_wait == 31);
+    }
+    CHECK(!performance_trace::DecodeTimings::current);
     const auto baseline = render_metrics::snapshot();
     CHECK(!render_metrics::valid_gpu_times(0, 0, 0));
     CHECK(!render_metrics::valid_gpu_times(100, 99, 200));

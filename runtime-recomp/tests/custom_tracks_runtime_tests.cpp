@@ -347,6 +347,30 @@ int main() {
         assert(MEM_W(0, addr(previous_players)) == -1);
         load_level(0);
         assert(MEM_W(0, addr(previous_players)) == 0);
+
+        // A Time Trial can use a package that is absent from the local catalogue
+        // or a different revision of the same course. Never size from the local copy.
+        for (const bool same_id : {false, true}) {
+            auto replay = tracks::tracks().front();
+            if (!same_id)
+                replay.id = "replay-only";
+            for (auto& entry : replay.entries) {
+                if (entry.section == tracks::Section::LevelModels)
+                    entry.bytes.at(container.size() + 0x4C + 0x21) = 12;
+            }
+            tracks::begin_replay_track(std::move(replay));
+            assert(!tracks::build_extended_table(tracks::Section::LevelHeaders, retail).empty());
+            assert(tracks::level_model_batches(custom) == 16);
+            load_level(custom);
+            assert(commands(0) == retail_commands[0] + 16 * 10);
+            assert(commands(3) == retail_commands[3] + 16 * 40);
+            tracks::retire_replay_track();
+            assert(tracks::level_model_batches(custom) == -1);
+            assert(!tracks::build_extended_table(tracks::Section::LevelHeaders, retail).empty());
+            assert(tracks::level_model_batches(custom) == 7);
+            load_level(0);
+            assert(commands(0) == retail_commands[0]);
+        }
     }
     // -----------------------------------------------------------------------
     // The level model heap generate_track reserves

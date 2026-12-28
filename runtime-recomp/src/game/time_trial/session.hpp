@@ -22,6 +22,13 @@ struct ReplayPresentation;
 namespace dkr::runtime::time_trial {
 enum class Mode { None, Record, SelfTest, Verify, Watch, PrepareGhost, Takeover };
 
+// Local replacements are presentation only. Movie exports have a separate
+// pack selection, and unattended runs never need the player's packs.
+constexpr bool allows_local_texture_packs(Mode run, bool exporting) {
+    return !exporting && (run == Mode::Record || run == Mode::Watch || run == Mode::Takeover);
+}
+bool allows_local_texture_packs();
+
 inline constexpr bool supported_replay_rom(unsigned revision) {
     return revision == 77 || revision == 80;
 }

@@ -29,7 +29,23 @@ class BillboardTests(unittest.TestCase):
     def test_sculpted_lods(self):
         author = runpy.run_path(str(self.folder / "sculpt.py"))
         rows = tools["inspect"](author["make"]())["rules"]
-        self.assertEqual(len(rows), 15)
+        self.assertEqual(len(rows), 39)
+        targets = {row["source"] for row in rows}
+        self.assertEqual(len(targets), len(rows))
+        for key in (
+            "SILVERCOIN",
+            "CHECKPOINTFLAG",
+            "EGG",
+            "REEDLEAVES",
+            "SPACETREE",
+            "ALPINESNOWTREE",
+            "SKINNYSNOWTREE",
+            "RUBBERSNOWTREE",
+            "XMASTREE",
+            "BUOY",
+            "BANANA",
+        ):
+            self.assertIn("ASSET_SPRITE_OBJECTS_" + key, targets)
         for row in rows:
             near, far = row["triangles"]
             self.assertTrue(0 < far < near <= 320, row)

@@ -14,6 +14,7 @@
 #include "netplay/experimental_rollback.hpp"
 #include "netplay/session_transport.hpp"
 #include <algorithm>
+#include "online_stability/camera_page.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -524,6 +525,37 @@ void jitter_and_analogue_regressions() {
     assert(policy.evaluate(1, 6, 0, 0, 1, true, true, start + std::chrono::seconds(2), false, false, 2) == 0);
     policy.reset(1, start);
     assert(policy.evaluate(1, 6, 0, 0, 1, true, true, start + std::chrono::seconds(2), false, false, 34) == 2);
+    // A playing host added a frame for a costly relay correction. One quiet
+    // report must not reverse it. Real stalls may still increase lead.
+    for (auto window : {14U, 20U}) {
+        policy.reset(4, start, true);
+        for (int ms : {500, 1000, 1500, 2500, 2999})
+            assert(!policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::milliseconds(ms)));
+        assert(policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::seconds(3)) == 3);
+        policy.reset(4, start, true);
+        assert(policy.evaluate(4, window, 130, 12, 1, true, true, start + std::chrono::seconds(1), false, false, 85) ==
+               5);
+        policy.reset(4, start, true);
+        policy.reset(4, start);
+        assert(policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 3);
+    }
+    // A quiet report on a high-latency eight-racer path should not
+    // immediately undo the extra frame bought by the preceding report.
+    for (auto window : {14U, 20U}) {
+        policy.reset(4, start);
+        assert(policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 3);
+        policy.reset(4, start);
+        assert(
+            !policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(4999), false, true));
+        assert(policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::seconds(5), false, true) == 3);
+        policy.reset(4, start);
+        assert(policy.evaluate(4, window, 150, 0, 1, true, true, start + std::chrono::seconds(1), false, false, 34) ==
+               5);
+        policy.reset(6, start);
+        assert(policy.evaluate(6, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 5);
+        policy.reset(4, start);
+        assert(policy.evaluate(4, window, 30, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 3);
+    }
     using Step = dkr::runtime::netplay::experimental::Step;
     assert(pause_reason(Step::PredictionLimit, true, 2, 0) == Pause::Network);
     assert(pause_reason(Step::WaitingForLocalInput, false, 2, 0) == Pause::Pacing);
@@ -775,6 +807,37 @@ void responsiveness_checks() {
         assert(reported);
     }
     DelayPolicy policy;
+    static_assert(sample_deadline(85, 92, 3, true) == 95);
+    static_assert(sample_deadline(85, 92, 3, false) == 88);
+    static_assert(sample_deadline(85, 92, 0, true) == 92);
+    static_assert(sample_deadline(92, 85, 3, true) == 95);
+    static_assert(sample_deadline(UINT32_MAX, UINT32_MAX, 3, true) == std::uint64_t(UINT32_MAX) + 3);
+    static_assert(overdue_samples(std::chrono::milliseconds(-1)) == 0);
+    static_assert(overdue_samples(std::chrono::nanoseconds(33333332)) == 0);
+    static_assert(overdue_samples(std::chrono::nanoseconds(33333333)) == 1);
+    static_assert(overdue_samples(std::chrono::milliseconds(75)) == 2);
+    static_assert(overdue_samples(std::chrono::milliseconds(100)) == 3);
+    static_assert(overdue_samples(std::chrono::milliseconds(134)) == 4);
+    static_assert(overdue_samples(std::chrono::nanoseconds::max()) == 4);
+    static_assert(!beyond_redundancy(5, 4));
+    static_assert(!beyond_redundancy(5, 12));
+    static_assert(beyond_redundancy(5, 13));
+    static_assert(beyond_redundancy(UINT32_MAX - 8, UINT32_MAX));
+    static_assert(!beyond_redundancy(UINT32_MAX, 0));
+    {
+        using namespace std::chrono;
+        CorrectionBatch batch;
+        const auto t = Clock::time_point(seconds(3)), deadline = t + milliseconds(25);
+        assert(!batch.collect(80, 78, 3, t, deadline));
+        assert(!batch.collect(80, 74, 1, t, deadline));
+        assert(!batch.collect(80, 74, 3, t, t + milliseconds(14)));
+        assert(batch.collect(80, 74, 3, t, deadline));
+        assert(!batch.collect(79, 74, 3, t, deadline));
+        assert(!batch.collect(80, 74, 1, t, deadline));
+        assert(!batch.collect(80, 74, 3, t + milliseconds(5), deadline));
+        assert(batch.collect(81, 74, 3, t + milliseconds(6), deadline));
+        assert(!batch.collect(81, 74, 3, deadline, deadline));
+    }
     static_assert(capture_margin(true) > capture_margin(false));
     static_assert(capture_margin(false) > std::chrono::milliseconds::zero());
     static_assert(capture_margin(true) < std::chrono::milliseconds(33));
@@ -1108,6 +1171,26 @@ void replay_burst_regressions() {
 }
 } // namespace
 int main() {
+    // A point update after the shared draw must win without reverting any
+    // other local vertex colour or UV, even at block and page boundaries.
+    {
+        std::array<std::uint8_t, 4098> local{}, shared{}, live{}, output{};
+        local.fill(89);
+        for (const auto bytes : {0U, 1U, 63U, 64U, 65U, 4095U, 4096U, 4097U}) {
+            for (const auto stride : {0U, 1U, 37U, 64U, 4095U}) {
+                live.fill(0);
+                output.fill(7);
+                if (stride)
+                    for (unsigned i = 0; i < bytes; i += stride)
+                        live[i] = 233;
+                dkr::online_stability::compose_camera_page(output.data(), local.data(), live.data(), shared.data(),
+                                                           bytes);
+                for (unsigned i = 0; i < bytes; ++i)
+                    assert(output[i] == (live[i] != shared[i] ? live[i] : local[i]));
+                assert(output[bytes] == 7);
+            }
+        }
+    }
     {
         using namespace dkr::runtime::spectators;
         PartySnapshot room;

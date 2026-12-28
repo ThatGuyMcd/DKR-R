@@ -1,0 +1,857 @@
+diff --git a/src/hle/rt64_application.cpp b/src/hle/rt64_application.cpp
+index 785de27ea14892138b2e34057182e6ed0b4fe13c..e9ebb9668a149ae6c2fb10d16f4702d2ea18f7d8 100644
+--- a/src/hle/rt64_application.cpp
++++ b/src/hle/rt64_application.cpp
+@@ -300,6 +300,11 @@ namespace RT64 {
+             initHook(renderInterface.get(), device.get());
+         }
+ 
++        std::unique_ptr<RenderCommandQueue> titleBackgroundQueue;
++        if (RasterShaderCache::nativeWarmupEnabled(device.get(), renderInterface->getCapabilities().shaderFormat)) {
++            titleBackgroundQueue = device->reserveBackgroundGraphicsQueue();
++        }
++
+         // Create all the render workers.
+         drawDataUploader = std::make_unique<BufferUploader>(device.get());
+         transformsUploader = std::make_unique<BufferUploader>(device.get());
+@@ -353,6 +358,7 @@ namespace RT64 {
+         const uint32_t rasterShaderThreads = std::max(threadsAvailable / 2U, 1U);
+         const uint32_t ubershaderThreads = uint32_t(std::max(int(threadsAvailable) - 2, 1));
+         rasterShaderCache = std::make_unique<RasterShaderCache>(rasterShaderThreads, ubershaderThreads);
++        rasterShaderCache->configureNativeWarmup(renderInterface.get(), std::move(titleBackgroundQueue));
+         rasterShaderCache->setup(device.get(), renderInterface->getCapabilities().shaderFormat, shaderLibrary.get(), multisampling);
+ 
+ #   if RT_ENABLED
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+index 79437f92709b788e24246d89c8be0dd11822f7cf..10c809ec3f17d9ff7153dff87c7c3603c0d442d9 100644
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -1152,9 +1152,9 @@ namespace RT64 {
+         uint32_t gpuTileCursor = rdpTileCursor;
+         workload.nextDrawDataRanges();
+ 
+-        // Make sure pipelines for the ubershader have been created before rendering. This condition is executed regardless
+-        // of whether rendering to RAM is active so the workload queue is guaranteed to have the pipelines ready as well.
+-        ext.rasterShaderCache->shaderUber->waitForPipelineCreation();
++        // CPU raster draws wait for their own pipeline when they use it.
++        // Empty boot lists and clears can finish while unused pipelines compile.
++        ext.rasterShaderCache->shaderUber->finishPipelineCreationIfReady();
+ 
+         if (renderToRDRAM) {
+             const hlslpp::float2 resolutionScale(1.0f, 1.0f);
+diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
+index f3a3ed33f3984375d205344165f602cde58023b0..a4b2affc45361eb03e497268048283a63e7588ac 100644
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -1641,7 +1641,16 @@ namespace RT64 {
+                             if (p.rasterShaderCache->usesSingleLevelSampler() && !requiresFullSampler) {
+                                 fallback = RasterFallback::SingleLevel;
+                                 if (!call.shaderDesc.flags.usesTexture1 && call.shaderDesc.otherMode.textLOD() != G_TL_LOD) {
+-                                    fallback = call.shaderDesc.flags.usesTexture0 ? RasterFallback::Texture0 : RasterFallback::NoTextures;
++                                    fallback = RasterFallback::NoTextures;
++                                    if (call.shaderDesc.flags.usesTexture0) {
++                                        const size_t firstTile = call.callDesc.tileIndex;
++                                        // Texture0 only samples tile zero. Keep raw TMEM on the
++                                        // single-level shader that still implements its decoding.
++                                        const bool mayReadTMEM = call.shaderDesc.flags.canDecodeTMEM &&
++                                            (call.callDesc.tileCount == 0 || firstTile >= drawData.gpuTiles.size() ||
++                                                drawData.gpuTiles[firstTile].flags.rawTMEM);
++                                        fallback = mayReadTMEM ? RasterFallback::SingleLevel : RasterFallback::Texture0;
++                                    }
+                                 }
+                             }
+                             triangles.pipeline = rasterShaderUber->getPipeline(
+diff --git a/src/render/rt64_raster_native_warmup.h b/src/render/rt64_raster_native_warmup.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..27870dcc7676709242f116140bb715272bd110c4
+--- /dev/null
++++ b/src/render/rt64_raster_native_warmup.h
+@@ -0,0 +1,225 @@
++#pragma once
++
++#include "rt64_descriptor_sets.h"
++#include "rt64_raster_shader.h"
++#include "rt64_render_target.h"
++#include "rt64_shader_library.h"
++#include "shared/rt64_frame_params.h"
++#include "shared/rt64_framebuffer_params.h"
++#include "shared/rt64_gpu_tile.h"
++#include "shared/rt64_raster_params.h"
++#include "shared/rt64_rdp_params.h"
++#include "shared/rt64_rdp_tile.h"
++#include "shared/rt64_render_indices.h"
++#include "shared/rt64_render_params.h"
++
++#include <array>
++#include <cstring>
++
++namespace RT64 {
++    // Prime ordinary raster pipelines with the real vertex/pixel shaders and
++    // layout. The tiny targets and descriptor contents belong to this worker.
++    class RasterNativeWarmup {
++    public:
++        RasterNativeWarmup(RenderDevice *device, std::unique_ptr<RenderCommandQueue> queue, const SamplerLibrary &samplers, bool usesHDR)
++            : device(device), queue(std::move(queue)), common(samplers, device->getCapabilities().raytracing, device), colorSet(device, 1),
++              tmemSet(device, 1), framebufferSet(device) {
++            if (!this->queue) {
++                return;
++            }
++            commands = this->queue->createCommandList();
++            fence = device->createCommandFence();
++            const auto colorFormat = RenderTarget::colorBufferFormat(usesHDR);
++            const auto depthFormat = RenderTarget::depthBufferFormat();
++            color = device->createTexture(RenderTextureDesc::ColorTarget(Extent, Extent, colorFormat, RenderMultisampling()));
++            depth = device->createTexture(RenderTextureDesc::DepthTarget(Extent, Extent, depthFormat, RenderMultisampling()));
++            sampledColor = device->createTexture(RenderTextureDesc::ColorTarget(Extent, Extent, RenderFormat::R8G8B8A8_UNORM, RenderMultisampling()));
++            sampledTmem = device->createTexture(RenderTextureDesc::Texture1D(64, 1, RenderFormat::R8_UINT));
++            sampledDepth = device->createTexture(RenderTextureDesc::DepthTarget(Extent, Extent, depthFormat, RenderMultisampling()));
++            if (!commands || !fence || !color || !depth || !sampledColor || !sampledTmem || !sampledDepth ||
++                !common.get() || !colorSet.get() || !tmemSet.get() || !framebufferSet.get()) {
++                return;
++            }
++
++            const RenderTexture *colorAttachment = color.get();
++            framebuffer = device->createFramebuffer(RenderFramebufferDesc(&colorAttachment, 1, depth.get()));
++            depthReadFramebuffer = device->createFramebuffer(RenderFramebufferDesc(&colorAttachment, 1, depth.get(), true));
++            const RenderTexture *sourceColor = sampledColor.get();
++            colorInitFramebuffer = device->createFramebuffer(RenderFramebufferDesc(&sourceColor, 1, sampledDepth.get()));
++            if (!framebuffer || !depthReadFramebuffer || !colorInitFramebuffer) {
++                return;
++            }
++
++            interop::FrameParams frameParams{};
++            frameParams.ditherNoiseStrength = 1.0f;
++            interop::FramebufferParams bufferParams{};
++            bufferParams.resolution = { float(Extent), float(Extent) };
++            bufferParams.resolutionScale = { 1.0f, 1.0f };
++            interop::RDPParams rdpParams{};
++            rdpParams.primColor = { 1.0f, 1.0f, 1.0f, 1.0f };
++            rdpParams.primDepth = { 0.5f, 0.0f };
++            interop::RenderIndices indices{};
++            indices.rdpTileCount = 2;
++            std::array<interop::RDPTile, 2> tiles{};
++            std::array<interop::GPUTile, 2> gpuTiles{};
++            for (auto &tile : gpuTiles) {
++                tile.tcScale = { 1.0f, 1.0f };
++                tile.ulScale = { 1.0f, 1.0f };
++                tile.textureDimensions = { float(Extent), float(Extent), 1.0f };
++                tile.texelMask = { Extent - 1, Extent - 1 };
++            }
++            for (auto &tile : tiles) {
++                tile.shifts = 1.0f;
++                tile.shiftt = 1.0f;
++            }
++            const interop::RenderParams params{};
++            const bool buffersReady =
++                bind(common, common.FrParams, frameParams) &&
++                bind(common, common.instanceRDPParams, rdpParams, sizeof(rdpParams)) &&
++                bind(common, common.RDPTiles, tiles, sizeof(tiles.front())) &&
++                bind(common, common.GPUTiles, gpuTiles, sizeof(gpuTiles.front())) &&
++                bind(common, common.instanceRenderIndices, indices, sizeof(indices)) &&
++                bind(common, common.DynamicRenderParams, params, sizeof(params)) &&
++                bind(framebufferSet, framebufferSet.FbParams, bufferParams);
++            if (!buffersReady || !initializeVertices()) {
++                return;
++            }
++
++            colorSet.setTexture(colorSet.gTextures, sampledColor.get(), RenderTextureLayout::SHADER_READ);
++            tmemSet.setTexture(tmemSet.gTMEM, sampledTmem.get(), RenderTextureLayout::SHADER_READ);
++            framebufferSet.setTexture(framebufferSet.gBackgroundColor, sampledColor.get(), RenderTextureLayout::SHADER_READ);
++            framebufferSet.setTexture(framebufferSet.gBackgroundDepth, sampledDepth.get(), RenderTextureLayout::DEPTH_READ);
++
++            // The source textures have valid layouts even for shader paths
++            // whose input parameters make a read unnecessary.
++            commands->begin();
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(sampledColor.get(), RenderTextureLayout::COLOR_WRITE));
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(sampledDepth.get(), RenderTextureLayout::DEPTH_WRITE));
++            commands->setFramebuffer(colorInitFramebuffer.get());
++            commands->clearColor();
++            commands->clearDepth(true, 0.75f);
++            commands->setFramebuffer(nullptr);
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(sampledColor.get(), RenderTextureLayout::SHADER_READ));
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(sampledTmem.get(), RenderTextureLayout::SHADER_READ));
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(sampledDepth.get(), RenderTextureLayout::DEPTH_READ));
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(color.get(), RenderTextureLayout::COLOR_WRITE));
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(depth.get(), RenderTextureLayout::DEPTH_WRITE));
++            execute();
++            ready = true;
++        }
++
++        bool draw(const RasterShader &shader, const RenderPipelineLayout *layout) {
++            if (!ready || !shader.pipeline) {
++                return false;
++            }
++            const auto &desc = shader.desc;
++            const bool readDepth = desc.otherMode.zMode() == ZMODE_DEC;
++            const auto vertices = desc.flags.rect ? rectPositions.get() : projectedPositions.get();
++            const RenderVertexBufferView views[] = {
++                { vertices->at(0), 6U * 4U * sizeof(float) },
++                { uv.get()->at(0), 6U * 2U * sizeof(float) },
++                { vertexColor.get()->at(0), 6U * 4U * sizeof(float) },
++            };
++            const RenderInputSlot slots[] = { { 0, 4U * sizeof(float) }, { 1, 2U * sizeof(float) }, { 2, 4U * sizeof(float) } };
++            interop::RasterParams constants{};
++            constants.screenScale = { 1.0f, 1.0f };
++            commands->begin();
++            commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(depth.get(), RenderTextureLayout::DEPTH_WRITE));
++            commands->setFramebuffer(framebuffer.get());
++            commands->clearColor();
++            commands->clearDepth(true, 0.75f);
++            if (readDepth) {
++                commands->setFramebuffer(nullptr);
++                commands->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(depth.get(), RenderTextureLayout::DEPTH_READ));
++                commands->setFramebuffer(depthReadFramebuffer.get());
++            }
++            commands->setGraphicsPipelineLayout(layout);
++            commands->setPipeline(shader.pipeline.get());
++            commands->setGraphicsDescriptorSet(common.get(), 0);
++            commands->setGraphicsDescriptorSet(colorSet.get(), 1);
++            commands->setGraphicsDescriptorSet(tmemSet.get(), 2);
++            commands->setGraphicsDescriptorSet(framebufferSet.get(), 3);
++            commands->setGraphicsPushConstants(0, &constants);
++            commands->setViewports(RenderViewport(0, 0, float(Extent), float(Extent)));
++            commands->setScissors(RenderRect(0, 0, Extent, Extent));
++            commands->setVertexBuffers(0, views, 3, slots);
++            commands->drawInstanced(6, 1, 0, 0);
++            execute();
++            return true;
++        }
++
++    private:
++        static constexpr uint32_t Extent = 4;
++        RenderDevice *device;
++        std::unique_ptr<RenderCommandQueue> queue;
++        std::unique_ptr<RenderCommandList> commands;
++        std::unique_ptr<RenderCommandFence> fence;
++        std::unique_ptr<RenderTexture> color, depth, sampledColor, sampledTmem, sampledDepth;
++        std::unique_ptr<RenderFramebuffer> framebuffer, depthReadFramebuffer, colorInitFramebuffer;
++        std::vector<std::unique_ptr<RenderBuffer>> buffers;
++        std::unique_ptr<RenderBuffer> rectPositions, projectedPositions, uv, vertexColor;
++        FramebufferRendererDescriptorCommonSet common;
++        FramebufferRendererDescriptorTextureSet colorSet, tmemSet;
++        FramebufferRendererDescriptorFramebufferSet framebufferSet;
++        bool ready = false;
++
++        void execute() {
++            commands->end();
++            queue->executeCommandLists(commands.get(), fence.get());
++            queue->waitForCommandFence(fence.get());
++        }
++
++        template <typename T> std::unique_ptr<RenderBuffer> upload(const T &data, RenderBufferFlags flags) {
++            auto buffer = device->createBuffer(RenderBufferDesc::UploadBuffer(sizeof(data), flags));
++            if (!buffer) {
++                return nullptr;
++            }
++            void *mapping = buffer->map();
++            if (!mapping) {
++                return nullptr;
++            }
++            std::memcpy(mapping, &data, sizeof(data));
++            buffer->unmap();
++            return buffer;
++        }
++
++        template <typename T> bool bind(RenderDescriptorSetBase &set, uint32_t index, const T &value, uint32_t stride = 0) {
++            auto buffer = upload(value, RenderBufferFlag::NONE);
++            if (!buffer) {
++                return false;
++            }
++            if (stride) {
++                set.setBuffer(index, buffer.get(), sizeof(value), RenderBufferStructuredView(stride));
++            }
++            else {
++                set.setBuffer(index, buffer.get(), sizeof(value));
++            }
++            buffers.push_back(std::move(buffer));
++            return true;
++        }
++
++        bool initializeVertices() {
++            // Both windings keep the test draw populated with either culling mode.
++            using Vec4 = std::array<float, 4>;
++            const std::array<Vec4, 6> rect = {{
++                { -1, -1, 0.5f, 1 }, { 3, -1, 0.5f, 1 }, { -1, 3, 0.5f, 1 },
++                { -1, -1, 0.5f, 1 }, { -1, 3, 0.5f, 1 }, { 3, -1, 0.5f, 1 },
++            }};
++            std::array<Vec4, 6> projected = rect;
++            for (auto &vertex : projected) {
++                vertex[0] = (vertex[0] + 1.0f) * (Extent / 2.0f);
++                vertex[1] = (1.0f - vertex[1]) * (Extent / 2.0f);
++            }
++            const std::array<std::array<float, 2>, 6> uvValues = {{
++                { 0, 0 }, { 2, 0 }, { 0, 2 }, { 0, 0 }, { 0, 2 }, { 2, 0 },
++            }};
++            std::array<Vec4, 6> colors;
++            colors.fill({ 1.0f, 1.0f, 1.0f, 1.0f });
++            rectPositions = upload(rect, RenderBufferFlag::VERTEX);
++            projectedPositions = upload(projected, RenderBufferFlag::VERTEX);
++            uv = upload(uvValues, RenderBufferFlag::VERTEX);
++            vertexColor = upload(colors, RenderBufferFlag::VERTEX);
++            return rectPositions && projectedPositions && uv && vertexColor;
++        }
++    };
++}
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+index 66b8d542dadf6bac36e4f2b382e69586991a1654..84e376525f0d3c1c35333cb407aa471b1dc5b749 100644
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -266,6 +266,21 @@ namespace RT64 {
+         pipeline = createPipeline(creation);
+     }
+ 
++    std::unique_ptr<RenderPipelineLayout> RasterShader::createLayout(RenderDevice *device, const SamplerLibrary &samplers) {
++        FramebufferRendererDescriptorCommonSet descriptorCommonSet(samplers, device->getCapabilities().raytracing);
++        FramebufferRendererDescriptorTextureSet descriptorTextureSet;
++        FramebufferRendererDescriptorFramebufferSet descriptorFramebufferSet;
++        RenderPipelineLayoutBuilder layoutBuilder;
++        layoutBuilder.begin(false, true);
++        layoutBuilder.addPushConstant(0, 0, sizeof(interop::RasterParams), RenderShaderStageFlag::VERTEX | RenderShaderStageFlag::PIXEL);
++        layoutBuilder.addDescriptorSet(descriptorCommonSet);
++        layoutBuilder.addDescriptorSet(descriptorTextureSet);
++        layoutBuilder.addDescriptorSet(descriptorTextureSet);
++        layoutBuilder.addDescriptorSet(descriptorFramebufferSet);
++        layoutBuilder.end();
++        return layoutBuilder.create(device);
++    }
++
+     RasterShader::~RasterShader() { }
+ 
+     RasterShaderText RasterShader::generateShaderText(const ShaderDescription &desc, bool multisampling) {
+@@ -431,7 +446,8 @@ namespace RT64 {
+     const uint64_t RasterShaderUber::RasterPSLibraryHash = 0;
+ #endif
+ 
+-    RasterShaderUber::RasterShaderUber(RenderDevice *device, RenderShaderFormat shaderFormat, const RenderMultisampling &multisampling, const ShaderLibrary *shaderLibrary, uint32_t threadCount) {
++    RasterShaderUber::RasterShaderUber(RenderDevice *device, RenderShaderFormat shaderFormat, const RenderMultisampling &multisampling, const ShaderLibrary *shaderLibrary, uint32_t threadCount)
++        : useIndividualPipelineWaits(useSingleLevelRasterSampler(device, shaderFormat) && multisampling.sampleCount == 1) {
+         assert(device != nullptr);
+ 
+         // Create the shaders.
+@@ -479,18 +495,20 @@ namespace RT64 {
+                 RasterPSCpuSingleLevelBlobSPIRV, std::size(RasterPSCpuSingleLevelBlobSPIRV), "PSMain", shaderFormat);
+         }
+ 
+-        FramebufferRendererDescriptorCommonSet descriptorCommonSet(shaderLibrary->samplerLibrary, device->getCapabilities().raytracing);
+-        FramebufferRendererDescriptorTextureSet descriptorTextureSet;
+-        FramebufferRendererDescriptorFramebufferSet descriptorFramebufferSet;
+-        RenderPipelineLayoutBuilder layoutBuilder;
+-        layoutBuilder.begin(false, true);
+-        layoutBuilder.addPushConstant(0, 0, sizeof(interop::RasterParams), RenderShaderStageFlag::VERTEX | RenderShaderStageFlag::PIXEL);
+-        layoutBuilder.addDescriptorSet(descriptorCommonSet);
+-        layoutBuilder.addDescriptorSet(descriptorTextureSet);
+-        layoutBuilder.addDescriptorSet(descriptorTextureSet);
+-        layoutBuilder.addDescriptorSet(descriptorFramebufferSet);
+-        layoutBuilder.end();
+-        pipelineLayout = layoutBuilder.create(device);
++        pipelineLayout = RasterShader::createLayout(device, shaderLibrary->samplerLibrary);
++
++        if (useIndividualPipelineWaits) {
++            // A fallback whose shader module could not be created has no
++            // worker. Publish an empty slot so its caller can use the general
++            // shader without waiting for a notification that cannot arrive.
++            for (size_t family = 0; family < cpuPixelShaders.size(); ++family) {
++                if (!cpuPixelShaders[family]) {
++                    for (auto &slot : cpuPipelines[family]) {
++                        slot.ready.store(true, std::memory_order_relaxed);
++                    }
++                }
++            }
++        }
+ 
+         // Generate all possible combinations of pipeline creations and assign them to each thread. Skip the ones that are invalid.
+         uint32_t pipelineCount = uint32_t(std::size(pipelines));
+@@ -514,7 +532,9 @@ namespace RT64 {
+             creation.zUpd = i & (1 << 1);
+             creation.cvgAdd = i & (1 << 2);
+ 
+-            pipelineThreadCreations[threadIndex].emplace_back(creation);
++            if (!useIndividualPipelineWaits) {
++                pipelineThreadCreations[threadIndex].emplace_back(creation);
++            }
+             for (const auto &shader : cpuPixelShaders) {
+                 if (shader != nullptr) {
+                     PipelineCreation fallbackCreation = creation;
+@@ -522,14 +542,22 @@ namespace RT64 {
+                     pipelineThreadCreations[threadIndex].emplace_back(std::move(fallbackCreation));
+                 }
+             }
++            if (useIndividualPipelineWaits) {
++                // Put the small CPU fallbacks ahead of the general shader.
++                pipelineThreadCreations[threadIndex].emplace_back(creation);
++            }
+             threadIndex = (threadIndex + 1) % pipelineThreadCreations.size();
+         }
+ 
+-        // Spawn the threads that will compile all the pipelines.
+-        pipelineThreads.clear();
+-        pipelineThreads.resize(pipelineThreadCreations.size());
+-        for (uint32_t i = 0; i < uint32_t(pipelineThreads.size()); i++) {
+-            pipelineThreads[i] = std::make_unique<std::thread>(&RasterShaderUber::threadCreatePipelines, this, i);
++        auto startPipelineWorkers = [this]() {
++            pipelineThreads.resize(pipelineThreadCreations.size());
++            pendingPipelineThreads.store(uint32_t(pipelineThreads.size()), std::memory_order_relaxed);
++            for (uint32_t i = 0; i < uint32_t(pipelineThreads.size()); i++) {
++                pipelineThreads[i] = std::make_unique<std::thread>(&RasterShaderUber::threadCreatePipelines, this, i);
++            }
++        };
++        if (!useIndividualPipelineWaits) {
++            startPipelineWorkers();
+         }
+ 
+         // Create the pipelines for post blend operations.
+@@ -594,6 +622,12 @@ namespace RT64 {
+ 
+         postBlendDesc.pixelShader = postBlendSubNegativePixelShader.get();
+         postBlendDitherNoiseSubNegativePipeline = device->createGraphicsPipeline(postBlendDesc);
++
++        // On CPU Vulkan the driver also runs pipeline creation on the host.
++        // Finish the required setup before optional workers compete with it.
++        if (useIndividualPipelineWaits) {
++            startPipelineWorkers();
++        }
+     }
+ 
+     RasterShaderUber::~RasterShaderUber() {
+@@ -604,11 +638,8 @@ namespace RT64 {
+         // Delay the creation of all other pipelines until the first pipeline is created. This can help the
+         // driver reuse its shader cache between pipelines and achieve a much lower creation time than if
+         // all threads started at the same time.
+-        if (threadIndex > 0) {
+-            std::unique_lock<std::mutex> lock(firstPipelineMutex);
+-            firstPipelineCondition.wait(lock, [this]() {
+-                return (pipelines[0] != nullptr);
+-            });
++        if (!useIndividualPipelineWaits && threadIndex > 0) {
++            waitForPipeline(pipelines[0]);
+         }
+ 
+         for (const PipelineCreation &creation : pipelineThreadCreations[threadIndex]) {
+@@ -617,19 +648,32 @@ namespace RT64 {
+             // CPU fallback shaders share the fixed-function state and
+             // descriptor layout with the general pipeline.
+             const auto cpuShader = std::find_if(cpuPixelShaders.begin(), cpuPixelShaders.end(),
+-                [&](const auto &shader) { return creation.pixelShader == shader.get(); });
+-            if (cpuShader != cpuPixelShaders.end()) {
+-                cpuPipelines[cpuShader - cpuPixelShaders.begin()][pipelineIndex] = RasterShader::createPipeline(creation);
+-            }
+-            else if (pipelineIndex == 0) {
+-                firstPipelineMutex.lock();
+-                pipelines[pipelineIndex] = RasterShader::createPipeline(creation);
+-                firstPipelineMutex.unlock();
+-                firstPipelineCondition.notify_all();
+-            }
+-            else {
+-                pipelines[pipelineIndex] = RasterShader::createPipeline(creation);
++                [&](const auto &shader) { return shader && creation.pixelShader == shader.get(); });
++            PipelineSlot &slot = (cpuShader != cpuPixelShaders.end())
++                ? cpuPipelines[cpuShader - cpuPixelShaders.begin()][pipelineIndex]
++                : pipelines[pipelineIndex];
++            auto pipeline = RasterShader::createPipeline(creation);
++            {
++                const std::lock_guard<std::mutex> lock(pipelineMutex);
++                slot.pipeline = std::move(pipeline);
++                slot.ready.store(true, std::memory_order_release);
+             }
++            pipelineCondition.notify_all();
++        }
++        pendingPipelineThreads.fetch_sub(1, std::memory_order_release);
++    }
++
++    const RenderPipeline *RasterShaderUber::waitForPipeline(const PipelineSlot &slot) const {
++        if (!slot.ready.load(std::memory_order_acquire)) {
++            std::unique_lock<std::mutex> lock(pipelineMutex);
++            pipelineCondition.wait(lock, [&slot]() { return slot.ready.load(std::memory_order_relaxed); });
++        }
++        return slot.pipeline.get();
++    }
++
++    void RasterShaderUber::finishPipelineCreationIfReady() {
++        if (!useIndividualPipelineWaits || pendingPipelineThreads.load(std::memory_order_acquire) == 0) {
++            waitForPipelineCreation();
+         }
+     }
+ 
+@@ -657,12 +701,11 @@ namespace RT64 {
+ 
+     const RenderPipeline *RasterShaderUber::getPipeline(bool zCmp, bool zUpd, bool cvgAdd, RasterFallback fallback) const {
+         const auto index = pipelineStateIndex(zCmp, zUpd, cvgAdd);
+-        if (fallback != RasterFallback::General) {
+-            const auto &pipeline = cpuPipelines[size_t(fallback)][index];
+-            if (pipeline != nullptr) {
+-                return pipeline.get();
++        if (useIndividualPipelineWaits && fallback != RasterFallback::General) {
++            if (const auto *pipeline = waitForPipeline(cpuPipelines[size_t(fallback)][index])) {
++                return pipeline;
+             }
+         }
+-        return pipelines[index].get();
++        return waitForPipeline(pipelines[index]);
+     }
+ };
+diff --git a/src/render/rt64_raster_shader.h b/src/render/rt64_raster_shader.h
+index c501ad5c7fa0f135133cb7753ac3978919e2f725..7626f76646eefc45da9a90e760b948127e44bc7b 100644
+--- a/src/render/rt64_raster_shader.h
++++ b/src/render/rt64_raster_shader.h
+@@ -7,6 +7,7 @@
+ #include "rt64_shader_common.h"
+ 
+ #include <array>
++#include <atomic>
+ #include <condition_variable>
+ #include <mutex>
+ #include <thread>
+@@ -64,6 +65,8 @@ namespace RT64 {
+         std::string pixelShader;
+     };
+ 
++    struct SamplerLibrary;
++
+     struct RasterShader {
+         ShaderDescription desc;
+         RenderDevice *device;
+@@ -75,6 +78,7 @@ namespace RT64 {
+         ~RasterShader();
+         static RasterShaderText generateShaderText(const ShaderDescription &desc, bool multisampling);
+         static std::unique_ptr<RenderPipeline> createPipeline(const PipelineCreation &c);
++        static std::unique_ptr<RenderPipelineLayout> createLayout(RenderDevice *device, const SamplerLibrary &samplers);
+         static RenderMultisampling generateMultisamplingPattern(uint32_t sampleCount, bool sampleLocationsSupported);
+     };
+ 
+@@ -84,13 +88,19 @@ namespace RT64 {
+         static const uint64_t RasterVSLibraryHash;
+         static const uint64_t RasterPSLibraryHash;
+ 
+-        std::unique_ptr<RenderPipeline> pipelines[8];
+-        std::array<std::array<std::unique_ptr<RenderPipeline>, 8>, 3> cpuPipelines;
++        struct PipelineSlot {
++            std::unique_ptr<RenderPipeline> pipeline;
++            std::atomic<bool> ready{false};
++        };
++        std::array<PipelineSlot, 8> pipelines;
++        std::array<std::array<PipelineSlot, 8>, size_t(RasterFallback::General)> cpuPipelines;
++        const bool useIndividualPipelineWaits;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseAddPipeline;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseSubPipeline;
+         std::unique_ptr<RenderPipeline> postBlendDitherNoiseSubNegativePipeline;
+-        std::mutex firstPipelineMutex;
+-        std::condition_variable firstPipelineCondition;
++        mutable std::mutex pipelineMutex;
++        mutable std::condition_variable pipelineCondition;
++        std::atomic<uint32_t> pendingPipelineThreads{0};
+         bool pipelinesCreated = false;
+         std::unique_ptr<RenderPipelineLayout> pipelineLayout;
+         std::vector<std::vector<PipelineCreation>> pipelineThreadCreations;
+@@ -103,6 +113,8 @@ namespace RT64 {
+         ~RasterShaderUber();
+         void threadCreatePipelines(uint32_t threadIndex);
+         void waitForPipelineCreation();
++        void finishPipelineCreationIfReady();
++        const RenderPipeline *waitForPipeline(const PipelineSlot &slot) const;
+         uint32_t pipelineStateIndex(bool zCmp, bool zUpd, bool cvgAdd) const;
+         const RenderPipeline *getPipeline(bool zCmp, bool zUpd, bool cvgAdd, RasterFallback fallback = RasterFallback::General) const;
+     };
+diff --git a/src/render/rt64_raster_shader_cache.cpp b/src/render/rt64_raster_shader_cache.cpp
+index f7e4541e1af0d8a6155f05f27735ddf25a7cf876..48a1ac92375b12b25dcbf666f4b5692ef0f8bdd3 100644
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -5,6 +5,10 @@
+ #include "rt64_raster_shader_cache.h"
+ 
+ #include "common/rt64_thread.h"
++#include "rt64_raster_native_warmup.h"
++
++#include <cstdio>
++#include <cstdlib>
+ 
+ #define ENABLE_OPTIMIZED_SHADER_GENERATION
+ 
+@@ -63,6 +67,7 @@ namespace RT64 {
+                 std::unique_ptr<RasterShader> newShader = std::make_unique<RasterShader>(shaderCache->device, shaderDesc, uberPipelineLayout, shaderCache->shaderFormat, multisampling, shaderCache->shaderCompiler.get(), &shaderCache->optimizerCacheSPIRV);
+ 
+                 {
++                    shaderCache->prepareNativeShader(*newShader);
+                     const std::unique_lock<std::mutex> lock(shaderCache->GPUShadersMutex);
+                     shaderCache->GPUShaders[shaderDesc.hash()] = std::move(newShader);
+                 }
+@@ -104,6 +109,7 @@ namespace RT64 {
+ 
+         shaderUber = std::make_unique<RasterShaderUber>(device, shaderFormat, multisampling, shaderLibrary, ubershaderThreadCount);
+         usesHDR = shaderLibrary->usesHDR;
++        warmupShaders = shaderLibrary;
+ 
+         // Initialize the re-spirv optimizer cache.
+         if (shaderFormat == RenderShaderFormat::SPIRV) {
+@@ -187,4 +193,83 @@ namespace RT64 {
+         std::unique_lock<std::mutex> lock(GPUShadersMutex);
+         return GPUShaders.size();
+     }
++
++    bool RasterShaderCache::nativeWarmupEnabled(const RenderDevice *device, RenderShaderFormat format) {
++        const char *setting = std::getenv("DKR_CPU_TITLE_PREP");
++        return setting && setting[0] == '1' && setting[1] == '\0' &&
++            useSingleLevelRasterSampler(device, format);
++    }
++
++    void RasterShaderCache::configureNativeWarmup(RenderInterface *backgroundInterface, std::unique_ptr<RenderCommandQueue> queue) {
++        warmupInterface = backgroundInterface;
++        warmupQueue = std::move(queue);
++    }
++
++    void RasterShaderCache::submitNativeWarmup(const ShaderDescription &desc) {
++        {
++            const std::lock_guard<std::mutex> lock(submissionMutex);
++            nativeWarmupKeys.emplace(desc.hash());
++        }
++        submit(desc);
++    }
++
++    void RasterShaderCache::prepareNativeShader(const RasterShader &shader) {
++        if (!nativeWarmupEnabled(device, shaderFormat)) {
++            return;
++        }
++        {
++            const std::lock_guard<std::mutex> lock(submissionMutex);
++            if (nativeWarmupKeys.erase(shader.desc.hash()) == 0) {
++                return;
++            }
++        }
++
++        // The queue and attachment set are used only by the preparation
++        // workers. A live frame never waits on this mutex.
++        const std::lock_guard<std::mutex> lock(nativeWarmupMutex);
++        if (!nativeWarmupTried) {
++            nativeWarmupTried = true;
++            if (warmupQueue) {
++                nativeWarmup = std::make_unique<RasterNativeWarmup>(device, std::move(warmupQueue),
++                    warmupShaders->samplerLibrary, usesHDR);
++                std::fprintf(stderr, "[cpu-title-prep] reserved Vulkan queue\n");
++            }
++#if defined(__linux__) && !defined(__ANDROID__)
++            else if (warmupInterface && device->getDescription().name.find("llvmpipe") != std::string::npos) {
++                // Older Lavapipe exposes one queue. A second logical device
++                // can populate Mesa's native disk cache without occupying it.
++                auto secondary = warmupInterface->createDevice(device->getDescription().name);
++                if (secondary && secondary->getDescription().type == RenderDeviceType::CPU) {
++                    warmupDevice = std::move(secondary);
++                    warmupDeviceShaders = std::make_unique<ShaderLibrary>(usesHDR, false);
++                    warmupDeviceShaders->setupSamplers(warmupDevice.get());
++                    warmupLayout = RasterShader::createLayout(warmupDevice.get(), warmupDeviceShaders->samplerLibrary);
++                    auto queue = warmupDevice->createCommandQueue(RenderCommandListType::DIRECT);
++                    nativeWarmup = std::make_unique<RasterNativeWarmup>(warmupDevice.get(), std::move(queue),
++                        warmupDeviceShaders->samplerLibrary, usesHDR);
++                    std::fprintf(stderr, "[cpu-title-prep] separate Vulkan device\n");
++                }
++            }
++#endif
++        }
++        if (!nativeWarmup) {
++            return;
++        }
++
++        bool drawn;
++        if (warmupDevice) {
++            // Populate the cache using the same SPIR-V and fixed-function
++            // state as the foreground pipeline, without sharing Vk objects.
++            const RasterShader secondary(warmupDevice.get(), shader.desc, warmupLayout.get(), shaderFormat,
++                multisampling, shaderCompiler.get(), &optimizerCacheSPIRV);
++            drawn = nativeWarmup->draw(secondary, warmupLayout.get());
++        }
++        else {
++            drawn = nativeWarmup->draw(shader, shaderUber->pipelineLayout.get());
++        }
++        if (drawn) {
++            std::fprintf(stderr, "[cpu-title-prep] warmed=%016llx\n",
++                static_cast<unsigned long long>(shader.desc.hash()));
++        }
++    }
+ };
+\ No newline at end of file
+diff --git a/src/render/rt64_raster_shader_cache.h b/src/render/rt64_raster_shader_cache.h
+index 0bb7c977a7710d7de1a512399f57bcb3ed05b8fd..a24e69eb5277cd72f75791f8fe0cdb5d2fa91e2e 100644
+--- a/src/render/rt64_raster_shader_cache.h
++++ b/src/render/rt64_raster_shader_cache.h
+@@ -12,10 +12,13 @@
+ #include <queue>
+ #include <thread>
+ #include <unordered_map>
++#include <unordered_set>
+ 
+ #include "rt64_raster_shader.h"
+ 
+ namespace RT64 {
++    class RasterNativeWarmup;
++
+     struct RasterShaderCache {
+         struct CompilationThread {
+             RasterShaderCache *shaderCache;
+@@ -45,11 +48,25 @@ namespace RT64 {
+         std::unique_ptr<ShaderCompiler> shaderCompiler;
+         RenderMultisampling multisampling;
+         bool usesHDR = false;
++        const ShaderLibrary *warmupShaders = nullptr;
++        RenderInterface *warmupInterface = nullptr;
++        std::unique_ptr<RenderDevice> warmupDevice;
++        std::unique_ptr<ShaderLibrary> warmupDeviceShaders;
++        std::unique_ptr<RenderPipelineLayout> warmupLayout;
++        std::unique_ptr<RenderCommandQueue> warmupQueue;
++        std::unique_ptr<RasterNativeWarmup> nativeWarmup;
++        std::mutex nativeWarmupMutex;
++        std::unordered_set<uint64_t> nativeWarmupKeys;
++        bool nativeWarmupTried = false;
+         
+         RasterShaderCache(uint32_t threadCount, uint32_t ubershaderThreadCount);
+         ~RasterShaderCache();
+         void setup(RenderDevice *device, RenderShaderFormat shaderFormat, const ShaderLibrary *shaderLibrary, const RenderMultisampling &multisampling);
+         void submit(const ShaderDescription &desc);
++        void submitNativeWarmup(const ShaderDescription &desc);
++        void configureNativeWarmup(RenderInterface *backgroundInterface, std::unique_ptr<RenderCommandQueue> queue);
++        void prepareNativeShader(const RasterShader &shader);
++        static bool nativeWarmupEnabled(const RenderDevice *device, RenderShaderFormat format);
+         void waitForAll();
+         void destroyAll();
+         RasterShader *getGPUShader(const ShaderDescription &desc);
+diff --git a/src/render/rt64_shader_library.cpp b/src/render/rt64_shader_library.cpp
+index a37026363c15903c697d7815dec8fa6efd9398b2..1db307aa20f99686977c4773b0d7530efc60f9c0 100644
+--- a/src/render/rt64_shader_library.cpp
++++ b/src/render/rt64_shader_library.cpp
+@@ -212,19 +212,7 @@ namespace RT64 {
+ 
+     ShaderLibrary::~ShaderLibrary() { }
+ 
+-    void ShaderLibrary::setupCommonShaders(RenderInterface *rhi, RenderDevice *device) {
+-        assert(rhi != nullptr);
+-        assert(device != nullptr);
+-
+-        // Retrieve the shader format used by the RHI.
+-        const RenderInterfaceCapabilities interfaceCapabilities = rhi->getCapabilities();
+-        const RenderDeviceCapabilities deviceCapabilities = device->getCapabilities();
+-        const RenderShaderFormat shaderFormat = interfaceCapabilities.shaderFormat;
+-        RenderPipelineLayoutBuilder layoutBuilder;
+-
+-        // Create shaders shared across all pipelines.
+-        std::unique_ptr<RenderShader> fullScreenVertexShader = device->createShader(CREATE_SHADER_INPUTS(FullScreenVSBlobDXIL, FullScreenVSBlobSPIRV, FullScreenVSBlobMSL, "VSMain", shaderFormat));
+-        
++    void ShaderLibrary::setupSamplers(RenderDevice *device) {
+         auto fillSamplerSet = [&](SamplerSet &set, RenderFilter filter, bool anisotropyEnabled) {
+             RenderSamplerDesc samplerDesc;
+             const uint32_t anisotropy = getDefaultSamplerAnisotropy();
+@@ -284,6 +272,22 @@ namespace RT64 {
+ 
+         fillSamplerSet(samplerLibrary.nearest, RenderFilter::NEAREST, false);
+         fillSamplerSet(samplerLibrary.linear, RenderFilter::LINEAR, true);
++    }
++
++    void ShaderLibrary::setupCommonShaders(RenderInterface *rhi, RenderDevice *device) {
++        assert(rhi != nullptr);
++        assert(device != nullptr);
++
++        // Retrieve the shader format used by the RHI.
++        const RenderInterfaceCapabilities interfaceCapabilities = rhi->getCapabilities();
++        const RenderDeviceCapabilities deviceCapabilities = device->getCapabilities();
++        const RenderShaderFormat shaderFormat = interfaceCapabilities.shaderFormat;
++        RenderPipelineLayoutBuilder layoutBuilder;
++
++        // Create shaders shared across all pipelines.
++        std::unique_ptr<RenderShader> fullScreenVertexShader = device->createShader(CREATE_SHADER_INPUTS(FullScreenVSBlobDXIL, FullScreenVSBlobSPIRV, FullScreenVSBlobMSL, "VSMain", shaderFormat));
++
++        setupSamplers(device);
+ 
+         // Bicubic scaling.
+         {
+diff --git a/src/render/rt64_shader_library.h b/src/render/rt64_shader_library.h
+index 3f9c9ee6cc2440017f475dda5619cc3bc5662d3d..3bb4514fcbf6e7be9c2954137fab79fa0e1dc07e 100644
+--- a/src/render/rt64_shader_library.h
++++ b/src/render/rt64_shader_library.h
+@@ -66,6 +66,7 @@ namespace RT64 {
+ 
+         ShaderLibrary(bool usesHDR, bool usesHardwareResolve);
+         ~ShaderLibrary();
++        void setupSamplers(RenderDevice *device);
+         void setupCommonShaders(RenderInterface *rhi, RenderDevice *device);
+         void setupMultisamplingShaders(RenderInterface *rhi, RenderDevice *device, const RenderMultisampling &multisampling);
+     };
+diff --git a/src/shaders/TextureSampler.hlsli b/src/shaders/TextureSampler.hlsli
+index 71b598e2d201b9e23a5e2e6d8329758de6ead800..3c2eb0cd6c5e98dd5f8039b565663c0f6fd99e94 100644
+--- a/src/shaders/TextureSampler.hlsli
++++ b/src/shaders/TextureSampler.hlsli
+@@ -194,13 +194,25 @@ float4 sampleTextureLevel(const RDPTile rdpTile, const GPUTile gpuTile, bool fil
+     bool filtering = or(filterBilerp, linearFiltering);
+     float4 samples[4];
+     const uint nativeSampler = rdpTile.nativeSampler;
+-    bool gpuTileUsesTMEM = canDecodeTMEM && gpuTileFlagRawTMEM(gpuTile.flags);
++#ifdef DKR_CPU_SIMPLE_TEXTURES
++    // The CPU texture-zero fallback is selected only for decoded tiles.
++    const bool gpuTileUsesTMEM = false;
++#else
++    const bool gpuTileUsesTMEM = canDecodeTMEM && gpuTileFlagRawTMEM(gpuTile.flags);
++#endif
+     if ((nativeSampler == NATIVE_SAMPLER_NONE) || gpuTileUsesTMEM) {
+         // Each tap uses the same clamp bounds and wrapping mask.
+         const TextureTileAddress address = textureTileAddress(rdpTile, gpuTile, tcScale, mipLevel);
+ #if USE_FOR_LOOPS
+         int numSamples = select_uint(filtering, 4, 1);
++#if defined(DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER)
++        // Keep one tap body in the dynamic CPU shader. Unrolling replicates
++        // the address, format and sampler branches up to four times during
++        // the CPU driver's first-use native compilation.
++        [loop]
++#else
+         [unroll]
++#endif
+         for (int i = 0; i < numSamples; i++) {
+             samples[i] = clampWrapMirrorSample(rdpTile, gpuTile, address, texelBaseInt + int2(i >> 1, i & 1), tlut, gpuTileUsesTMEM, mipLevel);
+         }
+@@ -218,7 +230,14 @@ float4 sampleTextureLevel(const RDPTile rdpTile, const GPUTile gpuTile, bool fil
+         Texture2D texture = gTextures[NonUniformResourceIndex(gpuTile.textureIndex)];
+ #if USE_FOR_LOOPS
+         int numSamples = select_uint(filtering, 4, 1);
++#if defined(DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER)
++        // Keep one tap body in the dynamic CPU shader. Unrolling replicates
++        // the address, format and sampler branches up to four times during
++        // the CPU driver's first-use native compilation.
++        [loop]
++#else
+         [unroll]
++#endif
+         for (int i = 0; i < numSamples; i++) {
+             samples[i] = sampleTextureNative(texture, nativeSampler, texelBaseInt + int2(i >> 1, i & 1), gpuTile.textureDimensions.xy);
+         }
+diff --git a/src/shared/rt64_color_combiner.h b/src/shared/rt64_color_combiner.h
+index bf3d719724ed93418fd3ad8e05bb1fb8faf7337c..08004b301bd0d26952ec8cb27f0aabf26a4ba086 100644
+--- a/src/shared/rt64_color_combiner.h
++++ b/src/shared/rt64_color_combiner.h
+@@ -613,6 +613,25 @@ namespace interop {
+ 
+             const uint cycleType = inputs.otherMode.cycleType();
+             const bool twoCycle = (cycleType == G_CYC_2CYCLE);
++#if defined(DKR_SOFTWARE_SINGLE_LEVEL_SAMPLER) && defined(DYNAMIC_RENDER_PARAMS)
++            if (cycleType == G_CYC_COPY) {
++                combinerColor = inputs.texVal0.rgba;
++                alphaCompareValue = combinerColor.a;
++            }
++            else {
++                // Keep one copy of the combiner code in the CPU fallback shader.
++                // Alpha testing still uses the output of the first executed cycle.
++                alphaCompareValue = 0.0f;
++                const uint firstCycle = twoCycle ? 0U : 1U;
++                [loop]
++                for (uint cycle = firstCycle; cycle < 2U; cycle++) {
++                    runCycle(inputs, cycle, twoCycle, combinerColor);
++                    if (cycle == firstCycle) {
++                        alphaCompareValue = combinerColor.a;
++                    }
++                }
++            }
++#else
+             if (cycleType == G_CYC_COPY) {
+                 combinerColor = inputs.texVal0.rgba;
+             }
+@@ -625,6 +644,7 @@ namespace interop {
+             if (cycleType == G_CYC_2CYCLE) {
+                 runCycle(inputs, 1, twoCycle, combinerColor);
+             }
++#endif
+ 
+             wrapClamp(combinerColor.r);
+             wrapClamp(combinerColor.g);

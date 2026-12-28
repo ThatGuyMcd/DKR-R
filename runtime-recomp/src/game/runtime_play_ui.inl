@@ -138,6 +138,7 @@ struct PlayPageState {
     std::map<std::string, double> entered;
     std::optional<PlayNotice> leaving;
     bool play_requested = false;
+    bool quit_requested = false;
     float leaving_height = 0.0F;
     double leaving_at = -10.0;
     enum class Focus { None, Start, Browse, Rom } focus = Focus::None;
@@ -568,6 +569,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         state.entered.clear();
         state.leaving.reset();
         state.play_requested = false;
+        state.quit_requested = false;
         state.arrived_at = -10.0;
         state.focus = play.rom_ready ? PlayPageState::Focus::Start : PlayPageState::Focus::Browse;
         state.was_ready = play.rom_ready;
@@ -889,7 +891,10 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     {
         const bool can_start =
             live || (play.rom_ready && !imports_busy && !launch_modal && !g_play_offline_after_leave);
-        const float button_width = live ? row_width : std::max(1.F, (row_width - kPlayLaunchActionGap) * .5F);
+        const bool can_quit = live && !lobby;
+        if (!can_quit)
+            state.quit_requested = false;
+        const float button_width = live && lobby ? row_width : std::max(1.F, (row_width - kPlayLaunchActionGap) * .5F);
         const auto fit = [&](const char* label, RaceButtonLook look) {
             const float natural = PaddockRaceButtonWidth(label, look.font_px) - 34.F;
             look.font_px *= std::clamp((button_width - 34.F) / std::max(1.F, natural), .45F, 1.F);
@@ -930,9 +935,10 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         }
         // Let the launcher or overlay consume the whole confirm press before
         // the game can see that same button.
-        if (state.play_requested && can_start && can_focus && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown) &&
-            !ImGui::IsKeyDown(ImGuiKey_Space) && !ImGui::IsKeyDown(ImGuiKey_Enter) &&
-            !ImGui::IsKeyDown(ImGuiKey_KeypadEnter)) {
+        const bool confirm_released = !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown) &&
+                                      !ImGui::IsKeyDown(ImGuiKey_Space) && !ImGui::IsKeyDown(ImGuiKey_Enter) &&
+                                      !ImGui::IsKeyDown(ImGuiKey_KeypadEnter);
+        if (state.play_requested && can_start && can_focus && confirm_released) {
             state.play_requested = false;
             if (live)
                 g_overlay_visible.store(false, std::memory_order_release);
@@ -941,6 +947,28 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         }
         ImGui::EndDisabled();
         PlayLaunchButtonCheck(can_start);
+        if (can_quit) {
+            ImGui::SameLine(0.F, kPlayLaunchActionGap);
+            RaceButtonLook quit = look;
+            quit.fill = 0x9E1C24;
+            quit.border = 0xFF8A80;
+            quit.border_alpha = 255U;
+            quit.text = 0xFFF1EE;
+            quit.ring_alpha = 0U;
+            quit.drop_colour = 0x5A0E14;
+            constexpr const char* quit_label = "EXIT ROM###play-exit-rom";
+            if (PaddockRaceButton(quit_label, {button_width, kPlayStartHeight}, fit(quit_label, quit)))
+                ImGui::OpenPopup("Exit ROM?");
+            LibraryNavigationPinnedAction(ImGui::GetItemID(), true);
+        }
+        // Wait for release so the same press cannot launch another game.
+        if (state.quit_requested && can_quit && can_focus && confirm_released) {
+            state.quit_requested = false;
+            SaveSettings();
+            g_lifecycle_request.store(dkr::runtime::ui::LifecycleRequest::StopGame, std::memory_order_release);
+            g_overlay_visible.store(false, std::memory_order_release);
+            ultramodern::quit();
+        }
         if (!live) {
             ImGui::SameLine(0.F, kPlayLaunchActionGap);
             RaceButtonLook speedrunning = look;
@@ -959,6 +987,19 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
             PlaySpeedrunningButtonCheck();
         }
         ImGui::PopStyleVar();
+    }
+    if (BeginSettingsDialog("Exit ROM?", "EXIT ROM?", 620.0F, 0x5A0E14)) {
+        PaddockText(PaddockReading(16.0F, false, 1.45F), PaddockRgb(0xB0C9CC),
+                    "Stop the game and go back to DKR-R's menu? Unsaved progress may be lost.", SettingsDialogInner());
+        PaddockGap(20.0F);
+        if (!live || lobby || PlayNoticeButton("CANCEL"))
+            ImGui::CloseCurrentPopup();
+        ImGui::SameLine();
+        if (PlayNoticeButton("EXIT ROM") && live && !lobby) {
+            state.quit_requested = true;
+            ImGui::CloseCurrentPopup();
+        }
+        EndSettingsDialog();
     }
     if (BeginSettingsDialog("Leave lobby and play offline?", "LEAVE LOBBY & PLAY OFFLINE?", 620.0F, 0x06336E)) {
         PaddockText(

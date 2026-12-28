@@ -8,7 +8,6 @@ struct SessionVoiceUi {
     int key = SDL_SCANCODE_V, pad = SDL_CONTROLLER_BUTTON_LEFTSTICK;
     bool capture_key = false, capture_pad = false, waiting_release = false;
     std::string notice;
-    dkr::voice::Time last_mix{};
 
     static void release(SDL_AudioDeviceID& id) {
         if (id) {
@@ -20,7 +19,7 @@ struct SessionVoiceUi {
     void close() {
         release(microphone);
         release(speaker);
-        last_mix = {};
+        dkr::runtime::audio::voice_ducking.clear();
     }
     static SDL_AudioDeviceID device(bool record) {
         if (record)
@@ -97,6 +96,7 @@ struct SessionVoiceUi {
             return;
         }
         if (changed) {
+            dkr::runtime::audio::voice_ducking.clear();
             waiting_release = v.input == voice::Hold;
             if (speaker)
                 SDL_ClearQueuedAudio(speaker);
@@ -106,6 +106,7 @@ struct SessionVoiceUi {
             }
         }
         if (!v.racing) {
+            dkr::runtime::audio::voice_ducking.clear();
             release(speaker);
             if (v.input != voice::Open)
                 release(microphone);
@@ -149,10 +150,17 @@ struct SessionVoiceUi {
         } else {
             release(microphone);
         }
-        if (SDL_GetQueuedAudioSize(speaker) < sizeof(voice::Audio) * 2) {
+        // One 30 ms packet per UI frame starves playback at 30 Hz. Refill a bounded
+        // two-packet buffer without padding silence or accumulating delayed speech.
+        for (unsigned i = 0; i < 2 && SDL_GetQueuedAudioSize(speaker) < sizeof(voice::Audio) * 2; ++i) {
             voice::Audio out{};
-            if (voice::room.mix(cookie, now, out))
-                SDL_QueueAudio(speaker, out.data(), sizeof(out));
+            if (!voice::room.mix(cookie, now, out))
+                break;
+            if (SDL_QueueAudio(speaker, out.data(), sizeof(out)) != 0) {
+                disable("Voice output failed. Choose a mode to reconnect.");
+                return;
+            }
+            dkr::runtime::audio::voice_ducking.observe(out, now);
         }
     }
     void apply(const dkr::voice::View& v, int mode, int input, int volume, unsigned muted) {
@@ -163,6 +171,11 @@ struct SessionVoiceUi {
         notice.clear();
         if (reconnect)
             close();
+        else if (!volume) {
+            if (speaker)
+                SDL_ClearQueuedAudio(speaker);
+            dkr::runtime::audio::voice_ducking.clear();
+        }
         if (!voice::room.settings(v.cookie, mode, input, volume, muted) && input != int(v.input))
             voice::room.settings(v.cookie, voice::Off, voice::Listen, v.volume, muted);
     }

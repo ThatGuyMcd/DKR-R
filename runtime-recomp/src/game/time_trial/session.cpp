@@ -1007,6 +1007,10 @@ bool recording() {
     return mode.load() == Mode::Record;
 }
 
+bool allows_local_texture_packs() {
+    return allows_local_texture_packs(mode.load(), exporting_video());
+}
+
 bool replaying() {
     return playback() || practice == PracticePhase::Approach || practice == PracticePhase::Ready;
 }

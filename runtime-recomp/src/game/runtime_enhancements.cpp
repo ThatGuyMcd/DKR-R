@@ -1,6 +1,7 @@
 #include "enhancements_symbols.hpp"
 #include "display_settings/policy.hpp"
 #include "runtime_enhancements.hpp"
+#include "online_presentation/local_pass.hpp"
 #include "time_trial/replay_graphics.hpp"
 #include "runtime_netplay.hpp"
 #include "detail_contract.hpp"
@@ -169,6 +170,7 @@ bool dkr::runtime::enhancements::maximum_detail_enabled() {
 
 void dkr::runtime::enhancements::set_maximum_detail_enabled(bool enabled) {
     g_maximum_detail_enabled.store(enabled, std::memory_order_release);
+    online_presentation::maximum_racer_detail.store(maximum_detail_enabled(), std::memory_order_relaxed);
 }
 
 dkr::runtime::enhancements::PresentationProfile dkr::runtime::enhancements::presentation_profile() {
@@ -177,6 +179,7 @@ dkr::runtime::enhancements::PresentationProfile dkr::runtime::enhancements::pres
 
 void dkr::runtime::enhancements::set_presentation_profile(PresentationProfile profile) {
     g_presentation_profile.store(normalise_presentation_profile(profile), std::memory_order_release);
+    online_presentation::maximum_racer_detail.store(maximum_detail_enabled(), std::memory_order_relaxed);
 }
 
 bool dkr::runtime::enhancements::modern_presentation_enabled() {

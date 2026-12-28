@@ -183,14 +183,18 @@ bool PartyLink::enqueue(LinkOutgoing p) {
                 old = std::move(p);
                 return true;
             }
-    // An unsent live batch is disposable too. Every final sample remains in
-    // the exact repair history. Commands and historical repairs never merge.
+    // A live batch carries at most eight samples. After a stalled relay,
+    // replacing [n..n+7] with [n+1..n+8] can drop the very input blocking
+    // every peer. Protect one leading batch and coalesce the moving tail.
+    // Commands and the independent historical repair lane never merge.
     if (lane == 2 && p.kind == LinkKind::Runtime && p.bytes.size() > 21 &&
         std::equal(p.bytes.begin(), p.bytes.begin() + 5, std::array<std::uint8_t, 5>{'D', 'P', 'R', 2, 19}.begin())) {
+        bool protected_head = false;
         dkr::online_stability::LiveInputs next;
         if (dkr::online_stability::decode_live_inputs(std::span(p.bytes).subspan(21), next))
             for (auto& old : outgoing[2]) {
-                if (old.target != p.target || old.kind != p.kind || old.bytes.size() <= 21 || old.bytes[4] != 19)
+                if (old.target != p.target || old.kind != p.kind || old.bytes.size() <= 21 ||
+                    !std::equal(p.bytes.begin(), p.bytes.begin() + 13, old.bytes.begin()))
                     continue;
                 dkr::online_stability::LiveInputs prior;
                 if (!dkr::online_stability::decode_live_inputs(std::span(old.bytes).subspan(21), prior) ||
@@ -198,6 +202,11 @@ bool PartyLink::enqueue(LinkOutgoing p) {
                     prior.lease != next.lease ||
                     std::uint64_t(next.first) + next.count < std::uint64_t(prior.first) + prior.count)
                     continue;
+                if (!protected_head && next.first > prior.first && outgoing[2].size() < QueuePackets &&
+                    p.bytes.size() <= QueueBytes - outgoing_bytes) {
+                    protected_head = true;
+                    continue;
+                }
                 if (p.bytes.size() > QueueBytes - (outgoing_bytes - old.bytes.size()))
                     return false;
                 outgoing_bytes = outgoing_bytes - old.bytes.size() + p.bytes.size();

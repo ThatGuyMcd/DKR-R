@@ -1,0 +1,119 @@
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -5,4 +5,7 @@
+ #include "performance_trace.hpp"
+ #include "renderer_benchmark_trace.hpp"
++#include "display_delivery.hpp"
++#include "present_turn.hpp"
++#include "presentation_pacer.hpp"
+ #include "renderer_queue_completion.hpp"
+ #include "netplay/experimental_present_gate.hpp"
+@@ -132,4 +135,5 @@
+         std::unique_lock<std::mutex> managerLock(ext.sharedResources->managerMutex, std::defer_lock);
+         std::lock(workloadLock, managerLock);
++        dkr::delivery::claimed_turn(ext.workloadQueue);
+         const bool usingMSAA = (targetManager.multisampling.sampleCount > 1);
+ 
+@@ -280,5 +284,21 @@
+         }
+         
+-        for (int32_t i = 0; i < framesToPresent; i++) {
++        // A disabled VI still lasts a full source interval. Only the authored
++        // clear and the local UI may be repeated, never the previous scene.
++        const int extraClears = dkr::delivery::clear_slots(targetRate, viOriginalRate,
++            !colorTarget && framesToPresent == 1,
++            present.paused, capture != nullptr) - 1;
++        std::chrono::steady_clock::time_point clearStart{};
++        if (sourceVersion == 0)
++            dkr::runtime::renderer_benchmark::record("vi_without_world", present.presentId, present.workloadId,
++                present.screenVI.visible(), colorTarget != nullptr, extraClears, framesToPresent);
++        for (int32_t i = 0; i < framesToPresent + extraClears; i++) {
++            const bool repeatClear = extraClears && i > 0;
++            if (repeatClear) {
++                if (!swapChainValid || std::chrono::steady_clock::now() - clearStart >=
++                    std::chrono::microseconds(1000000LL * i / targetRate))
++                    break;
++                dkr::runtime::renderer_benchmark::record("blank_refresh", present.presentId, present.workloadId, i);
++            }
+             uint32_t frameCountersNextPresented = 0;
+             if ((framesToPresent > 1) && (usingMSAA || (i > 0))) {
+@@ -312,13 +332,14 @@
+                 }
+             }
+-            else if (framesToPresent == 1) {
++            else if (framesToPresent == 1 && !repeatClear) {
+                 frameCountersNextPresented = frameCounters.count;
+             }
+ 
+             uint32_t swapChainIndex = 0;
+-            const bool presentFrame = (i < framesToPresent) && swapChainValid;
++            const bool presentFrame = (repeatClear || i < framesToPresent) && swapChainValid;
+             if (presentFrame) {
+                 const dkr::runtime::performance_trace::Scope wait(
+                     dkr::runtime::performance_trace::Region::SwapChainAcquire);
++                dkr::runtime::renderer_benchmark::record("acquire_begin", present.presentId, present.workloadId, i);
+                 swapChainValid = ext.swapChain->acquireTexture(acquiredSemaphore.get(), &swapChainIndex);
+             }
+@@ -396,4 +417,5 @@
+                     RenderCommandSemaphore *signalSemaphore = drawSemaphores[swapChainIndex].get();
+                     ext.presentGraphicsWorker->commandQueue->executeCommandLists(&commandList, 1, &waitSemaphore, 1, &signalSemaphore, 1, ext.presentGraphicsWorker->commandFence.get());
++                    dkr::runtime::renderer_benchmark::record("present_gpu_wait", present.presentId, present.workloadId, i);
+                     ext.presentGraphicsWorker->wait();
+                 }
+@@ -421,6 +443,11 @@
+             if (presentFrame && swapChainValid) {
+                 // Wait until the approximate time the next present should be at the current intended rate.
++                dkr::runtime::renderer_benchmark::record("present_ready", present.presentId, present.workloadId,
++                    targetRate, viOriginalRate, i);
+                 if ((presentTimestamp != Timestamp()) && (targetRate > 0) && (targetRate > viOriginalRate)) {
+-                    Timer::preciseSleepUntil(presentTimestamp + std::chrono::nanoseconds(1'000'000'000 / targetRate));
++                    if (dkr::runtime::surgical::monotonic_pacer())
++                        dkr::runtime::surgical::presentation_pacer().wait(this, presentTimestamp, targetRate);
++                    else
++                        Timer::preciseSleepUntil(presentTimestamp + std::chrono::nanoseconds(1'000'000'000 / targetRate));
+                 }
+ 
+@@ -433,5 +460,9 @@
+                 RenderCommandSemaphore *waitSemaphore = drawSemaphores[swapChainIndex].get();
+                 presentTimestamp = Timer::current();
+-                const uint64_t flags = (present.paused ? 1U : 0U) | (sourceVersion == 0 ? 2U : 0U);
++                if (extraClears && i == 0)
++                    clearStart = std::chrono::steady_clock::now();
++                dkr::runtime::surgical::presentation_pacer().submitted(this, presentTimestamp, targetRate);
++                const uint64_t flags = (present.paused ? 1U : 0U) | (sourceVersion == 0 ? 2U : 0U) |
++                    (repeatClear ? 8U : 0U);
+                 namespace bench = dkr::runtime::renderer_benchmark;
+                 bench::record("present_submit", present.presentId, present.workloadId,
+@@ -441,5 +472,8 @@
+                     sourceVersion, sourceAddress, i, flags | (swapChainValid ? 0U : 4U));
+                 presentProfiler.logAndRestart();
+-                if (swapChainValid) dkr::runtime::performance_trace::record_present();
++                if (swapChainValid) {
++                    dkr::runtime::performance_trace::record_present();
++                    dkr::runtime::surgical::observe_present(ext.swapChain->getWidth(), ext.swapChain->getHeight(), targetRate);
++                }
+                 if (swapChainValid) {
+                     ext.sharedResources->totalPresentations.fetch_add(
+@@ -520,4 +554,9 @@
+             if (processCursor >= 0) {
+                 std::unique_lock<std::mutex> threadLock(threadMutex);
++                // Present thread owns the swap chain. Vulkan requires a resize when the mode changes.
++                const bool sync = dkr::delivery::synced(dkr::delivery::preference.load(std::memory_order_relaxed),
++                    offlineCapture.load(std::memory_order_acquire) != nullptr);
++                if (ext.swapChain->isVsyncEnabled() != sync)
++                    ext.swapChain->setVsyncEnabled(sync);
+                 const bool needsResize = ext.swapChain->needsResize() || !swapChainValid;
+                 if (needsResize) {
+@@ -539,4 +578,6 @@
+                 }
+ 
++                if (swapChainValid)
++                    dkr::delivery::effective.store(ext.swapChain->isVsyncEnabled() ? 1 : 0, std::memory_order_relaxed);
+                 if (needsResize || ext.appWindow->detectWindowMoved()) {
+                     ext.appWindow->detectRefreshRate();
+@@ -559,4 +600,5 @@
+ 
+                 Present &present = presents[processCursor];
++                dkr::delivery::PresentTurn turn(ext.workloadQueue, present.workloadId);
+                 ext.workloadQueue->waitForWorkloadId(present.workloadId);
+ 

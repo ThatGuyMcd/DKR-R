@@ -11,7 +11,12 @@ namespace dkr::visual {
 // Integrate once per retained task, even if a racer is culled, viewed twice
 // or changes its directional sprite, camera or detail level.
 struct RotorPose {
-    static constexpr float idle = .55F;
+    static constexpr float idle = 2.F;
+    // Bound the exposure to one half of a 30 Hz tick. Render samples
+    // behind the current pose without integrating motion during drawing.
+    float trail_step() const {
+        return turns_per_second * (2.F * std::numbers::pi_v<float> / 120.F);
+    }
     float angle = 0, turns_per_second = idle;
 
     void advance(float dt, float throttle, float speed) {
@@ -21,7 +26,7 @@ struct RotorPose {
             speed = 0;
         // Leave headroom under the three-bladed aliasing limit at 30 Hz.
         const float target =
-            idle + 1.45F * std::clamp(throttle, 0.F, 1.F) + 1.6F * std::clamp(std::abs(speed) / 12.F, 0.F, 1.F);
+            idle + 1.1F * std::clamp(throttle, 0.F, 1.F) + 1.4F * std::clamp(std::abs(speed) / 12.F, 0.F, 1.F);
         const float decay = target > turns_per_second ? 7.F : 3.F;
         const float change = (target - turns_per_second) * -std::expm1(-decay * dt);
         // Exact integral of the eased rate. Releasing the throttle lets

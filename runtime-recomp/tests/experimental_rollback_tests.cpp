@@ -1,4 +1,6 @@
 #include "netplay/experimental_rollback.hpp"
+#include "online_stability/correction_margin.hpp"
+#include "online_stability/tap_prediction.hpp"
 #include "netplay/replay_qualification.hpp"
 #include "netplay/experimental_runtime_admission.hpp"
 #include "netplay/experimental_latency.hpp"
@@ -19,8 +21,8 @@ namespace {
 // Synthetic deterministic world, not a DKR runtime qualification. Covers
 // coupled state/lifecycle/edge inputs so a position-only rewind cannot pass.
 struct World {
-    std::array<std::int64_t, 4> positions{};
-    std::array<std::uint16_t, 4> buttons{};
+    std::array<std::int64_t, std::tuple_size_v<FrameInputs>> positions{};
+    std::array<std::uint16_t, std::tuple_size_v<FrameInputs>> buttons{};
     std::array<std::uint32_t, 64> actors{};
     std::uint32_t random = 7U;
     std::uint32_t ticks = 0U;
@@ -31,6 +33,7 @@ struct World {
 };
 
 struct Model final : Simulation {
+    bool exercise_throttle = false;
     World world{};
     std::vector<std::pair<std::uint32_t, std::vector<std::uint8_t>>> effects;
     SimulationContract declared{0x12345678U, sizeof(World), kRequiredStateDomains, true, true, true};
@@ -139,7 +142,7 @@ struct Model final : Simulation {
             const auto pressed = inputs[slot].buttons & ~world.buttons[slot];
             world.buttons[slot] = inputs[slot].buttons;
             world.positions[slot] += inputs[slot].stick_x * 7 + inputs[slot].stick_y;
-            if (pressed & 1U) {
+            if (pressed & (exercise_throttle ? 0x8000U : 1U)) {
                 world.random = world.random * 1664525U + 1013904223U;
                 world.actors[world.spawns++ % world.actors.size()] = world.random;
                 output.effects.push_back(static_cast<std::uint8_t>(slot + 1));
@@ -183,8 +186,25 @@ PackedInput input_for(std::uint32_t frame, unsigned player) {
             static_cast<std::int8_t>(static_cast<int>((frame * 11 + player * 3) % 101) - 50)};
 }
 
-void delayed_corrections(unsigned players, unsigned window, unsigned seed) {
+void delayed_corrections(unsigned players, unsigned window, unsigned seed, bool taps = false) {
+    dkr::online_stability::tap::Scope scope(taps ? 0U : 8U);
+    auto authored = [taps](unsigned frame, unsigned player) {
+        if (!taps)
+            return input_for(frame, player);
+        PackedInput pad{};
+        const bool fast = ((frame * 8 + player * 7) % 30) < 15;
+        const bool down = frame < 140 ? fast : frame < 175 || (frame >= 200 && ((frame + player) & 1));
+        pad.buttons = (down ? 0x8000 : 0) | (frame % 61 == 3 ? 4U : 0);
+        pad.stick_x = std::int8_t((frame / 19 + player) % 50);
+        if (frame >= 280) {
+            pad.driving_flags = 1;
+            pad.accelerator = std::uint8_t(frame);
+        }
+        return pad;
+    };
     Model model, reference;
+    model.exercise_throttle = reference.exercise_throttle = taps;
+    model.dependencies = reference.dependencies = static_cast<std::uint8_t>((1u << players) - 1u);
     Driver driver(model);
     std::string error;
     assert(driver.start({9, static_cast<std::uint8_t>(players), static_cast<std::uint8_t>(window)}, error));
@@ -198,7 +218,7 @@ void delayed_corrections(unsigned players, unsigned window, unsigned seed) {
     for (unsigned frame = 0; frame < frames; ++frame) {
         FrameInputs inputs{};
         for (unsigned slot = 0; slot < players; ++slot) {
-            inputs[slot] = input_for(frame, slot);
+            inputs[slot] = authored(frame, slot);
             packets.push_back({frame + static_cast<unsigned>(rng() % (window + 4)), frame, slot});
         }
         TickOutput output;
@@ -213,9 +233,9 @@ void delayed_corrections(unsigned players, unsigned window, unsigned seed) {
         while (packet < packets.size() && packets[packet].delivery <= time) {
             const auto p = packets[packet];
             const auto result =
-                driver.receive(9, static_cast<std::uint8_t>(p.player), p.frame, input_for(p.frame, p.player));
+                driver.receive(9, static_cast<std::uint8_t>(p.player), p.frame, authored(p.frame, p.player));
             assert(result == InputResult::Accepted);
-            assert(driver.receive(9, static_cast<std::uint8_t>(p.player), p.frame, input_for(p.frame, p.player)) ==
+            assert(driver.receive(9, static_cast<std::uint8_t>(p.player), p.frame, authored(p.frame, p.player)) ==
                    InputResult::Duplicate);
             ++packet;
         }
@@ -234,6 +254,10 @@ void delayed_corrections(unsigned players, unsigned window, unsigned seed) {
             break;
     }
     assert(packet == packets.size());
+    // The last prediction may already match the real input. In that case
+    // there is no replay to drive the final confirmation pass.
+    if (driver.statistics().confirmed_frames < frames)
+        assert(driver.step(false) == Step::WaitingForLocalInput);
     assert(driver.statistics().next_frame == frames);
     assert(driver.statistics().confirmed_frames == frames);
     assert(driver.statistics().rollbacks > 0);
@@ -571,6 +595,67 @@ void confirmed_checkpoint_retirement() {
 } // namespace
 
 int main() {
+    namespace tap = dkr::online_stability::tap;
+    static_assert(tap::down(0x55555555u, 1) == false);
+    static_assert(tap::down(0x55555555u, 2));
+    static_assert(tap::down(0x55555555u, 3));
+    static_assert(tap::down(0xffffffffu, 1) && !tap::down(0, 1));
+    static_assert(!tap::down(0xccccccccu, 3));
+    static_assert(tap::down(0xaaaaaaaau, 1));
+    static_assert(!tap::down(0xaaaaaaa0u, 1));
+    // Uneven taps with no fixed period. Read each horizon directly from
+    // the same actual samples, including when the next two states differ.
+    static_assert(!tap::down(0x99363333u, 1) && tap::down(~0x99363333u, 1));
+    static_assert(tap::down(0x4b66cc99u, 1) && !tap::down(0x4b66cc99u, 2));
+    static_assert(tap::down(0x99363333u, 0) && tap::down(0x99363333u, 3));
+    static_assert(tap::down(0x50ad12d3u, 1));  // Only two matching pairs.
+    static_assert(tap::down(0x4751d093u, 1));  // Two of four changed.
+    static_assert(!tap::down(0xac0ae4e3u, 1)); // Three of five changed.
+    for (unsigned players = 2; players <= 8; ++players) {
+        for (unsigned window : {2U, 6U, 14U, 20U})
+            delayed_corrections(players, window, 20261227 + players + window, true);
+        dkr::online_stability::CorrectionMargin sample;
+        for (unsigned i = 1; i < players; ++i)
+            sample.observe(15, 1, 150000, 500000, 0, 100, 90);
+        assert(sample.adjust({}, 2, 90, players, 6, true, true, false) == 3);
+        assert(!sample.adjust({}, 2, 90, players, 6, false, true, false));
+        assert(!sample.adjust({}, 2, 90, players, 2, true, true, false));
+        assert(sample.adjust(6, 3, 90, players, 6, true, true, false) == 6);
+        assert(sample.adjust(2, 3, 90, players, 6, true, true, false) == 4);
+        assert(!sample.adjust(3, 4, 90, players, 6, true, true, false));
+        assert(sample.adjust(2, 3, 90, players, 6, false, true, false) == 2);
+    }
+    dkr::online_stability::CorrectionMargin isolated;
+    isolated.observe(20, 2, 300000, 500000, 0, 80, 130);
+    for (unsigned i = 0; i < 6; ++i)
+        isolated.observe(20, 0, 300000, 500000, 0, 80, 130);
+    assert(!isolated.adjust({}, 2, 130, 8, 20, true, false, false));
+    dkr::online_stability::CorrectionMargin relayed;
+    for (unsigned i = 0; i < 7; ++i)
+        relayed.observe(15, 0, 120000, 500000, 0, 80, 165);
+    assert(!relayed.adjust(4, 5, 165, 8, 14, true, true, false));
+    assert(!relayed.adjust({}, 2, 165, 8, 14, true, true, false));
+    assert(relayed.adjust(2, 3, 165, 8, 20, true, false, false) == 2);
+    assert(relayed.adjust(5, 6, 165, 8, 14, true, true, false) == 5);
+    assert(relayed.adjust(4, 5, 165, 8, 14, false, true, false) == 4);
+    {
+        // With reports in flight, the usual quorum may not have arrived.
+        constexpr dkr::online_stability::CorrectionMargin quiet;
+        static_assert(!quiet.adjust(2, 3, 1113, 8, 14, true, true, true));
+        static_assert(!quiet.adjust(4, 5, 1102, 8, 20, true, true, false));
+        static_assert(quiet.adjust(2, 3, 466, 8, 14, true, true, true) == 2);
+        static_assert(!quiet.adjust(2, 3, 467, 8, 14, true, true, true));
+        static_assert(quiet.adjust(2, 3, 467, 8, 20, true, true, true) == 2);
+        static_assert(quiet.adjust(2, 3, 1113, 8, 14, true, false, true) == 2);
+        static_assert(quiet.adjust(2, 3, 1113, 7, 14, true, true, true) == 2);
+        static_assert(quiet.adjust(2, 3, 1113, 8, 14, false, true, true) == 2);
+        static_assert(quiet.adjust(2, 3, 1113, 8, 6, true, true, true) == 2);
+        static_assert(quiet.adjust(5, 6, 1113, 8, 14, true, true, true) == 5);
+        static_assert(quiet.adjust(4, 3, 1113, 8, 14, true, true, true) == 4);
+        static_assert(!quiet.adjust({}, 3, 1113, 8, 14, true, true, true));
+    }
+    assert(tap::excluded == 8);
+
     {
         Model model;
         model.dependencies = 1;
@@ -619,6 +704,7 @@ int main() {
         for (unsigned window : {2, 6, 20})
             for (unsigned seed = 0; seed < 12; ++seed)
                 delayed_corrections(players, window, seed);
-    std::cout << "Experimental rollback: 108 delayed/reordered 350-frame worlds match confirmed-input references.\n";
+    std::cout
+        << "Experimental rollback: 136 delayed/reordered 350-frame worlds (28 tapping) match confirmed-input references.\n";
     std::cout << "This is driver validation, NOT qualification of the DKR game-state adapter.\n";
 }

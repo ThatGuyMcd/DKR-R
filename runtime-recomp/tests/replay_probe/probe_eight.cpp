@@ -5,6 +5,7 @@
 #include "probe_eight.h"
 #include "probe_audio.h"
 #include "online_stability/ram_mirror.hpp"
+#include "online_stability/camera_page.hpp"
 #include "online_stability/written_image.hpp"
 #include "eight_humans/policy.hpp"
 #include "netplay/jointventure_policy.hpp"
@@ -293,6 +294,7 @@ constexpr std::size_t kRamBytes = 0x00800000U;
 constexpr unsigned kCursors = 4; // Gfx**, Mtx**, Vertex**, Triangle**
 struct LocalPass {
     bool armed = false, nested = false, ready = false, timing = false;
+    bool maximum_detail = false;
     std::chrono::steady_clock::time_point started{};
     std::optional<dkr::runtime::GuestCallContext> entry;
     std::uint32_t holders[kCursors]{}, begin[kCursors]{}, canonical[kCursors]{}, local[kCursors]{};
@@ -305,6 +307,7 @@ struct LocalPass {
     bool canonical_overflowed = false;
     std::uint32_t overflow_reported_level = ~0U;
     std::vector<std::uint8_t> s0, s1, image, presented;
+    bool separate_entry = false;
     // Incremental snapshots (TrackedRam write-watch generations): each buffer
     // keeps its own stamp and only pages written since then are copied.
     dkr::online_stability::RamSource* source = nullptr;
@@ -381,11 +384,28 @@ void snapshot(std::uint8_t* rdram, std::vector<std::uint8_t>& buffer, dkr::onlin
 }
 // guest RAM := buffer, writing only pages written since the buffer's stamp.
 void restore_snapshot(std::uint8_t* rdram, const std::vector<std::uint8_t>& buffer,
-                      const dkr::online_stability::MirrorStamp& stamp) {
+                      const dkr::online_stability::MirrorStamp& stamp, const dkr::online_stability::MirrorStamp& live) {
     if (incremental(rdram) && stamp.source)
-        pass.source->rewind(std::span<const std::uint8_t>(buffer.data(), buffer.size()), stamp);
+        pass.source->rewind_capture(std::span<const std::uint8_t>(buffer.data(), buffer.size()), stamp, live);
     else
         std::memcpy(rdram, buffer.data(), buffer.size());
+}
+
+// S0 is consumed before the local render. The unpublished image can hold
+// it, so capturing the local view only copies changes within this pass.
+// A second render must preserve any ready picture until its replacement fits.
+void capture_entry(std::uint8_t* rdram) {
+    pass.separate_entry = pass.ready;
+    if (pass.separate_entry)
+        snapshot(rdram, pass.s0, pass.s0_stamp, kRamBytes);
+    else
+        snapshot(rdram, pass.image, pass.image_stamp, kRamBytes);
+}
+void restore_entry(std::uint8_t* rdram) {
+    if (pass.separate_entry)
+        restore_snapshot(rdram, pass.s0, pass.s0_stamp, pass.s1_stamp);
+    else
+        restore_snapshot(rdram, pass.image, pass.image_stamp, pass.s1_stamp);
 }
 void lap(unsigned slot) {
     const auto now = std::chrono::steady_clock::now();
@@ -486,7 +506,17 @@ void hud_as_single_player(std::uint8_t* rdram, unsigned port) {
         // (game_ui.c:1932); keep a finished one where retail hid it.
         if ((element == 12 || element == 13) && cx <= -200.0F)
             return;
-        MEM_W(kPosX, guest(entry)) = static_cast<std::int32_t>(std::bit_cast<std::uint32_t>(cx - x + bx));
+        float px = cx - x + bx;
+        if (element >= 29 && element <= 31) {
+            constexpr std::uint32_t kLapTarget = 0x1C;
+            const int stop = static_cast<std::int8_t>(MEM_B(kLapTarget, guest(entry)));
+            const int single = dkr::runtime::online_view::lap_stop(layout, port, element, stop);
+            if (single != stop) {
+                px = cx + float(single - stop);
+                MEM_B(kLapTarget, guest(entry)) = static_cast<std::int8_t>(single);
+            }
+        }
+        MEM_W(kPosX, guest(entry)) = static_cast<std::int32_t>(std::bit_cast<std::uint32_t>(px));
         MEM_W(kPosY, guest(entry)) = static_cast<std::int32_t>(std::bit_cast<std::uint32_t>(cy - y + by));
     };
     auto textured = [&](unsigned element) {
@@ -687,6 +717,9 @@ extern "C" void dkr_probe_local_pass_reset(void) {
 extern "C" int dkr_probe_local_pass_ready(void) {
     return pass.ready ? 1 : 0;
 }
+extern "C" int dkr_probe_local_pass_detail(void) {
+    return pass.nested && pass.maximum_detail;
+}
 extern "C" int dkr_probe_local_pass_viewer(void) {
     return pass.nested ? static_cast<int>(pass.port) : -1;
 }
@@ -729,15 +762,21 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
             const auto written = pass.source->versions();
             const bool followed = pass.composed.attach({pass.presented.data(), bytes}, pass.page);
             const auto pages = pass.composed.versions().size();
-            if (followed && kept && before.source && before.generation && before.source == after.source &&
-                before.length == bytes && after.length == bytes && before.generation < after.generation &&
-                written.size() >= pages) {
+            const bool partial = followed && kept && before.source && before.generation &&
+                                 before.source == after.source && before.length == bytes && after.length == bytes &&
+                                 before.generation < after.generation && written.size() >= pages;
+            if (partial) {
                 for (std::size_t i = 0; i < pages; ++i)
                     if (written[i] > before.generation)
                         pass.composed.wrote(i);
             } else
                 pass.composed.wrote_all();
             for (const auto i : pass.presented_dirty) {
+                // A partial snapshot may already have restored this page.
+                // It also marked the pages newer than the last snapshot.
+                // Fall back to restoring every overlay if tracking changed.
+                if (partial && written[i] > before.generation)
+                    continue;
                 std::memcpy(pass.presented.data() + std::size_t(i) * pass.page, ram + std::size_t(i) * pass.page,
                             pass.page);
                 pass.composed.wrote(i);
@@ -753,15 +792,8 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
     // Pages the local pass owns: the local image, plus every byte the rest of
     // the tick wrote after the canonical render (RAM differs from S1).
     const auto overlay = [&](std::size_t at, std::size_t length) {
-        std::memcpy(out + at, pass.image.data() + at, length);
-        const auto* end = ram + at;
-        const auto* mid = pass.s1.data() + at;
-        constexpr std::size_t block = 64;
-        for (std::size_t b = 0; b < length; b += block)
-            if (std::memcmp(end + b, mid + b, block) != 0)
-                for (std::size_t c = b; c < b + block; ++c)
-                    if (end[c] != mid[c])
-                        out[at + c] = end[c];
+        dkr::online_stability::compose_camera_page(out + at, pass.image.data() + at, ram + at, pass.s1.data() + at,
+                                                   length);
     };
     if (pass.page) {
         for (const auto i : pass.local_pages) {
@@ -915,7 +947,7 @@ extern "C" void DKR_EIGHT_NAME(render_begin)(uint8_t* rdram, recomp_context* ctx
         pass.holders[3] = static_cast<std::uint32_t>(ctx->r7);
         read_cursors(rdram, pass.begin);
         pass.mark = std::chrono::steady_clock::now();
-        snapshot(rdram, pass.s0, pass.s0_stamp, kRamBytes);
+        capture_entry(rdram);
         lap(0);
         pass.entry_draws = dkr_probe_draw_now();
         save_natives(pass.draw0, pass.sim0);
@@ -944,7 +976,7 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
         snapshot(rdram, pass.s1, pass.s1_stamp, kRamBytes);
         save_natives(pass.draw1, pass.sim1);
         dkr_probe_audio_guards_capture(pass.guards1);
-        restore_snapshot(rdram, pass.s0, pass.s0_stamp);
+        restore_entry(rdram);
         load_natives(pass.draw0, pass.sim0);
         dkr_probe_audio_guards_restore(pass.guards0);
         lap(3); // save S1 + restore S0
@@ -973,6 +1005,10 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
                 MEM_W(0, guest(pass.holders[i])) = static_cast<std::int32_t>(heaps.base[i]);
         }
         if (fits) {
+            // A settings change applies to the next picture. The opaque and
+            // translucent draws must agree on the pose, shading and reflective UVs.
+            pass.maximum_detail =
+                dkr::runtime::online_presentation::maximum_racer_detail.load(std::memory_order_relaxed);
             pass.nested = true;
             dkr::runtime::online_presentation::drawing_port.store(pass.port, std::memory_order_relaxed);
             render(rdram, local.get());
@@ -1028,7 +1064,7 @@ extern "C" void DKR_EIGHT_NAME(render_end)(uint8_t* rdram, recomp_context*, Gues
         } else
             ++pass.skipped;
         lap(5); // image
-        restore_snapshot(rdram, pass.s1, pass.s1_stamp);
+        restore_snapshot(rdram, pass.s1, pass.s1_stamp, fits ? pass.image_stamp : dkr::online_stability::MirrorStamp{});
         // The presented observations are the local pass's plus the rest of the
         // tick's; the canonical render's own are dropped. When those ran past
         // the observation budget (four viewports of eight racers in a busy hub),

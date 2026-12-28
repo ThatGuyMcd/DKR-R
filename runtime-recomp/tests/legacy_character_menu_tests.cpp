@@ -536,6 +536,119 @@ void hint_projection(std::uint8_t*, recomp_context* c) {
 void hint_reset(std::uint8_t*, recomp_context*) {
     ++hint_resets;
 }
+void wide_stage() {
+    CharacterMenuMemory g(memory, fields);
+    initialize(g, 3);
+    spawned = freed = 0;
+    auto a = library();
+    a->characters.push_back({std::string(64, 'c'), "Short", 8, 908, {320, 321, 322}, 323, 40});
+    CharacterStage s;
+    active_stage = &s;
+    CharacterStageCalls stage{spawn, free_object, fraction, emit, steady_fraction, camera};
+    recomp_context ctx{};
+    ctx.r29 = std::int32_t(0x800f0000);
+    s.initialize(memory, fields, ctx, stage, a->characters);
+    CharacterStageWideScene scene;
+    constexpr CharacterStageWideScene::Matrices m{0x80070000, 0x80070100, 0x80070200,
+                                                  0x80070300, 0x80070400, 0x80070500};
+    const auto real = [&](std::uint32_t p) { return std::bit_cast<float>(g.read(p)); };
+    const auto put = [&](std::uint32_t p, float v) { g.write(p, std::bit_cast<std::uint32_t>(v)); };
+    for (unsigned i = 0; i < 3; ++i) {
+        const auto base = 0x80090000 + i * 0x1000;
+        g.write(base + 0x800, 35, 2);
+        g.write(base + 0x816, 180 - 40 * i, 2);
+    }
+    s.measure_wide(memory, scene);
+    check(mixed_stage_bounds(scene.bounds), "Tall lawn and short shelf were not recognized.");
+    auto reversed = scene.bounds;
+    std::swap(reversed[0], reversed[2]);
+    check(!mixed_stage_bounds(reversed), "Reversed shelves accepted.");
+    constexpr CharacterLabelMatrix projection{1.45F, 0, 0, 0, 0, 1.9333F, 0, 0, 0, 0, -1.01F, -1, 0, 0, -20, 0};
+    for (unsigned i = 0; i < 16; ++i) {
+        put(m[0] + 4 * i, i % 5 == 0 ? 1.F : 0.F);
+        put(m[1] + 4 * i, i % 5 == 0 ? 1.F : 0.F);
+        put(m[2] + 4 * i, projection[i]);
+    }
+    put(m[0] + 56, -224.F);
+    put(m[1] + 56, 224.F);
+    put(camera_address + 20, 224.F);
+    g.write(camera_address, 0x8000, 2);
+    g.set(F::DisplayList, 0x80060000);
+    const auto before = memory;
+    const auto checkpoint = s.checkpoint();
+    constexpr CharacterStageWideTrialInput input{true, true, true, 1280, 720};
+    for (const auto& bypass : {CharacterStageWideTrialInput{true, false, true, 1280, 720},
+                               CharacterStageWideTrialInput{true, true, false, 1280, 720},
+                               CharacterStageWideTrialInput{true, true, true, 1280, 800},
+                               CharacterStageWideTrialInput{true, true, true, 960, 720}}) {
+        scene.armed = true;
+        check(!s.present_wide(memory, scene, bypass, m, camera_address) && before == memory && !scene.labels,
+              "A bypass changed the native transforms.");
+    }
+    scene.armed = true;
+    scene.bounds[0].radius = 500;
+    check(!s.present_wide(memory, scene, input, m, camera_address) && before == memory,
+          "An out-of-frame model partially changed the camera.");
+    s.measure_wide(memory, scene);
+    scene.armed = true;
+    check(s.present_wide(memory, scene, input, m, camera_address), "Reviewed mixed stage was not drawn.");
+    check(real(0x8009000c) == -70 && real(0x8009100c) == 69 && real(0x8009200c) == -58,
+          "Actor positions do not match the three reviewed anchors.");
+    check(scene.labels && g.read(camera_address, 2) == g.read(0x80090000, 2) && g.read(camera_address, 2) != 0x8000 &&
+              real(camera_address + 12) == real(m[1] + 48),
+          "Guest camera and actors did not follow the inverse view.");
+    for (unsigned i = 0; i < 16; ++i) {
+        float ident = 0, projected = 0;
+        for (unsigned k = 0; k < 4; ++k) {
+            ident += real(m[0] + (i / 4 * 4 + k) * 4) * real(m[1] + (k * 4 + i % 4) * 4);
+            projected += real(m[0] + (i / 4 * 4 + k) * 4) * real(m[2] + (k * 4 + i % 4) * 4);
+        }
+        check(std::abs(ident - (i % 5 == 0 ? 1.F : 0.F)) < .001F && projected == real(m[3] + 4 * i),
+              "Active inverse or view-projection is inconsistent.");
+        const auto fixed = std::int16_t(g.read(m[5] + i * 2, 2)) + float(g.read(m[5] + 32 + i * 2, 2)) / 65536.F;
+        check(std::abs(fixed - scene.labels->projection[i]) < .00002F && real(m[0] + i * 4) == scene.labels->view[i],
+              "Drawn and label frame matrices disagree.");
+    }
+    const auto first = memory;
+    check(!s.present_wide(memory, scene, input, m, camera_address) && first == memory, "Duplicate camera shift.");
+    s.restore_wide(memory, scene);
+    check(before == memory && checkpoint == s.checkpoint() && scene.labels, "Scene restore changed guest state.");
+    CharacterMenuView v;
+    v.visible = true;
+    for (unsigned i = 0; i < 3; ++i) {
+        v.active[i] = true;
+        v.displayed[i] = v.custom[i] = i;
+    }
+    std::copy(scene.labels->label_anchors.begin(), scene.labels->label_anchors.end(), v.label_anchors.begin());
+    CharacterMenuDrawCalls calls{};
+    calls.font = hint_font_call;
+    calls.background = hint_background;
+    calls.colour = hint_colour;
+    calls.text = hint_text;
+    calls.reset = hint_reset;
+    calls.text_width = hint_width;
+    // No live camera callback is provided. Re-reading the restored camera must fail this test.
+    drawn_names.clear();
+    CharacterMenuRenderer().draw_hint(memory, fields, ctx, calls, a->characters, v, &*scene.labels);
+    check(drawn_names.size() == 3, "One of three simultaneous labels disappeared.");
+    for (unsigned i = 0; i < 3; ++i) {
+        const auto anchor = *v.label_anchors[i];
+        check(anchor[0] == float(CustomStageAnchors[i].x + scene.labels->custom_x_delta[i]),
+              "Label and rendered actor diverged.");
+        const auto projected = project_character_label(anchor, scene.labels->view, scene.labels->projection);
+        check(projected && drawn_names[i].x == std::lround(projected->x), "The name missed its actor.");
+    }
+    scene.labels.reset();
+    v.custom[1].reset();
+    scene.armed = true;
+    check(s.present_wide(memory, scene, input, m, camera_address) && real(0x8009000c) == -70 &&
+              real(0x8009100c) == 69 && real(0x8009200c) == -58,
+          "Cursor movement changed actor layout.");
+    s.restore_wide(memory, scene);
+    s.release(memory, ctx, stage);
+    scene.armed = true;
+    check(freed == 3 && !s.present_wide(memory, scene, input, m, camera_address), "Retired stage was reactivated.");
+}
 void hints() {
     CharacterMenuMemory g(memory, fields);
     initialize(g, 4);
@@ -677,6 +790,7 @@ int main() {
         browsing();
         stage_browsing();
         hints();
+        wide_stage();
         std::cout << checks << " native-stage selection/lifetime checks passed.\n";
         return 0;
     } catch (const std::exception& e) {

@@ -1,10 +1,25 @@
 #pragma once
 #include "legacy_character_menu_render.hpp"
+#include "legacy_character_stage_wide_trial.hpp"
 
 namespace dkr::mods {
 struct CharacterStageCalls {
     OriginalPiHandler spawn = nullptr, free = nullptr, animation_fraction = nullptr, particles = nullptr;
     OriginalPiHandler animation_override = nullptr, camera = nullptr;
+};
+// Transient presentation sidecar. Never checkpoint the camera or emit a
+// second set of actor allocations. The ordinary menu owns its lifetime.
+struct CharacterStageWideScene {
+    using Matrices = std::array<std::uint32_t, 6>;
+    std::array<CharacterStageBounds, 3> bounds{};
+    std::array<std::uint32_t, 3> objects{};
+    std::optional<CharacterStageWideTrial> labels;
+    bool armed = false, logged = false;
+    struct Word {
+        std::uint32_t address, before, after;
+    };
+    std::array<Word, 6 * 16 + 4 + 3 * 2> changes{};
+    unsigned changed = 0;
 };
 // Menu-only actors, with independent sign counters. The original object/model
 // allocator and destructor retain ownership of every guest allocation.
@@ -21,6 +36,10 @@ class CharacterStage {
                 const CharacterMenuView&);
     bool redirect_spawn(std::span<std::uint8_t>, recomp_context&);
     void label_anchors(std::span<std::uint8_t>, CharacterMenuView&) const;
+    void measure_wide(std::span<std::uint8_t>, CharacterStageWideScene&) const;
+    bool present_wide(std::span<std::uint8_t>, CharacterStageWideScene&, const CharacterStageWideTrialInput&,
+                      const CharacterStageWideScene::Matrices&, std::uint32_t camera) const;
+    void restore_wide(std::span<std::uint8_t>, CharacterStageWideScene&) const;
     Bytes checkpoint() const;
     CharacterStage stage_checkpoint(View, std::size_t character_count) const;
 

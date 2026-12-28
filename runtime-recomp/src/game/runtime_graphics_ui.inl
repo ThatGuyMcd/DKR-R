@@ -90,7 +90,8 @@ void DrawGraphicsPage(float available_width, bool live) {
     }
     const bool owned_camera_settings_deferred = dkr::runtime::netplay::experimental::owned_runtime_active();
     int profile = static_cast<int>(enh::presentation_profile());
-    int window = static_cast<int>(config.wm_option);
+    int window =
+        dkr::delivery::window_choice(config.wm_option == WindowMode::Fullscreen, dkr::delivery::borderless.load());
     int resolution = static_cast<int>(config.res_option);
     int aspect = static_cast<int>(config.ar_option);
     int aa = static_cast<int>(config.msaa_option);
@@ -130,9 +131,8 @@ void DrawGraphicsPage(float available_width, bool live) {
         const int custom = static_cast<int>(preset_choices.size());
         preset_choices.push_back({"Custom", {}, true});
         const auto applied =
-            enh::modern_presentation_enabled() &&
-                    dkr::display::legacy_matches(int(config.res_option), int(config.ar_option), config.ds_option)
-                ? graphics_presets::matching_preset(config, enh::anisotropy_level(), low_load)
+            enh::modern_presentation_enabled()
+                ? graphics_presets::matching_preset(config, dkr::display::preference, enh::anisotropy_level(), low_load)
                 : std::nullopt;
         const int applied_index = applied ? static_cast<int>(*applied) : custom;
         // Follow the saved settings, but keep a pending pick until it is applied.
@@ -156,9 +156,9 @@ void DrawGraphicsPage(float available_width, bool live) {
                 ApplyProfileGraphics(config, enh::PresentationProfile::Modern);
             }
             const auto chosen = static_cast<graphics_presets::Preset>(preset);
-            graphics_presets::apply_preset(config, chosen);
-            dkr::display::loaded = false;
-            dkr::display::migrate(int(config.res_option), int(config.ar_option), config.ds_option);
+            graphics_presets::apply_preset(config, dkr::display::preference, chosen);
+            dkr::display::loaded = true;
+            dkr::display::publish();
             enh::set_anisotropy_level(graphics_presets::preset_anisotropy(chosen));
             RememberModernGraphics(config);
             profile = static_cast<int>(enh::PresentationProfile::Modern);
@@ -259,9 +259,42 @@ void DrawGraphicsPage(float available_width, bool live) {
         modern = enh::modern_options_visible(enh::presentation_profile());
 
         fields.Begin();
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
+        const bool locked = live && (owned_camera_settings_deferred || dkr::runtime::time_trial::active());
+        if (SettingsDropdown("window-mode", "Window mode", &window,
+                             {"Windowed", "Fullscreen Borderless", "Windowed Borderless"}, fields.column, locked,
+                             locked ? "Change window mode after this session."
+                                    : "Drag the top grip or resize from the edges in Windowed Borderless.")) {
+            const auto next = window == 1 ? WindowMode::Fullscreen : WindowMode::Windowed;
+            if (live || g_display_preview.start(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()),
+                                                config.wm_option, next)) {
+                config.wm_option = next;
+                if (window != 1)
+                    dkr::delivery::borderless.store(window == 2);
+                changed = true;
+            } else {
+                state.status = "Unable to switch window mode. The previous mode was kept.";
+            }
+        }
+        if (dkr::delivery::unsupported.load())
+            SettingsHelp("Window dragging is unavailable here. Using normal borders.", fields.column);
+        fields.End();
+        fields.Begin();
+        int sync = static_cast<int>(dkr::delivery::selected.load());
+        if (SettingsDropdown("display-sync", "V-Sync", &sync, {"Auto", "On", "Off"}, fields.column, false,
+                             "Auto uses synchronised output. Off allows tearing where supported. Applies next game.")) {
+            dkr::delivery::selected.store(static_cast<dkr::delivery::Sync>(sync));
+            changed = true;
+        }
+        if (live && dkr::delivery::effective.load() >= 0)
+            SettingsHelp(dkr::delivery::effective.load() ? "Current renderer sync: On"
+                                                         : "Current renderer sync: Off requested",
+                         fields.column);
+#else
         changed |= SettingsDropdown("window-mode", "Window mode", &window, {"Windowed", "Fullscreen"}, fields.column,
                                     false, "");
-        config.wm_option = static_cast<WindowMode>(window);
+        config.wm_option = window == 1 ? WindowMode::Fullscreen : WindowMode::Windowed;
+#endif
         fields.End();
 
         if (modern) {

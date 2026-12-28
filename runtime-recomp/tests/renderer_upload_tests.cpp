@@ -1,5 +1,9 @@
 #include "graphics_health.hpp"
 #include "presentation_pacer.hpp"
+#include "display_delivery.hpp"
+#include "vulkan_snapshot.hpp"
+#include "depth_load.hpp"
+#include "software_pacing.hpp"
 #include "raster_pass_cache.hpp"
 #include "raster_shader_warmup.hpp"
 #include "renderer_upload_policy.hpp"
@@ -15,6 +19,22 @@
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    namespace pacing = dkr::runtime::software_pacing;
+    static_assert(pacing::local_title(false, false) && !pacing::local_title(true, false) &&
+                  !pacing::local_title(false, true) && !pacing::local_title(true, true));
+    static_assert(pacing::keep_camera_frame(0, 0) && !pacing::keep_camera_frame(0, 1) &&
+                  !pacing::keep_camera_frame(0, 2) && !pacing::keep_camera_frame(1, 0) &&
+                  !pacing::keep_camera_frame(15, 0));
+    static_assert(pacing::can_defer_title_load(0, 0, 0) && pacing::can_defer_title_load(1, 0, 0) &&
+                  !pacing::can_defer_title_load(15, 0, 0) && !pacing::can_defer_title_load(0, -1, 0) &&
+                  !pacing::can_defer_title_load(1, 0, 2));
+    static_assert(descriptor_fits(65536, 65530, 6, 1, 4));
+    static_assert(!descriptor_fits(65536, UINT32_MAX, 0, 0, 0));
+    static_assert(!descriptor_fits(65536, UINT32_MAX, 1, 1, 0));
+    static_assert(!descriptor_fits(65536, 65530, 7, 0, 0));
+    static_assert(!descriptor_fits(65536, 65530, 6, 1, 5));
+    static_assert(!descriptor_fits(2048, 0, 1, UINT32_MAX, 1));
+    static_assert(!descriptor_fits(2048, 0, 1, 1, UINT32_MAX));
     {
         // Mirror the uploader's member order. Validate the old parent's
         // lifetime without dereferencing it after a failed assertion.
@@ -60,6 +80,22 @@ int main() {
         images.get(3, {3}, decode);
         if (images.get(1, {1}, decode).pixels == first.pixels || decodes != 5 || *first.pixels != 1)
             return 32;
+        // An evicted image can release a caller-owned resource that touches
+        // the cache again. No deleter may run under the cache mutex.
+        texture_warm::Cache tiny(5);
+        bool retired = false;
+        tiny.get(1, {1}, [&] {
+            return texture_warm::Image{std::shared_ptr<unsigned char>(new unsigned char{1},
+                                                                      [&](unsigned char* pixels) {
+                                                                          delete pixels;
+                                                                          retired =
+                                                                              bool(tiny.get(2, {2}, decode).pixels);
+                                                                      }),
+                                       1, 1};
+        });
+        tiny.get(2, {2}, decode);
+        if (!retired)
+            return 63;
         if (texture_warm::show_feedback(true, false) || texture_warm::show_feedback(false, true) ||
             !texture_warm::show_feedback(true, true))
             return 33;
@@ -70,6 +106,13 @@ int main() {
         warm::choose(true, true, 4, "0") != Plan::None || warm::choose(true, true, 4, nullptr) != Plan::Trial ||
         warm::choose(true, false, 8, nullptr) != Plan::Casual)
         return 20;
+    if (warm::graphics_plan(Plan::None, true, true, 4, nullptr) != Plan::Online ||
+        warm::graphics_plan(Plan::None, true, true, 8, "0") != Plan::None ||
+        warm::graphics_plan(Plan::None, true, false, 8, nullptr) != Plan::None ||
+        warm::graphics_plan(Plan::None, true, true, 3, nullptr) != Plan::None ||
+        warm::warm_count(Plan::Casual) != warm::raceKeys.size() ||
+        warm::warm_count(Plan::Online) != warm::sharedRaceKeys)
+        return 34;
     struct Packed {
         std::array<std::uint32_t, 5> words;
         void maskUnusedParameters() {
@@ -98,6 +141,26 @@ int main() {
         if (!warm::submit_key<Packed>(seed, [&](const Packed& key) { queue.submit(key); }) || queue.submissions != 1)
             return 22;
     }
+    struct ColourCache {
+        int device = 0;
+        int shaderFormat = 0;
+        bool usesHDR = false;
+        bool nativeWarmupEnabled(int, int) const {
+            return false;
+        }
+    } target;
+    struct Sample {
+        struct {
+            unsigned usesHDR : 1;
+            unsigned mode : 7;
+        } flags;
+    };
+    const Sample hdr{{1, 37}};
+    const auto sdr = warm::for_framebuffer(target, hdr);
+    target.usesHDR = true;
+    const auto restored = warm::for_framebuffer(target, sdr);
+    if (sdr.flags.usesHDR || !restored.flags.usesHDR || restored.flags.mode != 37 || hdr.flags.usesHDR != 1)
+        return 66;
     const auto immediate = std::chrono::milliseconds(0);
     if (warm::activePlan != Plan::None || !warm::finish_loading(queue, immediate))
         return 23;
@@ -108,6 +171,17 @@ int main() {
     queue.descQueueActiveCount = 1;
     if (warm::finish_loading(queue, immediate))
         return 25;
+    std::size_t shared = 0;
+    for (const auto& title : warm::titleKeys) {
+        std::size_t count = 0;
+        for (const auto& race : warm::raceKeys)
+            count += race.key == title.key;
+        if (count > 1 || (count == 0) != warm::extra_title_key(title))
+            return 64;
+        shared += count;
+    }
+    if (shared == 0 || shared == warm::titleKeys.size())
+        return 65;
     for (const auto& key : warm::raceKeys) {
         unsigned matches = 0;
         for (const auto& other : warm::raceKeys)
@@ -146,6 +220,38 @@ int main() {
         surgical::next_present(origin, origin + 9ms, 100) != origin + 9ms ||
         surgical::next_present(origin, origin + 15ms, 0) != origin + 15ms)
         return 8;
+    using dkr::runtime::depth_load::covers;
+    static_assert(covers(0, 0, 1280, 800, 1280, 800));
+    static_assert(!covers(1, 0, 1280, 800, 1280, 800));
+    static_assert(!covers(0, 1, 1280, 800, 1280, 800));
+    static_assert(!covers(0, 0, 1280, 799, 1280, 800));
+    static_assert(!covers(0, 0, 1280, 800, 1284, 800));
+    static_assert(!covers(0, 0, 0, 0, 0, 0));
+    using dkr::runtime::vulkan_snapshot::required_workload;
+    static_assert(required_workload(0, true) == 0 && required_workload(1, true) == 0);
+    static_assert(required_workload(45, true) == 44 && required_workload(45, false) == 45);
+    using dkr::runtime::vulkan_snapshot::single_raster;
+    static_assert(single_raster(true, false, false, false, false));
+    static_assert(!single_raster(false, false, false, false, false));
+    static_assert(!single_raster(true, true, false, false, false));
+    static_assert(!single_raster(true, false, true, false, false));
+    static_assert(!single_raster(true, false, false, true, false));
+    static_assert(!single_raster(true, false, false, false, true));
+    using namespace dkr::delivery;
+    static_assert(!synced(Sync::Off, false) && synced(Sync::Off, true) && synced(Sync::On, false) &&
+                  synced(Sync::Auto, false));
+    static_assert(window_choice(true, true) == 1 && window_choice(false, true) == 2 &&
+                  window_choice(false, false) == 0);
+    static_assert(hit(640, 15, 1280, 800) == Hit::Move && hit(640, 51, 1280, 800) == Hit::Client);
+    static_assert(hit(1279, 799, 1280, 800) == Hit::SE && hit(0, 0, 1280, 800) == Hit::NW);
+    static_assert(clear_slots(60, 30, true, false, false) == 2 && clear_slots(90, 30, true, false, false) == 3);
+    static_assert(clear_slots(144, 30, true, false, false) == 4 && clear_slots(60, 0, true, false, false) == 1);
+    static_assert(clear_slots(60, 30, false, false, false) == 1 && clear_slots(60, 30, true, true, false) == 1 &&
+                  clear_slots(60, 30, true, false, true) == 1);
+    static_assert(!overran(0, 33000, 4000, 33333) && !overran(60, 17000, 2200, 33333));
+    static_assert(overran(4000, 29000, 4500, 33333) && overran(1, 30000, 0, 30000));
+    static_assert(!miss(17000, 16666, 1500, 33333, 16666) && miss(17000, 16666, 17000, 33333, 16666));
+    static_assert(miss(20000, 16666, 1500, 33333, 16666) && miss(100, 0, 0, -1, -1));
     std::vector<time_trial::AdventureSplit> rows;
     std::array<time_trial::AdventureSplit, 2> stages{{{"Start", 0}, {"Finish", 90}}};
     if (!time_trial::refresh_split_rows(rows, stages) || time_trial::refresh_split_rows(rows, stages))

@@ -3,6 +3,7 @@
 #include "confirmed_observer.hpp"
 #include "online_presentation/adaptive_picture.hpp"
 #include "experimental_rollback.hpp"
+#include "online_stability/tap_prediction.hpp"
 #include "experimental_checkpoint_hash.hpp"
 #include "experimental_performance.hpp"
 #include "online_presentation/local_pass.hpp"
@@ -316,8 +317,38 @@ FrameInputs Driver::predict(const Frame& frame) {
         }
     }
     for (std::uint8_t slot = 0U; slot < configuration_.players; ++slot) {
-        if (frame.actual_mask & (1U << slot))
+        const unsigned bit = 1U << slot;
+        if (frame.actual_mask & bit) {
             inputs[slot] = frame.actual[slot];
+            continue;
+        }
+        namespace tap = dkr::online_stability::tap;
+        if (tap::excluded >= configuration_.players || slot == tap::excluded || frame.number < tap::history ||
+            inputs[slot].driving_flags)
+            continue;
+        unsigned ahead = 1;
+        std::uint32_t pattern = 0;
+        unsigned count = 0;
+        for (unsigned back = 1; back <= frame.number && back <= tap::history + tap::horizon; ++back) {
+            auto* past = find(frame.number - back);
+            if (!past)
+                break;
+            if (!(past->actual_mask & bit)) {
+                if (count || ++ahead > tap::horizon + 1)
+                    break;
+                continue;
+            }
+            const auto& input = past->actual[slot];
+            if (input.driving_flags)
+                break;
+            pattern |= std::uint32_t(bool(input.buttons & tap::throttle)) << count;
+            if (++count == tap::history || ahead > tap::horizon)
+                break;
+        }
+        if (count == tap::history || (count && ahead > tap::horizon)) {
+            auto& buttons = inputs[slot].buttons;
+            buttons = std::uint16_t((buttons & ~tap::throttle) | (tap::down(pattern, ahead) ? tap::throttle : 0));
+        }
     }
     for (std::size_t slot = configuration_.players; slot < inputs.size(); ++slot)
         inputs[slot] = {};
@@ -555,7 +586,8 @@ Step Driver::step(bool allow_advance) {
         if (boundary_frame_ != UINT32_MAX)
             return Step::AwaitingBoundaryConfirmation;
         if (statistics_.next_frame >= replay_goal_ &&
-            statistics_.next_frame - statistics_.confirmed_frames >= configuration_.prediction_window)
+            statistics_.next_frame - statistics_.confirmed_frames >=
+                checkpoints_->prediction_limit(configuration_.prediction_window))
             return Step::PredictionLimit;
         // A scene epoch is finite; wrapping a frame number could alias an old
         // authenticated packet and must not be treated as an ordinary tick.
@@ -574,6 +606,8 @@ Step Driver::step(bool allow_advance) {
             !agreed)
             return Step::WaitingForConfirmedInput;
         std::string detail;
+        if (!checkpoints_->make_room())
+            return Step::PredictionLimit;
         const auto readiness = simulation_.prepare_tick(configuration_.epoch, frame.number, agreed, detail);
         if (readiness == RestoreStep::Pending)
             return Step::WaitingForPresentation;

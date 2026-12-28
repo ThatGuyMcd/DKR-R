@@ -219,6 +219,12 @@ if(BUILD_TESTING)
     target_link_libraries(DKRLegacyCharacterMenuTests PRIVATE DKRLegacyGuestIO)
     add_test(NAME DKRLegacyCharacterMenu COMMAND DKRLegacyCharacterMenuTests)
     add_executable(
+        DKRLegacyCharacterStageWideTrialTests
+        "${DKRPORT_ROOT}/runtime-recomp/tests/legacy_character_stage_wide_trial_tests.cpp"
+    )
+    target_compile_features(DKRLegacyCharacterStageWideTrialTests PRIVATE cxx_std_20)
+    add_test(NAME DKRLegacyCharacterStageWideTrialTests COMMAND DKRLegacyCharacterStageWideTrialTests)
+    add_executable(
         DKRLegacyCharacterPresentationTests
         "${DKRPORT_ROOT}/runtime-recomp/tests/legacy_character_presentation_tests.cpp"
     )

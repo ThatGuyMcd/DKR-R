@@ -38,6 +38,8 @@ inline Settings preference;
 inline bool loaded = false;
 inline dkr::runtime::AtomicSnapshot<const Settings> published{std::make_shared<const Settings>()};
 inline std::atomic<unsigned> output_width{1280}, output_height{720};
+// Only the display owner can attest an applied expanded world viewport.
+inline std::atomic<bool> active_wide_16_9{false};
 inline constexpr unsigned DimensionLimit = 8192;
 inline constexpr int MinimumAccurateScale = 1;
 inline constexpr int MaximumAccurateScale = 4;
@@ -121,7 +123,10 @@ inline Resolved resolve(Settings s, unsigned width, unsigned height) {
     width = std::max(1U, width);
     height = std::max(1U, height);
     const auto a = ratio(s, width, height);
-    const unsigned fitted = std::max(1U, unsigned(std::min(double(height), double(width) / a)));
+    // Match window already has an exact height. Dividing by the computed
+    // ratio can truncate an entire scanline (1196 x 800 becomes 1195 x 799).
+    const unsigned fitted =
+        s.aspect == Aspect::Window ? height : std::max(1U, unsigned(std::min(double(height), double(width) / a)));
     unsigned h = s.height > 0 ? unsigned(s.height) : s.height == -1 ? std::max(1U, (height + 239) / 240) * 240 : fitted;
     // Bound allocations by the admitted render target size, independently of
     // the monitor's modes. A fixed 4K choice remains 4K on a 1080p output.

@@ -1,5 +1,17 @@
 # DKR-R changelog
 
+## 1.0.26
+
+[Release notes](docs/releases/1.0.26/RELEASE-NOTES.txt)
+
+- Reduce repeated rollback work during rapid A tapping and improve input delivery after packet loss.
+- Show platform badges in lobbies and adjust lap banners and lighting in My Racer Fullscreen.
+- Add voice ducking, improve audio buffering and fade playback back in after interruptions.
+- Add V-Sync controls and Windowed Borderless, improve shader preparation and cache texture replacements.
+- Restore controller focus in confirmation menus and return to the launcher with Exit ROM during offline play.
+- Respect replay HUD settings, reuse replay buffers and support bundled model assets in compatible code mods.
+- Guard Direct3D 12 descriptor allocation failures and fix Linux migration of legacy mod settings.
+
 ## 1.0.25
 
 [Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)

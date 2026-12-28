@@ -69,7 +69,10 @@ struct TrackPackOwnerRecord {
 std::map<std::string, TrackPackOwnerRecord> g_track_pack_owners;
 std::set<std::string> g_applied_ids;
 std::string g_status;
-std::uint64_t g_generation = 1;
+// The render loop only reads the generation. Published selections and
+// their complete resource lists remain protected by the catalogue mutex.
+std::atomic<std::uint64_t> g_generation{1};
+std::atomic<std::uint64_t> g_resident_selection{0};
 std::uint64_t g_applied_generation = 0;
 bool g_applied_modern = false;
 std::vector<RT64::ReplacementDirectory> g_applied_replacements;
@@ -1071,6 +1074,7 @@ void configure(const std::filesystem::path& config_directory) {
         g_applied_ids.clear();
         g_pending_deletions.clear();
         g_applied_replacements.clear();
+        g_resident_selection.store(0);
         g_applied_generation = 0;
         g_applied_modern = false;
         std::error_code error;
@@ -1577,8 +1581,7 @@ void request_reload() {
 namespace {
 
 bool PackRenderingAllowed(bool modern_profile) {
-    // Ranked runs restrict gameplay content; replacements affect presentation.
-    return modern_profile && (dkr::session_content::textures_allowed() || time_trial::recording());
+    return modern_profile && (dkr::session_content::textures_allowed() || time_trial::allows_local_texture_packs());
 }
 
 ReplacementSelection SelectReplacementsLocked(bool modern) {
@@ -1631,6 +1634,7 @@ void renderer_started(bool modern_profile) {
     // presentation. Overlap CPU-only preparation with graphics device setup.
     g_applied_ids.clear();
     g_applied_replacements.clear();
+    g_resident_selection.store(0);
     g_applied_generation = 0;
     g_applied_modern = false;
     g_force_replacement_reload = true;
@@ -1641,6 +1645,9 @@ void renderer_started(bool modern_profile) {
 
 void apply_pending(RT64::Application& application, bool modern_profile) {
     modern_profile = PackRenderingAllowed(modern_profile);
+    const auto selected = (g_generation.load(std::memory_order_acquire) << 1) | std::uint64_t(modern_profile);
+    if (g_resident_selection.load(std::memory_order_acquire) == selected)
+        return;
     if (g_import_apply_hold.load(std::memory_order_acquire) > 0)
         return;
 
@@ -1667,6 +1674,8 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
                        });
         if (same_set) {
             g_applied_generation = selection.generation;
+            g_resident_selection.store((selection.generation << 1) | std::uint64_t(modern_profile),
+                                       std::memory_order_release);
             return;
         }
 
@@ -1709,6 +1718,8 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
         std::scoped_lock lock(g_mutex);
         g_applied_generation = selection.generation;
         g_applied_modern = modern_profile;
+        g_resident_selection.store((selection.generation << 1) | std::uint64_t(modern_profile),
+                                   std::memory_order_release);
         if (success) {
             g_applied_replacements = std::move(selection.directories);
             g_applied_ids = std::move(selection.ids);

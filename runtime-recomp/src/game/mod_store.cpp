@@ -7,6 +7,7 @@
 #include "linux_keyring.hpp"
 #include "store_vehicle_adapter.hpp"
 #include "mod_store.hpp"
+#include "track_lab/library_review.hpp"
 #include "achievement_account.hpp"
 #include "launcher_sign_in_qr.hpp"
 #include "cloud_saves/progress.hpp"
@@ -741,6 +742,12 @@ struct Service::Impl {
     std::filesystem::path root;
     std::string version, token, device, browser;
     unsigned account = 0;
+    unsigned lab_refresh_epoch{};
+    Clock::time_point lab_next_refresh{};
+    laboratory::Wall::time_point lab_session_limit{laboratory::Wall::time_point::max()};
+    std::atomic<bool> lab_paused{false};
+    bool lab_refresh_pending{};
+    std::shared_ptr<laboratory::ReviewZip> lab_review;
     bool configured = false, names_queued = false, gameplay = false;
     void preferences() {
         int layout;
@@ -768,6 +775,19 @@ struct Service::Impl {
     std::jthread worker, image_worker, download_worker, auth_worker, cloud_save_worker, friends_worker;
     void publish() {
         bind_collection();
+        if (lab_refresh_epoch != account || token.empty() || state.signing_in ||
+            (state.lab.session && !laboratory::administrator(state.user, state.lab.account))) {
+            lab_refresh_epoch = account;
+            lab_refresh_pending = false;
+            lab_next_refresh = {};
+            lab_paused = true;
+            state.lab = {};
+        }
+        state.lab_checking = lab_refresh_pending;
+        if (lab_review && lab_review->path != state.lab.download_zip) {
+            work.emplace_back([retired = std::move(lab_review)](std::stop_token) { (void)retired; });
+            cv.notify_all();
+        }
         const bool cloud_active = !token.empty() && !state.cloud_saves_account.empty() &&
                                   state.cloud_saves_account == text(state.user, "id", 160);
         cloud_saves::progress_writes.account(cloud_active ? std::optional(account) : std::nullopt);
@@ -1019,8 +1039,26 @@ struct Service::Impl {
             restore(stop);
             return;
         }
-        auto me = private_pages("/v1/me", {"requests", "reviews"}, credential, epoch, stop);
+        Json me;
+        try {
+            me = private_pages("/v1/me", {"requests", "reviews"}, credential, epoch, stop);
+        } catch (...) {
+            update([&](Snapshot& s) {
+                if (epoch == account)
+                    s.lab = {};
+            });
+            throw;
+        }
         auto user = me.value("user", Json{});
+        {
+            std::lock_guard lock(mutex);
+            if (epoch != account)
+                return;
+            if (state.lab.session && !laboratory::administrator(user, state.lab.account)) {
+                state.lab = {};
+                publish();
+            }
+        }
         // Profile metadata is optional on older service deployments.
         try {
             const auto public_key = dkr::profile::bridge::card().public_key;
@@ -1088,6 +1126,7 @@ struct Service::Impl {
             if (epoch != account)
                 return;
             token = session;
+            lab_session_limit = laboratory::session_limit(response);
             state.user = user;
             publish();
         }
@@ -1465,6 +1504,12 @@ void Service::gameplay(bool active) {
     auto& p = *impl_;
     {
         std::lock_guard lock(p.mutex);
+        if (active && !p.gameplay) {
+            p.lab_paused = true;
+            p.state.lab.verified = {};
+            p.state.lab.verified_wall = {};
+            p.lab_next_refresh = {};
+        }
         p.gameplay = active;
         if (active)
             p.download_stop.request_stop();
@@ -1579,6 +1624,7 @@ void Service::refresh() {
     auto& p = *impl_;
     p.queue([&p](std::stop_token stop) { p.refresh(stop); });
 }
+#include "track_lab/library_service.inl"
 void Service::load_leaderboards(std::string cursor, std::optional<LeaderboardTrackQuery> track) {
     if ((!cursor.empty() && !identifier(cursor)) ||
         (track && (!identifier(track->id) || (!track->vehicle.empty() && !identifier(track->vehicle)) ||
@@ -2263,6 +2309,7 @@ void Service::login(SignInMode mode) {
                 {
                     std::lock_guard lock(p.mutex);
                     p.token = token;
+                    p.lab_session_limit = laboratory::session_limit(result);
                     p.device = device;
                     ++p.account;
                     p.state.cloud_sync = cloud_saves::SyncStatus::Idle;

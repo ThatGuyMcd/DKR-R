@@ -85,7 +85,29 @@ active sprite, and vegetation uses curved surfaces. The extra props and
 relief switches control these attachments, pickups, flags and props.
 Relief merges opaque runs of pixels, using the active frame for animation.
 
-For fully modelled pickups and foliage, build the optional art pack.
+Single-file Billboard++ packages
+--------------------------------
+
+In desktop builds with embedded visual pack support, import the combined
+Billboard++ 0.2.1 NRM once. Enable the code and start a new offline game
+using Modern graphics. The models follow the code, vegetation and props
+settings. Move any separately installed copy of Billboard-Sculpted.dkrassets
+out of PROFILE/mods/visual-assets before comparing. Loose files are
+independent overrides and keep working even if the code is off.
+
+To build a combined package, include the validated .dkrassets file in the
+NRM and declare both resource names in dkr.json, for example
+
+  "resources": {
+    "visual_rules": "profiles.json",
+    "visual_pack": "Billboard-Sculpted.dkrassets"
+  }
+
+Use only targets that have a corresponding visual profile. Standalone
+artist packs retain priority. Invalid bundled art falls back to generated
+profiles. The public v1.0.25 build only reads the profiles from an NRM.
+
+To build and install the standalone pack for v1.0.25, run
 
   python examples/billboard-plus-plus/sculpt.py Billboard-Sculpted.dkrassets
   python visual_assets.py inspect Billboard-Sculpted.dkrassets

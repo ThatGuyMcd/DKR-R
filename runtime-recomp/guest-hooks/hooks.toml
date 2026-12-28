@@ -1436,6 +1436,27 @@ function = "obj_loop_silvercoin"
 payloads = ["owned"]
 entry = "{ extern int dkr_experimental_v{revision}_jv_silver_coin(uint8_t*, recomp_context*, void (*)(uint8_t*, recomp_context*), void (*)(uint8_t*, recomp_context*)); if (dkr_experimental_v{revision}_jv_silver_coin(rdram, ctx, music_jingle_play, obj_spawn_particle)) return; }"
 
+# Only the ordinary payload can present the reviewed custom Character Select stage.
+# The viewport callback runs after retail has written all camera matrices, before culling.
+[[hook]]
+id = "character-stage-scene"
+function = "render_scene"
+payloads = ["funcs"]
+entry = "{ extern void dkr_character_stage_scene(uint8_t*, recomp_context*, unsigned); dkr_character_stage_scene(rdram, ctx, 0); }"
+returns = "{ extern void dkr_character_stage_scene(uint8_t*, recomp_context*, unsigned); dkr_character_stage_scene(rdram, ctx, 2); }"
+
+[[hook]]
+id = "character-stage-camera"
+function = "viewport_main"
+payloads = ["funcs"]
+returns = "{ extern void dkr_character_stage_scene(uint8_t*, recomp_context*, unsigned); dkr_character_stage_scene(rdram, ctx, 1); }"
+
+[[hook]]
+id = "character-stage-menu"
+function = "mode_menu"
+payloads = ["funcs"]
+returns = "{ extern void dkr_character_stage_scene(uint8_t*, recomp_context*, unsigned); dkr_character_stage_scene(rdram, ctx, 3); }"
+
 # "Full detail in split screen" (runtime_enhancements.cpp dkr_split_screen_sky):
 # offline 2-4 player viewports take retail's one-player sky path, so every
 # viewport draws the level's skydome. Offline payload only; the owned engine

@@ -1,6 +1,17 @@
 // Uses the retained launcher's native controls, cards, fonts and focus handling.
 bool g_directory_friends_view = false;
 std::string g_directory_website_lobby;
+// Pre-race spectators wait locally for a confirmed race. Never present
+// them as a ready driver, consume a controller, or bypass pack review.
+struct WatchStart {
+    std::string room;
+    unsigned account;
+    dkr::online::Clock::time_point until;
+};
+std::optional<WatchStart> g_watch_start;
+void WatchWhenRunning(const std::string& room, unsigned account) {
+    g_watch_start = WatchStart{room, account, dkr::online::Clock::now() + std::chrono::minutes(3)};
+}
 const char* DirectoryPhase(const std::string& phase) {
     if (phase == "offline")
         return "Unavailable";
@@ -196,6 +207,10 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
         bool watch, keep;
     };
     static std::optional<KartReview> review;
+    if (g_watch_start &&
+        (!snapshot->signed_in || !frame.launcher || !frame.rom_ready ||
+         snapshot->account_generation != g_watch_start->account || dkr::online::Clock::now() >= g_watch_start->until))
+        g_watch_start.reset();
     if (review && (frame.active || !frame.launcher || !frame.rom_ready || !snapshot->connected ||
                    !snapshot->signed_in || snapshot->joining || review->channel != snapshot->connection_generation ||
                    review->account != snapshot->account_generation))
@@ -207,7 +222,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
         using Clock = dkr::online::Clock;
         static auto next = Clock::now() + std::chrono::seconds(8);
         if (Clock::now() >= next) {
-            next = Clock::now() + std::chrono::seconds(8);
+            next = Clock::now() + std::chrono::seconds(g_watch_start ? 3 : 8);
             dkr::online::refresh_official_rooms();
         }
     }
@@ -282,6 +297,12 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                           inner, !ready && (!input || !frame.rom_ready || frame.active)))
                     dkr::online::official_ready(grid.id, !ready);
                 PaddockGap(10.F);
+                if (room != snapshot->rooms.end() && room->max_racers == 8 && !room->classic_waiting &&
+                    OlButton("Switch to spectator", OlTone::Plain, inner)) {
+                    WatchWhenRunning(snapshot->official_room, snapshot->account_generation);
+                    dkr::online::cancel_join();
+                }
+                PaddockGap(8.F);
                 if (OlButton("Leave grid", OlTone::Plain, inner))
                     dkr::online::cancel_join();
             });
@@ -353,6 +374,35 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     dkr::runtime::rom::revision_id(dkr::runtime::rom::inspect(g_online_mod_selected_rom).revision);
                 if (id == "dkr.us.v77" || id == "dkr.us.v80")
                     revision = id.substr(4);
+            }
+            if (g_watch_start && official && !frame.active && !frame.busy && !snapshot->joining) {
+                const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) {
+                    return entry.id == g_watch_start->room && entry.official && entry.max_racers == 8;
+                });
+                const bool listed = found != entries.end();
+                if (listed && (found->classic_waiting || found->compatibility != dkr::online::compatibility() ||
+                               (!found->revision.empty() && found->revision != revision))) {
+                    g_watch_start.reset();
+                    OlParagraph("The lobby or ROM changed. Choose an available race.", 15.F, kOlError, inner);
+                } else if (listed && found->can_spectate && found->phase == "racing" && !found->locked &&
+                           snapshot->connected && !revision.empty()) {
+                    g_watch_start.reset();
+                    if (found->kart_pack)
+                        review = KartReview{
+                            found->id, revision, snapshot->connection_generation, snapshot->account_generation,
+                            true,      false};
+                    else
+                        dkr::online::request_join(found->id, {}, true, {}, revision);
+                    return;
+                } else {
+                    OlParagraph("Spectator standby  |  Waiting for " +
+                                    (listed ? found->title : std::string("the public lobby")) +
+                                    " to start with a free spectator slot. Keep this page open.",
+                                16.F, kOlCream, inner);
+                    if (OlButton("Cancel spectating", OlTone::Plain, inner))
+                        g_watch_start.reset();
+                    return;
+                }
             }
             if (review) {
                 const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) {
@@ -487,7 +537,9 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                         room.error = "Select a matching US ROM to enter this race.";
                     const bool view =
                         lobby.phase == "racing" && lobby.can_spectate && can_join && !mismatch && !lobby.locked;
-                    room.secondary = view ? "Spectate" : nullptr;
+                    const bool standby = can_join && !mismatch && !lobby.locked && lobby.max_racers == 8 &&
+                                         lobby.phase == "waiting" && lobby.racers && !lobby.classic_next;
+                    room.secondary = view ? "Watch / Rejoin" : standby ? "Watch when race starts" : nullptr;
                     room.action = lobby.classic_next ? "Compatibility Mode next"
                                   : lobby.can_join   ? "Join"
                                   : lobby.can_queue  ? "Join queue"
@@ -505,6 +557,10 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary) {
                     const bool spectate =
                         (!lobby.official && watch) || (!classic_primary && pressed == OlRoomPress::Secondary);
+                    if (lobby.official && spectate && lobby.phase == "waiting") {
+                        WatchWhenRunning(lobby.id, snapshot->account_generation);
+                        return;
+                    }
                     if (lobby.official && lobby.kart_pack && !classic_primary) {
                         review = KartReview{
                             lobby.id, revision, snapshot->connection_generation, snapshot->account_generation,

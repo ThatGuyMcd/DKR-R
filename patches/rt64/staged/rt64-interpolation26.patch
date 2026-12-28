@@ -1,0 +1,92 @@
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -11,4 +11,7 @@
+ #include "gpu_workload_profile.hpp"
+ #include "renderer_benchmark_trace.hpp"
++#include "display_delivery.hpp"
++#include "present_turn.hpp"
++#include "depth_load.hpp"
+ 
+ #include "common/rt64_thread.h"
+@@ -805,6 +808,19 @@
+ 
+                         if (imgFormatChanged) {
+-                            depthTarget->clearDepthTarget(ext.workloadGraphicsWorker);
+-                            depthFb->readHeight = 0;
++                            const bool overwrite = !colorFb && fbPair.fastPaths.clearDepthOnly &&
++                                fbPair.fillRectOnly && fbPair.gameCallCount == 1 &&
++                                dkr::runtime::depth_load::enabled() &&
++                                dkr::runtime::depth_load::overwritten(*framebufferRenderer, framebufferIndex, depthTarget);
++                            if (profilePair)
++                                dkr::runtime::renderer_benchmark::record("depth_load", workload.workloadId, f,
++                                    overwrite, depthTarget->width, depthTarget->height, depthFb->height);
++                            if (overwrite) {
++                                // The recorded full clear defines every row. Preserve write tracking below.
++                                depthFb->readHeight = depthFb->height;
++                            }
++                            else {
++                                depthTarget->clearDepthTarget(ext.workloadGraphicsWorker);
++                                depthFb->readHeight = 0;
++                            }
+                         }
+ 
+@@ -1100,4 +1116,5 @@
+                     const bool resetTicks = !generateInterpolatedFrames || (originalRateForTicks != workload.viOriginalRate) || (displayRateForTicks != workloadConfig.targetRate) || !displayRateAboveOriginal;
+                     if (resetTicks) {
++                        frameReduction = false;
+                         logicalTicks = 0;
+                         displayTicks = 0;
+@@ -1116,4 +1133,5 @@
+                     if (!offlineCapture && (displayFrames > 1) && frameReduction) {
+                         displayTicks += workload.viOriginalRate;
++                        bench::record("interpolation_pressure", workload.workloadId, workload.presentId, displayFrames);
+                         displayFrames--;
+                         frameReduction = false;
+@@ -1182,5 +1200,8 @@
+                         const int64_t expectedTimeMicro = frame * maxTimePerFrameMicro;
+                         const int64_t measuredFrameMicro = renderTimeTotalMicro / framesRendered;
+-                        if ((currentTimeMicro > expectedTimeMicro) || ((currentTimeMicro + measuredFrameMicro) > adjustedTimeWindowMicro)) {
++                        if (dkr::delivery::miss(currentTimeMicro, expectedTimeMicro, measuredFrameMicro,
++                            adjustedTimeWindowMicro, maxTimePerFrameMicro)) {
++                            bench::record("interpolation_late", workload.workloadId, workload.presentId,
++                                frame, currentTimeMicro, measuredFrameMicro, adjustedTimeWindowMicro);
+                             displayTicks += workload.viOriginalRate;
+                             skippedFrames = true;
+@@ -1204,8 +1225,17 @@
+                                 // Wait until the target has finished presenting if the alternate frame counter (used by the present queue) is making use of this target.
+                                 std::unique_lock<std::mutex> interpolatedLock(ext.sharedResources->interpolatedMutex);
+-                                ext.sharedResources->interpolatedCondition.wait(interpolatedLock, [&]() {
+-                                    frameReduction = frameReduction || (prevFrameCounters.presented <= targetIndex);
+-                                    return prevFrameCounters.presented > targetIndex;
+-                                });
++                                if (prevFrameCounters.presented <= targetIndex) {
++                                    const int64_t startWait = workloadTimer.elapsedMicroseconds();
++                                    ext.sharedResources->interpolatedCondition.wait(interpolatedLock, [&]() {
++                                        return prevFrameCounters.presented > targetIndex;
++                                    });
++                                    const int64_t endWait = workloadTimer.elapsedMicroseconds();
++                                    const int64_t estimate = framesRendered ? renderTimeTotalMicro / framesRendered : 0;
++                                    frameReduction = frameReduction || (!offlineCapture && dkr::delivery::overran(
++                                        endWait - startWait, endWait - setupTimeMicro, estimate, adjustedTimeWindowMicro));
++                                    interpolatedLock.unlock();
++                                    bench::record("target_wait", workload.workloadId, workload.presentId,
++                                        frame, endWait - startWait, estimate, frameReduction);
++                                }
+                             }
+ 
+@@ -1228,4 +1258,8 @@
+                     }
+ 
++                    if (frame == 1 && !usingMSAA && !offlineCapture && generateInterpolatedFrames &&
++                        renderTimeTotalMicro >= 6000) {
++                        dkr::delivery::offer_turn(this, workload.workloadId);
++                    }
+                     int64_t renderTimeMicro = workloadTimer.elapsedMicroseconds();
+                     bench::record("draw_begin", workload.workloadId, workload.presentId, frame);
+@@ -1267,4 +1301,6 @@
+ 
+                 // Set the skipped parameter on the frame counter if the workload wasn't skipped but some of its frames were.
++                if (skipWorkloadNow)
++                    bench::record("interpolation_backlog", workload.workloadId, workload.presentId, displayFrames, framesRendered);
+                 if (skippedFrames && !skipWorkloadNow) {
+                     {

@@ -1,5 +1,6 @@
 #include "../guest_call_context.hpp"
 #include "legacy_character_menu_render.hpp"
+#include "legacy_character_stage_wide_trial.hpp"
 #include <algorithm>
 #include <bit>
 
@@ -57,7 +58,8 @@ class Calls {
 } // namespace
 void CharacterMenuRenderer::draw_hint(std::span<std::uint8_t> memory, const CharacterMenuFields& fields,
                                       recomp_context& ctx, const CharacterMenuDrawCalls& f,
-                                      const std::vector<AllocatedCharacter>& entries, const CharacterMenuView& view) {
+                                      const std::vector<AllocatedCharacter>& entries, const CharacterMenuView& view,
+                                      const CharacterStageWideTrial* stage) {
     if (!view.visible)
         return;
     Calls call(memory, fields, ctx);
@@ -88,11 +90,16 @@ void CharacterMenuRenderer::draw_hint(std::span<std::uint8_t> memory, const Char
     if (std::ranges::none_of(view.label_anchors, [](const auto& a) { return a.has_value(); }))
         return;
     CharacterLabelMatrix camera{}, projection{};
-    const auto matrix = call.call(f.view_matrix, {}), perspective = call.call(f.projection, {});
-    for (unsigned i = 0; i < 16; ++i) {
-        camera[i] = std::bit_cast<float>(g.read(matrix + i * 4));
-        const auto whole = static_cast<std::int16_t>(g.read(perspective + i * 2, 2));
-        projection[i] = (float(whole) * 65536 + float(g.read(perspective + 32 + i * 2, 2))) / 65536;
+    if (stage) {
+        camera = stage->view;
+        projection = stage->projection;
+    } else {
+        const auto matrix = call.call(f.view_matrix, {}), perspective = call.call(f.projection, {});
+        for (unsigned i = 0; i < 16; ++i) {
+            camera[i] = std::bit_cast<float>(g.read(matrix + i * 4));
+            const auto whole = static_cast<std::int16_t>(g.read(perspective + i * 2, 2));
+            projection[i] = (float(whole) * 65536 + float(g.read(perspective + 32 + i * 2, 2))) / 65536;
+        }
     }
     auto cap = [&](int x, int y, const char* letter) {
         auto gfx = [&](std::uint32_t a, std::uint32_t b) {

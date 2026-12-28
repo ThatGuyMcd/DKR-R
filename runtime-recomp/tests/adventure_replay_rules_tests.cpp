@@ -6,6 +6,15 @@
 
 using namespace dkr::runtime::time_trial;
 
+static_assert(allows_local_texture_packs(Mode::Record, false));
+static_assert(allows_local_texture_packs(Mode::Watch, false));
+static_assert(allows_local_texture_packs(Mode::Takeover, false));
+static_assert(!allows_local_texture_packs(Mode::Watch, true));
+static_assert(!allows_local_texture_packs(Mode::PrepareGhost, false));
+static_assert(!allows_local_texture_packs(Mode::Verify, false));
+static_assert(!allows_local_texture_packs(Mode::SelfTest, false));
+static_assert(!allows_local_texture_packs(Mode::None, false));
+
 static_assert(adventure_for("any-percent") == Adventure::AnyPercent);
 static_assert(adventure_for("100-percent") == Adventure::HundredPercent);
 static_assert(adventure_for("all-trophy-races") == Adventure::AllTrophyRaces);

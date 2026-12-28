@@ -1,4 +1,5 @@
 #include "experimental_pump.hpp"
+#include "online_presentation/forward_ticks.hpp"
 #include <algorithm>
 #include <exception>
 
@@ -58,6 +59,7 @@ bool Pump::pulse(Network::Clock::time_point now, const std::function<PackedInput
             continue;
         }
         if (result == SessionStep::Advanced) {
+            dkr::runtime::online_presentation::forward_ticks.fetch_add(1, std::memory_order_relaxed);
             ++view_.ticks_this_pulse;
             view_.wait = PumpWait::None;
             if (++new_ticks > 1)

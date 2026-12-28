@@ -16,6 +16,9 @@ inline std::atomic<unsigned> local_port{4};
 inline std::atomic<bool> presentation_tick{false};
 // While the extra pass draws, its racer carries player index 0 and player 1's
 // racer carries this port instead; kNoPass outside the pass.
+// Renderer preference only. The local render executes on a restored copy;
+// ordinary simulation and intermediate replays must never consult this.
+inline std::atomic<bool> maximum_racer_detail{false};
 inline constexpr unsigned kNoPass = ~0U;
 inline std::atomic<unsigned> drawing_port{kNoPass};
 // A routing-only host validates the canonical frame but has no camera.

@@ -13,6 +13,13 @@ template <class Pair> void replace_buffers(Pair& current, Pair&& replacement) {
     current = std::move(replacement);
 }
 
+// Validate both bounds before adding the descriptor offsets. Failed allocations
+// use UINT32_MAX, which would otherwise wrap into an unrelated descriptor.
+constexpr bool descriptor_fits(std::uint32_t capacity, std::uint32_t offset, std::uint32_t count, std::uint32_t first,
+                               std::uint32_t relative) {
+    return offset < capacity && count <= capacity - offset && first < count && relative < count - first;
+}
+
 constexpr std::uint64_t mib = 1024ULL * 1024;
 constexpr std::size_t max_buffer = 128 * mib;
 constexpr std::size_t max_batch = 256 * mib;

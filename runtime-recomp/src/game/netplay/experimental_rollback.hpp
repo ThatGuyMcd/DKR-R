@@ -236,6 +236,18 @@ class Driver final {
     unsigned prediction_window() const {
         return configuration_.prediction_window;
     }
+    // A long gap can exhaust ordinary local prediction. Reserve complete
+    // correction images before advancing. No extra confirmations or inputs.
+    void prepare_outage_reserve() {
+        constexpr std::size_t ceiling = 512U * 1024U * 1024U;
+        if (active() && configuration_.prediction_window == 20 && scratch_.capacity() < ceiling &&
+            statistics_.next_frame - statistics_.confirmed_frames >= 16 &&
+            checkpoints_->reserve_recovery(ceiling - scratch_.capacity())) {
+            statistics_.checkpoint_bytes = checkpoints_->allocated_bytes() + scratch_.capacity();
+            configuration_.checkpoint_budget_bytes =
+                std::max(configuration_.checkpoint_budget_bytes, statistics_.checkpoint_bytes);
+        }
+    }
     bool set_prediction_window(unsigned value, std::string& error) {
         return dkr::online_stability::update_prediction_window(
             active(), value, contract_.state_bytes, configuration_.prediction_window,

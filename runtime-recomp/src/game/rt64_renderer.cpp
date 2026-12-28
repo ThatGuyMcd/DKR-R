@@ -12,6 +12,7 @@
 #include "rt64_renderer.hpp"
 #include "raster_shader_warmup.hpp"
 #include "software_renderer.hpp"
+#include "vulkan_snapshot.hpp"
 #include "software_vulkan_windows.hpp"
 #include "time_trial/session.hpp"
 #include "time_trial/theatre_frames.hpp"
@@ -20,6 +21,7 @@
 #include "netplay/online_input_broker.hpp"
 #include "render_power_policy.hpp"
 #include "renderer_benchmark_trace.hpp"
+#include "decode_task_trace.hpp"
 #include "performance_trace.hpp"
 #include "water_performance.hpp"
 #if defined(DKR_ENHANCED_WATER)
@@ -58,6 +60,7 @@
 #include "vi_presentation_policy.hpp"
 #include "performance_switches.hpp"
 #include "runtime_platform.hpp"
+#include "display_delivery.hpp"
 #include "runtime_ui.hpp"
 #if defined(_WIN32) || defined(__linux__)
 #include "plume_vulkan.h"
@@ -616,7 +619,16 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                                                    ? RT64::UserConfiguration::GraphicsAPI::Automatic
                                                    : ToRT64(static_cast<ultramodern::renderer::GraphicsApi>(api));
         application_->userConfig.developerMode = developer_mode;
-        if (!probe && (owned_mode_ || mode != Mode::Hardware)) {
+        bool private_raster = false;
+#if defined(__linux__) && !defined(__ANDROID__)
+        const auto* raster_control = std::getenv("DKR_VULKAN_SNAPSHOT_RASTER");
+        const bool vulkan = api == GraphicsApi::Vulkan || api == GraphicsApi::Auto;
+        private_raster = mode == Mode::Hardware && (!raster_control || std::string_view(raster_control) != "0") &&
+                         vulkan_snapshot::single_raster(vulkan, probe.has_value(), developer_mode,
+                                                        time_trial::exporting_video() || time_trial::watching(),
+                                                        netplay::session().active());
+#endif
+        if (!probe && (owned_mode_ || mode != Mode::Hardware || private_raster)) {
             // Snapshot decoders own disposable copies. The raster is never used
             // by the simulation. Explicit RT64 writeback commands still win.
             application_->emulatorConfig.framebuffer.renderToRAM = false;
@@ -659,8 +671,12 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         namespace warmup = dkr::runtime::raster_shader_warmup;
         const bool offline = software_renderer::supported && !probe && !owned_mode_ && !netplay::session().active() &&
                              !time_trial::exporting_video();
-        const auto plan = warmup::choose(offline, time_trial::active(), software_renderer::available_cpu_threads(),
-                                         std::getenv("DKR_RASTER_WARMUP"));
+        const auto processors = software_renderer::available_cpu_threads();
+        const auto* control = std::getenv("DKR_RASTER_WARMUP");
+        const auto plan = warmup::graphics_plan(warmup::choose(offline, time_trial::active(), processors, control),
+                                                !probe && !time_trial::exporting_video() &&
+                                                    (owned_mode_ || netplay::session().active()),
+                                                mode == Mode::Hardware, processors, control);
         const bool prepare_trial = plan == warmup::Plan::Trial && !std::getenv("DKR_CPU_TITLE_PREP");
         const software_renderer::DeviceSelection device_selection(cpu_only, prepare_trial);
 #if defined(_WIN32)
@@ -670,6 +686,9 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         const auto setup_started_at = dkr::runtime::startup_performance::Clock::now();
         {
             const warmup::Setup prepare(plan);
+            // Stage the display preference once per launch. Never recreate a swapchain mid-run.
+            dkr::delivery::effective.store(-1);
+            dkr::delivery::preference.store(dkr::delivery::selected.load());
             setup_result = MapSetupResult(application_->setup(thread_id));
         }
         if (setup_result == ultramodern::renderer::SetupResult::Success && !application_->device)
@@ -964,6 +983,7 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     // allocations while the host graphics queue is still pending. Parse this
     // task from the submission-time snapshot, then restore live RDRAM for VI.
     dkr::runtime::presentation::TaskIdentityScope identity_scope(rdram_snapshot, task->t.data_ptr, replay);
+    renderer_benchmark::DecodeTrace task_trace(*application_->state, !replay && !owned_mode_);
     performance_trace::Scope decode_cost(performance_trace::Region::DisplayListDecode);
     const bool detail_requested = enhancements::maximum_detail_enabled() && !detail::ordinary_events().empty();
     std::uint8_t* decode_bytes = rdram_snapshot;
@@ -987,9 +1007,9 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         decode_bytes = camera_decoder_.data();
     }
     RendererSnapshotScope snapshot_scope(application_->core.RDRAM, application_->state->RDRAM, decode_bytes);
-    const bool software_single_raster =
-        render_mode_ != Mode::Hardware && !application_->emulatorConfig.framebuffer.renderToRAM;
-    if (software_single_raster) {
+    const bool single_raster =
+        !application_->emulatorConfig.framebuffer.renderToRAM && (!owned_mode_ || render_mode_ != Mode::Hardware);
+    if (single_raster) {
         // The display list still consumes CPU-authored pixels from the
         // submission, even when no native raster is written back into it.
         application_->state->rdramCheckPending = true;
@@ -1030,9 +1050,10 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         camera_frame.aspect = float(application_->userConfig.aspectTarget);
     const auto camera_online = netplay::online_input_broker().view();
     camera_frame.online = camera_online.enabled;
-    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && software_single_raster &&
-                                           !owned_mode_ && !camera_frame.online &&
-                                           !application_->userConfig.developerMode);
+    // The single-raster decoder coalesces unchanged culling state only
+    // inside one authored triangle command. Never batch live peer views.
+    f3ddkr_.set_software_triangle_batching(software_triangle_batching_enabled() && single_raster && !owned_mode_ &&
+                                           !camera_frame.online && !application_->userConfig.developerMode);
     bool try_stereo = false;
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     const auto stereo = display::published.load()->stereo;
@@ -1129,10 +1150,11 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         std::fprintf(stderr, "[graphics] stopped failed display-list task\n");
         return;
     }
-    if (software_single_raster) {
-        // Keep DP completion tied to the actual draw. Advancing the guest
-        // after decode alone made it skip buffer swaps under load.
-        application_->workloadQueue->waitForWorkloadId(application_->state->workloadId);
+    if (single_raster) {
+        const auto required =
+            vulkan_snapshot::required_workload(application_->state->workloadId, render_mode_ == Mode::Hardware);
+        if (required)
+            application_->workloadQueue->waitForWorkloadId(required);
     }
     renderer_benchmark::record("display_list_done", application_->state->workloadId, application_->state->presentId,
                                replay != nullptr);

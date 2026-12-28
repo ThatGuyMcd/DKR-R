@@ -25,11 +25,14 @@ void motion(bool v80) {
     auto step = [&](double t) { animation.sample(ram.data(), table, 1, t); };
     step(1);
     step(1.05);
-    check(animation.pose(plane).angle > 0 && animation.pose(plane).angle < .2F);
+    check(animation.pose(plane).angle > .62F && animation.pose(plane).angle < .64F);
+    check(animation.pose(0).turns_per_second == 2.F);
+    check(lit_channel(0x12abff, .25F) == 64 && lit_channel(0x12abff >> 8, 1.F) == 171);
+    check(lit_channel(255, -1.F) == 0 && lit_channel(255, 2.F) == 255);
     real(driver + 0xb4, 1);
     step(1.10);
     const auto pose = animation.pose(plane);
-    check(pose.turns_per_second > RotorPose::idle && pose.turns_per_second < 2);
+    check(pose.turns_per_second > RotorPose::idle && pose.turns_per_second < 3);
     check(animation.pose(hover).turns_per_second == RotorPose::idle);
     step(1.10);
     check(animation.pose(plane).angle == pose.angle);
@@ -39,7 +42,8 @@ void motion(bool v80) {
     for (int i = 1; i <= 15; ++i)
         step(1.10 + i * .05);
     const auto fast = animation.pose(plane);
-    check(fast.turns_per_second > 3.5F && fast.turns_per_second <= 3.61F);
+    check(fast.turns_per_second > 4.4F && fast.turns_per_second <= 4.51F);
+    check(fast.trail_step() > pose.trail_step() && fast.trail_step() < .24F);
     check(animation.pose(hover).turns_per_second == RotorPose::idle);
     auto& pause = ram[(table.IsPaused & 0xffffff) ^ 3];
     pause = 1;
@@ -157,6 +161,35 @@ void scene(bool v80) {
 }
 } // namespace
 int main() {
+    {
+        struct Cache {
+            unsigned generation = 1, queries = 0;
+            std::uint64_t active = 0;
+            unsigned getReplacementGeneration() const {
+                return generation;
+            }
+            bool hasReplacement(std::uint64_t key) {
+                ++queries;
+                return key == active;
+            }
+        } cache;
+        dkr::visual::Mesh material;
+        material.texture = 17;
+        dkr::visual::EmblemSelection binding;
+        check(binding.resolve(material, &cache) == 17 && !cache.queries);
+        material.rice_alias = 19;
+        check(binding.resolve(material, &cache) == 17);
+        cache.active = 19;
+        ++cache.generation;
+        check(binding.resolve(material, &cache) == 19);
+        check(binding.resolve(material, &cache) == 19 && cache.queries == 2);
+        auto other = cache;
+        other.active = 23;
+        check(binding.resolve(material, &other) == 17);
+        cache.active = 0;
+        ++cache.generation;
+        check(binding.resolve(material, &cache) == 17);
+    }
     motion(false);
     motion(true);
     scene(false);

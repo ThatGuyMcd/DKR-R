@@ -1,6 +1,12 @@
 #include "experimental_checkpoint_hash.hpp"
 #include <algorithm>
 #include <cstring>
+// Restoring a correction verifies the entire retained image. Read ahead
+// on x86-64 so the next two 1 KiB blocks can arrive during that scan.
+// The pinned implementation still hashes every byte in the same order.
+#if (defined(__x86_64__) || defined(_M_X64)) && !defined(_M_ARM64EC) && !defined(XXH_PREFETCH_DIST)
+#define XXH_PREFETCH_DIST 2048
+#endif
 #define XXH_INLINE_ALL
 #include "xxHash/xxhash.h"
 
@@ -32,6 +38,12 @@ std::uint64_t CaptureHash::compute(std::span<const std::uint8_t> bytes, const on
                        stamp.length == last_.length && offset_ == stamp.offset && page_ == stamp.page_bytes &&
                        workspace.data() == workspace_;
     const auto end = std::min((stamp.offset + stamp.length) / block, (bytes.size() - XXH_STRIPE_LEN - 1) / block);
+    // The normal 4 KiB mirror spans thousands of blocks on every replay.
+    // Keep other page sizes supported without dividing twice per native block.
+    const auto unchanged = [&](std::size_t offset, std::size_t size) {
+        return stamp.versions[offset / size] <= last_.generation &&
+               stamp.versions[(offset + block - 1) / size] <= last_.generation;
+    };
     for (std::size_t i = 0; i < end; ++i) {
         const auto start = i * block;
         XXH_ALIGN(XXH_ACC_ALIGN) xxh_u64 delta[XXH_ACC_NB]{};
@@ -39,8 +51,8 @@ std::uint64_t CaptureHash::compute(std::span<const std::uint8_t> bytes, const on
         // The snapshot header shifts the block boundaries relative to RAM.
         // A block can straddle two tracked pages, even with 4 KiB pages.
         if (reuse && i < valid_blocks_ && start >= stamp.offset &&
-            stamp.versions[(start - stamp.offset) / stamp.page_bytes] <= last_.generation &&
-            stamp.versions[(start - stamp.offset + block - 1) / stamp.page_bytes] <= last_.generation) {
+            (stamp.page_bytes == 4096 ? unchanged(start - stamp.offset, 4096)
+                                      : unchanged(start - stamp.offset, stamp.page_bytes))) {
             std::memcpy(delta, cached, sizeof(delta));
         } else {
             XXH3_accumulate(delta, bytes.data() + start, XXH3_kSecret, stripes);

@@ -39,6 +39,25 @@ struct Mesh {
     std::vector<std::uint32_t> indices;
     std::uint64_t texture = 0;
     bool solid = false;
+    // Only materials bound to a native sprite have a pack lookup key.
+    std::uint64_t rice_alias = 0;
+};
+struct EmblemSelection {
+    const void* cache = nullptr;
+    std::uint64_t generation = 0, alias = 0;
+    bool enabled = false;
+    template <class Cache> std::uint64_t resolve(const Mesh& m, Cache* current) {
+        if (!m.rice_alias || !current)
+            return m.texture;
+        const auto revision = current->getReplacementGeneration();
+        if (current != cache || revision != generation || m.rice_alias != alias) {
+            cache = current;
+            generation = revision;
+            alias = m.rice_alias;
+            enabled = current->hasReplacement(alias);
+        }
+        return enabled ? alias : m.texture;
+    }
 };
 struct Rect {
     float x, top, w, h;
@@ -47,6 +66,11 @@ struct Rect {
     std::vector<std::array<float, 2>> silhouette;
     std::vector<std::array<int, 3>> runs{};
 };
+// Sprite and attachment draws carry the native lighting in primitive RGB.
+// Modulate the authored vertex colour once, before texturing and fog.
+inline std::uint8_t lit_channel(std::uint32_t rgb, float light) {
+    return std::uint8_t(float(rgb & 255U) * std::clamp(light, 0.F, 1.F) + .5F);
+}
 inline std::uint32_t grey(float shade) {
     return std::uint32_t(std::clamp(shade, 0.F, 255.F)) * 0x010101U;
 }

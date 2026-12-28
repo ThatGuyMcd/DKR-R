@@ -11,21 +11,56 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
-<h2 align="center">🎄 A Christmas present to the community! 🎄</h2>
+<h2 align="center">v1.0.26 · Online racing, graphics and sound</h2>
 
-We just want to thank everyone for the amazing response and support since DKR-R launched! Seeing the tracks you’ve built, the mods you’ve shared and the times you’ve been posting on the leaderboards has been absolutely brilliant.
+Thanks to everyone who got a group together for eight-player races, tried custom tracks on Steam Deck and told us exactly when things went wrong. The reports about tapping A, missing vehicle textures and struggling to hear each other made a real difference to this update!
 
-So here’s our Christmas Eve present to you all. **8 Player Online** and **8 Player Adventure**! Get seven of your mates together and we’ll see you on Timber Island!
+**The DKR-R Team**
 
-<p align="center"><strong>Merry Christmas everyone!</strong><br>From all of us on the DKR-R Team</p>
+**Tapping A online.** DKR-R now recognises repeated taps when predicting a remote racer's next input. Your timing still counts. The game also does less work when it has to correct a prediction.
 
-<h2 align="center">What's new in v1.0.25</h2>
+**Hear your friends.** Voice ducking turns the game down while a driver speaks and brings it back up afterwards. Choose **Off**, **Light**, **Normal** or **Strong** in Sound.
 
-**Smoother races.** This hotfix addresses two renderer crashes, reduces shader compilation stalls and keeps more memory free for HD texture packs. Speedrunning and Leaderboards now reuse unchanged split rows while you drive.
+**Set up your screen.** Choose **Auto**, **On** or **Off** for V-Sync, move and resize a borderless window, or play fullscreen. My Racer Fullscreen also gets updated lap banners and more consistent vehicle lighting.
 
-**Public lobbies.** The launcher retries unanswered join requests. Race starts and rapid inputs get improved timing, and you can listen to multiplayer music without changing the other racers’ settings.
+<details>
+<summary><strong>See all the v1.0.26 fixes and improvements</strong></summary>
 
-[Read the v1.0.25 hotfix notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
+### DKR-R Online
+
+- Improved prediction for rapid A tapping. Remote racers can make fewer corrections while you tap, and the game still uses your actual button presses.
+- Send queued inputs more efficiently after packet loss and reuse unchanged memory when checking and restoring race state. A long network interruption can still pause the race.
+- Reuse validated controller batches, continue sending input during corrections and avoid restoring unchanged snapshot pages.
+- Show the app and platform beside supported players in the lobby, including a Steam Deck indicator. These labels are supplied by each client.
+- Reposition Lap 2 and Final Lap in My Racer Fullscreen. Keep detailed character and vehicle models consistent during lighting and drawing to reduce flickering and missing textures.
+- Apply the selected race camera in the Web Launcher when choosing Tracks with Adventure available.
+
+### Voice and sound
+
+- Choose Off, Light, Normal or Strong for voice ducking. Normal lowers game audio by 70% while another driver speaks and restores it afterwards. Your saved volume and microphone gain stay the same.
+- Refill voice playback more regularly at 30 FPS. Match game audio buffering to the device and fade back in after a gap.
+
+### Graphics and controls
+
+- Choose Auto, On or Off for V-Sync in Graphics. Restart the game for a change to take effect. Drivers and desktop compositors may still enforce sync.
+- Drag a Windowed Borderless window from the top centre and resize it from an edge or the lower-right grip. Fullscreen Borderless is also available.
+- Improve shader preparation, texture pack caching and Vulkan frame delivery. If an animated water replacement is incomplete, use a consistent set of original frames.
+- Prepare common CPU raster shaders on a spare Vulkan queue where supported. Avoid competing with gameplay when no spare queue is available.
+- Request 1280 x 800 on handhelds using the Quality preset at that window size. Keep existing saved preferences.
+- Fix controller focus on Restart and Quit confirmations. Exit ROM returns you to the launcher from offline play. Thanks to ChRoNbOx for the controller contribution.
+
+### Replays and mods
+
+- Respect the HUD setting in Replay Theatre. Watch and Take Over can use eligible local texture packs in Modern mode.
+- Reuse replay buffers to reduce allocations during runs. Checkpoint, finish and verification rules stay the same.
+- Update the offline Character Select stage for both supported US revisions. Thanks to Banjo and Stasi for the layout work.
+- Let compatible desktop visual mods carry their own models in a single .nrm file. Enabling or disabling the mod also controls its bundled models.
+- Add track editing, validation, vehicle selection and local course previews for authorised Track Lab administrators. The Blender add-on is still available to everyone.
+- Fix a Linux crash when migrating settings for older code mods and guard against invalid Direct3D 12 descriptor writes when allocation fails.
+
+</details>
+
+[Read the v1.0.26 release notes](docs/releases/1.0.26/RELEASE-NOTES.txt)
 
 <h2 align="center">Playing online</h2>
 
@@ -43,7 +78,7 @@ So here’s our Christmas Eve present to you all. **8 Player Online** and **8 Pl
 
 **Try stereoscopic 3D.** In Modern graphics on Windows and Linux, choose **Side by side** or **Red/cyan** for a local single-player race with hardware rendering. The default is **Off**.
 
-**Choose the right race.** Select **Join**. In expanded official rooms the first racer to join who is still present at launch chooses **Adventure** or **Tracks** in game after character selection. If that racer disconnects before choosing, the next racer in join order takes over. At least two racers must remain. Official Adventure has every door unlocked. Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. Desktop (v1.0.22 through v1.0.25) and the Web Launcher follow older players into four-racer Compatibility Mode when the group fits. A late arrival waits for the next race. You can also host a separate public or private race for up to eight racers and eight spectators. In a full eight-racer field, the last winner picks the next track. In official rooms, if the winner leaves before choosing, the highest remaining finisher takes over. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
+**Choose the right race.** Select **Join**. In expanded official rooms the first racer to join who is still present at launch chooses **Adventure** or **Tracks** in game after character selection. If that racer disconnects before choosing, the next racer in join order takes over. At least two racers must remain. Official Adventure has every door unlocked. Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. Desktop (v1.0.22 through v1.0.26) and the Web Launcher follow older players into four-racer Compatibility Mode when the group fits. A late arrival waits for the next race. You can also host a separate public or private race for up to eight racers and eight spectators. In a full eight-racer field, the last winner picks the next track. In official rooms, if the winner leaves before choosing, the highest remaining finisher takes over. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
 
 <p align="center">
   <a href="docs/releases/1.0.22/RELEASE-NOTES.txt">v1.0.22 release notes</a> ·
@@ -53,19 +88,19 @@ So here’s our Christmas Eve present to you all. **8 Player Online** and **8 Pl
 
 <h2 align="center"><a name="downloads"></a>Downloads</h2>
 
-**[Download the latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)** for Windows, Linux and Steam Deck. The v1.0.25 links below work once the release is published. The latest signed Mac build is v1.0.22.
+**[Download the latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)** for Windows, Linux and Steam Deck. The links below point to v1.0.26 and become available when it is published. The latest signed Mac build is v1.0.22.
 
 | Platform | Download | Getting started |
 | --- | :---: | --- |
-| Windows x64 | [ZIP v1.0.25](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-1.0.25-Windows-x64.zip) | Extract the entire ZIP and open **DKR-R.exe**. |
+| Windows x64 | [ZIP v1.0.26](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-1.0.26-Windows-x64.zip) | Extract the entire ZIP and open **DKR-R.exe**. |
 | macOS 12+ · Apple silicon | [Mac ZIP v1.0.22](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | Unzip the download and drag **DKR-R.app** to **Applications**. |
-| Linux x64 | [AppImage v1.0.25](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-Version1.0.25-Linux-x86_64.AppImage) | Make the AppImage executable and run it. |
-| Linux ARM64 | [AppImage v1.0.25](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-Version1.0.25-Linux-aarch64.AppImage) | For 64-bit ARM Linux. Make the AppImage executable and run it. |
-| Steam Deck | [AppImage v1.0.25](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-Version1.0.25-SteamDeck-x86_64.AppImage) | In Desktop Mode, make it executable and add it to Steam as a non-Steam game. |
+| Linux x64 | [AppImage v1.0.26](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-Version1.0.26-Linux-x86_64.AppImage) | Make the AppImage executable and run it. |
+| Linux ARM64 | [AppImage v1.0.26](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-Version1.0.26-Linux-aarch64.AppImage) | For 64-bit ARM Linux. Make the AppImage executable and run it. |
+| Steam Deck | [AppImage v1.0.26](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-Version1.0.26-SteamDeck-x86_64.AppImage) | In Desktop Mode, make it executable and add it to Steam as a non-Steam game. |
 
 **Already playing?** On Windows, Linux and Steam Deck, choose **Play → Check for updates**. If you installed through Quiver Launcher, update through Quiver. On Mac, use the **Mac ZIP v1.0.22** above for manual installs and download future releases from GitHub. The separate `-updater.zip` is for the in-game updater.
 
-[v1.0.25 checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/SHA256SUMS.txt) · [Mac checksums (v1.0.22)](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
+[v1.0.26 checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/SHA256SUMS.txt) · [Mac checksums (v1.0.22)](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Release validation](RELEASE-VALIDATION.md)
 
 <h2 align="center">Getting Started</h2>
 
@@ -145,9 +180,9 @@ Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for com
 
 - **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
 - **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
-- **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
-- **[Modding SDK 2.2](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-Modding-SDK-2.2.zip)** adds support for PNG textures and rigid GLB meshes.
-- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.25/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
+- **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
+- **[Modding SDK 2.2](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-Modding-SDK-2.2.zip)** adds support for PNG textures and rigid GLB meshes.
+- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.26/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
 
 [Modding Bible](modding/MODDERS-GUIDE.txt) · [Track Lab for Blender](tools/blender/README.md) · [Custom Soundtracks](docs/SOUND.md#custom-soundtracks) · [Texture packs](docs/TEXTURE_PACKS.md) · [Vehicles](docs/VEHICLES.md) · [Legacy mods](docs/LEGACY-MODS-BETA.md)
 
@@ -171,7 +206,7 @@ Just practising? Race your best ghost, watch your inputs in Replay Theatre or pa
 | **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
 | **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
 
-The [Mac download](#downloads) requires Apple silicon and macOS 12 or later. There are no Intel Mac, Android or iOS packages for v1.0.25.
+The [Mac download](#downloads) requires Apple silicon and macOS 12 or later. There are no Intel Mac, Android or iOS packages for v1.0.26.
 
 **About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
 

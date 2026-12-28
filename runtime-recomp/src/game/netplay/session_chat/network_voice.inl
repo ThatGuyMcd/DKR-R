@@ -3,6 +3,24 @@
 {
     namespace voice = dkr::voice;
     const auto now = voice::Clock::now();
+    if (party.enabled && !party.stopping && !party.running && roster.connected) {
+        namespace badges = dkr::platform_badge;
+        std::array<badges::Id, badges::Capacity> members{};
+        std::size_t n = 0;
+        for (const auto& member : party.party.snapshot().members)
+            if (member.connected && n < members.size())
+                members[n++] = member.id;
+        badges::room.configure(match_id_, sender_id_, is_host_ ? sender_id_ : host_sender_id_,
+                               std::span(members).first(n));
+        if (party.outgoing_bytes < 1024 && transport_->buffered_bytes(TransportTrafficClass::Realtime) < 1024) {
+            auto packet = badges::room.poll(now);
+            if (packet.target && (!is_host_ || party.peer(packet.target)))
+                (void)party.enqueue({packet.target, watch::LinkKind::Extension, TransportTrafficClass::Realtime,
+                                     std::move(packet.data)});
+        }
+    } else if (!party.enabled || party.stopping || !roster.connected) {
+        dkr::platform_badge::room.reset(match_id_);
+    }
     std::array<voice::Id, voice::Seats> drivers{};
     if (party.enabled && !party.stopping && roster.connected) {
         const auto& seats = party.party.snapshot();

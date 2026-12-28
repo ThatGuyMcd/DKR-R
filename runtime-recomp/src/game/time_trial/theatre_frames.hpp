@@ -232,27 +232,34 @@ class TheatreFrames final {
                 const bool key = index % Group == 0;
                 bool relative_to_start = false;
                 if (index != 0) {
-                    delta.assign(MapBytes, 0);
+                    // Keep the scratch high-water mark. Clearing and extending a vector
+                    // for every dirty page zero-filled bytes immediately overwritten by XOR.
+                    if (delta.size() < MapBytes)
+                        delta.resize(MapBytes);
+                    std::fill_n(delta.begin(), MapBytes, std::uint8_t{0});
+                    std::size_t used = MapBytes;
                     const auto* old = key ? initial_image_->get() : previous->get();
                     for (std::size_t page = 0; page < Pages; ++page) {
                         const auto offset = page * PageBytes;
                         if (std::memcmp(old + offset, image + offset, PageBytes) == 0)
                             continue;
                         delta[page / 8] |= 1U << (page % 8);
-                        const auto start = delta.size();
-                        delta.resize(start + PageBytes);
+                        if (delta.size() < used + PageBytes)
+                            delta.resize(used + PageBytes);
                         for (std::size_t i = 0; i < PageBytes; ++i)
-                            delta[start + i] = old[offset + i] ^ image[offset + i];
+                            delta[used + i] = old[offset + i] ^ image[offset + i];
+                        used += PageBytes;
                     }
-                    if (!key || delta.size() < payload.size()) {
-                        payload = delta;
+                    if (!key || used < payload.size()) {
+                        payload = {delta.data(), used};
                         relative_to_start = key;
                     }
                 }
 
                 const auto raw_bytes = static_cast<mz_ulong>(payload.size());
                 auto bytes = static_cast<mz_ulong>(mz_compressBound(raw_bytes));
-                packed.resize(bytes);
+                if (packed.size() < bytes)
+                    packed.resize(bytes);
                 if (mz_compress2(packed.data(), &bytes, payload.data(), raw_bytes, 1) != MZ_OK)
                     break;
                 if (index == 0 && !file_.open(true))
@@ -282,7 +289,8 @@ class TheatreFrames final {
     }
 
     bool decode(const Location& entry, bool key) {
-        compressed_.resize(entry.bytes);
+        if (compressed_.size() < entry.bytes)
+            compressed_.resize(entry.bytes);
         file_.reader.clear();
         file_.reader.seekg(entry.offset);
         file_.reader.read(reinterpret_cast<char*>(compressed_.data()), entry.bytes);
@@ -292,7 +300,8 @@ class TheatreFrames final {
         if (key && !entry.relative_to_start)
             return mz_uncompress(decoded_.data(), &size, compressed_.data(), entry.bytes) == MZ_OK &&
                    size == ImageBytes;
-        raw_.resize(size);
+        if (raw_.size() < size)
+            raw_.resize(size);
         if (mz_uncompress(raw_.data(), &size, compressed_.data(), entry.bytes) != MZ_OK || size != entry.raw_bytes ||
             size < MapBytes)
             return false;
