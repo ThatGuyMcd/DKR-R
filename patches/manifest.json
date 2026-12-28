@@ -830,6 +830,10 @@
       "sha256": "518308071cb18afdbc9c3f170b90a78060022931a57b640e51fc02d8231dd42b"
     },
     {
+      "path": "patches/rt64/staged/0023-water-frame-alias.patch",
+      "sha256": "8b1ca5f678cfbed80c6aeffd375691677fb52b52c6e39abbc1f85087d0f5b49e"
+    },
+    {
       "path": "patches/rt64/staged/0001-render-stability.patch",
       "sha256": "c9512ef3c2e5a7ce880fd9975553722f80c33478e151f42725a61c02924de1ba"
     },

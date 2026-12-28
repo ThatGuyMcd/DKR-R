@@ -1,4 +1,5 @@
 #pragma once
+#include "water_frame_alias.hpp"
 #include <enhanced_water_rt64.hpp>
 #include <polish_symbols.hpp>
 #include <rice_texture_pack_policy.hpp>
@@ -22,6 +23,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
     std::vector<std::uint32_t> headers_;
     std::uint32_t waves_ = 0;
     streaming::SelectionPtr selection_;
+    std::shared_ptr<WaterFrames> frames_;
     typename Clock::time_point retry_after_{};
     unsigned retries_ = 0;
     bool pending_ = false;
@@ -81,6 +83,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         streaming::publish(workload, frame, selection_);
     }
     void prepare(RT64::State& state, const enhanced::Registry& materials, std::uint32_t scene, bool original) {
+        active_frames.reset();
         auto* cache = state.ext.textureCache;
         if (!cache || !original) {
             selection_.reset();
@@ -122,6 +125,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         const auto now = Clock::now();
         if (loaded == loaded_ && model == model_ && headers_ == materials.liquid_headers() && waves_ == waves &&
             selection_) {
+            active_frames = frames_;
             if (evictions != evictions_) {
                 evictions_ = evictions;
                 pending_ = true;
@@ -161,6 +165,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
             headers.push_back({waves, true});
         std::vector<streaming::Family> families;
         unsigned inspected = 0, incomplete = 0, unsupported = 0;
+        frames_ = std::make_shared<WaterFrames>();
         for (const auto source : headers) {
             const auto first = source.address;
             if (!first || (first & 3U) || !m.valid(first, 32))
@@ -222,13 +227,29 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
             }
             if (!matched)
                 continue;
+            // Hold the last supplied frame across gaps, wrapping at frame zero.
+            // Never borrow an image from a different sequence or pixel layout.
+            for (unsigned i = 0; i < count; ++i) {
+                const auto dst = first + i * stride;
+                for (unsigned back = 0; back < count; ++back) {
+                    const unsigned j = (i + count - back) % count;
+                    const auto src = first + j * stride;
+                    const auto& supplied = family.members[j];
+                    if (supplied.path.empty() || m.u8(src) != m.u8(dst) ||
+                        (!source.square && m.u8(src + 1) != m.u8(dst + 1)) ||
+                        (m.u8(src + 2) & 15U) != (m.u8(dst + 2) & 15U))
+                        continue;
+                    frames_->try_emplace((dst + 32) & 0x7FFFFFU, WaterFrame{supplied.hash});
+                    break;
+                }
+            }
             if (!family.complete) {
                 ++incomplete;
                 static unsigned reports = 0;
                 if (reports++ < 64)
                     std::fprintf(
                         stderr,
-                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; using supplied frames; missing frames use original art\n",
+                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; using supplied frames; holding matching pack frames across gaps\n",
                         scene, first, count, matched, count - matched, first_missing);
             }
             // Missing aliases cannot stream. Exclude them from the readiness
@@ -241,6 +262,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         }
         const auto family_count = families.size();
         selection_ = streaming::select_families(&map, scene, std::move(families));
+        active_frames = frames_;
         streaming::activate(selection_);
         auto batch = missing(map);
         retry_after_ = now + std::chrono::seconds(1);

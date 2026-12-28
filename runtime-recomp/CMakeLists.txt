@@ -1243,6 +1243,14 @@ if(DKR_RUNTIME_BUILD_RT64)
     )
     dkr_stage_patch(
         rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-texture-capture"
+        rt64-water-frame-alias
+        "${DKRPORT_ROOT}/patches/rt64/staged/0023-water-frame-alias.patch"
+        src/hle/rt64_rdp_tmem.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
         "${DKR_RT64_SOURCE}"
         rt64-review-editor
         "${DKRPORT_ROOT}/patches/rt64/staged/0005-review-editor-imgui.patch"

@@ -109,8 +109,10 @@ int main() {
         residency.prepare(state, materials, 1, true);
         check(cache.resolvedPathQueue.size() == 1, "A later eviction did not rearm recovery");
         // A new partial scene must not alter the already published complete scene.
-        header(0x2000, 0);
-        header(0x2030, 2);
+        // Deck trace: one supplied image over a 16-frame loop, including a gap before it.
+        for (unsigned i = 0; i < 16; ++i)
+            header(0x2000 + 48 * i, i == 8 ? 0 : 2);
+        half(0x2012, 16 << 8);
         materials.headers = {0x2000};
         cache.resolvedPathQueue.clear();
         residency.prepare(state, materials, 2, true);
@@ -124,6 +126,13 @@ int main() {
                   "Missing pack frame suppressed the supplied water replacement");
         }
         check(old->groups[0].complete && old->scene == 1, "New scene mutated retained publication");
+        for (unsigned i = 0; i < 16; ++i) {
+            const auto* frame = w::frame_at(0x2020 + 48 * i);
+            check(frame && frame->alias == a, "Water loop lost its only supplied frame");
+        }
+        check(w::frame_at(0x2020) && w::frame_at(0x2020)->alias == a && w::frame_at(0x2050) &&
+                  w::frame_at(0x2050)->alias == a && !w::frame_at(0x1020),
+              "Sparse water must keep the supplied image without retaining a previous scene");
         check(cache.resolvedPathQueue.empty(), "Resident partial animation consumed prefetch queue");
         Clock::value += std::chrono::seconds(2);
         residency.prepare(state, materials, 2, true);
@@ -148,6 +157,7 @@ int main() {
                            [](const auto& path) { return path.relativePath == "higher"; }),
               "Preload policy changed to streaming");
         residency.prepare(state, materials, 3, false);
+        check(!w::frame_at(0x2050), "Water aliases survived a change of optics");
         residency.publish(&new_slot, 4);
         {
             w::streaming::WorkloadScope scope(&new_slot, 4);

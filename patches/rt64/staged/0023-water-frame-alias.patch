@@ -1,0 +1,29 @@
+diff --git a/src/hle/rt64_rdp_tmem.cpp b/src/hle/rt64_rdp_tmem.cpp
+--- a/src/hle/rt64_rdp_tmem.cpp
++++ b/src/hle/rt64_rdp_tmem.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "rt64_rdp_tmem.h"
+ #include "texture_capture_bridge.hpp"
++#include "water_frame_alias.hpp"
+ 
+ #include <cassert>
+ #include <cinttypes>
+@@ -315,6 +316,17 @@
+             hash = selectLayerHash(textureCache, nativeHash, aliasIt->second,
+                                    TMEM, loadTile, width, height, tlut);
+             riceSelectedHashMap.emplace(nativeHash, hash);
++        }
++        // Match the original water image even when the tile only covers a slice.
++        // Keep this choice out of the shared native-hash cache.
++        const auto &source = state->rdp->rice.lastLoadOpByTMEM[loadTile.tmem].texture;
++        if (auto *frame = dkr::runtime::water::frame_at(source.address)) {
++            if (frame->native != nativeHash || frame->selected == 0) {
++                frame->native = nativeHash;
++                frame->selected = selectLayerHash(textureCache, nativeHash, frame->alias,
++                                                  TMEM, loadTile, width, height, tlut);
++            }
++            hash = frame->selected;
+         }
+         if (hashSet.find(hash) == hashSet.end()) {
+             hashSet.insert(hash);
