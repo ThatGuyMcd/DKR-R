@@ -1,8 +1,10 @@
 #include "decode_snapshot_copy.hpp"
 #include "liquid_replacement_gate.hpp"
 #include "render_provenance.hpp"
+#include <array>
 #include <atomic>
 #include <iostream>
+#include <list>
 #include <set>
 #include <stdexcept>
 #include <thread>
@@ -28,14 +30,58 @@ int main() {
                 throw std::runtime_error(message);
         };
         {
-            using namespace std::chrono_literals;
-            w::ResidencyHold water;
-            const auto now = w::ResidencyHold::Clock::time_point{};
-            check(water.allow(true, now), "First HD load delayed");
-            check(!water.allow(false, now) && water.allow(true, now + 1ms), "First recovery blocked");
-            check(!water.allow(false, now + 2ms) && !water.allow(true, now + 3ms), "HD flicker on repeated loss");
-            check(!water.allow(false, now + 800ms) && !water.allow(true, now + 900ms), "Rapid reload leaked");
-            check(!water.allow(true, now + 1500ms) && water.allow(true, now + 1900ms), "Wrong HD recovery time");
+            struct Texture {
+                unsigned width, height, mipmaps;
+                bool generatedMipmaps;
+            };
+            struct Tile {
+                std::array<float, 2> tcScale;
+                std::array<float, 3> textureDimensions;
+            } tile{};
+            Texture native{16, 32, 1, false}, hd{256, 256, 9, true};
+            bool replaced{}, mips{}, generated{}, shifted{};
+            for (int frame = 0; frame < 240; ++frame) {
+                const Texture* frozen = frame % 2 ? &hd : nullptr;
+                w::sample(native, frozen, tile, replaced, mips, generated, shifted, true);
+                check(replaced == bool(frozen) && mips == replaced && generated == replaced && shifted == replaced,
+                      "Late texture switch changed mip or half-texel flags");
+                check(tile.tcScale == (frozen ? std::array{16.F, 8.F} : std::array{1.F, 1.F}) &&
+                          tile.textureDimensions ==
+                              (frozen ? std::array{256.F, 256.F, 9.F} : std::array{16.F, 32.F, 1.F}),
+                      "UV scale disagrees with descriptor");
+            }
+            check(w::animation_age(8, 128, true, false) == 96 && w::animation_age(8, 64, true, false) == 64 &&
+                      w::animation_age(8, 128, false, false) == 8 && w::animation_age(8, 128, true, true) == 8,
+                  "Animation retention exceeded the existing bounds");
+            struct Pool {
+                std::list<int> unusedTextureList{2, 1};
+                struct Entry {
+                    unsigned references;
+                    int texture;
+                    std::list<int>::iterator unusedTextureListIterator;
+                };
+                std::unordered_map<std::string, Entry> loadedTextureMap;
+                std::set<int> loadedTextureReverseMap{2, 1};
+                unsigned cachedTexturePoolSize = 2, maxTexturePoolSize = 2;
+                std::string hashFromRelativePath(unsigned, const std::string& path) const {
+                    return path;
+                }
+            } pool;
+            pool.loadedTextureMap["active"] = {0, 1, std::prev(pool.unusedTextureList.end())};
+            pool.loadedTextureMap["preload"] = {0, 3, {}};
+            pool.loadedTextureMap["busy"] = {1, 2, {}};
+            int slot = 0;
+            const auto selected =
+                w::select_families(&pool, 4, {{{{1, 0, "active"}, {2, 0, "preload"}, {3, 0, "busy"}}, true}});
+            w::publish(&slot, 1, selected);
+            w::prefer_animation(pool);
+            check(pool.unusedTextureList.back() == 1, "Changed LRU without pressure");
+            pool.maxTexturePoolSize = 1;
+            w::prefer_animation(pool);
+            check(pool.unusedTextureList.back() == 2 && pool.unusedTextureList.size() == 2,
+                  "Did not prefer an active animation over a cold replacement");
+            w::forget(&pool);
+            check(!w::active_selection(&pool), "Cleared pool retained an animation");
         }
         Map map;
         int renderer = 0, old_slot = 0, new_slot = 0, texture = 0;
@@ -76,6 +122,16 @@ int main() {
         check(w::eviction_epoch(&map.replacementMap) == 1, "Upload incorrectly counted as an eviction");
         auto restored = capture(&old_slot, 1);
         check(restored[0] && restored[1], "Residency recovery did not restore HD");
+        for (int n = 0; n < 20; ++n) {
+            map.replacementMap.resident.erase({0, "B"});
+            w::evicted(&map.replacementMap);
+            auto cold = capture(&old_slot, 1);
+            check(!cold[0] && !cold[1] && cold[2], "Late animation load leaked into unrelated sprites");
+            map.replacementMap.resident.emplace(0, "B");
+            w::changed(&map.replacementMap);
+            auto warm = capture(&old_slot, 1);
+            check(warm[0] && warm[1], "Recovered HD frames stayed on original art");
+        }
         auto stale = capture(&new_slot, 1);
         check(stale[0] && stale[1], "Wrong frame inherited a reused queue slot publication");
         // Nested scopes and worker-local decisions cannot change a captured frame.

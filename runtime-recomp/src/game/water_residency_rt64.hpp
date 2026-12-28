@@ -127,17 +127,19 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
                 pending_ = true;
                 retries_ = 0;
             }
-            if (!pending_ || retries_ >= 5 || now < retry_after_)
+            if (!pending_ || now < retry_after_ || (retries_ >= 5 && now < retry_after_ + std::chrono::seconds(7)))
                 return;
             auto batch = missing(map);
-            ++retries_;
+            // Back off instead of abandoning a slow pack for the entire race.
+            if (retries_ < 5)
+                ++retries_;
             retry_after_ = now + std::chrono::seconds(1);
             map_lock.unlock();
             enqueue(*cache, batch);
-            if (!batch.empty())
+            if (!batch.empty() && retries_ < 5)
                 std::fprintf(stderr,
-                             "[water][reload] scene=%u queued=%zu attempt=%u/5; asynchronous residency recovery\n",
-                             scene, batch.size(), retries_);
+                             "[water][reload] scene=%u queued=%zu attempt=%u; asynchronous residency recovery\n", scene,
+                             batch.size(), retries_);
             return;
         }
         surgical::Scope timing(surgical::Region::LiquidWarmup);
@@ -227,9 +229,15 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
                 if (reports++ < 64)
                     std::fprintf(
                         stderr,
-                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; whole animation native because the pack is incomplete\n",
+                        "[water][coverage] scene=%u header=%08X frames=%u matched=%u missing=%u first-missing=%s; using supplied frames; missing frames use original art\n",
                         scene, first, count, matched, count - matched, first_missing);
             }
+            // Missing aliases cannot stream. Exclude them from the readiness
+            // test so a partial pack does not suppress existing replacements.
+            family.members.erase(std::remove_if(family.members.begin(), family.members.end(),
+                                                [](const auto& member) { return member.path.empty(); }),
+                                 family.members.end());
+            family.complete = true;
             families.push_back(std::move(family));
         }
         const auto family_count = families.size();

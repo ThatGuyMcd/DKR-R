@@ -1046,6 +1046,14 @@ if(DKR_RUNTIME_BUILD_RT64)
             src/hle/rt64_present_queue.cpp
             KEEP_INCLUDE_DIRECTORIES
         )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-render-stability"
+            rt64-frame-textures
+            "${DKRPORT_ROOT}/patches/rt64/staged/0021-frame-textures.patch"
+            src/render/rt64_framebuffer_renderer.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
         # Upload batching uses the rollback state layout and its tracing hooks.
         dkr_stage_patch(
             rt64
@@ -1106,6 +1114,14 @@ if(DKR_RUNTIME_BUILD_RT64)
         "${CMAKE_BINARY_DIR}/generated/rt64-batched-menu-preloads"
         rt64-warm-replacement-images
         "${DKRPORT_ROOT}/patches/rt64/staged/0020-warm-replacement-images.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-warm-replacement-images"
+        rt64-animation-residency
+        "${DKRPORT_ROOT}/patches/rt64/staged/0022-animation-residency.patch"
         src/render/rt64_texture_cache.cpp
         KEEP_INCLUDE_DIRECTORIES
     )
@@ -1202,7 +1218,7 @@ if(DKR_RUNTIME_BUILD_RT64)
     if((DKR_EXPERIMENTAL_RENDER_QUALIFICATION OR DKR_EXPERIMENTAL_RACE_TEST) AND DKR_ENHANCED_WATER)
         dkr_stage_patch(
             rt64
-            "${CMAKE_BINARY_DIR}/generated/rt64-render-stability"
+            "${CMAKE_BINARY_DIR}/generated/rt64-frame-textures"
             rt64-water-sample-support
             "${DKRPORT_ROOT}/patches/rt64/staged/0014-reuse-water-sample-support.patch"
             src/render/rt64_framebuffer_renderer.cpp

@@ -97,6 +97,10 @@ int main() {
         Clock::value += std::chrono::seconds(1);
         residency.prepare(state, materials, 1, true);
         check(cache.resolvedPathQueue.empty(), "Failed upload retry budget was unbounded");
+        Clock::value += std::chrono::seconds(7);
+        residency.prepare(state, materials, 1, true);
+        check(cache.resolvedPathQueue.size() == 1, "Slow stream was abandoned after the fifth retry");
+        cache.resolvedPathQueue.clear();
         map.resident.emplace(0, "B");
         w::streaming::changed(&map);
         map.resident.erase({0, "B"});
@@ -115,10 +119,12 @@ int main() {
         {
             w::streaming::WorkloadScope scope(&new_slot, 2);
             const auto selected = w::streaming::current_workload().selection;
-            check(selected && selected != old && !selected->groups[0].complete, "Partial scene not isolated");
+            check(selected && selected != old && selected->groups.size() == 1 && selected->groups[0].complete &&
+                      selected->groups[0].members.size() == 1 && selected->groups[0].members.front().hash == a,
+                  "Missing pack frame suppressed the supplied water replacement");
         }
         check(old->groups[0].complete && old->scene == 1, "New scene mutated retained publication");
-        check(cache.resolvedPathQueue.empty(), "Unusable partial family consumed prefetch queue");
+        check(cache.resolvedPathQueue.empty(), "Resident partial animation consumed prefetch queue");
         Clock::value += std::chrono::seconds(2);
         residency.prepare(state, materials, 2, true);
         check(cache.resolvedPathQueue.empty(), "Partial family entered recovery loop");

@@ -1,5 +1,13 @@
 # DKR-R changelog
 
+## 1.0.27
+
+[Release notes](docs/releases/1.0.27/RELEASE-NOTES.txt)
+
+- Restore the previous Linux Vulkan path and keep streamed texture metadata consistent with the selected image.
+- Give animated sprites and active water frames priority in the existing cache. Recover HD water sooner after eviction.
+- Keep water replacements available even when the pack omits some frames.
+
 ## 1.0.26
 
 [Release notes](docs/releases/1.0.26/RELEASE-NOTES.txt)
