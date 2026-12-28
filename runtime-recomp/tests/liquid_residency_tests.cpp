@@ -198,6 +198,18 @@ int main() {
         }
         check(p::counters[unsigned(p::Event::ResourceRebuild)].load() == era_before + 1,
               "Same-address new cache lifetime reused stale selection");
+        header(0x3000, 0);
+        half(0x3012, 0);
+        half(0x3016, 0);
+        materials.headers = {0x3000};
+        map.fileSystemResolvedPaths.resize(1);
+        map.fileSystems.resize(1);
+        map.resident.clear();
+        cache.resolvedPathQueue.clear();
+        ++cache.generation;
+        residency.prepare(state, materials, 9, true);
+        check(cache.resolvedPathQueue.size() == 1 && cache.resolvedPathQueue.front().relativePath == "A",
+              "Single-frame water did not get the pack replacement");
         w::streaming::forget(&map);
         std::cout
             << checks

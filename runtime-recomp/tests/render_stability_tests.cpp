@@ -53,33 +53,42 @@ int main() {
             check(w::animation_age(8, 128, true, false) == 96 && w::animation_age(8, 64, true, false) == 64 &&
                       w::animation_age(8, 128, false, false) == 8 && w::animation_age(8, 128, true, true) == 8,
                   "Animation retention exceeded the existing bounds");
+            struct Image {
+                unsigned memorySize, refs;
+            } active{3, 0}, busy{1, 1}, preload{1, 0}, large{8, 0};
             struct Pool {
-                std::list<int> unusedTextureList{2, 1};
                 struct Entry {
-                    unsigned references;
-                    int texture;
-                    std::list<int>::iterator unusedTextureListIterator;
+                    Image* texture;
                 };
-                std::unordered_map<std::string, Entry> loadedTextureMap;
-                std::set<int> loadedTextureReverseMap{2, 1};
-                unsigned cachedTexturePoolSize = 2, maxTexturePoolSize = 2;
-                std::string hashFromRelativePath(unsigned, const std::string& path) const {
-                    return path;
+                std::unordered_map<unsigned, Entry> loadedTextureMap;
+                std::set<Image*> loadedTextureReverseMap;
+                unsigned maxTexturePoolSize = 16;
+                unsigned hashFromRelativePath(unsigned, const std::string& name) const {
+                    return name.front();
+                }
+                void incrementReference(Image* image) {
+                    ++image->refs;
+                }
+                void decrementReference(Image* image) {
+                    --image->refs;
                 }
             } pool;
-            pool.loadedTextureMap["active"] = {0, 1, std::prev(pool.unusedTextureList.end())};
-            pool.loadedTextureMap["preload"] = {0, 3, {}};
-            pool.loadedTextureMap["busy"] = {1, 2, {}};
+            pool.loadedTextureMap = {{'A', {&active}}, {'B', {&busy}}, {'P', {&preload}}, {'L', {&large}}};
+            pool.loadedTextureReverseMap = {&active, &busy, &large};
             int slot = 0;
-            const auto selected =
-                w::select_families(&pool, 4, {{{{1, 0, "active"}, {2, 0, "preload"}, {3, 0, "busy"}}, true}});
+            const auto selected = w::select_families(
+                &pool, 4, {{{{1, 0, "A"}, {2, 0, "P"}, {3, 0, "B"}, {4, 0, "L"}, {5, 0, "A"}}, true}});
+            w::activate(selected);
+            w::prefer_animation(pool);
             w::publish(&slot, 1, selected);
+            w::changed(&pool);
             w::prefer_animation(pool);
-            check(pool.unusedTextureList.back() == 1, "Changed LRU without pressure");
-            pool.maxTexturePoolSize = 1;
+            check(active.refs == 1 && busy.refs == 2 && !preload.refs && !large.refs,
+                  "Water references duplicated or over budget");
+            const auto next = w::select_families(&pool, 5, {});
+            w::activate(next);
             w::prefer_animation(pool);
-            check(pool.unusedTextureList.back() == 2 && pool.unusedTextureList.size() == 2,
-                  "Did not prefer an active animation over a cold replacement");
+            check(!active.refs && busy.refs == 1, "Water pins leaked across scenes");
             w::forget(&pool);
             check(!w::active_selection(&pool), "Cleared pool retained an animation");
         }
@@ -115,7 +124,7 @@ int main() {
         map.replacementMap.resident.erase({0, "B"});
         w::evicted(&map.replacementMap);
         auto evicted = capture(&old_slot, 1);
-        check(!evicted[0] && !evicted[1], "Eviction left a mixed family");
+        check(evicted[0] && evicted[1], "Eviction overrode a valid descriptor or pack mip");
         check(w::eviction_epoch(&map.replacementMap) == 1, "Eviction signal missing");
         map.replacementMap.resident.emplace(0, "B");
         w::changed(&map.replacementMap);
@@ -126,7 +135,7 @@ int main() {
             map.replacementMap.resident.erase({0, "B"});
             w::evicted(&map.replacementMap);
             auto cold = capture(&old_slot, 1);
-            check(!cold[0] && !cold[1] && cold[2], "Late animation load leaked into unrelated sprites");
+            check(cold[0] && cold[1] && cold[2], "Missing sibling hid an available frame");
             map.replacementMap.resident.emplace(0, "B");
             w::changed(&map.replacementMap);
             auto warm = capture(&old_slot, 1);

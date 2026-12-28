@@ -37,7 +37,13 @@ struct Publication {
     SelectionPtr selection;
     std::uint64_t frame = 0;
 };
+struct WaterPins {
+    std::weak_ptr<const Selection> selection;
+    std::unordered_set<std::uint64_t> keys;
+    std::uint64_t bytes = 0, epoch = 0;
+};
 struct Registry {
+    std::unordered_map<const void*, WaterPins> pins;
     std::mutex mutex;
     std::unordered_map<const void*, Cache> caches;
     std::unordered_map<const void*, Publication> workloads;
@@ -56,6 +62,7 @@ inline Cache& cache_locked(Registry& r, const void* map) {
 inline void forget(const void* map) {
     auto& r = registry();
     std::scoped_lock lock(r.mutex);
+    r.pins.erase(map);
     r.caches.erase(map);
     for (auto i = r.workloads.begin(); i != r.workloads.end();)
         if (i->second.selection && i->second.selection->map == map)
@@ -183,8 +190,17 @@ class WorkloadScope {
     }
     WorkloadScope(const WorkloadScope&) = delete;
 };
-// Promote idle frames of the active animation ahead of unrelated cold files.
-// The existing LRU retains ownership and still enforces the full byte limit.
+// Register the scene before queueing its first upload. The upload worker can
+// finish before the display list publishes its first workload.
+inline void activate(const SelectionPtr& selection) {
+    if (!selection)
+        return;
+    auto& r = registry();
+    std::scoped_lock lock(r.mutex);
+    auto& cache = cache_locked(r, selection->map);
+    if (cache.era == selection->era)
+        cache.active = selection;
+}
 inline SelectionPtr active_selection(const void* map) {
     auto& r = registry();
     std::scoped_lock lock(r.mutex);
@@ -192,23 +208,48 @@ inline SelectionPtr active_selection(const void* map) {
     return it == r.caches.end() ? SelectionPtr{} : it->second.active.lock();
 }
 template <class Map> void prefer_animation(Map& map) {
-    auto& unused = map.unusedTextureList;
-    if (unused.empty() || map.cachedTexturePoolSize <= map.maxTexturePoolSize)
+    // Called with the texture map locked, immediately before eviction. Use the
+    // cache's own references so prefetch can survive the gap between frames,
+    // even when the unused list is drained entirely on a shared-memory GPU.
+    auto& r = registry();
+    std::scoped_lock lock(r.mutex);
+    auto& cache = cache_locked(r, &map);
+    const auto selected = cache.active.lock();
+    auto& pins = r.pins[&map];
+    if (pins.selection.lock() != selected || !selected) {
+        for (auto key : pins.keys) {
+            const auto it = map.loadedTextureMap.find(key);
+            if (it != map.loadedTextureMap.end())
+                map.decrementReference(it->second.texture);
+        }
+        pins = {};
+        pins.selection = selected;
+    }
+    if (!selected || selected->era != cache.era || pins.epoch == cache.epoch)
         return;
-    const auto selected = active_selection(&map);
-    if (!selected)
-        return;
-    for (const auto& group : selected->groups)
+    pins.epoch = cache.epoch;
+    // Bound additional live references. Never change the configured pool size.
+    const auto limit = std::min<std::uint64_t>(128ULL << 20, map.maxTexturePoolSize / 4);
+    for (const auto& group : selected->groups) {
+        if (!group.complete)
+            continue;
         for (const auto& member : group.members) {
             const auto key = map.hashFromRelativePath(member.layer, member.path);
+            if (pins.keys.count(key))
+                continue;
             const auto it = map.loadedTextureMap.find(key);
             if (it == map.loadedTextureMap.end())
                 continue;
-            const auto& entry = it->second;
-            // Preloads have no LRU iterator. Referenced entries are already protected.
-            if (!entry.references && map.loadedTextureReverseMap.count(entry.texture))
-                unused.splice(unused.begin(), unused, entry.unusedTextureListIterator);
+            auto* texture = it->second.texture;
+            // Preloads are permanent and have no reverse reference entry.
+            if (!texture || !map.loadedTextureReverseMap.count(texture) || pins.bytes >= limit ||
+                texture->memorySize > limit - pins.bytes)
+                continue;
+            pins.keys.insert(key);
+            map.incrementReference(texture);
+            pins.bytes += texture->memorySize;
         }
+    }
 }
 
 // Keep a recently used HD sprite between animation cycles without growing
@@ -267,11 +308,10 @@ void capture(const void* renderer, Map& map, Replacements& replacements, Version
         if (selected && selected->map == &map.replacementMap) {
             frame.force_native |= selected->force_native;
             for (const auto& group : selected->groups) {
-                bool ready = group.complete && selected->era == era;
-                for (const auto& member : group.members)
-                    if (member.path.empty() || !map.replacementMap.getFromRelativePath(member.layer, member.path))
-                        ready = false;
-                if (!ready)
+                // The descriptor already holds the best available replacement
+                // (including the pack's streamed mip). A missing sibling must
+                // never switch a valid texture back to native for this draw.
+                if (!group.complete || selected->era != era)
                     for (const auto& member : group.members)
                         frame.blocked.insert(member.hash);
             }
@@ -279,6 +319,8 @@ void capture(const void* renderer, Map& map, Replacements& replacements, Version
         ++frame.descriptor_version;
     }
     global = frame.descriptor_version;
+    if (!frame.force_native && frame.blocked.empty())
+        return;
     for (const auto& [hash, index] : map.hashMap)
         if (index < replacements.size() && index < versions.size() &&
             (frame.force_native || frame.blocked.find(hash) != frame.blocked.end())) {

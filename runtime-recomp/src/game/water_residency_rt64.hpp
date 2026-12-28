@@ -167,9 +167,8 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
                 continue;
             const unsigned count = std::max(1U, unsigned(m.u16(first + 0x12) >> 8));
             const unsigned stride = m.u16(first + 0x16);
-            if (count < 2)
-                continue;
-            if (count > 64 || stride < 32 || !m.valid(first, std::uint64_t(count) * stride) ||
+            // A flat surface can have one image and no stride to the next frame.
+            if (count > 64 || (count > 1 && (stride < 32 || !m.valid(first, std::uint64_t(count) * stride))) ||
                 inspected + count > 512) {
                 ++unsupported;
                 continue;
@@ -189,7 +188,7 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
                 }
                 const unsigned size = sizes[format], row = width << size >> 1;
                 const auto bytes = std::uint64_t(row) * height;
-                if (row < 4 || (row & 3U) || !bytes || bytes > stride - 32 || bytes > 65536 ||
+                if (row < 4 || (row & 3U) || !bytes || (count > 1 && bytes > stride - 32) || bytes > 65536 ||
                     !m.valid(header + 32, bytes)) {
                     valid = false;
                     break;
@@ -242,13 +241,14 @@ template <class Clock = std::chrono::steady_clock> class LiquidResidencyT {
         }
         const auto family_count = families.size();
         selection_ = streaming::select_families(&map, scene, std::move(families));
+        streaming::activate(selection_);
         auto batch = missing(map);
         retry_after_ = now + std::chrono::seconds(1);
         map_lock.unlock();
         enqueue(*cache, batch);
         std::fprintf(
             stderr,
-            "[water][residency] scene=%u headers=%zu identities=%u families=%zu queued=%zu incomplete=%u unsupported=%u; immutable workload families; asynchronous complete-family selection\n",
+            "[water][residency] scene=%u headers=%zu identities=%u families=%zu queued=%zu incomplete=%u unsupported=%u; per-frame replacement priority; bounded scene residency\n",
             scene, headers.size(), inspected, family_count, batch.size(), incomplete, unsupported);
     }
 };

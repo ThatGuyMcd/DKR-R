@@ -55,8 +55,8 @@ DENIED = frozenset(
 TROPHY_UPDATE = "6f900a1005c892e4b86a48a3e4bacb7a1e01a7364680ebdd61af954cd94cf154"
 # What the accepted v1.0.11 runtime must still contain.
 FEATURES = (
-    b"complete-family selection",
-    b"immutable workload families",
+    b"per-frame replacement priority",
+    b"bounded scene residency",
     b"personal EEPROM committed and read-back verified",
     b"one-personal-save",
     b"The mod installation registry needs recovery; it was not replaced.",
