@@ -18,4 +18,4 @@ constexpr bool can_defer_title_load(unsigned menu, int delay, unsigned active_ho
 }
 
 void reset();
-}
+} // namespace dkr::runtime::software_pacing

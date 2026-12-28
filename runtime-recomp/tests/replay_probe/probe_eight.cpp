@@ -792,8 +792,8 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
     // Pages the local pass owns: the local image, plus every byte the rest of
     // the tick wrote after the canonical render (RAM differs from S1).
     const auto overlay = [&](std::size_t at, std::size_t length) {
-        dkr::online_stability::compose_camera_page(out + at, pass.image.data() + at, ram + at,
-                                                   pass.s1.data() + at, length);
+        dkr::online_stability::compose_camera_page(out + at, pass.image.data() + at, ram + at, pass.s1.data() + at,
+                                                   length);
     };
     if (pass.page) {
         for (const auto i : pass.local_pages) {

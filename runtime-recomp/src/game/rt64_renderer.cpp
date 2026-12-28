@@ -673,10 +673,10 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                              !time_trial::exporting_video();
         const auto processors = software_renderer::available_cpu_threads();
         const auto* control = std::getenv("DKR_RASTER_WARMUP");
-        const auto plan = warmup::graphics_plan(
-            warmup::choose(offline, time_trial::active(), processors, control),
-            !probe && !time_trial::exporting_video() && (owned_mode_ || netplay::session().active()),
-            mode == Mode::Hardware, processors, control);
+        const auto plan = warmup::graphics_plan(warmup::choose(offline, time_trial::active(), processors, control),
+                                                !probe && !time_trial::exporting_video() &&
+                                                    (owned_mode_ || netplay::session().active()),
+                                                mode == Mode::Hardware, processors, control);
         const bool prepare_trial = plan == warmup::Plan::Trial && !std::getenv("DKR_CPU_TITLE_PREP");
         const software_renderer::DeviceSelection device_selection(cpu_only, prepare_trial);
 #if defined(_WIN32)
@@ -1007,8 +1007,8 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         decode_bytes = camera_decoder_.data();
     }
     RendererSnapshotScope snapshot_scope(application_->core.RDRAM, application_->state->RDRAM, decode_bytes);
-    const bool single_raster = !application_->emulatorConfig.framebuffer.renderToRAM &&
-                               (!owned_mode_ || render_mode_ != Mode::Hardware);
+    const bool single_raster =
+        !application_->emulatorConfig.framebuffer.renderToRAM && (!owned_mode_ || render_mode_ != Mode::Hardware);
     if (single_raster) {
         // The display list still consumes CPU-authored pixels from the
         // submission, even when no native raster is written back into it.
@@ -1151,8 +1151,8 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         return;
     }
     if (single_raster) {
-        const auto required = vulkan_snapshot::required_workload(application_->state->workloadId,
-                                                                  render_mode_ == Mode::Hardware);
+        const auto required =
+            vulkan_snapshot::required_workload(application_->state->workloadId, render_mode_ == Mode::Hardware);
         if (required)
             application_->workloadQueue->waitForWorkloadId(required);
     }

@@ -204,9 +204,8 @@ template <class Description, class Cache> void queue(Cache& cache) {
         if (cache.nativeWarmupEnabled(cache.device, cache.shaderFormat)) {
             const auto prepare = [&](const auto& keys) {
                 for (const auto& seed : keys)
-                    submitted += submit_key<Description>(seed, [&](const auto& shader) {
-                        cache.submitNativeWarmup(for_framebuffer(cache, shader));
-                    });
+                    submitted += submit_key<Description>(
+                        seed, [&](const auto& shader) { cache.submitNativeWarmup(for_framebuffer(cache, shader)); });
             };
             if (trial) {
                 prepare(raceKeys);

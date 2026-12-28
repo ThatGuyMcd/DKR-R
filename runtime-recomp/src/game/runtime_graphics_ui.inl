@@ -90,8 +90,8 @@ void DrawGraphicsPage(float available_width, bool live) {
     }
     const bool owned_camera_settings_deferred = dkr::runtime::netplay::experimental::owned_runtime_active();
     int profile = static_cast<int>(enh::presentation_profile());
-    int window = dkr::delivery::window_choice(config.wm_option == WindowMode::Fullscreen,
-                                              dkr::delivery::borderless.load());
+    int window =
+        dkr::delivery::window_choice(config.wm_option == WindowMode::Fullscreen, dkr::delivery::borderless.load());
     int resolution = static_cast<int>(config.res_option);
     int aspect = static_cast<int>(config.ar_option);
     int aa = static_cast<int>(config.msaa_option);
@@ -287,7 +287,8 @@ void DrawGraphicsPage(float available_width, bool live) {
             changed = true;
         }
         if (live && dkr::delivery::effective.load() >= 0)
-            SettingsHelp(dkr::delivery::effective.load() ? "Current renderer sync: On" : "Current renderer sync: Off requested",
+            SettingsHelp(dkr::delivery::effective.load() ? "Current renderer sync: On"
+                                                         : "Current renderer sync: Off requested",
                          fields.column);
 #else
         changed |= SettingsDropdown("window-mode", "Window mode", &window, {"Windowed", "Fullscreen"}, fields.column,

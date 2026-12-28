@@ -7,8 +7,7 @@ struct OlSystemLabel {
 constexpr OlSystemLabel kOlSystems[] = {
     {"-", "Unknown OS", 18},    {"Win", "Windows", 28},       {"Linux", "Linux", 36}, {"macOS", "macOS", 44},
     {"Android", "Android", 50}, {"iOS", "iOS", 24},           {"PS4", "PS4", 26},     {"PS5", "PS5", 26},
-    {"Switch", "Switch", 42},   {"Switch 2", "Switch 2", 52}, {"3DS", "3DS", 26},
-    {"DECK", "Steam Deck", 64},
+    {"Switch", "Switch", 42},   {"Switch 2", "Switch 2", 52}, {"3DS", "3DS", 26},     {"DECK", "Steam Deck", 64},
 };
 static_assert(std::size(kOlSystems) == unsigned(dkr::platform_badge::System::SteamDeck) + 1);
 

@@ -1140,7 +1140,10 @@ struct PartyRuntime::Impl {
             inputs[id] = {sample.input, c};
             if (relay) {
                 Write body;
-                body.n(controls).n(wire::ControllerSampleBytes, 1).data(wire::controller(sample)).data(command_bytes(c));
+                body.n(controls)
+                    .n(wire::ControllerSampleBytes, 1)
+                    .data(wire::controller(sample))
+                    .data(command_bytes(c));
                 racers(Msg::Input, body.b, Lane::Authoritative);
             }
         } else if (source != host && (launch.development || !c.empty() ||
@@ -1596,8 +1599,7 @@ struct PartyRuntime::Impl {
             if (!server() && !local_admission && from_host && accepted_inputs != accepted_before &&
                 (!have_live[packet.owner] || newest > newest_live[packet.owner]) &&
                 roster.accepts(host, packet.owner, packet.lease, {packet.epoch, newest}) && phase == Phase::Running &&
-                !live_delay.lead() && !live_delay.host_lead() && !world.requires_confirmed_tick() &&
-                !world.in_menu())
+                !live_delay.lead() && !live_delay.host_lead() && !world.requires_confirmed_tick() && !world.in_menu())
                 peer_clock.observe_arrival(newest, (std::max)(next().frame, live_delay.clock_frontier()), next_tick,
                                            schedule_now);
             if (accepted_inputs != accepted_before)
@@ -2620,20 +2622,21 @@ struct PartyRuntime::Impl {
             // to deliver the input before the other end predicts this tick.
             // This only advances the send deadline. Never advance the
             // simulation early, add lead to manual timing or rewrite a sample.
-            const bool responsive = dynamic && !lead && phase == Phase::Running && !world.requires_confirmed_tick() &&
-                                    !world.in_menu();
+            const bool responsive =
+                dynamic && !lead && phase == Phase::Running && !world.requires_confirmed_tick() && !world.in_menu();
             // An observer host also forwards all racing inputs. Use the same
             // bounded transmit margin as a coordinator on these two-hop routes.
             const bool via_authority = local_admission || (roster.find(host) && !roster.find(host)->port);
             // A two-hop race can still lose its lead to retransmits and
             // corrections after the first five seconds. Keep the existing
             // sub-tick send margin without advancing the race clock.
-            const bool live_grid = launch.player_count == RacingPorts && race_clock && !launch.development &&
-                                   port() < launch.player_count;
+            const bool live_grid =
+                launch.player_count == RacingPorts && race_clock && !launch.development && port() < launch.player_count;
             // A player host can spend a whole deadline correcting remote taps. Keep publishing the next
             // due sample at the live frontier even if the rollback cursor is revisiting an older tick.
             const bool buffered = (local_admission || live_grid) && dynamic && lead && phase == Phase::Running &&
-                                  !driver->scene_boundary_pending() && !world.requires_confirmed_tick() && !world.in_menu();
+                                  !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
+                                  !world.in_menu();
             const bool early = (responsive || buffered) &&
                                schedule_now + dkr::online_stability::capture_margin(via_authority) >= next_tick;
             const bool sample_due = !dynamic || early || schedule_now >= next_tick || delay_fill ||
@@ -2645,8 +2648,8 @@ struct PartyRuntime::Impl {
                 const bool due_during_replay = (responsive || buffered) && !launch.development &&
                                                schedule_now >= next_tick && driver->correcting() &&
                                                !driver->scene_boundary_pending();
-                auto limit = dkr::online_stability::sample_deadline(before.frame, live_delay.clock_frontier(),
-                                                                    lead, due_during_replay);
+                auto limit = dkr::online_stability::sample_deadline(before.frame, live_delay.clock_frontier(), lead,
+                                                                    due_during_replay);
                 if (live_grid && (responsive || buffered) && !driver->scene_boundary_pending() &&
                     schedule_now > next_tick) {
                     limit += dkr::online_stability::overdue_samples(
@@ -2683,10 +2686,10 @@ struct PartyRuntime::Impl {
             }
             const auto run_step = [&] {
                 // Preserve the last picture before the vote even when late.
-                const bool budgeted =
-                    launch.player_count == RacingPorts && advance && live_pacing(1) && !driver->correcting() &&
-                    !driver->scene_boundary_pending() && !world.requires_confirmed_tick() &&
-                    !world.in_menu() && next().frame >= (official ? 1U : 3U);
+                const bool budgeted = launch.player_count == RacingPorts && advance && live_pacing(1) &&
+                                      !driver->correcting() && !driver->scene_boundary_pending() &&
+                                      !world.requires_confirmed_tick() && !world.in_menu() &&
+                                      next().frame >= (official ? 1U : 3U);
                 const bool late = schedule_now >= next_tick + Tick / 3;
                 const bool near_deadline = schedule_now >= next_tick + Tick / 6;
                 bool omit = picture_budget.omit(budgeted, late || (near_deadline && picture_budget.expensive()));
@@ -2746,8 +2749,7 @@ struct PartyRuntime::Impl {
                 (official || live_grid) && dynamic && phase == Phase::Running && next().frame < authored;
             if (replayed && (responsive || pending_race_tick) && !launch.development && !driver->correcting() &&
                 !driver->scene_boundary_pending() && next().frame < freeze && next().frame <= authored &&
-                port() < launch.player_count && !world.requires_confirmed_tick() &&
-                !world.in_menu()) {
+                port() < launch.player_count && !world.requires_confirmed_tick() && !world.in_menu()) {
                 if (!advance && race_clock) {
                     const auto finished = Clock::now();
                     if (race_clock->crossed(schedule_now, next_tick, now, finished)) {

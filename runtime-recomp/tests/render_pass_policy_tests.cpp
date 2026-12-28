@@ -89,14 +89,10 @@ int main() {
                 task.finish(Region::FramebufferFence, 13);
                 task.finish(Region::Readback, 23);
                 task.finish(Region::WorkloadDependencyWait, 29);
-                {
-                    Scope nested(Region::FullSync);
-                }
+                { Scope nested(Region::FullSync); }
                 CHECK(task.sync_depth == 1 && task.sync_calls == 0);
             }
-            {
-                Scope sync(Region::FullSync);
-            }
+            { Scope sync(Region::FullSync); }
             task.finish(Region::WorkloadDependencyWait, 31);
             task.finish(Region::Readback, 41);
             std::thread other([] { Scope unrelated(Region::FullSync); });

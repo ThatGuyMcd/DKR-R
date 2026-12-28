@@ -533,7 +533,8 @@ void jitter_and_analogue_regressions() {
             assert(!policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::milliseconds(ms)));
         assert(policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::seconds(3)) == 3);
         policy.reset(4, start, true);
-        assert(policy.evaluate(4, window, 130, 12, 1, true, true, start + std::chrono::seconds(1), false, false, 85) == 5);
+        assert(policy.evaluate(4, window, 130, 12, 1, true, true, start + std::chrono::seconds(1), false, false, 85) ==
+               5);
         policy.reset(4, start, true);
         policy.reset(4, start);
         assert(policy.evaluate(4, window, 75, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 3);
@@ -544,10 +545,12 @@ void jitter_and_analogue_regressions() {
         policy.reset(4, start);
         assert(policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 3);
         policy.reset(4, start);
-        assert(!policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(4999), false, true));
+        assert(
+            !policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(4999), false, true));
         assert(policy.evaluate(4, window, 150, 0, 0, true, true, start + std::chrono::seconds(5), false, true) == 3);
         policy.reset(4, start);
-        assert(policy.evaluate(4, window, 150, 0, 1, true, true, start + std::chrono::seconds(1), false, false, 34) == 5);
+        assert(policy.evaluate(4, window, 150, 0, 1, true, true, start + std::chrono::seconds(1), false, false, 34) ==
+               5);
         policy.reset(6, start);
         assert(policy.evaluate(6, window, 150, 0, 0, true, true, start + std::chrono::milliseconds(500)) == 5);
         policy.reset(4, start);
@@ -1181,7 +1184,7 @@ int main() {
                     for (unsigned i = 0; i < bytes; i += stride)
                         live[i] = 233;
                 dkr::online_stability::compose_camera_page(output.data(), local.data(), live.data(), shared.data(),
-                                                          bytes);
+                                                           bytes);
                 for (unsigned i = 0; i < bytes; ++i)
                     assert(output[i] == (live[i] != shared[i] ? live[i] : local[i]));
                 assert(output[bytes] == 7);

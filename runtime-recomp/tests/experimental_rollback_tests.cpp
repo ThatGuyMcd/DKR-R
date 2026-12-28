@@ -704,6 +704,7 @@ int main() {
         for (unsigned window : {2, 6, 20})
             for (unsigned seed = 0; seed < 12; ++seed)
                 delayed_corrections(players, window, seed);
-    std::cout << "Experimental rollback: 136 delayed/reordered 350-frame worlds (28 tapping) match confirmed-input references.\n";
+    std::cout
+        << "Experimental rollback: 136 delayed/reordered 350-frame worlds (28 tapping) match confirmed-input references.\n";
     std::cout << "This is driver validation, NOT qualification of the DKR game-state adapter.\n";
 }

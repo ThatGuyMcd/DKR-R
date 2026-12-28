@@ -233,8 +233,8 @@ std::optional<unsigned> DelayPolicy::evaluate(unsigned current, unsigned window,
     // transiting input will stay ahead. Avoid cycling the same 3-5 ticks
     // of lead on longer links. Keep rapid recovery above the transit cost,
     // on short links, and whenever actual input starvation requires a raise.
-    const bool near_transit = busy && window >= 12 && rtt_ms >= 90 && rtt_ms <= 260 &&
-                              current >= 3 && current <= 5 && (current - 1) * 1000 <= rtt_ms * 30;
+    const bool near_transit = busy && window >= 12 && rtt_ms >= 90 && rtt_ms <= 260 && current >= 3 && current <= 5 &&
+                              (current - 1) * 1000 <= rtt_ms * 30;
     const auto reduction = std::chrono::milliseconds(near_transit ? 5000 : (drain ? 500 : 2000));
     if (current && now >= recovery_until_ && now >= hold_until_ && now - stable_ >= reduction &&
         now - changed_ >= reduction) {
@@ -616,8 +616,8 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             // Independent receivers must be spending real time replaying.
             // A long path on its own should shed its initial buffer quickly.
             const auto lead = origin->second.message.delay;
-            if (id.dynamic && id.local_racer && racers.size() >= 4 && fresh && measured && window_ >= 12 &&
-                rtt >= 90 && rtt <= 260 && lead >= 3 && lead <= 5 && margin.replay_busy >= 2)
+            if (id.dynamic && id.local_racer && racers.size() >= 4 && fresh && measured && window_ >= 12 && rtt >= 90 &&
+                rtt <= 260 && lead >= 3 && lead <= 5 && margin.replay_busy >= 2)
                 busy = true;
             auto target = policy->second.evaluate(origin->second.message.delay, window_, origin->second.message.rtt_ms,
                                                   late, waits, fresh, measured, now, pressure, busy, blocked,
@@ -627,8 +627,8 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                                                 id.local_racer, member == id.local);
             if (adjusted != target) {
                 target = adjusted;
-                const bool raised = id.dynamic && id.local_racer && racers.size() == 8 && window_ >= 12 &&
-                                    target && *target > lead && *target <= 5 && lead >= 2;
+                const bool raised = id.dynamic && id.local_racer && racers.size() == 8 && window_ >= 12 && target &&
+                                    *target > lead && *target <= 5 && lead >= 2;
                 policy->second.reset(target.value_or(lead), now, raised);
             }
             if (!target)

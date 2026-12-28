@@ -85,12 +85,13 @@ int main() {
         texture_warm::Cache tiny(5);
         bool retired = false;
         tiny.get(1, {1}, [&] {
-            return texture_warm::Image{
-                std::shared_ptr<unsigned char>(new unsigned char{1}, [&](unsigned char* pixels) {
-                    delete pixels;
-                    retired = bool(tiny.get(2, {2}, decode).pixels);
-                }),
-                1, 1};
+            return texture_warm::Image{std::shared_ptr<unsigned char>(new unsigned char{1},
+                                                                      [&](unsigned char* pixels) {
+                                                                          delete pixels;
+                                                                          retired =
+                                                                              bool(tiny.get(2, {2}, decode).pixels);
+                                                                      }),
+                                       1, 1};
         });
         tiny.get(2, {2}, decode);
         if (!retired)
@@ -144,7 +145,9 @@ int main() {
         int device = 0;
         int shaderFormat = 0;
         bool usesHDR = false;
-        bool nativeWarmupEnabled(int, int) const { return false; }
+        bool nativeWarmupEnabled(int, int) const {
+            return false;
+        }
     } target;
     struct Sample {
         struct {
@@ -237,7 +240,8 @@ int main() {
     using namespace dkr::delivery;
     static_assert(!synced(Sync::Off, false) && synced(Sync::Off, true) && synced(Sync::On, false) &&
                   synced(Sync::Auto, false));
-    static_assert(window_choice(true, true) == 1 && window_choice(false, true) == 2 && window_choice(false, false) == 0);
+    static_assert(window_choice(true, true) == 1 && window_choice(false, true) == 2 &&
+                  window_choice(false, false) == 0);
     static_assert(hit(640, 15, 1280, 800) == Hit::Move && hit(640, 51, 1280, 800) == Hit::Client);
     static_assert(hit(1279, 799, 1280, 800) == Hit::SE && hit(0, 0, 1280, 800) == Hit::NW);
     static_assert(clear_slots(60, 30, true, false, false) == 2 && clear_slots(90, 30, true, false, false) == 3);

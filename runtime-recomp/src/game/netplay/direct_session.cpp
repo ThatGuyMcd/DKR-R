@@ -6424,8 +6424,8 @@ void DirectSession::pump_locked() {
                 const bool admitted = is_host_ ? (party->enabled ? party->peer(packet_sender) != nullptr
                                                                  : peer_by_sender(packet_sender) != nullptr)
                                                : (packet_sender == host_sender_id_ && source == host_address_);
-                if (admitted && party->enabled && !party->running && !party->stopping &&
-                    message.body.size() >= 6 && message.body[5] == dkr::platform_badge::Kind) {
+                if (admitted && party->enabled && !party->running && !party->stopping && message.body.size() >= 6 &&
+                    message.body[5] == dkr::platform_badge::Kind) {
                     dkr::platform_badge::room.receive(packet_sender, message.body);
                     continue;
                 }

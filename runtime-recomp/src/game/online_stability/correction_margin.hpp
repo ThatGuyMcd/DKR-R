@@ -14,8 +14,7 @@ struct CorrectionMargin {
 
     constexpr void observe(unsigned samples, unsigned depth, unsigned replay, unsigned interval, unsigned blocked,
                            unsigned age, unsigned rtt) {
-        if (count == paths.size() || samples < 4 || interval < 200000 || interval > 1500000 || age >= 1200 ||
-            rtt > 300)
+        if (count == paths.size() || samples < 4 || interval < 200000 || interval > 1500000 || age >= 1200 || rtt > 300)
             return;
         paths[count++] = rtt;
         late += depth != 0;
@@ -24,14 +23,14 @@ struct CorrectionMargin {
     }
 
     constexpr std::optional<unsigned> adjust(std::optional<unsigned> proposal, unsigned current, unsigned rtt,
-                                              unsigned racers, unsigned window, bool ready, bool playing_host,
-                                              bool source_is_host) const {
+                                             unsigned racers, unsigned window, bool ready, bool playing_host,
+                                             bool source_is_host) const {
         // A round trip longer than the entire prediction window can look
         // quiet while reports are in flight. In a full player-hosted race
         // hold existing lead during that spike. Do not raise it, prevent
         // recovery above the normal five-frame cap or affect manual timing.
-        if (ready && playing_host && racers == 8 && window >= 12 && current <= 5 && proposal &&
-            *proposal < current && std::uint64_t(rtt) * 30 > std::uint64_t(window) * 1000)
+        if (ready && playing_host && racers == 8 && window >= 12 && current <= 5 && proposal && *proposal < current &&
+            std::uint64_t(rtt) * 30 > std::uint64_t(window) * 1000)
             return std::nullopt;
         if (!ready || racers < 2 || racers > 8 || window < 6 || count < racers / 2 || rtt > 260 ||
             proposal.value_or(current) > current)

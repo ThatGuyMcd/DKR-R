@@ -42,8 +42,7 @@ constexpr bool down(std::uint32_t bits, unsigned ahead) {
     for (unsigned period = 2; period <= 15; ++period) {
         const auto mask = UINT32_MAX >> period;
         const auto errors = (bits ^ (bits >> period)) & mask;
-        if (!(errors & 7u) && std::popcount(errors) <= 2 &&
-            std::popcount((bits ^ (bits >> ahead)) & mask) >= 5)
+        if (!(errors & 7u) && std::popcount(errors) <= 2 && std::popcount((bits ^ (bits >> ahead)) & mask) >= 5)
             return bool((bits >> (period - ahead)) & 1u);
     }
     // Uneven taps can repeat a short press or release without a fixed

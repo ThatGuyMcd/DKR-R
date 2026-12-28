@@ -1827,16 +1827,26 @@ SDL_HitTestResult SDLCALL WindowGripHit(SDL_Window* win, const SDL_Point* p, voi
     SDL_GetWindowSize(win, &w, &h);
     using dkr::delivery::Hit;
     switch (dkr::delivery::hit(p->x, p->y, w, h)) {
-    case Hit::Move: return SDL_HITTEST_DRAGGABLE;
-    case Hit::N: return SDL_HITTEST_RESIZE_TOP;
-    case Hit::S: return SDL_HITTEST_RESIZE_BOTTOM;
-    case Hit::E: return SDL_HITTEST_RESIZE_RIGHT;
-    case Hit::W: return SDL_HITTEST_RESIZE_LEFT;
-    case Hit::NW: return SDL_HITTEST_RESIZE_TOPLEFT;
-    case Hit::NE: return SDL_HITTEST_RESIZE_TOPRIGHT;
-    case Hit::SE: return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
-    case Hit::SW: return SDL_HITTEST_RESIZE_BOTTOMLEFT;
-    default: return SDL_HITTEST_NORMAL;
+    case Hit::Move:
+        return SDL_HITTEST_DRAGGABLE;
+    case Hit::N:
+        return SDL_HITTEST_RESIZE_TOP;
+    case Hit::S:
+        return SDL_HITTEST_RESIZE_BOTTOM;
+    case Hit::E:
+        return SDL_HITTEST_RESIZE_RIGHT;
+    case Hit::W:
+        return SDL_HITTEST_RESIZE_LEFT;
+    case Hit::NW:
+        return SDL_HITTEST_RESIZE_TOPLEFT;
+    case Hit::NE:
+        return SDL_HITTEST_RESIZE_TOPRIGHT;
+    case Hit::SE:
+        return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    case Hit::SW:
+        return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    default:
+        return SDL_HITTEST_NORMAL;
     }
 }
 void RefreshWindowGrip(SDL_Window* win, bool full, bool focused, std::uint64_t now, std::uint64_t activity) {

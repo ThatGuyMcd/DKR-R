@@ -138,7 +138,7 @@ thread_local OwnedVehicleDrawCallbacks owned_vehicle_draw_callbacks;
 WorldState& current_world() {
     return private_world ? *private_world : ordinary_world;
 }
-template <class T, AtomicSnapshot<T> WorldState::* Member> struct WorldSlot {
+template <class T, AtomicSnapshot<T> WorldState::*Member> struct WorldSlot {
     std::shared_ptr<T> load() const {
         return (current_world().*Member).load();
     }
