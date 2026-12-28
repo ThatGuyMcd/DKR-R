@@ -554,6 +554,12 @@ struct HdPack {
 // it rather than the retail menus. An empty string clears it and the file.
 inline constexpr std::int32_t kNoTrackOverride = -1;
 
+// A temporary, offline-only test. These overrides never enter the installed
+// track list on disk, the watched folder, or the persisted tester preferences.
+bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
+                       int vehicle = -1);
+bool end_lab_preview();
+bool lab_preview_active();
 void arm_track_override(std::string track_id); // empty string disarms
 [[nodiscard]] std::string armed_track_id();
 [[nodiscard]] std::int32_t track_override();

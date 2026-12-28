@@ -130,6 +130,7 @@
 #include "netplay/session_chat/voice.hpp"
 #include "voice_ducking.hpp"
 #include "netplay/session_chat/race_faces.hpp"
+#include "netplay/session_chat/platform.hpp"
 #include "netplay/session_chat/map_anchor.hpp"
 #include "runtime_enhancements.hpp"
 #include "enhanced_water_settings.hpp"
@@ -162,6 +163,7 @@
 #endif
 #include "netplay/netplay_pacing_policy.hpp"
 #include "runtime_platform.hpp"
+#include "display_delivery.hpp"
 #include "runtime_support.hpp"
 #include "startup_performance.hpp"
 #include "runtime_telemetry.hpp"
@@ -189,6 +191,7 @@
 #include "render/rt64_shader_library.h"
 #include "render/rt64_generated_mip_config.h"
 #include "imgui/imgui.h"
+#include "track_lab/editor.hpp"
 #include "imgui/imgui_internal.h"
 #include "display_settings/stereo_hud.hpp"
 #include "imgui/imgui_impl_sdl2_custom.h"
@@ -474,6 +477,18 @@ using ultramodern::renderer::Resolution;
 using ultramodern::renderer::WindowMode;
 
 std::filesystem::path g_config_directory;
+std::filesystem::path g_lab_test_file;
+std::filesystem::path g_lab_scratch;
+void FinishLabTest(const std::string& reason = {}) {
+    if (g_lab_test_file.empty())
+        return;
+    const bool ran = dkr::runtime::custom_tracks::end_lab_preview();
+    dkr::track_lab::report_test(std::exchange(g_lab_test_file, {}), ran, reason);
+    if (!g_lab_scratch.empty()) {
+        std::error_code ignored;
+        std::filesystem::remove_all(std::exchange(g_lab_scratch, {}), ignored);
+    }
+}
 bool g_skip_intro = false;
 int g_skip_intro_destination = 0;
 dkr::mods::ModLibrary g_legacy_imports;
@@ -1716,6 +1731,36 @@ void ApplyLoadedOverlays(const dkr::overlay::Settings& loaded) {
     g_controller_input_overlay_position = loaded.controller_input_position;
 }
 
+struct WindowPreview {
+    WindowMode previous = WindowMode::Windowed;
+    bool decorated = true;
+    Uint64 deadline = 0;
+    bool start(SDL_Window* win, WindowMode old_mode, WindowMode next_mode) {
+        if (!win || deadline)
+            return false;
+        if (old_mode != next_mode &&
+            SDL_SetWindowFullscreen(win, next_mode == WindowMode::Fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0U) != 0)
+            return false;
+        previous = old_mode;
+        decorated = !dkr::delivery::borderless.load();
+        deadline = SDL_GetTicks64() + 15000;
+        return true;
+    }
+};
+WindowPreview g_display_preview;
+
+void DrawWindowGrip() {
+    if (!dkr::delivery::grip.load(std::memory_order_relaxed) || dkr::runtime::time_trial::exporting_video())
+        return;
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    auto* canvas = ImGui::GetForegroundDrawList();
+    const float x = size.x * 0.5f;
+    canvas->AddRectFilled({x - 31, 11}, {x + 31, 21}, IM_COL32(2, 23, 36, 195), 5);
+    canvas->AddRectFilled({x - 28, 13}, {x + 28, 19}, IM_COL32(248, 232, 184, 244), 3);
+    for (float inset : {8.f, 13.f, 18.f})
+        canvas->AddLine({size.x - inset, size.y - 4}, {size.x - 4, size.y - inset}, IM_COL32(245, 217, 142, 255), 2);
+}
+
 void SaveSettings() {
     std::error_code error;
     std::filesystem::create_directories(g_config_directory, error);
@@ -1737,7 +1782,13 @@ void SaveSettings() {
         output << "skip_intro_destination=" << g_skip_intro_destination << '\n';
         output << "presentation_profile=" << static_cast<int>(dkr::runtime::enhancements::presentation_profile())
                << '\n';
-        output << "window_mode=" << static_cast<int>(config.wm_option) << '\n';
+        output << "display_sync=" << static_cast<int>(dkr::delivery::selected.load()) << '\n';
+        output << "window_borderless="
+               << static_cast<int>(g_display_preview.deadline ? !g_display_preview.decorated
+                                                              : dkr::delivery::borderless.load())
+               << '\n';
+        output << "window_mode="
+               << static_cast<int>(g_display_preview.deadline ? g_display_preview.previous : config.wm_option) << '\n';
         output << "resolution=" << static_cast<int>(config.res_option) << '\n';
         output << "aspect=" << static_cast<int>(config.ar_option) << '\n';
         output << "antialiasing=" << static_cast<int>(config.msaa_option) << '\n';
@@ -2371,6 +2422,10 @@ void LoadSettings() {
                 profile_value_valid =
                     number == static_cast<int>(dkr::runtime::enhancements::PresentationProfile::Accurate) ||
                     number == static_cast<int>(dkr::runtime::enhancements::PresentationProfile::Modern);
+            } else if (key == "display_sync" && number >= 0 && number <= 2) {
+                dkr::delivery::selected.store(static_cast<dkr::delivery::Sync>(number));
+            } else if (key == "window_borderless" && (number == 0 || number == 1)) {
+                dkr::delivery::borderless.store(number != 0);
             } else if (key == "window_mode" && number >= 0 && number < 2) {
                 config.wm_option = static_cast<WindowMode>(number);
             } else if (key == "resolution" && number >= 0 && number < 3) {
@@ -7087,13 +7142,36 @@ void DrawTrackLabTrack(const dkr::runtime::custom_tracks::Track& track, float wi
 
 // Track Lab: author tools for .dkrmap tracks read in place from a working
 // folder. Arming a track sends every race the player starts to it.
-void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtime::custom_tracks::Track>& tracks) {
+void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtime::custom_tracks::Track>& tracks,
+                         bool launcher) {
     namespace tracks_ns = dkr::runtime::custom_tracks;
     const std::filesystem::path working = tracks_ns::working_directory();
     const std::string armed = tracks_ns::armed_track_id();
     const bool in_game = g_overlay_visible.load(std::memory_order_acquire);
     const bool picking = DialogJobRunning();
     const bool lab_locked = locked || picking;
+    if (launcher && !in_game) {
+        auto& service = dkr::store::service();
+        service.refresh_track_lab_access();
+        auto snapshot = service.view();
+        if (dkr::store::track_lab_access(*snapshot)) {
+            PaddockGap(14.0F);
+            DrawTaskCard(width, false, [&](float inner) {
+                DrawTaskHeading("Track Lab   /   Creator preview", inner);
+                DrawTaskParagraph("Shape a course, paint the road and test it in the game. Admin access only.", inner);
+                ImGui::BeginDisabled(lab_locked);
+                const bool open = PaddockButton("Open editor", PaddockButtonKind::Primary, inner);
+                const bool tour = PaddockButton("Guided first lap", PaddockButtonKind::Flat, inner);
+                ImGui::EndDisabled();
+                if ((open || tour) && !lab_locked) {
+                    const auto fresh = service.view();
+                    if (dkr::store::track_lab_access(*fresh) && fresh->lab.session == snapshot->lab.session &&
+                        fresh->lab.account == snapshot->lab.account)
+                        dkr::track_lab::enter(g_config_directory, fresh->lab.account, fresh->lab.session, tour);
+                }
+            });
+        }
+    }
     std::vector<const tracks_ns::Track*> watched;
     for (const auto& track : tracks) {
         if (IsWorkingFolderTrack(track, working))
@@ -7737,7 +7815,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
             if (g_mods_page.section == kModsSectionMagic) {
                 DrawMagicCodesSection(width, dkr::runtime::netplay::session().presentation_active());
             } else if (g_mods_page.section == kModsSectionTrackLab) {
-                DrawTrackLabSection(width, tools_locked || mods.busy, tracks);
+                DrawTrackLabSection(width, tools_locked || mods.busy, tracks, !game_running);
             } else {
                 DrawModHelpSection(width, mods, mods_locked);
             }
@@ -8345,6 +8423,9 @@ void dkr::runtime::ui::show_run_return_cover(bool force) {
 dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window* window,
                                                                      const std::filesystem::path& preselected_rom,
                                                                      bool software_failure_recovery) {
+    const bool returning_to_lab = !g_lab_test_file.empty();
+    bool awaiting_lab_access = returning_to_lab;
+    FinishLabTest();
     graphics_check::use_once(graphics_check::GraphicsApi::Auto);
     auto last_graphics_config = graphics_check::requested_api();
     if constexpr (graphics_check::desktop)
@@ -8614,14 +8695,19 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     int page = 0;
     if (!dkr::runtime::time_trial::last_result().message.empty())
         page = dkr::library_ui::LeaderboardsPage;
+    if (returning_to_lab) {
+        page = kPageModsHacks;
+        g_mods_page.section = kModsSectionTrackLab;
+        dkr::store::service().refresh_track_lab_access(true);
+    }
     int last_rendered_page = -1;
     int sidebar_selection = 0;
     bool focus_content = true;
     bool running = true;
-    dkr::library_ui::AutomaticStart automatic_start(dkr::library_ui::skip_launcher && !LibraryStartupCheckEnabled() &&
-                                                        !g_online_launch_host && g_online_launch_code.empty(),
-                                                    dkr::library_ui::startup_screen_seen, !preselected_rom.empty(),
-                                                    software_failure_recovery);
+    dkr::library_ui::AutomaticStart automatic_start(
+        !returning_to_lab && dkr::library_ui::skip_launcher && !LibraryStartupCheckEnabled() && !g_online_launch_host &&
+            g_online_launch_code.empty(),
+        dkr::library_ui::startup_screen_seen, !preselected_rom.empty(), software_failure_recovery);
     dkr::library_ui::LauncherFade launch_fade;
     TransitionFrame trial_handoff_image(nullptr, SDL_FreeSurface);
     TransitionFrame next_return_frame(nullptr, SDL_FreeSurface);
@@ -8639,6 +8725,11 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     bool online_start_pending = false;
     bool launch_requested = false;
     std::filesystem::path mod_launch_rom;
+    const auto lab_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+    const auto lab_verified = [] {
+        const auto user = dkr::store::service().view();
+        return dkr::store::track_lab_access(*user) && dkr::track_lab::owns_editor(user->lab.account, user->lab.session);
+    };
     // Events may arrive between redraw deadlines. Retain actions until the
     // next ImGui frame consumes them, including controller modal requests.
     bool request_quit_popup = false;
@@ -8943,6 +9034,16 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             if (HandleInputCaptureEvent(&event)) {
                 return;
             }
+            if (dkr::track_lab::editing() && !automatic_start.active() && !online_start_pending) {
+                if (event.type == SDL_CONTROLLERDEVICEREMOVED ||
+                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST))
+                    dkr::track_lab::interrupt();
+                if (event.type == SDL_QUIT ||
+                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
+                    running = false;
+                dkr::runtime::platform::handle_window_shortcut(&event, false);
+                return;
+            }
             LibrarySidebarEvent(event);
             if (dkr::runtime::platform::handle_window_shortcut(&event, false)) {
                 return;
@@ -9091,6 +9192,27 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             return_frame_captured = false;
             DeleteRankedPlayback(std::exchange(g_ranked_playback_file, {}));
         }
+        if (dkr::track_lab::editing()) {
+            dkr::store::service().refresh_track_lab_access();
+            const bool online =
+                online_start_pending || dkr::runtime::netplay::session().active() || OnlineModSelectionLocked();
+            const auto fresh = dkr::store::service().view();
+            awaiting_lab_access = awaiting_lab_access && !lab_verified() && fresh->lab_checking &&
+                                  std::chrono::steady_clock::now() < lab_deadline;
+            if ((!lab_verified() && !awaiting_lab_access) || online) {
+                awaiting_lab_access = false;
+                if (!g_lab_test_file.empty()) {
+                    launch_requested = false;
+                    automatic_start.cancel();
+                    g_mod_launch.cancel();
+                    FinishLabTest("Testing stopped. Check your administrator sign-in and offline status.");
+                }
+                dkr::track_lab::leave();
+            } else if (!g_lab_test_file.empty() && !launch_requested && !automatic_start.active() &&
+                       !g_mod_launch.snapshot().busy) {
+                FinishLabTest("Test cancelled. Your draft is safe.");
+            }
+        }
         if (launch_requested && dkr::crash_reports::view().consent.choice == -1)
             launch_requested = false;
         if (launch_requested && !graphics_ready && !graphics_pending) {
@@ -9120,6 +9242,11 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                     automatic_start.cancel();
                     report_graphics_block();
                 }
+            } else if (!g_lab_test_file.empty() && !lab_verified()) {
+                g_mod_launch.dismiss();
+                automatic_start.cancel();
+                FinishLabTest("Sign in again to resume private testing.");
+                dkr::track_lab::leave();
             } else if (dkr::runtime::netplay::session().active()) {
                 // Online may have begun while the launch modal owned the selection.
                 g_mod_launch.dismiss();
@@ -9175,10 +9302,16 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
 
         const auto launcher_ui_build_started = std::chrono::steady_clock::now();
         ImGui_ImplSDLRenderer2_NewFrame();
+        // The SDL2 backend polls sticks and buttons only when this flag is set.
+        // Capture those events before giving the viewport exclusive use of them.
+        ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
         ImGui_ImplSDL2_NewFrame();
         dkr::runtime::platform::update_ui_gamepad_navigation();
+        g_library_navigation[0].editor_owns_input = dkr::track_lab::editing();
+        if (dkr::track_lab::canvas_input())
+            ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
         ImGui::NewFrame();
-        if (const int step = LibraryTakeSidebarStep(false)) {
+        if (const int step = LibraryTakeSidebarStep(false); step && !dkr::track_lab::editing()) {
             sidebar_selection = StepSidebarSelection(sidebar_selection, step);
             if (sidebar_selection < launcher_page_count) {
                 page = sidebar_selection;
@@ -9188,7 +9321,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 ImGui::SetWindowFocus(nullptr);
             }
         }
-        if (LibraryTakeContentMotion(false))
+        if (LibraryTakeContentMotion(false) && !dkr::track_lab::editing())
             sidebar_selection = dkr::library_ui::sidebar_parent(page);
         int hud_viewport_width = 0;
         int hud_viewport_height = 0;
@@ -9224,7 +9357,39 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         } else if (automatic_start.active() || LibraryStartupCheckEnabled())
             DrawAutomaticStartFrame(automatic_start, launcher_background, renderer, launcher_background_scroll,
                                     bounded_software_return, launcher_theme.theme(), launcher_theme.seconds());
-        else {
+        else if (awaiting_lab_access) {
+            BeginMainWindow("Track Lab return");
+            ImGui::TextUnformatted("Checking Mod Library access...");
+            ImGui::End();
+        } else if (dkr::track_lab::editing() && lab_verified()) {
+            BeginMainWindow("DKR-R Track Lab", ImGuiWindowFlags_NoBackground);
+            DrawLauncherBackdrop(launcher_background, renderer, launcher_background_scroll, bounded_software_return);
+            const bool playable =
+                rom_ready && graphics_ready && !DialogJobRunning() && !g_mod_launch.snapshot().modal &&
+                !g_legacy_imports.snapshot().busy && !g_code_library.view()->busy && g_lab_test_file.empty() &&
+                dkr::store::installations().view()->ready && !dkr::store::installations().view()->busy &&
+                !OnlineModSelectionLocked() && !dkr::runtime::netplay::session().active();
+            ImGui::PushFont(PaddockReading(16.F, true).font);
+            auto [file, vehicle] =
+                dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title);
+            ImGui::PopFont();
+            ImGui::End();
+            if (!file.empty() && playable && lab_verified()) {
+                std::string error;
+                const auto scratch = g_config_directory / "track-lab" / "sessions" /
+                                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+                if (!dkr::runtime::enhancements::modern_presentation_enabled()) {
+                    error = "Choose Modern in Graphics before a local test.";
+                } else if (dkr::runtime::custom_tracks::begin_lab_preview(file, scratch, error, vehicle)) {
+                    g_lab_scratch = scratch;
+                    g_lab_test_file = file;
+                    launch_requested = true;
+                }
+                if (!launch_requested) {
+                    dkr::track_lab::report_test(file, false, error);
+                }
+            }
+        } else {
             BeginMainWindow("DKR-R Startup", ImGuiWindowFlags_NoBackground);
             if (launcher_profile.enabled())
                 ImGui::GetWindowDrawList()->AddCallback(LauncherDrawProfileRange::begin, &background_profile);
@@ -9476,6 +9641,38 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
 #endif
         DrawCommunityEvents();
         DrawAchievementToast();
+        if (g_display_preview.deadline) {
+            const auto now = SDL_GetTicks64();
+            const char* prompt = "Keep this window mode?";
+            ImGui::OpenPopup(prompt);
+            bool restore = now >= g_display_preview.deadline;
+            bool keep = false;
+            if (ImGui::BeginPopupModal(prompt, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::Text("Reverting in %d seconds",
+                            restore ? 0 : int((g_display_preview.deadline - now + 999) / 1000));
+                ImGui::SetNextItemWidth(150);
+                keep = ImGui::Button("Keep", {130, 42});
+                ImGui::SetItemDefaultFocus();
+                ImGui::SameLine();
+                restore |= ImGui::Button("Revert", {130, 42}) || ImGui::IsKeyPressed(ImGuiKey_Escape);
+                if (restore || keep)
+                    ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+            if (restore || keep) {
+                if (restore) {
+                    auto config = ultramodern::renderer::get_graphics_config();
+                    config.wm_option = g_display_preview.previous;
+                    dkr::delivery::borderless.store(!g_display_preview.decorated);
+                    SDL_SetWindowFullscreen(
+                        window, config.wm_option == WindowMode::Fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0U);
+                    ultramodern::renderer::set_graphics_config(config);
+                }
+                g_display_preview.deadline = 0;
+                SaveSettings();
+            }
+        }
+        DrawWindowGrip();
         ImGui::Render();
         const auto launcher_ui_build_finished = std::chrono::steady_clock::now();
         ImDrawData* launcher_draw_data = ImGui::GetDrawData();
@@ -9597,6 +9794,11 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     std::fprintf(stderr, "[perf][launcher-background] cache-rebuilds=%llu tiles=%llu\n",
                  static_cast<unsigned long long>(launcher_background.cache_rebuilds),
                  static_cast<unsigned long long>(launcher_background.tiles_submitted));
+    dkr::track_lab::release_renderer();
+    if (!result.start_game || g_lab_test_file.empty()) {
+        FinishLabTest();
+        dkr::track_lab::leave();
+    }
     launcher_art.release();
     ReleaseLauncherBackground(launcher_background);
     std::fprintf(stderr, "[perf][launcher-panels] cache-builds=%llu cache-hits=%llu\n",
@@ -9778,11 +9980,12 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
 #if defined(__ANDROID__) || defined(DKR_IOS)
         false && // Touch Menu remains available, even when all other overlays are off.
 #endif
-        !show_starting_game && !show_achievement_toast && !show_saving_progress && !show_overlay && !show_fps &&
-        !show_crt && !show_online_error && !show_online_failure_modal && !show_online_notification && !show_network &&
-        !show_controller_input && !show_online_countdown && !show_online_waiting && !show_mipmap_loading &&
-        !show_camera_tuning && !show_session_chat && !show_time_trial && !keep_owned_ui && !magic_code &&
-        !dkr::sdk2::tools_open.load() && !dkr::sdk2::debug_available()) {
+        !dkr::delivery::grip.load(std::memory_order_relaxed) && !show_starting_game && !show_achievement_toast &&
+        !show_saving_progress && !show_overlay && !show_fps && !show_crt && !show_online_error &&
+        !show_online_failure_modal && !show_online_notification && !show_network && !show_controller_input &&
+        !show_online_countdown && !show_online_waiting && !show_mipmap_loading && !show_camera_tuning &&
+        !show_session_chat && !show_time_trial && !keep_owned_ui && !magic_code && !dkr::sdk2::tools_open.load() &&
+        !dkr::sdk2::debug_available()) {
         if (application.presentQueue->inspector != nullptr) {
             detach(application);
         }
@@ -10068,6 +10271,7 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         DrawSdk2Tools();
     DrawFpsOverlay(application);
     DrawNetworkOverlay();
+    DrawWindowGrip();
     DrawSessionChatOverlay(show_overlay);
     DrawRaceFaces();
     g_session_voice.overlay(show_overlay);
@@ -10119,8 +10323,8 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
     }
 #endif
     dkr::store::overlay::end();
-    if (packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code && !show_mipmap_loading &&
-        !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+    if (!dkr::delivery::grip.load() && packed_hud_aspect > 0 && !show_overlay && !show_starting_game && !magic_code &&
+        !show_mipmap_loading && !show_camera_tuning && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         // Inspector::newFrame owns frameMutex until endFrame. Finalize once
         // while it is held. ImGui::Render is idempotent for this frame.
         ImGui::Render();

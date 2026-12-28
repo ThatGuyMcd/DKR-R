@@ -3,6 +3,7 @@
 #include "legacy_runtime_assets.hpp"
 
 namespace dkr::mods {
+struct CharacterStageWideTrial;
 struct CharacterMenuDrawCalls {
     OriginalPiHandler allocate = nullptr, release = nullptr, load_texture = nullptr, free_texture = nullptr;
     OriginalPiHandler texture = nullptr, font = nullptr, colour = nullptr, background = nullptr, text = nullptr,
@@ -20,7 +21,8 @@ class CharacterMenuRenderer {
               const CharacterMenuDrawCalls& calls, const std::vector<AllocatedCharacter>& entries,
               const CharacterMenuView& view);
     void draw_hint(std::span<std::uint8_t>, const CharacterMenuFields&, recomp_context&, const CharacterMenuDrawCalls&,
-                   const std::vector<AllocatedCharacter>&, const CharacterMenuView&);
+                   const std::vector<AllocatedCharacter>&, const CharacterMenuView&,
+                   const CharacterStageWideTrial* stage = nullptr);
     Bytes checkpoint() const;
     CharacterMenuRenderer stage_checkpoint(View, std::size_t character_count) const;
 

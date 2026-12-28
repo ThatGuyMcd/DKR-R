@@ -21,9 +21,10 @@ DKR_MEMORY_INLINE void* dkr_probe_memory_inline_at(uint8_t* ram, uint64_t addres
                  : width == 2 ? 2U
                               : 0U) &&
         !(offset & (width - 1U)) && offset < guard->bytes && width <= guard->bytes - offset &&
-        *guard->operations < guard->budget) {
-        ++*guard->operations;
-        ++*guard->accesses;
+        guard->operations < guard->budget) {
+        // Every inline access is one charged operation. The bridge derives
+        // the matching memory count before any observer reads the result.
+        ++guard->operations;
         return guard->ram + (size_t)offset;
     }
     return dkr_probe_memory_at(ram, address, width, lane, file, line);

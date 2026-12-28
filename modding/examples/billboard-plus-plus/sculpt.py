@@ -285,10 +285,295 @@ def plant(name, far):
     return m
 
 
+WINTER = {"ALPINESNOWTREE": 38, "SKINNYSNOWTREE": 31, "RUBBERSNOWTREE": 37, "XMASTREE": 37}
+OBJECTS = (
+    "BUOY",
+    "BANANA",
+    "SNOWMAN",
+    "SNOWMANTOPHAT",
+    "BELL",
+    "BOMB",
+    "LAMPPOST",
+    "WHITEBUTTERCUP",
+    "YELLOWBUTTERCUP",
+    "BLUEBUTTERCUP",
+    "YELLOWBELLFLOWER",
+    "WATERLILY",
+)
+
+
+def winter_tree(name, far):
+    m = Model()
+    r = WINTER[name]
+    n = 6 if far else 8 if name == "XMASTREE" else 10
+    m.lathe("bark", (0, -4, 0), [(3, 80, 0), (5, 0, 1)], n)
+    if name == "RUBBERSNOWTREE":
+        for i in range(5):
+            a = tau * i / 5
+            m.bead("crown", (18 * cos(a), 76, 18 * sin(a)), 21, n // 2)
+            m.bead("frost", (18 * cos(a), 85, 18 * sin(a)), 20, n // 2)
+        m.bead("frost", (0, 94, 0), 21, n)
+        return m
+    festive = name == "XMASTREE"
+    for j in range(3):
+        y = 14 + 25 * j
+        w = r * (1 - 0.21 * j)
+        h = (39 if festive else 50) if j == 2 else 42
+        m.lathe("pine", (0, y, 0), [(0, h, 0), (w * 0.5, 15, 0.55), (w, 0, 1), (0, 1, 1)], n, 0.14)
+        if festive:
+            for i in range(4 if far else 5):
+                a = tau * i / (4 if far else 5) + j
+                m.bead(("scarlet", "gold", "berry")[(i + j) % 3], (0.75 * w * sin(a), y + 5, 0.75 * w * cos(a)), 3.2, 3)
+        else:
+            m.lathe("frost", (0, y + 1, 0), [(0, h, 0), (w * 0.57, 16, 0.6), (0.8 * w, 9, 1), (0, 12, 1)], n, 0.12)
+    if festive:
+        # Two-sided raised star with a visible ridge.
+        points = [(0, 106, z, 0.5, 0.5, 255) for z in (-3, 3)]
+        faces = []
+        for i in range(10):
+            a, radius = i * pi / 5, 7 if i % 2 == 0 else 3.5
+            points.append((radius * sin(a), 106 + radius * cos(a), 0, 0.5, i % 2, 240 if i % 2 else 210))
+            j = 2 + (i + 1) % 10
+            faces.extend((0, 2 + i, j, 1, j, 2 + i))
+        m.add("gold", points, faces)
+    return m
+
+
+def buoy_paint(u, v):
+    # The eyes and mouth follow the sphere instead of floating on a flat card.
+    angle = tau * u
+    x, y, z = sin(angle) * sin(pi * v), cos(pi * v), cos(angle) * sin(pi * v)
+    shade = 0.92 + 0.19 * y - 0.1 * x
+    gleam = 125 * exp(-65 * ((x + 0.47) ** 2 + (y - 0.67) ** 2))
+    orange = tint(rgb("ff810c"), shade, gleam)
+    if z < 0:
+        return orange
+    if ((abs(x) - 0.26) / 0.094) ** 2 + ((y - 0.2) / 0.216) ** 2 < 1:
+        return rgb("fff7d7") if hypot(abs(x) - 0.28, y - 0.295) < 0.041 else rgb("24151b")
+    if (abs(x) <= 0.59 and abs(y + 0.456 - 0.92 * x * x) < 0.057) or hypot(abs(x) - 0.59, y + 0.136) < 0.058:
+        return rgb("34131b")
+    return orange
+
+
+def prop(name, far):
+    m = Model()
+    n = 5 if far else 7 if name.startswith("SNOWMAN") else 10
+
+    def turn(mat, *rings):
+        m.lathe(mat, (0, 0, 0), [(r, h, i / (len(rings) - 1)) for i, (r, h) in enumerate(rings)], n)
+
+    if name == "BANANA":
+        # A curved, ridged fruit. Keep the stem and tip in the sprite envelope.
+        path = [(-8, 58, 1), (-4, 52, 2), (-3, 47, 3), (3, 39, 6), (5, 31, 7), (3, 23, 6), (-4, 16, 4), (-12, 11, 1)]
+        for j, (x, y, r) in enumerate(path[:-1]):
+            points, faces = [], []
+            for k in (j, j + 1):
+                x, y, r = path[k]
+                left, right = path[max(0, k - 1)], path[min(k + 1, len(path) - 1)]
+                dx, dy = right[0] - left[0], right[1] - left[1]
+                for i in range(n + 1):
+                    a = tau * i / n
+                    t = r * cos(a) / hypot(dx, dy)
+                    points.append((x - dy * t, y + dx * t, r * sin(a), i / n, k / 7, round(223 + 27 * cos(a))))
+                    if k != j and i:
+                        faces.extend((i - 1, i, n + i, n + i, i, n + 1 + i))
+            m.add("bark" if j == 0 else "peel", points, faces)
+        m.bead("bark", (-12, 11, 0), 1.6, 4)
+    elif name == "BUOY":
+        bands = 6 if far else 10
+        rings = [
+            (15 * sin(pi * j / bands) if 0 < j < bands else 0, 15 * cos(pi * j / bands), j / bands)
+            for j in range(bands + 1)
+        ]
+        m.lathe("buoy", (-0.5, 3, 0), rings, 10 if far else 16)
+    elif name.startswith("SNOWMAN"):
+        m.bead("frost", (0, 30, 0), 30, n)
+        m.bead("frost", (0, 64, 0), 23, n)
+        m.bead("frost", (0, 88, 0), 18, n)
+        turn("scarlet", (14, 78), (20, 74), (19, 69))
+        for side in (-1, 1):
+            m.bead("coal", (side * 6, 92, 15), 2, 4)
+            m.bead("scarlet", (side * 23, 60, 0), 7, 4)
+        for y in (61, 51):
+            m.bead("coal", (0, y, 21), 2, 4)
+        m.bead("fruit", (0, 86, 18), 4, 5)
+        if name.endswith("TOPHAT"):
+            turn("coal", (0, 114), (13, 114), (12, 99), (21, 99), (21, 97), (0, 97))
+            turn("scarlet", (12.6, 104), (12.3, 100))
+    elif name == "BELL":
+        turn("gold", (0, 12), (3, 12), (4, 8), (9, 6), (11, -3), (15, -9), (13, -10), (0, 3))
+        m.bead("gold", (0, -11, 0), 4, n)
+    elif name == "BOMB":
+        m.bead("coal", (0, 7, 0), 17, n)
+        turn("bark", (2, 30), (2, 22))
+        m.bead("fruit", (0, 29, 0), 3, 5)
+    elif name == "LAMPPOST":
+        turn("coal", (0, 86), (3, 86), (3, 14), (7, 8), (7, 1), (0, 1))
+        turn("gold", (11, 104), (7, 85))
+        turn("coal", (0, 114), (15, 103), (0, 103))
+        turn("coal", (9, 86), (5, 82))
+    else:
+        lily = name == "WATERLILY"
+        if lily:
+            turn("pine", (0, 21), (26, 19), (24, 16), (0, 16))
+        else:
+            turn("pine", (1.5, 39), (2, 0))
+            for angle in (0, pi):
+                m.leaf("leaf", (0, 9, 0), angle, 6, 21, 15, 4, 3)
+        mat = "frost" if name.startswith("WHITE") or lily else "berry" if name.startswith("BLUE") else "gold"
+        y = 20 if lily else 39
+        if name == "YELLOWBELLFLOWER":
+            turn("gold", (17, 55), (10, 46), (6, 37), (0, 34))
+            turn("fruit", (0, 38), (7, 46), (16, 55))
+            for i in range(5):
+                m.leaf(mat, (0, 45, 0), tau * i / 5, 7, 24, 8, 5, 2 if far else 4)
+            m.bead("fruit", (0, 50, 0), 4, 5)
+            return m
+        for i in range(6):
+            m.leaf(mat, (0, y, 0), tau * i / 6, 9, 25, 22 if lily else 10, 3, 3 if far else 5)
+        m.bead("fruit", (0, y + 5, 0), 8, n)
+    return m
+
+
+EXTRAS = (
+    "EGG",
+    "BALLOONSTRING",
+    "SPACETREE",
+    "SILVERCOIN",
+    "CHECKPOINTFLAG",
+    "REEDNOLEAF",
+    "REEDLEAVES",
+    "READONELEAF",
+)
+
+
+def shell_art(u, v):
+    a, b = tau * u, pi * v
+    x, y, z = sin(a) * sin(b), cos(b), cos(a) * sin(b)
+    col = rgb("eab6ff")
+    for i in range(14):
+        latitude = 0.53 + i // 5 * 0.92
+        longitude = (i % 5 + 0.6 * (i // 5)) * tau / 5
+        dot = y * cos(latitude) + sin(latitude) * (x * sin(longitude) + z * cos(longitude))
+        if dot > (0.965 if i % 3 else 0.938):
+            col = rgb("42d6fb" if i % 2 else "9876ea")
+            break
+    return tint(col, 0.84 + 0.18 * y - 0.08 * x, 120 * exp(-32 * ((y - 0.43) ** 2 + (x + 0.42) ** 2)) * max(z, 0))
+
+
+def extras(name, far):
+    m = Model()
+    n = 6 if far else 10
+    if name == "EGG":
+        rings = []
+        for j in range(n + 1):
+            v = j / n
+            radius = 15.2 * sin(pi * v) * (1 - 0.19 * cos(pi * v)) if 0 < j < n else 0
+            rings.append((radius, 19 * cos(pi * v), v))
+        m.lathe("shell", (0, 0, 0), rings, 10 if far else 16)
+    elif name == "SILVERCOIN":
+        # Recessed faces, a raised lip and a separate fluted cylindrical edge.
+        count = 12 if far else 22
+        for side in (-1, 1):
+            verts = [(0, 23, side * 2.3, 0.5, 0.5, 255)]
+            faces = []
+            for i in range(count + 1):
+                a = tau * i / count
+                x, y = 15.3 * cos(a), 15.3 * sin(a)
+                verts.append((x, 23 + y, side * 2.3, 0.5 + side * x / 39, 0.5 - y / 36, 255))
+                if i:
+                    faces.extend((0, i, i + 1))
+            m.add("stock-coin-face", verts, faces)
+        verts, faces = [], []
+        for row, (r, z) in enumerate(((15, -2.3), (16, -3.1), (18, -2), (18, 2), (16, 3.1), (15, 2.3))):
+            for i in range(count + 1):
+                a = tau * i / count
+                verts.append((r * cos(a), 23 + r * sin(a), z, i / count, row / 5, round(207 + 40 * sin(a))))
+                if row and i:
+                    j = len(verts) - 1
+                    faces.extend((j - count - 2, j - count - 1, j, j - count - 2, j, j - 1))
+        m.add("edge", verts, faces)
+    elif name == "CHECKPOINTFLAG":
+        m.lathe("gold", (-13.5, 5, 0), [(0, 35, 0), (1, 35, 0.1), (1, 0, 1)], n)
+        m.bead("gold", (-13.5, 39, 0), 1.65, n)
+        verts, faces = [], []
+        steps = 6 if far else 12
+        for j in range(5):
+            for i in range(steps + 1):
+                u, v = i / steps, j / 4
+                wave = sin(tau * (u - 0.075 * v))
+                verts.append(
+                    (
+                        -13 + 36 * u,
+                        37 - 26 * v - 4 * u + 1.35 * wave,
+                        4.8 * wave,
+                        (4 + 28 * u) / 39,
+                        (5 + 26 * v) / 36,
+                        round(212 + 39 * cos(tau * u)),
+                    )
+                )
+                if i and j:
+                    k = len(verts) - 1
+                    faces.extend((k - steps - 2, k - steps - 1, k, k - steps - 2, k, k - 1))
+        m.add("stock-checkpoint-flag", verts, faces)
+    elif name == "BALLOONSTRING":
+        points, faces = [], []
+        for j in range(n + 1):
+            t = j / n
+            for i in range(5):
+                a = tau * i / 4
+                points.append((1.8 * sin(tau * t) + 0.52 * cos(a), 1 - 30 * t, 0.52 * sin(a), i / 4, t, 218))
+                if i and j:
+                    k = len(points) - 1
+                    faces.extend((k - 6, k - 5, k, k - 6, k, k - 1))
+        m.add("string", points, faces)
+    elif name == "SPACETREE":
+        # The odd half-width crown sits to the left of its anchor on the level trunk.
+        cx = -31
+        m.lathe("jade", (cx, 58, 0), [(2, 42, 0), (3, 10, 0.7), (8, 1, 1), (0, 0, 1)], n)
+        sides = 4 if far else 6
+        for j in range(4):
+            a = j * tau / 4 + 0.51
+            dx, dz = sin(a), cos(a)
+            height = 83 + 4 * j
+            m.leaf("jade", (cx, 67, 0), pi / 2 - a, 3.4, 20, height - 67, -2, 3)
+            center = (cx + dx * 20, height, dz * 20)
+            # Build a tilted trumpet around its own axis, then move it onto a branch.
+            bud = Model()
+            bud.lathe("orbit", (0, 0, 0), [(0, 3, 0), (5, 3, 0.42), (10, 5, 0.78), (11, 3, 0.92), (3, -5, 1)], sides)
+            for mat, (verts, faces) in bud.groups.items():
+                m.add(
+                    mat,
+                    [
+                        (
+                            center[0] + dz * x + dx * (0.8 * y - 0.6 * z),
+                            height + 0.6 * y + 0.8 * z,
+                            center[2] - dx * x + dz * (0.8 * y - 0.6 * z),
+                            u,
+                            v,
+                            c,
+                        )
+                        for x, y, z, u, v, c in verts
+                    ],
+                    faces,
+                )
+        m.lathe("orbit", (cx, 99, 0), [(0, 16, 0), (9, 14, 0.45), (14, 13, 0.8), (10, 6, 0.95), (0, 0, 1)], sides)
+    else:
+        leaves = {"REEDNOLEAF": 0, "REEDLEAVES": 4, "READONELEAF": 1}[name]
+        height = {"REEDNOLEAF": 111, "REEDLEAVES": 103, "READONELEAF": 111}[name]
+        m.lathe("stem", (0, 0, 0), [(2.5, height - 34, 0), (3.2, 1, 1)], n)
+        m.lathe("seed", (0, height, 0), [(0, 0, 0), (5, -3, 0.1), (6, -11, 0.31), (5, -34, 0.87), (0, -38, 1)], n)
+        for j in range(leaves):
+            m.leaf("leaf", (0, 4 + 5 * j, 0), pi + j * 2.4, 7, 22 - j * 1.6, 91 - 9 * j, 6, 4 if far else 7)
+        for radius in (13, 20):
+            m.lathe("ripple", (0, 0, 0), [(radius - 1, 0.4, 0), (radius + 1, 0.4, 1)], 8 if far else 14)
+    return m
+
+
 def make():
     targets = json.loads(sdk.TARGETS.read_text())
     blob = bytearray()
-    doc = dict(schema=1, id="billboard-sculpted", version="0.2.0", images={}, rules=[])
+    doc = dict(schema=1, id="billboard-sculpted", version="0.2.4", images={}, rules=[])
 
     def put(data):
         offset = len(blob)
@@ -324,6 +609,7 @@ def make():
             64,
         ),
     )
+    material("buoy", paint(buoy_paint, 256, 128))
     material("pine", paint(lambda u, v: foliage_art(u, v, True), 128, 64))
     material("crown", paint(lambda u, v: foliage_art(u, v, False), 128, 64))
     for name, c in [("berry", "1762fa"), ("fruit", "ffc025")]:
@@ -362,6 +648,48 @@ def make():
         add("ASSET_SPRITE_OBJECTS_BALLOON" + name, [balloon(name, far) for far in (False, True)])
     for name in PLANTS:
         add("ASSET_SPRITE_OBJECTS_" + name, [plant(name, far) for far in (False, True)])
+    for name, code in [
+        ("frost", "ecfbff"),
+        ("gold", "ffbf23"),
+        ("scarlet", "e42531"),
+        ("coal", "303654"),
+        ("peel", "ffdf24"),
+    ]:
+        material(name, paint(lambda u, v: tint(rgb(code), 1.1 - 0.28 * v + 0.07 * cos(6 * tau * u)), 32, 32))
+    material("shell", paint(shell_art, 192, 96))
+    # Neutral fallbacks for readers without a game. Resolve the emblems at load.
+    material("stock-coin-face", paint(lambda u, v: rgb("c5defa"), 8, 8))
+    material("stock-checkpoint-flag", paint(lambda u, v: rgb("da242f"), 8, 8))
+    material(
+        "edge",
+        paint(lambda u, v: tint(rgb("cedfff"), 0.9 + 0.14 * cos(44 * tau * u) + 0.22 * sin(5 * pi * v)), 256, 32),
+    )
+    material(
+        "orbit",
+        paint(
+            lambda u, v: tint(
+                rgb("d43ffd" if v < 0.25 else "46eed1" if v < 0.52 else "1858c3" if v < 0.68 else "40d962"),
+                0.91 + 0.12 * cos(4 * tau * u),
+            ),
+            64,
+            64,
+        ),
+    )
+    for name, code in (("jade", "12b388"), ("stem", "efc448"), ("seed", "d97d28"), ("ripple", "79c8e4")):
+        material(
+            name,
+            paint(
+                lambda u, v: tint(
+                    rgb(code), 1.08 - 0.28 * v + 0.08 * sin(5 * tau * u), 64 * exp(-40 * (u - 0.16) ** 2)
+                ),
+                64,
+                32,
+            ),
+        )
+    for names, build in ((WINTER, winter_tree), (OBJECTS, prop), (EXTRAS, extras)):
+        for name in names:
+            prefix = "ASSET_SPRITE_FLOWERS_" if name.endswith(("CUP", "FLOWER", "LILY")) else "ASSET_SPRITE_OBJECTS_"
+            add(prefix + name, [build(name, far) for far in (False, True)])
     head = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
     pack = sdk.MAGIC + struct.pack("<I", len(head)) + head + blob
     report = sdk.inspect(pack)

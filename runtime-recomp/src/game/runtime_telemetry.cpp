@@ -1,4 +1,5 @@
 #include "runtime_telemetry.hpp"
+#include "online_presentation/forward_ticks.hpp"
 #include "performance_trace.hpp"
 #include "renderer_benchmark_trace.hpp"
 #include "runtime_netplay.hpp"
@@ -34,7 +35,8 @@ Counters g_counters;
 
 Snapshot ReadSnapshot() {
     Snapshot result;
-    result.simulation_ticks = g_counters.simulation_ticks.load(std::memory_order_relaxed);
+    result.simulation_ticks = g_counters.simulation_ticks.load(std::memory_order_relaxed) +
+                              dkr::runtime::online_presentation::forward_ticks.load(std::memory_order_relaxed);
     result.audio_frames = g_counters.audio_frames.load(std::memory_order_relaxed);
     result.graphics_tasks = g_counters.graphics_tasks.load(std::memory_order_relaxed);
     result.vi_presents = g_counters.vi_presents.load(std::memory_order_relaxed);

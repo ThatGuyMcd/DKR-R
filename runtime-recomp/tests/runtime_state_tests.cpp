@@ -68,6 +68,38 @@ static void mirror_rotation() {
 
 int main() {
     mirror_rotation();
+    // A private camera saves a prefix twice, restores the first image, draws
+    // locally and then restores the canonical image. Exercise a partial page,
+    // untouched upper RAM and the failed-render path without a fresh stamp.
+    const auto exercise = [](dkr::online_stability::RamSource& source) {
+        auto memory = source.memory();
+        using dkr::online_stability::MirrorStamp;
+        MirrorStamp a{}, b{}, c{}, full{};
+        std::vector<std::uint8_t> before(8193), canonical(before), local(before), all(memory.size());
+        for (unsigned i = 1; i <= 64; ++i) {
+            memory[4] = std::uint8_t(i);
+            memory[8193] = 201;
+            source.mirror(before, a);
+            memory[4098] ^= 29;
+            memory[8192] ^= 113;
+            source.mirror(canonical, b);
+            assert(!source.copy_capture(all, full, b));
+            source.rewind_capture(before, a, b);
+            assert(std::equal(before.begin(), before.end(), memory.begin()));
+            memory[0] ^= 41;
+            memory[8193] = 203;
+            if (i % 2)
+                source.mirror(local, c);
+            source.rewind_capture(canonical, b, i % 2 ? c : MirrorStamp{});
+            assert(std::equal(canonical.begin(), canonical.end(), memory.begin()) && memory[8193] == 203);
+            source.mirror(all, full);
+            assert(std::equal(all.begin(), all.end(), memory.begin()));
+        }
+    };
+    dkr::online_stability::ComparedRam prefix(16384);
+    exercise(prefix);
+    auto platform = dkr::runtime::netplay::make_owned_ram(16384);
+    exercise(*platform);
     dkr::online_stability::ComparedRam ram_source(8195);
     dkr::online_stability::MirrorStamp a, b;
     std::vector<std::uint8_t> short_image(4097), full_image(8195);

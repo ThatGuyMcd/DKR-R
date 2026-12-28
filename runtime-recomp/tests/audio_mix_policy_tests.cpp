@@ -6,6 +6,21 @@
 
 int main() {
     using namespace dkr::runtime::audio;
+    static_assert(online_prime_frames(32000, 3, 512) == 3200);
+    static_assert(online_prime_frames(48000, 9, 512) == 8000);
+    static_assert(online_prime_frames(22050, 3, 512) == 2192);
+    for (unsigned hz : {22050U, 32000U, 44100U, 48000U}) {
+        AudioRestart restart;
+        assert(restart.next() == 1.F);
+        restart.recover(hz);
+        float prior = 0.F;
+        for (unsigned i = 0; i < hz / 250; ++i) {
+            const auto gain = restart.next();
+            assert(gain > prior && gain <= 1.F);
+            prior = gain;
+        }
+        assert(prior == 1.F && restart.next() == 1.F);
+    }
     static_assert(clamp_mix_volume(-1.0F) == 0.0F);
     static_assert(clamp_mix_volume(2.0F) == 1.0F);
     assert(scale_authored_volume(0x12345678U, 1.0F) == 0x12345678U);

@@ -149,6 +149,16 @@ int main() {
                 const float midpoint = players == 2 ? 160.F : (owner & 1U) ? 208.F : 103.F;
                 assert(midpoint + dkr::runtime::online_view::wrong_way_offset(players - 1, owner) == 160.F);
                 assert(midpoint + wrong_way_offset(plan) == 160.F);
+                using dkr::runtime::online_view::lap_stop;
+                const bool right = owner & 1U;
+                const bool pair = players == 2;
+                assert(lap_stop(players - 1, owner, 29, pair ? -31 : right ? 50 : -100) == -41);
+                assert(lap_stop(players - 1, owner, 30, pair ? -16 : right ? 60 : -90) == -21);
+                assert(lap_stop(players - 1, owner, 30, pair ? 41 : right ? 100 : -50) == 51);
+                assert(lap_stop(players - 1, owner, 31, pair ? 27 : right ? 91 : -59) == 32);
+                assert(lap_stop(players - 1, owner, 30, 0) == 0);
+                assert(lap_stop(players - 1, owner, 28, -90) == -90);
+                assert(lap_stop(3, 4 + owner, 30, -90) == -90);
                 auto split = plan;
                 split.focus = false;
                 assert(wrong_way_offset(split) == 0.F);

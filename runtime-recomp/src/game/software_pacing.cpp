@@ -31,6 +31,10 @@ struct TitleLoad {
 
 std::optional<TitleLoad> pending_title_load;
 
+bool local_title_allowed() {
+    return pacing::local_title(dkr::runtime::netplay::session().active(), trial::active());
+}
+
 bool offline_cpu_only() {
     return dkr::runtime::software_renderer::active.load(std::memory_order_relaxed) == Mode::CpuOnly &&
            !dkr::runtime::netplay::session().active();
@@ -60,7 +64,7 @@ extern "C" void dkr_cpu_only_retrace_recovery(std::uint8_t* rdram, unsigned revi
 }
 
 extern "C" int dkr_defer_cpu_title_load(std::uint8_t* rdram, recomp_context* context, unsigned revision) {
-    if (!offline_cpu_only() || trial::active() || pending_title_load)
+    if (!local_title_allowed() || pending_title_load)
         return 0;
 
     const auto& addresses = pacing::symbols::for_revision(revision);
@@ -68,7 +72,7 @@ extern "C" int dkr_defer_cpu_title_load(std::uint8_t* rdram, recomp_context* con
     const auto delay = MEM_W(0, guest(addresses.menu_delay));
     const auto blackout = MEM_B(0, guest(addresses.draw_frame_timer));
     dkr::runtime::renderer_benchmark::record("title_scene_request", context->r4, revision, menu, delay, blackout);
-    if ((menu != TitleMenu && menu != LogosMenu) || delay != 0 || blackout != 0)
+    if (!pacing::can_defer_title_load(menu, delay, blackout))
         return 0;
 
     pending_title_load = TitleLoad{context->r4, context->r5, context->r6};
@@ -79,7 +83,7 @@ extern "C" void dkr_flush_cpu_title_load(std::uint8_t* rdram, recomp_context* co
                                          void (*wait_graphics)(std::uint8_t*, recomp_context*),
                                          void (*load_level)(std::uint8_t*, recomp_context*)) {
     const auto load = std::exchange(pending_title_load, std::nullopt);
-    if (!load || !offline_cpu_only() || trial::active())
+    if (!load || !local_title_allowed())
         return;
 
     const auto& addresses = pacing::symbols::for_revision(revision);
@@ -107,13 +111,15 @@ extern "C" void dkr_flush_cpu_title_load(std::uint8_t* rdram, recomp_context* co
 }
 
 extern "C" int dkr_keep_cpu_title_cutscene_frame(std::uint8_t* rdram, unsigned revision) {
-    if (!offline_cpu_only() || trial::active())
+    if (!local_title_allowed() || pending_title_load)
         return 0;
 
     // This hook is called only by the menu camera's in-place cutscene switch.
     // The next draw uses the updated camera and the same loaded scene data.
     const auto& addresses = pacing::symbols::for_revision(revision);
-    if (MEM_W(0, guest(addresses.menu_id)) != TitleMenu)
+    const auto menu = MEM_W(0, guest(addresses.menu_id));
+    const auto hold = static_cast<unsigned char>(MEM_B(0, guest(addresses.draw_frame_timer)));
+    if (!pacing::keep_camera_frame(menu, hold))
         return 0;
     dkr::runtime::renderer_benchmark::record("title_cutscene_switch", revision, 0);
     return 1;

@@ -31,6 +31,7 @@ GOLDEN = {
     "display_list_symbols.hpp": "833f48e9",
     "memory_symbols.hpp": "e4995134",
     "camera_symbols.hpp": "1e0b6071",
+    "character_stage_symbols.hpp": "54e24d5e",
     "capture_symbols.hpp": "b465bddf",
     "credits_sky_symbols.hpp": "bddb1255",
     "detail_symbols.hpp": "3bf05f6b",

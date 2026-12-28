@@ -21,6 +21,53 @@ inline constexpr auto capture_margin(bool via_authority) {
     return std::chrono::milliseconds(via_authority ? 4 : 2);
 }
 
+// A correction rewinds the simulation cursor but not the live controller.
+// Only replenish a due slot at the live frontier. The caller still checks
+// authored, freeze and the 32-frame publication bound.
+inline constexpr std::uint64_t sample_deadline(std::uint32_t cursor, std::uint32_t frontier, unsigned lead,
+                                               bool due_in_replay) {
+    return std::uint64_t(due_in_replay ? std::max(cursor, frontier) : cursor) + lead;
+}
+
+// A correction or a prediction-limit wait can last several live input
+// deadlines. Keep the sender moving on that same timeline so the pause
+// does not propagate to other seats. Never sample a future tick. Use the
+// same debt bound as the racing clock, even after a suspended process.
+inline constexpr unsigned overdue_samples(std::chrono::nanoseconds late) {
+    constexpr auto period = std::chrono::nanoseconds(1000000000 / 30);
+    if (late < period)
+        return 0;
+    return unsigned(std::min<std::int64_t>(4, late / period));
+}
+
+// A rolling input packet carries at most the last eight samples. Ask for
+// the ordinary repair ledger sooner once that window has passed a hole.
+// The timer is per receiver, not per missing seat.
+inline constexpr bool beyond_redundancy(std::uint32_t first_missing, std::uint32_t newest) {
+    return newest >= first_missing && newest - first_missing >= 8;
+}
+
+// When several peers reappear together, avoid restoring the same image
+// separately for each packet. Only use idle time before an upcoming tick,
+// never a new input deadline or time reserved for drawing. One opportunity
+// per forward cursor, even if new packets cause a deeper rewind.
+struct CorrectionBatch {
+    std::uint32_t high = 0;
+    Clock::time_point until{};
+    bool collect(std::uint32_t frame, std::uint32_t confirmed, unsigned trailing, Clock::time_point now,
+                 Clock::time_point deadline) {
+        using namespace std::chrono;
+        if (frame < high || frame < confirmed || frame - confirmed < 3 || trailing < 2 ||
+            deadline <= now + milliseconds(14))
+            return false;
+        if (frame > high) {
+            high = frame;
+            until = now + milliseconds(5);
+        }
+        return now < until;
+    }
+};
+
 // Keep the simulation's 30 Hz deadline independent of WSL's guest
 // time discipline. Session timeouts, packet timestamps and measurements
 // still use their original clocks. Never use adjustable civil time here.

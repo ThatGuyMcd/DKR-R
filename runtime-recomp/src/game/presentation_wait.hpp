@@ -35,8 +35,12 @@ class PresentationTimer {
         // Negative = relative. Round up so the kernel wait cannot finish early
         // merely from truncation to Windows' 100 ns units.
         due.QuadPart = -(remaining.count() / 100 + (remaining.count() % 100 != 0));
+        // Bound a missed signal. The caller still checks the monotonic
+        // deadline and falls back to its ordinary sleep on failure.
+        const auto ms = std::chrono::ceil<std::chrono::milliseconds>(remaining).count();
+        const DWORD timeout = ms > 60000 ? 60002u : static_cast<DWORD>(ms) + 2u;
         return SetWaitableTimerEx(handle_, &due, 0, nullptr, nullptr, nullptr, 0) &&
-               WaitForSingleObject(handle_, INFINITE) == WAIT_OBJECT_0;
+               WaitForSingleObject(handle_, timeout) == WAIT_OBJECT_0;
     }
 
   private:

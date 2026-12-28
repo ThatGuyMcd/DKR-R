@@ -20,12 +20,19 @@
 #include "session_content/policy.hpp"
 #include <cstdlib>
 #include <optional>
+#include <utility>
 #include <string_view>
 #include "mods/magic_code_package.hpp"
 #include "atomic_snapshot.hpp"
 #include "custom_tracks.hpp"
 #include "runtime_netplay.hpp"
 #include "game_payload.hpp"
+#if DKR_RUNTIME_HAS_RT64
+#include "character_stage_symbols.hpp"
+#include "display_settings/policy.hpp"
+#include "revision_addresses.hpp"
+#include "runtime_enhancements.hpp"
+#endif
 #include "mods/legacy_runtime_assets.hpp"
 #include "mods/legacy_runtime_io.hpp"
 #include "mods/legacy_track_menu_adapter.hpp"
@@ -80,6 +87,7 @@ struct CharacterState {
     mods::CharacterAiState ai;
     std::unique_ptr<mods::CharacterMenuAdapter> selector;
     mods::CharacterStage stage;
+    mods::CharacterStageWideScene stage_scene;
     mods::CharacterMenuRenderer hints;
     mods::CharacterPresentation presentation;
     bool menu_active = false;
@@ -130,7 +138,7 @@ thread_local OwnedVehicleDrawCallbacks owned_vehicle_draw_callbacks;
 WorldState& current_world() {
     return private_world ? *private_world : ordinary_world;
 }
-template <class T, AtomicSnapshot<T> WorldState::*Member> struct WorldSlot {
+template <class T, AtomicSnapshot<T> WorldState::* Member> struct WorldSlot {
     std::shared_ptr<T> load() const {
         return (current_world().*Member).load();
     }
@@ -721,6 +729,85 @@ extern "C" void dkr_legacy_character_ai_event(std::uint8_t* rdram, recomp_contex
         legacy::fail(e.what());
     }
 }
+namespace {
+bool local_character_stage() {
+    using namespace dkr::runtime;
+    return !legacy::private_world && !legacy::frozen_online_resources() &&
+           dkr::session_content::running_active.load() && !dkr::session_content::running_online.load() &&
+           dkr::session_content::running_enabled.load() && !time_trial::active() && !netplay::session().active();
+}
+} // namespace
+
+extern "C" void dkr_character_stage_scene(std::uint8_t* rdram, recomp_context* ctx, unsigned event) {
+#if DKR_RUNTIME_HAS_RT64
+    using namespace dkr::runtime;
+    if (legacy::private_world)
+        return;
+    const auto state = legacy::characters.load();
+    if (!state || !state->menu_active || !state->selector || state->selector->entries().size() != 3)
+        return;
+    auto& scene = state->stage_scene;
+    const std::span memory{rdram, legacy::guest_memory_size()};
+    if (event != 1) {
+        // Render return restores guest state before menu input. The label
+        // callback may consume this pair once, until mode_menu returns.
+        state->stage.restore_wide(memory, scene);
+        if (event != 2)
+            scene.labels.reset();
+        if (event == 0)
+            scene.armed = dkr::mods::mixed_stage_bounds(scene.bounds) && local_character_stage();
+        return;
+    }
+    if (!scene.armed)
+        return;
+    scene.armed = false;
+    const auto* payload = active_payload();
+    const bool offline = local_character_stage();
+    if (!payload || !payload->stage_camera || !offline ||
+        (payload->revision != rom::Revision::UsV77 && payload->revision != rom::Revision::UsV80) ||
+        !enhancements::modern_presentation_enabled() || !enhancements::fit_to_window_enabled() ||
+        !dkr::display::active_wide_16_9.load())
+        return;
+    const auto settings = dkr::display::published.load();
+    if (settings->stereo.mode != dkr::display::StereoMode::Off)
+        return;
+    // A forced aspect describes the fitted world, independent of the
+    // output letterbox. Match-window uses the renderer's physical dimensions.
+    const auto ratio = dkr::display::Ratios[unsigned(dkr::display::normalise(*settings).aspect)];
+    const unsigned width = ratio.numerator ? unsigned(ratio.numerator) : dkr::display::output_width.load();
+    const unsigned height = ratio.denominator ? unsigned(ratio.denominator) : dkr::display::output_height.load();
+    const auto& a = revision_addresses::current();
+    const auto word = [&](std::uint32_t address) {
+        return MEM_W(0, static_cast<gpr>(static_cast<std::int32_t>(address)));
+    };
+    constexpr int menu_mode = 1, character_select = 3;
+    if (word(a.GameMode) != menu_mode || word(a.CurrentMenuId) != character_select || word(a.MenuDelay) != 0 ||
+        word(a.ViewportLayout) != 0 || word(a.ActiveCameraId) != 0 || (word(a.ScreenViewports + 0x30) & 1))
+        return;
+    GuestCallContext active(*ctx);
+    payload->stage_camera(rdram, active.get()); // Includes the native cutscene camera bank.
+    const auto& matrices = character_stage_symbols::for_revision(payload->revision == rom::Revision::UsV80);
+    try {
+        scene.armed = true;
+        const dkr::mods::CharacterStageWideTrialInput input{true, offline, dkr::mods::mixed_stage_bounds(scene.bounds),
+                                                            width, height};
+        if (state->stage.present_wide(memory, scene, input, matrices, std::uint32_t(active->r2)) && !scene.logged) {
+            std::fprintf(stderr, "[legacy][stage] 16:9 mixed layout active, scaled heights %.2f %.2f %.2f\n",
+                         scene.bounds[0].top - scene.bounds[0].bottom, scene.bounds[1].top - scene.bounds[1].bottom,
+                         scene.bounds[2].top - scene.bounds[2].bottom);
+            scene.logged = true;
+        }
+    } catch (const dkr::mods::Error&) {
+        // A bad optional transform must leave the entire original stage in place.
+        scene.armed = false;
+    }
+#else
+    (void)rdram;
+    (void)ctx;
+    (void)event;
+#endif
+}
+
 extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ctx, unsigned event,
                                          const std::uint32_t* fields) {
     using namespace dkr::runtime;
@@ -776,6 +863,13 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
             }
             state->stage.initialize({rdram, legacy::guest_memory_size()}, retail, *ctx, stage,
                                     state->selector->entries());
+            if (state->selector->entries().size() == 3 && local_character_stage()) {
+                try {
+                    state->stage.measure_wide({rdram, legacy::guest_memory_size()}, state->stage_scene);
+                } catch (const dkr::mods::Error&) {
+                    state->stage_scene = {};
+                }
+            }
             state->menu_active = true;
             const auto active = legacy::session.load();
             std::vector<std::uint32_t> samples;
@@ -797,9 +891,14 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
                 p->menu_texture_draw, p->menu_font,         p->menu_colour,       p->menu_background,
                 p->menu_text,         p->menu_render_reset, p->menu_text_width,   p->menu_view_matrix,
                 p->menu_projection};
-            state->stage.label_anchors({rdram, legacy::guest_memory_size()}, view);
+            const auto frame = std::exchange(state->stage_scene.labels, std::nullopt);
+            if (frame) {
+                std::copy(frame->label_anchors.begin(), frame->label_anchors.end(), view.label_anchors.begin());
+            } else {
+                state->stage.label_anchors({rdram, legacy::guest_memory_size()}, view);
+            }
             state->hints.draw_hint({rdram, legacy::guest_memory_size()}, retail, *ctx, draw, state->selector->entries(),
-                                   view);
+                                   view, frame ? &*frame : nullptr);
         } else if (event == 6) {
             dkr::mods::CharacterMenuView view;
             {
@@ -816,6 +915,8 @@ extern "C" int dkr_legacy_character_menu(std::uint8_t* rdram, recomp_context* ct
             if (state->selector->custom(player))
                 ctx->r2 = static_cast<gpr>(-1);
         } else if (event == 3) {
+            state->stage.restore_wide({rdram, legacy::guest_memory_size()}, state->stage_scene);
+            state->stage_scene = {};
             state->menu_active = false;
             state->stage.release({rdram, legacy::guest_memory_size()}, *ctx, stage);
         } else if (event == 8) {

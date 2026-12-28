@@ -1,0 +1,153 @@
+diff --git a/src/contrib/plume/plume_d3d12.cpp b/src/contrib/plume/plume_d3d12.cpp
+--- a/src/contrib/plume/plume_d3d12.cpp
++++ b/src/contrib/plume/plume_d3d12.cpp
+@@ -8,4 +8,5 @@
+ #include "plume_d3d12.h"
+ #include "graphics_health.hpp"
++#include "renderer_upload_policy.hpp"
+ 
+ #include <unordered_set>
+@@ -46,6 +47,6 @@
+ 
+ namespace plume {
+-    static const uint32_t ShaderDescriptorHeapSize = 65536;
+-    static const uint32_t SamplerDescriptorHeapSize = 1024;
++    static const uint32_t ShaderDescriptorHeapSize = 262144; // The old and new texture tables coexist during growth.
++    static const uint32_t SamplerDescriptorHeapSize = 2048;
+     static const uint32_t TargetDescriptorHeapSize = 16384;
+ 
+@@ -798,5 +799,13 @@
+ 
+         HRESULT res = device->d3d->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
++        if (FAILED(res) && shaderVisible) {
++            // Constrained devices can still try the original heap budget.
++            heapSize = heapType == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER ? 1024 : 65536;
++            heapDesc.NumDescriptors = heapSize;
++            this->heapSize = freeSize = heapSize;
++            res = device->d3d->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
++        }
+         if (FAILED(res)) {
++            dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorPool, res);
+             fprintf(stderr, "CreateDescriptorHeap failed with error code 0x%lX.\n", res);
+             return;
+@@ -941,5 +950,6 @@
+             viewAllocation.offset = device->viewHeapAllocator->allocate(viewDescriptorCount);
+             if (viewAllocation.offset == D3D12DescriptorHeapAllocator::INVALID_OFFSET) {
+-                fprintf(stderr, "Allocator was unable to find free space for the set.");
++                if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorAllocate, E_OUTOFMEMORY))
++                    fprintf(stderr, "[d3d12] view descriptor allocation failed: count=%u.\n", viewDescriptorCount);
+                 return;
+             }
+@@ -951,5 +961,6 @@
+             samplerAllocation.offset = device->samplerHeapAllocator->allocate(samplerDescriptorCount);
+             if (samplerAllocation.offset == D3D12DescriptorHeapAllocator::INVALID_OFFSET) {
+-                fprintf(stderr, "Allocator was unable to find free space for the set.");
++                if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorAllocate, E_OUTOFMEMORY))
++                    fprintf(stderr, "[d3d12] sampler descriptor allocation failed: count=%u.\n", samplerDescriptorCount);
+                 return;
+             }
+@@ -1260,4 +1271,9 @@
+             uint32_t descriptorIndexRelative = (descriptorIndex - descriptorIndexClamped);
+             uint32_t descriptorHeapIndex = descriptorHeapIndices[descriptorIndexClamped];
++            if (!dkr::runtime::upload_policy::descriptor_fits(device->samplerHeapAllocator->heapSize, samplerAllocation.offset,
++                    samplerAllocation.count, descriptorHeapIndex, descriptorIndexRelative)) {
++                dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorUse, E_INVALIDARG);
++                return;
++            }
+             const D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = device->samplerHeapAllocator->getCPUHandleAt(samplerAllocation.offset + descriptorHeapIndex + descriptorIndexRelative);
+             device->d3d->CreateSampler(&interfaceSampler->samplerDesc, cpuHandle);
+@@ -1288,4 +1304,9 @@
+             uint32_t descriptorIndexRelative = (descriptorIndex - descriptorIndexClamped);
+             uint32_t descriptorHeapIndex = descriptorHeapIndices[descriptorIndexClamped];
++            if (!dkr::runtime::upload_policy::descriptor_fits(device->viewHeapAllocator->heapSize, viewAllocation.offset,
++                    viewAllocation.count, descriptorHeapIndex, descriptorIndexRelative)) {
++                dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorUse, E_INVALIDARG);
++                return;
++            }
+             const D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = device->viewHeapAllocator->getCPUHandleAt(viewAllocation.offset + descriptorHeapIndex + descriptorIndexRelative);
+             device->d3d->CreateShaderResourceView(resource, viewDesc, cpuHandle);
+@@ -1298,4 +1319,9 @@
+             uint32_t descriptorIndexRelative = (descriptorIndex - descriptorIndexClamped);
+             uint32_t descriptorHeapIndex = descriptorHeapIndices[descriptorIndexClamped];
++            if (!dkr::runtime::upload_policy::descriptor_fits(device->viewHeapAllocator->heapSize, viewAllocation.offset,
++                    viewAllocation.count, descriptorHeapIndex, descriptorIndexRelative)) {
++                dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorUse, E_INVALIDARG);
++                return;
++            }
+             const D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = device->viewHeapAllocator->getCPUHandleAt(viewAllocation.offset + descriptorHeapIndex + descriptorIndexRelative);
+             device->d3d->CreateUnorderedAccessView(resource, nullptr, viewDesc, cpuHandle);
+@@ -1312,4 +1338,9 @@
+             uint32_t descriptorIndexRelative = (descriptorIndex - descriptorIndexClamped);
+             uint32_t descriptorHeapIndex = descriptorHeapIndices[descriptorIndexClamped];
++            if (!dkr::runtime::upload_policy::descriptor_fits(device->viewHeapAllocator->heapSize, viewAllocation.offset,
++                    viewAllocation.count, descriptorHeapIndex, descriptorIndexRelative)) {
++                dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorUse, E_INVALIDARG);
++                return;
++            }
+             const D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = device->viewHeapAllocator->getCPUHandleAt(viewAllocation.offset + descriptorHeapIndex + descriptorIndexRelative);
+             device->d3d->CreateConstantBufferView(&viewDesc, cpuHandle);
+@@ -1586,5 +1617,6 @@
+         const uint32_t targetAllocatorOffset = device->colorTargetHeapAllocator->allocate(1);
+         if (targetAllocatorOffset == D3D12DescriptorHeapAllocator::INVALID_OFFSET) {
+-            fprintf(stderr, "Allocator was unable to find free space for the set.");
++            if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorAllocate, E_OUTOFMEMORY))
++                fprintf(stderr, "[d3d12] color descriptor allocation failed: count=%u.\n", 1u);
+             return;
+         }
+@@ -1701,5 +1733,6 @@
+         const uint32_t targetAllocatorOffset = device->depthTargetHeapAllocator->allocate(1);
+         if (targetAllocatorOffset == D3D12DescriptorHeapAllocator::INVALID_OFFSET) {
+-            fprintf(stderr, "Allocator was unable to find free space for the set.");
++            if (dkr::runtime::graphics_health::record(dkr::runtime::graphics_health::Stage::DescriptorAllocate, E_OUTOFMEMORY))
++                fprintf(stderr, "[d3d12] depth descriptor allocation failed: count=%u.\n", 1u);
+             return;
+         }
+@@ -2021,4 +2054,6 @@
+ 
+     void D3D12CommandList::dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         if (!pipelineBound) {
+             return;
+@@ -2030,4 +2065,6 @@
+ 
+     void D3D12CommandList::traceRays(uint32_t width, uint32_t height, uint32_t depth, RenderBufferReference shaderBindingTable, const RenderShaderBindingGroupsInfo &shaderBindingGroupsInfo) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         if (!pipelineBound) {
+             return;
+@@ -2064,4 +2101,6 @@
+     
+     void D3D12CommandList::drawInstanced(uint32_t vertexCountPerInstance, uint32_t instanceCount, uint32_t startVertexLocation, uint32_t startInstanceLocation) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         if (activeGraphicsPipeline == nullptr) {
+             return;
+@@ -2076,4 +2115,6 @@
+ 
+     void D3D12CommandList::drawIndexedInstanced(uint32_t indexCountPerInstance, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         if (activeGraphicsPipeline == nullptr) {
+             return;
+@@ -2287,4 +2328,6 @@
+     
+     void D3D12CommandList::setFramebuffer(const RenderFramebuffer *framebuffer) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         if (framebuffer != nullptr) {
+             const D3D12Framebuffer *interfaceFramebuffer = static_cast<const D3D12Framebuffer *>(framebuffer);
+@@ -2322,4 +2365,6 @@
+ 
+     void D3D12CommandList::clearColor(uint32_t attachmentIndex, RenderColor colorValue, const RenderRect *clearRects, uint32_t clearRectsCount) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         assert(targetFramebuffer != nullptr);
+         assert(attachmentIndex < targetFramebuffer->colorTargets.size());
+@@ -2340,4 +2385,6 @@
+ 
+     void D3D12CommandList::clearDepthStencil(bool clearDepth, bool clearStencil, float depthValue, uint32_t stencilValue, const RenderRect *clearRects, uint32_t clearRectsCount) {
++        if (dkr::runtime::graphics_health::failed())
++            return;
+         assert(targetFramebuffer != nullptr);
+         assert(targetFramebuffer->depthHandle.ptr != 0);

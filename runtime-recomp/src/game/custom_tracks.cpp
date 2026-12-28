@@ -1,3 +1,4 @@
+#include <optional>
 #include "storage/maintenance.hpp"
 #include "session_content/policy.hpp"
 #include "mod_store_install.hpp"
@@ -87,6 +88,8 @@ std::mutex g_mutex;
 // path. Keep the long file copy out of the lock used by the course catalogue.
 std::mutex g_install_mutex;
 std::vector<Track> g_tracks;
+std::optional<Track> g_lab_preview;
+bool g_lab_started = false;
 std::vector<Track> g_replay_tracks;
 
 const std::vector<Track>& active_tracks_locked() {
@@ -765,7 +768,7 @@ std::string armed_track_id() {
     if (!dkr::session_content::local_assets_allowed())
         return {};
     std::scoped_lock lock(g_mutex);
-    return g_armed_track;
+    return g_lab_preview ? g_lab_preview->id : g_armed_track;
 }
 
 void set_auto_boot(bool enabled) {
@@ -784,13 +787,19 @@ bool auto_boot_enabled() {
     if (!dkr::session_content::local_assets_allowed())
         return false;
     std::scoped_lock lock(g_mutex);
-    return g_auto_boot;
+    return g_lab_preview.has_value() || g_auto_boot;
 }
 
 bool consume_auto_boot() {
     if (!dkr::session_content::local_assets_allowed())
         return false;
     std::scoped_lock lock(g_mutex);
+    if (g_lab_preview) {
+        if (g_lab_started)
+            return false;
+        g_lab_started = true;
+        return true;
+    }
     if (!g_auto_boot || g_auto_boot_consumed) {
         return false;
     }
@@ -805,12 +814,12 @@ std::int32_t track_override() {
     if (!dkr::session_content::local_assets_allowed())
         return kNoTrackOverride;
     std::scoped_lock lock(g_mutex);
-    if (g_armed_track.empty()) {
+    if (g_armed_track.empty() && !g_lab_preview) {
         return kNoTrackOverride;
     }
     // Resolved late on purpose: the id only exists once build_extended_table
     // has run, so arming in the launcher and racing later both work.
-    const auto found = g_resolved_level_ids.find(g_armed_track);
+    const auto found = g_resolved_level_ids.find(g_lab_preview ? g_lab_preview->id : g_armed_track);
     return found == g_resolved_level_ids.end() ? kNoTrackOverride : found->second;
 }
 
@@ -915,7 +924,9 @@ std::int32_t level_model_batches(std::int32_t level_id) {
         if (resolved != level_id) {
             continue;
         }
-        for (const Track& track : g_tracks) {
+        // Time Trials mount a specific package, even in a fresh profile. Size the
+        // display lists from the same model as the collision heap and level table.
+        for (const Track& track : active_tracks_locked()) {
             if (track.id != track_id) {
                 continue;
             }
@@ -2410,10 +2421,96 @@ void scan_locked(const std::filesystem::path& directory) {
     if (!g_selection_error.empty())
         std::fprintf(stderr, "[custom-tracks] %s\n", g_selection_error.c_str());
 
+    if (g_lab_preview) {
+        g_tracks.push_back(*g_lab_preview);
+        return;
+    }
     scan_one(directory, "installed");
     if (g_working_directory != directory) {
         scan_one(g_working_directory, "working folder");
     }
+}
+
+bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
+                       int vehicle) {
+    if (!dkr::session_content::local_assets_allowed()) {
+        error = "Leave online play before testing.";
+        return false;
+    }
+    std::error_code ec;
+    if (!std::filesystem::create_directories(scratch, ec)) {
+        error = "Could not create a fresh test folder.";
+        return false;
+    }
+    struct PendingPreview {
+        const std::filesystem::path& scratch;
+        bool retained{};
+        ~PendingPreview() {
+            if (!retained) {
+                std::error_code ignored;
+                std::filesystem::remove_all(scratch, ignored);
+            }
+        }
+    } pending{scratch};
+    if (!extract_zip(zip, scratch, error))
+        return false;
+    std::filesystem::path package;
+    for (std::filesystem::directory_iterator it(scratch, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() == ".dkrmap" && it->is_directory(ec)) {
+            if (!package.empty()) {
+                error = "Choose a single track ZIP to test.";
+                return false;
+            }
+            package = it->path();
+        }
+    }
+    if (ec || package.empty()) {
+        error = "The ZIP needs one .dkrmap folder at its top level.";
+        return false;
+    }
+    Track candidate;
+    if (!inspect_package(package, candidate, error))
+        return false;
+    // Only the pending offline copy participates in this drive. Keep the
+    // exported ZIP, the installed package and the review payload unchanged.
+    if (vehicle != -1) {
+        auto header = std::find_if(candidate.entries.begin(), candidate.entries.end(),
+                                   [](const Entry& e) { return e.section == Section::LevelHeaders; });
+        if (vehicle < 0 || vehicle > 2 || header == candidate.entries.end() || header->bytes.size() < 0xc8 ||
+            !track_select_race_type(header->bytes[0x4c]) || !(header->bytes[0x4e] & (1 << vehicle))) {
+            error = "Choose a vehicle allowed by the course and build the ZIP again.";
+            return false;
+        }
+        header->bytes[0x4d] = static_cast<std::uint8_t>(vehicle);
+    }
+    std::scoped_lock lock(g_mutex);
+    if (g_lab_preview || g_directory.empty()) {
+        error = "Wait for the track library to finish loading.";
+        return false;
+    }
+    candidate.enabled = true;
+    g_lab_preview = std::move(candidate);
+    g_lab_started = false;
+    g_tracks.assign(1, *g_lab_preview);
+    pending.retained = true;
+    g_resolved_level_ids.clear();
+    return true;
+}
+
+bool lab_preview_active() {
+    std::scoped_lock lock(g_mutex);
+    return g_lab_preview.has_value();
+}
+
+bool end_lab_preview() {
+    std::scoped_lock lock(g_mutex);
+    if (!g_lab_preview)
+        return false;
+    const bool started = g_lab_started;
+    g_lab_preview.reset();
+    g_lab_started = false;
+    scan_locked(g_directory);
+    return started;
 }
 
 void set_working_directory(const std::filesystem::path& directory) {

@@ -3,9 +3,30 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <limits>
 
 namespace dkr::runtime::audio {
+
+// Confirmed online PCM arrives in whole 30 Hz ticks, quantised to 16
+// samples. Do not base the reserve on the size of the first (variable)
+// block. One short initial block must not lower the reserve for a race.
+constexpr std::size_t online_prime_frames(unsigned hz, unsigned blocks, std::size_t callback) {
+    const auto frames = std::size_t(hz) * std::clamp(blocks, 3U, 5U) / 30;
+    return std::max(2 * callback, frames / 16 * 16);
+}
+struct AudioRestart {
+    unsigned left = 0, total = 0;
+    void recover(unsigned hz) {
+        total = left = std::max(1U, hz / 250);
+    }
+    float next() {
+        if (!left)
+            return 1.F;
+        --left;
+        return 1.F - float(left) / float(total);
+    }
+};
 
 constexpr float clamp_mix_volume(float volume) {
     return std::clamp(volume, 0.0F, 1.0F);

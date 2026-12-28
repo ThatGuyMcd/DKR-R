@@ -15,7 +15,7 @@ class ComparedRam final : public RamSource {
     inline static std::atomic<std::uint64_t> next_{1};
     const std::uint64_t id_ = next_++;
     std::uint64_t generation_ = 0;
-    bool complete_ = false;
+    std::size_t observed_bytes_ = 0;
     std::vector<std::uint8_t> bytes_, previous_;
     std::vector<std::uint64_t> versions_;
     LinuxWriteWatch watch_{bytes_};
@@ -59,11 +59,11 @@ class ComparedRam final : public RamSource {
         if (!reuse && !dst.empty())
             std::memcpy(dst.data(), bytes_.data(), dst.size());
         stamp = {id_, generation_, dst.size()};
-        complete_ = dst.size() == bytes_.size();
+        observed_bytes_ = dst.size();
     }
     bool copy_capture(std::span<std::uint8_t> dst, MirrorStamp& stamp,
                       const MirrorStamp& captured) const noexcept override {
-        if (!complete_ || captured.source != id_ || captured.generation != generation_ ||
+        if (observed_bytes_ != previous_.size() || captured.source != id_ || captured.generation != generation_ ||
             captured.length != previous_.size() || dst.size() != previous_.size())
             return false;
         // Only a retired, exclusively owned image can be reused. A storage
@@ -86,28 +86,31 @@ class ComparedRam final : public RamSource {
         return true;
     }
     void rewind(std::span<const std::uint8_t> image, const MirrorStamp& stamp) override {
-        complete_ = false;
+        observed_bytes_ = 0;
         RamSource::rewind(image, stamp);
     }
     void rewind_capture(std::span<const std::uint8_t> image, const MirrorStamp& target,
                         const MirrorStamp& live) override {
-        if (!complete_ || live.source != id_ || live.generation != generation_ || live.length != bytes_.size() ||
-            target.source != id_ || !target.generation || target.generation > generation_ ||
-            target.length != bytes_.size() || image.size() != bytes_.size()) {
+        // An own-view render snapshots only the first 8 MiB. Its stamp covers
+        // that prefix alone, even when the world also owns extended RAM.
+        if (!observed_bytes_ || live.source != id_ || live.generation != generation_ ||
+            live.length != observed_bytes_ || target.source != id_ || !target.generation ||
+            target.generation > generation_ || target.length != observed_bytes_ || image.size() != observed_bytes_) {
             rewind(image, target);
             return;
         }
         // The guest is stopped at 'live'. A page unchanged since 'target'
         // is already correct. Preserve previous_ and versions_ so the next
         // observation detects the rewind as well as the new simulation.
-        complete_ = false;
-        for (std::size_t i = 0; i < versions_.size();) {
+        observed_bytes_ = 0;
+        const auto count = (image.size() + page - 1) / page;
+        for (std::size_t i = 0; i < count;) {
             if (versions_[i] <= target.generation) {
                 ++i;
                 continue;
             }
             const auto start = i * page;
-            while (++i < versions_.size() && versions_[i] > target.generation) {
+            while (++i < count && versions_[i] > target.generation) {
             }
             std::memcpy(bytes_.data() + start, image.data() + start, std::min(i * page, image.size()) - start);
         }

@@ -959,6 +959,7 @@ struct OnlineFrame {
 };
 
 #include "lobby_context.inl"
+#include "lobby_badges.inl"
 
 // Content that slides in after a section or phase change (.is-entering).
 class OlEnter {
@@ -2878,10 +2879,20 @@ void DrawOlGrid(float width, const OnlineFrame& frame) {
         return cell - badge - gutter - (player.occupied ? avatar + gutter : 0.0F) - 10.0F -
                (removable ? 40.0F + gutter : 0.0F);
     };
+    // Use the same badge for measuring and painting. Narrow cards keep WEB visible in the wrapping detail row.
+    std::array<dkr::platform_badge::Badge, kMaximumPlayers> platforms{};
     const auto meta_items = [&](std::size_t slot) {
         const Player& player = card_players[slot];
         const bool you = slot == view.local_slot;
         std::vector<OlMetaItem> items;
+        const auto platform = platforms[slot];
+        const float body = body_width(player, OlPartyActive() || (view.host && !you));
+        const float tags = (player.host ? 50.F : 0.F) + (you ? 42.F : 0.F);
+        if (platform.client == dkr::platform_badge::Client::Browser && platform.valid() &&
+            !OlPlatformInline(platform, body, tags)) {
+            const float w = std::min(body, OlPlatformWidth(platform) - 6.F);
+            items.push_back({w, [draw, platform, w](ImVec2 at) { DrawOlPlatforms(draw, at, platform, w); }});
+        }
         const bool loaded = player.loaded;
         const char* ready_text = OlPartyActive() && OlPartyLive() ? "Racing"
                                  : loaded                         ? "Loaded"
@@ -2971,6 +2982,7 @@ void DrawOlGrid(float width, const OnlineFrame& frame) {
             continue;
         const bool removable = OlPartyActive() || view.host && static_cast<std::size_t>(slot) != view.local_slot;
         const float body = body_width(player, removable);
+        platforms[static_cast<std::size_t>(slot)] = dkr::platform_badge::room.get(player.peer_id);
         const float body_height = strong.line + 3.0F + measure_meta(meta_items(static_cast<std::size_t>(slot)), body);
         heights[static_cast<std::size_t>(slot)] =
             std::max(least_height, body_height + (compact ? 14.0F : 20.0F)) +
@@ -3036,11 +3048,17 @@ void DrawOlGrid(float width, const OnlineFrame& frame) {
             const float body_height = strong.line + 3.0F + measure_meta(items, body);
             const float top = a.y + std::round((content_height - body_height) * 0.5F);
             // Name and its tags.
-            const float tags = compact ? (player.host ? 50.0F : 0.0F) + (you ? 42.0F : 0.0F) : 90.0F;
-            const std::string name = PaddockEllipsize(strong, player.display_name, std::max(body - tags, 40.0F));
+            const float tags = (player.host ? 50.0F : 0.0F) + (you ? 42.0F : 0.0F);
+            const auto platform = platforms[slot];
+            const float platform_width = OlPlatformWidth(platform);
+            const bool show_platform = OlPlatformInline(platform, body, tags);
+            const std::string name = PaddockEllipsize(
+                strong, player.display_name, std::max(body - tags - (show_platform ? platform_width : 0.F), 40.0F));
             PaddockDrawRun(draw, strong, {x, top}, PaddockCol(0xFFFFFF), name.data(), name.data() + name.size());
             float tag_x = x + PaddockMeasure(strong, name) + 6.0F;
             const float tag_y = top + std::round((strong.line - 17.0F) * 0.5F);
+            if (show_platform)
+                tag_x += DrawOlPlatforms(draw, {tag_x, tag_y}, platform);
             if (player.host)
                 tag_x += DrawOlTag(draw, {tag_x, tag_y}, "HOST", false).x + 6.0F;
             if (you)
@@ -3521,6 +3539,11 @@ void DrawOlLobby(float width, const OnlineFrame& frame) {
     } else {
         const OlEnter enter(chunk++);
         DrawOlStartBar(inner, frame);
+    }
+    if (!host && !directory->official_room.empty() && frame.launcher && !frame.busy && !OlPartyWatching() &&
+        !OlPartyLive() && !view.launch_countdown_active && OlButton("Switch to spectator", OlTone::Plain, inner)) {
+        WatchWhenRunning(directory->official_room, directory->account_generation);
+        dkr::runtime::netplay::session().disconnect("Waiting to spectate this race.");
     }
     // Footer: lock, and leave or close.
     PaddockGap(20.0F);

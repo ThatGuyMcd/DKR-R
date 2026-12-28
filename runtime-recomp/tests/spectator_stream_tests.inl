@@ -77,6 +77,24 @@ void official_handover() {
 }
 
 void live_prediction_resizing() {
+    {
+        Fixture f(false, true, false, 0, 20);
+        f.runtime->activate({91, 0});
+        auto& driver = *f.runtime->driver;
+        for (unsigned i = 0; i < 29; ++i) {
+            check(driver.receive(91, 0, i, {}) == ex::InputResult::Accepted, "local input during outage");
+            driver.prepare_outage_reserve();
+            check(driver.step() == ex::Step::Advanced, "reserve tolerates a long gap");
+        }
+        check(driver.step() == ex::Step::PredictionLimit && driver.statistics().confirmed_frames == 0 &&
+                  driver.prediction_window() == 20,
+              "bounded reserve does not confirm or change negotiated settings");
+        for (unsigned i = 0; i < 29; ++i)
+            check(driver.receive(91, 1, i, {0x8000, 0, 0}) == ex::InputResult::Accepted, "recover remote input");
+        for (unsigned i = 0; i < 29; ++i)
+            check(driver.step(false) == ex::Step::Replayed, "correct every predicted frame");
+        check(driver.statistics().confirmed_frames == 29, "all corrected frames confirmed");
+    }
     for (bool during_replay : {false, true}) {
         Fixture f(false, true, false, 0, 4);
         f.runtime->activate({91, 0});

@@ -385,9 +385,8 @@ bool BeginWidget(std::uint8_t* rdram, std::uint32_t holder, dkr::runtime::hud::W
                              : 4.0F / 3.0F;
     const bool v80 =
         dkr::runtime::revision_addresses::current().CurrentHud == dkr::runtime::revision_addresses::kUsV80.CurrentHud;
-    const auto mode = aspect > 4.0F / 3.0F && dkr::runtime::time_trial::watching()
-                          ? dkr::runtime::hud::LayoutMode::FitToViewport
-                          : state.mode;
+    const auto mode =
+        dkr::runtime::hud::widget_layout_mode(state.mode, aspect, dkr::runtime::time_trial::exporting_video());
     const auto transform = dkr::runtime::hud::reference::transform(
         mode, aspect,
         dkr::runtime::hud::reference::anchor(element, widget, g_scenario, g_frame_layout == 1, g_general_pass_active,

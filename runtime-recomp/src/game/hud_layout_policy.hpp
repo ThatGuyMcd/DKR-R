@@ -225,6 +225,12 @@ constexpr float fullscreen_gutter_authored(float viewport_aspect) {
     return viewport_aspect <= (4.0F / 3.0F) ? 0.0F : 160.0F * (viewport_aspect / (4.0F / 3.0F) - 1.0F);
 }
 
+// Interactive replays share the player's HUD. Only a widescreen video
+// export uses the fixed edge placement of the movie canvas.
+constexpr LayoutMode widget_layout_mode(LayoutMode preference, float aspect, bool exporting_video) {
+    return exporting_video && aspect > kOriginalHudAspect ? LayoutMode::FitToViewport : preference;
+}
+
 // Fit-to-viewport HUD coordinates extend DKR's authored 320-wide space by the
 // same ratio as the host presentation. Carry that ratio through the display-
 // list marker so the renderer can widen the independent RSP viewport clip as

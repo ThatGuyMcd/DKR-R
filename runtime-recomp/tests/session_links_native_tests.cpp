@@ -1,6 +1,7 @@
 #include "netplay/direct_session.hpp"
 #include "netplay/session_links/registry.hpp"
 #include "netplay/session_links/transport.hpp"
+#include "online_stability/live_inputs.hpp"
 #include "online_stability/qualification_delivery.hpp"
 #include "party_link.hpp"
 #include "start_gate.hpp"
@@ -211,6 +212,34 @@ int main(int argc, char**) try {
         check(hub->outgoing_bytes == before - 58 && hub->outgoing[4].size() == 3 && hub->outgoing[3].size() == 1 &&
                   hub->outgoing[2].size() == 1,
               "Checkpoint supersession touched another game, viewer, racing repair or live input.");
+        auto batch = [&](std::uint32_t first, std::uint64_t game = 77, unsigned count = 8) {
+            dkr::online_stability::LiveInputs live;
+            live.controls = live.epoch = live.lease = 1;
+            live.first = first;
+            live.count = count;
+            for (unsigned i = 0; i < count; ++i)
+                live.inputs[i].buttons = (first + i) % 2 ? 0x8000 : 0;
+            auto bytes = packet(19, game, 0);
+            bytes.resize(21);
+            auto body = dkr::online_stability::encode_live_inputs(live);
+            bytes.insert(bytes.end(), body.begin(), body.end());
+            return bytes;
+        };
+        const auto submit = [&](const std::vector<std::uint8_t>& bytes) {
+            check(hub->enqueue({5, Kind::Runtime, Lane::Realtime, bytes}), "Live racing packet refused.");
+        };
+        auto& queue = hub->outgoing[2];
+        const auto bytes_before = hub->outgoing_bytes;
+        submit(batch(3904, 77, 2));
+        submit(batch(3904));
+        check(queue.size() == 2, "Fully covered batches should merge.");
+        for (unsigned i = 1; i <= 8; ++i)
+            submit(batch(3904 + i));
+        check(queue.size() == 3 && queue[1].bytes == batch(3904) && queue[2].bytes == batch(3912),
+              "Lost the leading repair sample or preserved too many rolling batches.");
+        check(hub->outgoing_bytes == bytes_before + 2 * batch(3904).size(), "Incorrect live queue byte accounting.");
+        submit(batch(3912, 78));
+        check(queue.size() == 4 && queue[2].bytes == batch(3912), "Inputs merged across matches.");
         watch::forget_party_link(&owner);
     }
     {

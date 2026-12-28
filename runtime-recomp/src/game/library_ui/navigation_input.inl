@@ -14,6 +14,7 @@ struct LibraryNavContext {
     double confirm_until = 0;
     bool stick_armed = false, scroll_armed = false;
     bool content_motion = false;
+    bool editor_owns_input = false;
     std::array<bool, 4> focus_directions{};
     ImGuiWindow* content = nullptr;
     ImGuiWindow* scroll_content = nullptr;
@@ -103,6 +104,8 @@ void LibraryNavigationScroll(LibraryNavContext& state) {
 }
 void LibraryNavigationHook(ImGuiContext* context, ImGuiContextHook* hook) {
     auto& state = *static_cast<LibraryNavContext*>(hook->UserData);
+    if (state.editor_owns_input)
+        return;
     if (hook->Type == ImGuiContextHookType_NewFramePost) {
         LibraryNavigationEnterBody(state);
         LibraryNavigationScroll(state);

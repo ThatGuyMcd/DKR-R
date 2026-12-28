@@ -580,8 +580,9 @@ class InstrumentationTests(unittest.TestCase):
             # Replay viewport fit and stopwatch identities affect presentation only.
             # guest_accessory_status delegates to player_controller_status except
             # during the temporary online bootstrap, which reports empty ports.
-            # The HUD stores and offline playback path remain unchanged.
-            "runtime-recomp/src/game/runtime_hud_layout.cpp": "92425ccfdecf4fb4d8a50bc82f805054efc8d820fc038106c739353478e377ad",
+            # Interactive playback honours the local HUD layout. Only exports
+            # force wide placement. No guest stores, calls or hooks changed.
+            "runtime-recomp/src/game/runtime_hud_layout.cpp": "d7f64da527440b64a9ce5d16de0545db5493311debee498addb91c20be5fa6fd",
             # Audited camera-clearance metadata: read-only guest observations
             # and local matrix bindings; no simulation/checkpoint writes.
             # Preserve the already-shipped water camera-root/time metadata.

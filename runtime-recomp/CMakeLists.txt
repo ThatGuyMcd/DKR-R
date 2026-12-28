@@ -1161,12 +1161,28 @@ if(DKR_RUNTIME_BUILD_RT64)
             src/hle/rt64_workload_queue.cpp
             KEEP_INCLUDE_DIRECTORIES
         )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-present-trace"
+            rt64-delivery26
+            "${DKRPORT_ROOT}/patches/rt64/staged/rt64-delivery26.patch"
+            src/hle/rt64_present_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
+        dkr_stage_patch(
+            rt64
+            "${CMAKE_BINARY_DIR}/generated/rt64-workload-trace"
+            rt64-interpolation26
+            "${DKRPORT_ROOT}/patches/rt64/staged/rt64-interpolation26.patch"
+            src/hle/rt64_workload_queue.cpp
+            KEEP_INCLUDE_DIRECTORIES
+        )
         # RT64 otherwise builds as C++17. These two translation units use
         # atomic_ref to retain the queue layout shared with the rest of RT64.
         set_property(
             SOURCE
-                "${CMAKE_BINARY_DIR}/generated/rt64-present-trace/src/hle/rt64_present_queue.cpp"
-                "${CMAKE_BINARY_DIR}/generated/rt64-workload-trace/src/hle/rt64_workload_queue.cpp"
+                "${CMAKE_BINARY_DIR}/generated/rt64-delivery26/src/hle/rt64_present_queue.cpp"
+                "${CMAKE_BINARY_DIR}/generated/rt64-interpolation26/src/hle/rt64_workload_queue.cpp"
                 TARGET_DIRECTORY
                 rt64
             APPEND
@@ -1527,6 +1543,13 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             src/game/runtime_rice_texture_import.cpp
             src/game/runtime_texture_packs.cpp
             src/game/runtime_ui.cpp
+            src/game/track_lab/editor.cpp
+            src/game/track_lab/export.cpp
+            src/game/track_lab/import.cpp
+            src/game/track_lab/library_ui.cpp
+            src/game/track_lab/modelling.cpp
+            src/game/track_lab/viewport.cpp
+            src/game/track_lab/workshop.cpp
             src/game/vehicle_rt64.cpp
             "${DKR_RT64_SOURCE}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp"
         )
@@ -4123,4 +4146,43 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_LIST_DIR}/tests/cmake/test_assertions.cmake"
     )
     set_tests_properties(DKRTestAssertionContract PROPERTIES TIMEOUT 120)
+endif()
+
+if(BUILD_TESTING AND NOT ANDROID AND TARGET DKRLegacyModCore)
+    add_executable(DKRTrackLabAccessTests tests/track_lab_access_tests.cpp)
+    add_executable(DKRTrackLabViewportTests tests/track_lab_viewport_tests.cpp src/game/track_lab/viewport.cpp)
+    target_compile_definitions(DKRTrackLabViewportTests PRIVATE DKR_TRACK_LAB_HEADLESS)
+    add_library(
+        DKRTrackLabTools
+        STATIC
+        src/game/track_lab/workshop.cpp
+        src/game/track_lab/export.cpp
+        src/game/track_lab/import.cpp
+    )
+    target_link_libraries(DKRTrackLabTools PUBLIC DKRLegacyModCore)
+    target_include_directories(DKRTrackLabTools PUBLIC src/game "${DKR_LIBDATACHANNEL_SOURCE}/deps/json/include")
+    add_executable(DKRTrackLabExportTests tests/track_lab_export_tests.cpp)
+    add_executable(DKRTrackLabWorkshopTests tests/track_lab_workshop_tests.cpp)
+    add_executable(DKRTrackLabImportTests tests/track_lab_import_tests.cpp)
+    add_executable(DKRTrackLabModellingTests tests/track_lab_modelling_tests.cpp src/game/track_lab/modelling.cpp)
+    target_compile_definitions(DKRTrackLabModellingTests PRIVATE DKR_TRACK_LAB_HEADLESS)
+    add_executable(
+        DKRTrackLabPreviewTests
+        tests/track_lab_preview_tests.cpp
+        src/game/custom_tracks.cpp
+        src/game/custom_music_sequence.cpp
+    )
+    foreach(
+        lab_test
+        Access
+        Viewport
+        Export
+        Workshop
+        Import
+        Modelling
+        Preview
+    )
+        target_link_libraries(DKRTrackLab${lab_test}Tests PRIVATE DKRTrackLabTools)
+        add_test(NAME DKRTrackLab${lab_test} COMMAND DKRTrackLab${lab_test}Tests)
+    endforeach()
 endif()

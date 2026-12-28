@@ -26,6 +26,7 @@ class TrackedRam final : public RamSource {
     std::vector<std::uint64_t> last_write_;
     std::uint8_t* bytes_;
     bool active_ = true;
+    std::size_t observed_bytes_ = 0;
     bool update(DWORD flags = WRITE_WATCH_FLAG_RESET) {
         ULONG_PTR count = pages_.size();
         ULONG granularity = 0;
@@ -42,8 +43,11 @@ class TrackedRam final : public RamSource {
         return true;
     }
 
-    void copy_changed(std::span<std::uint8_t> dst, const std::uint8_t* src, const MirrorStamp& stamp) {
-        active_ = active_ && update();
+    void copy_changed(std::span<std::uint8_t> dst, const std::uint8_t* src, const MirrorStamp& stamp,
+                      bool observed = false) {
+        observed_bytes_ = 0;
+        if (!observed)
+            active_ = active_ && update();
         if (!active_ || !stamp.generation || stamp.source != id_ || stamp.length != dst.size() ||
             stamp.generation >= generation_) {
             std::memcpy(dst.data(), src, dst.size());
@@ -82,6 +86,7 @@ class TrackedRam final : public RamSource {
     void mirror(std::span<std::uint8_t> dst, MirrorStamp& stamp) override {
         copy_changed(dst, bytes_, stamp);
         stamp = active_ ? MirrorStamp{id_, generation_, dst.size()} : MirrorStamp{};
+        observed_bytes_ = active_ ? dst.size() : 0;
     }
 
     void rewind(std::span<const std::uint8_t> image, const MirrorStamp& stamp) override {
@@ -89,6 +94,15 @@ class TrackedRam final : public RamSource {
         // this particular retained generation. Rewind writes themselves are
         // tracked for the next capture, decode and older checkpoint.
         copy_changed(memory().first(image.size()), image.data(), stamp);
+    }
+    void rewind_capture(std::span<const std::uint8_t> image, const MirrorStamp& target,
+                        const MirrorStamp& live) override {
+        // There are no guest writes between a render snapshot and its paired
+        // rewind. Consume this observation once. The following mirror still
+        // gathers all pages written by the rewind and subsequent guest work.
+        const bool observed = observed_bytes_ && live.source == id_ && live.generation == generation_ &&
+                              live.length == observed_bytes_ && image.size() == observed_bytes_;
+        copy_changed(memory().first(image.size()), image.data(), target, observed);
     }
     std::size_t page_size() const noexcept override {
         return page_;

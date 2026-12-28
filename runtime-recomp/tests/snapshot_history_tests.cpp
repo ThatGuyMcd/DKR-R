@@ -68,6 +68,50 @@ int main() {
     assert(full.load(0, std::span(restored).first(13)));
     // Grow without moving or losing speculative images, then shrink while
     // those images still need correction. Only retired buffers may be freed.
+    {
+        constexpr unsigned n = 131079, cap = 30 * n + 65536;
+        History spike(n, 20, cap);
+        std::vector<std::uint8_t> data(n, 42), buffer(n);
+        assert(spike.reserve_recovery(cap) && spike.prediction_limit(20) == 37);
+        const auto reserved = spike.allocated_bytes();
+        assert(reserved <= cap);
+        for (unsigned i = 0; i <= 37; ++i) {
+            assert(spike.make_room());
+            data[4] = data.back() = std::uint8_t(i);
+            assert(spike.save(i, data, i + 50));
+        }
+        for (unsigned i = 0; i <= 37; ++i) {
+            std::uint64_t hash = 0;
+            data[4] = data.back() = std::uint8_t(i);
+            assert(spike.load(i, buffer, &hash) && hash == i + 50 && buffer == data);
+        }
+        spike.discard_after(4);
+        assert(!spike.load(5, buffer) && spike.load(4, buffer) && buffer.back() == 4);
+        spike.retire_before(4);
+        assert(!spike.load(3, buffer) && spike.allocated_bytes() == reserved);
+        assert(spike.reserve_window(2, cap, 4) && spike.load(4, buffer));
+        spike.retire_before(5);
+        assert(spike.allocated_bytes() < reserved);
+        History dense(n, 20, cap);
+        assert(dense.reserve_recovery(cap));
+        for (unsigned i = 0; i < 25; ++i) {
+            std::fill(data.begin(), data.end(), std::uint8_t(i));
+            assert(dense.make_room() && dense.save(i, data, i));
+        }
+        assert(!dense.make_room() && dense.load(1, buffer) && buffer.front() == 1);
+        dense.retire_before(1);
+        assert(dense.make_room());
+    }
+    History outage(13, 20, 10000);
+    assert(!outage.reserve_window(21, 10000));
+    assert(outage.prediction_limit(20) == 20);
+    assert(outage.reserve_recovery(10000));
+    assert(outage.prediction_limit(20) == 29 && outage.prediction_limit(14) == 14);
+    assert(!outage.reserve_recovery(10000));
+    History constrained(13, 20, 10000);
+    const auto cost = constrained.allocated_bytes();
+    assert(!constrained.reserve_recovery(cost) && constrained.allocated_bytes() == cost);
+    assert(constrained.prediction_limit(20) == 20);
     History resizing(13, 2, 10000);
     std::array<std::uint8_t, 13> small{};
     for (unsigned frame = 0; frame < 3; ++frame) {

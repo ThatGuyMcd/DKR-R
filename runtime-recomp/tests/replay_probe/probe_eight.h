@@ -60,6 +60,7 @@
 #define dkr_probe_local_pass_bind dkr_experimental_v77_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v77_local_pass_ready
 #define dkr_probe_local_pass_viewer dkr_experimental_v77_local_pass_viewer
+#define dkr_probe_local_pass_detail dkr_experimental_v77_local_pass_detail
 #define dkr_probe_local_pass_compose_events dkr_experimental_v77_local_pass_compose_events
 #define dkr_probe_local_pass_image dkr_experimental_v77_local_pass_image
 #define dkr_probe_local_pass_source dkr_experimental_v77_local_pass_source
@@ -110,6 +111,7 @@
 #define dkr_probe_local_pass_bind dkr_experimental_v80_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v80_local_pass_ready
 #define dkr_probe_local_pass_viewer dkr_experimental_v80_local_pass_viewer
+#define dkr_probe_local_pass_detail dkr_experimental_v80_local_pass_detail
 #define dkr_probe_local_pass_compose_events dkr_experimental_v80_local_pass_compose_events
 #define dkr_probe_local_pass_image dkr_experimental_v80_local_pass_image
 #define dkr_probe_local_pass_source dkr_experimental_v80_local_pass_source
@@ -224,6 +226,7 @@ void dkr_probe_local_pass_reset(void);
 int dkr_probe_local_pass_ready(void);
 /* Port whose own view is being rendered right now, -1 outside that render. */
 int dkr_probe_local_pass_viewer(void);
+int dkr_probe_local_pass_detail(void);
 int dkr_probe_local_pass_compose_events(void);
 const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t bytes);
 /* That image as a dkr::online_stability::RamSource* whose copies follow it page

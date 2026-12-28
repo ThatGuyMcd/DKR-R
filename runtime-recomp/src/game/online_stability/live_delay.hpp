@@ -69,14 +69,14 @@ Bytes encode(const DelayMessage& message);
 bool decode(std::span<const std::uint8_t> bytes, DelayMessage& message);
 class DelayPolicy final {
   public:
-    void reset(unsigned current, Clock::time_point now);
+    void reset(unsigned current, Clock::time_point now, bool raised_margin = false);
     std::optional<unsigned> evaluate(unsigned current, unsigned window, unsigned rtt_ms, unsigned late_frames,
                                      unsigned network_waits, bool fresh, bool measured, Clock::time_point now,
                                      bool replay_pressure = false, bool replay_busy = false,
                                      unsigned blocked_ms = UINT32_MAX, bool shared_overload = false);
 
   private:
-    Clock::time_point changed_{}, stable_{}, recovery_until_{};
+    Clock::time_point changed_{}, stable_{}, recovery_until_{}, hold_until_{};
     unsigned pressure_reports_ = 0;
 };
 // A future schedule changes only local sample lead, never a launch descriptor,

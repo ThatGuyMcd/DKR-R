@@ -84,17 +84,55 @@ struct Counter {
     std::atomic<std::uint64_t> calls{0}, nanoseconds{0}, bytes{0};
 };
 inline std::array<Counter, static_cast<std::size_t>(Region::Count)> counters{};
-inline bool enabled() {
+inline bool power_profile() {
     static const bool active = [] {
         const char* value = std::getenv("DKR_POWER_PROFILE");
         return value && value[0] == '1' && value[1] == '\0';
     }();
-    return active || performance_capture::active();
+    return active;
+}
+inline bool enabled() {
+    return power_profile() || performance_capture::active();
 }
 inline void event(Region region) {
     if (enabled())
         counters[static_cast<std::size_t>(region)].calls.fetch_add(1, std::memory_order_relaxed);
 }
+// A decoder can block inside FullSync and again after it returns. Collect
+// completed spans on this thread only, without differencing global counters.
+struct DecodeTimings {
+    static inline thread_local DecodeTimings* current = nullptr;
+    DecodeTimings* previous = current;
+    std::uint64_t total = 0, copy = 0, sync = 0, workload_wait = 0;
+    std::uint64_t sync_calls = 0, framebuffer_in = 0, framebuffer_out = 0, readback_in = 0;
+    unsigned sync_depth = 0;
+
+    DecodeTimings() {
+        current = this;
+    }
+    DecodeTimings(const DecodeTimings&) = delete;
+    DecodeTimings& operator=(const DecodeTimings&) = delete;
+    ~DecodeTimings() {
+        current = previous;
+    }
+    void finish(Region region, std::uint64_t ns) {
+        if (region == Region::DisplayListDecode)
+            total = ns;
+        else if (region == Region::DecodeSnapshotCopy)
+            copy += ns;
+        else if (region == Region::FullSync) {
+            if (--sync_depth == 0) {
+                sync += ns;
+                ++sync_calls;
+            }
+        } else if (region == Region::FramebufferFence)
+            (sync_depth ? framebuffer_in : framebuffer_out) += ns;
+        else if (region == Region::Readback && sync_depth)
+            readback_in += ns;
+        else if (region == Region::WorkloadDependencyWait && !sync_depth)
+            workload_wait += ns;
+    }
+};
 class Scope {
     using Clock = std::chrono::steady_clock;
     Counter* counter_;
@@ -104,8 +142,11 @@ class Scope {
   public:
     explicit Scope(Region region, std::uint64_t bytes = 0)
         : counter_(enabled() ? &counters[static_cast<std::size_t>(region)] : nullptr), bytes_(bytes) {
-        if (counter_)
+        if (counter_) {
+            if (region == Region::FullSync && DecodeTimings::current)
+                ++DecodeTimings::current->sync_depth;
             start_ = Clock::now();
+        }
     }
     void set_bytes(std::uint64_t bytes) {
         bytes_ = bytes;
@@ -116,6 +157,8 @@ class Scope {
         if (!counter_)
             return;
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start_).count();
+        if (auto* task = DecodeTimings::current)
+            task->finish(static_cast<Region>(counter_ - counters.data()), static_cast<std::uint64_t>(elapsed));
         counter_->nanoseconds.fetch_add(static_cast<std::uint64_t>(elapsed), std::memory_order_relaxed);
         counter_->bytes.fetch_add(bytes_, std::memory_order_relaxed);
         counter_->calls.fetch_add(1, std::memory_order_relaxed);

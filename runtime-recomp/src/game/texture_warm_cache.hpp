@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <iterator>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -56,6 +57,9 @@ class Cache {
         if (!image.pixels || !image.size() || image.size() > limit_ - bytes.size())
             return image;
         try {
+            // Retire old PNG buffers after unlocking. Large image frees can
+            // otherwise block every loader, including hits on unrelated packs.
+            List retired;
             Entry fresh{hash, bytes, image};
             std::lock_guard lock(mutex_);
             if (auto it = by_hash_.find(hash); it != by_hash_.end())
@@ -63,13 +67,13 @@ class Cache {
             while (!entries_.empty() && (entries_.size() >= 512 || used_ + fresh.cost() > limit_)) {
                 used_ -= entries_.back().cost();
                 by_hash_.erase(entries_.back().hash);
-                entries_.pop_back();
+                retired.splice(retired.begin(), entries_, std::prev(entries_.end()));
             }
             entries_.push_front(std::move(fresh));
             try {
                 by_hash_.emplace(hash, entries_.begin());
             } catch (...) {
-                entries_.pop_front();
+                retired.splice(retired.begin(), entries_, entries_.begin());
                 throw;
             }
             used_ += entries_.front().cost();

@@ -1,12 +1,11 @@
 #pragma once
 
 namespace dkr::runtime {
-// A Windows game surface retired after an error can keep presenting its old
-// frame even while the launcher draws. Reuse the proven fresh-window recovery
-// path for content/save errors, without changing successful legacy returns.
-constexpr bool launcher_surface_recovery(bool owned_failed, bool returned_owned, bool local_failure) {
+// Exit ROM retires the same GPU owners as an owned return. On Windows
+// avoid creating a D3D9 renderer on the retired gameplay window (RTSS).
+constexpr bool launcher_surface_recovery(bool owned_failed, bool returned_owned, bool local_failure, bool exit_rom) {
 #if defined(_WIN32)
-    return owned_failed || returned_owned || local_failure;
+    return owned_failed || returned_owned || local_failure || exit_rom;
 #else
     return owned_failed;
 #endif

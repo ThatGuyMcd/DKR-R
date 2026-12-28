@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "9a091aac04424e306eb6793710b46075c8203bc890e30b84c35bb55f617a8fd9",
-      "reason": "Road Shadows reads vehicle contact data and only rewrites the current draw span, vertex, triangle and batch buffers. No racer physics, input acceptance or network fields change. Side B remains offline."
+      "sha256": "72339ae925e49729b8b15dc7cbcbef49c11275c7ae143c9e1af2d59c9d231a32",
+      "reason": "US offline Character Select presentation hooks and matrix symbols only. The owned payload, race simulation and peer protocol are unchanged."
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -168,8 +168,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_checkpoint_hash.cpp": {
-      "sha256": "54aa0f947a4e5c90f8b34cbc2c3aa0346f3d1ea9c0b335664ea024423a8af197",
-      "reason": "Reuse exact XXH3 contributions for tracked unchanged memory. Wire format, inputs, canonical hashes and restore verification are unchanged."
+      "sha256": "64b9ef0a6ee74f634f3c373e228eae1ea16e4f8312292f8bfb5e58e815a39a01",
+      "reason": "Specialize page coverage for 4 KiB replay mirrors. Preserve both page checks, checkpoint bytes, hash, simulation and protocol."
     },
     "runtime-recomp/src/game/netplay/experimental_checkpoint_hash.hpp": {
       "sha256": "eebededb4ba3526024b22f63901daf4717634c1bd09acce70cf090241992c4b3",
@@ -296,8 +296,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_pump.cpp": {
-      "sha256": "6bda29d224d5030344475a8127b9061d4801e125a5f2c1dde99d86748e716130",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "59b8353356cf2e3b189d135eea05d006d5a48901405624474be9f09335f2f7c8",
+      "reason": "Sample model detail once per private camera pass, preserve its shaded UVs, avoid duplicate writes in composed presentation RAM, and count forward steps for the overlay only. No canonical simulation, inputs, packets, checkpoint or peer hash changes."
     },
     "runtime-recomp/src/game/netplay/experimental_pump.hpp": {
       "sha256": "cc0854af90a8bd12005b1dc37f76d8dfa25a6dab9ce2cf3ab56bdccfccbdebaa",
@@ -308,16 +308,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
-      "sha256": "db21413f087238e834c1909e7b6d70c5428515779919c3812ac93d8d119b0a18",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "877acb0b48f41ae2a31ddfdebdbaea384711e8c9c6629f79bb014f02882273fe",
+      "reason": "Only temporary remote throttle guesses and Auto delay recommendations change. Real input packets, confirmed simulation, checkpoints and rules are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.hpp": {
-      "sha256": "67170df94b6a2024747b16630e85c9825d69ab75adfbb19d436c214aaf3cf663",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "e6f0759d47d3f2ed122a0417734017b87fbd7075959e4caefc4e2d0d746f9745",
+      "reason": "Public eight-racer recovery reserves only private speculative images on a long gap. Confirmed simulation, input admission, wire, save and proof formats are unchanged. Local camera undo reuses a validated RAM mirror stamp with full-copy fallback."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "efbebf3948e7be5b652d3c1aa8416314e1ed6e8b79de8eafab53bb597331ea5d",
-      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
+      "sha256": "665a611ca1714c66903bf05dfc683a0388ef0bae4fbcfe3dfe8d6b95dcd56b0b",
+      "reason": "Only the restored personal camera selects high detail and repositions animated lap text. Auto relays send the same immutable inputs closer to their live deadline during rollback. No guest rules, wire fields, ownership, canonical frame history or confirmation criteria changed."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "32fe0b9022d4b2be8db6f56654c12c2a97f8b1c92b11fe536f7e5d9f603921e6",
-      "reason": "Local music and screenshots, bounded connection retries and pacing of queued inputs only. The final formatting pass changes whitespace. Simulation, verification and wire format are unchanged."
+      "sha256": "9dbb202dfd942edc67ef81c6cdb035d5ce11a86ad7734df051ff88a1c8ee8284",
+      "reason": "Prioritize one initial host repair for an eight-racer confirmation hole beyond rolling redundancy. Same input bytes, messages, leases, per-owner limits and retry interval."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -438,6 +438,10 @@
     "runtime-recomp/symbols/capture_symbols.toml": {
       "sha256": "69db87e0e04eb3c6259140bf4d78e6b1c6deaa4795d5f178b464b93fa00c6102",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/symbols/character_stage_symbols.toml": {
+      "sha256": "74d8ee7a7cd0f292246cfa30523221d4bca0125694b80bd7bc50b20ce35ee24d",
+      "reason": "US offline Character Select presentation hooks and matrix symbols only. The owned payload, race simulation and peer protocol are unchanged."
     },
     "runtime-recomp/symbols/credits_sky_symbols.toml": {
       "sha256": "251b1726a5ed6851df51b1d792de72f4df0f344ee895e966dfe3457b25cbc70f",
@@ -564,12 +568,12 @@
       "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
     },
     "runtime-recomp/tests/replay_probe/probe_bridge.c": {
-      "sha256": "e9ebea70dcfd4b286b19560067648a5710d27fd13e72d05acc33e47d47aea057",
-      "reason": "Official Rollback v1 is negotiated separately. The regular peer contracts, input packets and simulation steps are unchanged. The local scheduler samples unsent inputs only. Restored RAM and controller packs retain byte validation, and audio task reuse checks scratch state and all referenced blocks before replaying the same writes. Presentation snapshots stay private to the renderer."
+      "sha256": "8e90b33a8f7ae26024caddce26c837a5a5c82f9897afcf7d74d252a4d965ce21",
+      "reason": "Checked guest accesses debit the same per-frame operation budget at each call. The private trampoline accounts for inline memory accesses at observation boundaries, including faults, DSP and nested calls. All lane, address, watchpoint and input checks, guest data, wire format and simulation identity remain unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_bridge.h": {
-      "sha256": "ab45b16d86bab980e426fd1ade9e5f6755bd6c9296d0d1a8e9c63d16655dc88f",
-      "reason": "online identity changed to 93c85be7a3cb"
+      "sha256": "b3cf170100ddcf5ba9c82a3afba2c5e04e1182364100449d3117bd8b1da6e0e0",
+      "reason": "Checked guest accesses debit the same per-frame operation budget at each call. The private trampoline accounts for inline memory accesses at observation boundaries, including faults, DSP and nested calls. All lane, address, watchpoint and input checks, guest data, wire format and simulation identity remain unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_component.c": {
       "sha256": "022cc844ac8a5879168e82dd79035c98ebe2203eadabf4268cff0559c58979c3",
@@ -596,12 +600,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "22aced22fe342923c68bd4fc168992651a5b8707a099a097e7ce1892cffbbee7",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "8ad5bd04122960dcb3f5173550f7587bfbc6f2d037bf367dd7e36dc397334706",
+      "reason": "Reuse the unpublished camera image for render entry, preserving ready views, canonical state, timing, checkpoint bytes and all inputs."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "3b94e3f626796a7e2bc245e2ef5102cc03431258ec45a13bf40236711e52c03e",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "fd0c769ce2d1bc1d7c14a0e3b291ade4eb97ca8e898034f021e0c6bafba1c8c8",
+      "reason": "Only the restored personal camera selects high detail and repositions animated lap text. Auto relays send the same immutable inputs closer to their live deadline during rollback. No guest rules, wire fields, ownership, canonical frame history or confirmation criteria changed."
     },
     "runtime-recomp/tests/replay_probe/probe_extras.cpp": {
       "sha256": "52b55c749a771724f50456e16cec3b11d57e27c25300e3f7b7b513414b76817c",
@@ -648,16 +652,16 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_memory_inline.h": {
-      "sha256": "bb9e045b74973eb2184150d1dcc511bd8a920c14dc5dab42236e9afbafd845b0",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "700f4009cedb69359f4006f44b90fb76fbafec04f03179c5cd0244e4154eba2f",
+      "reason": "Checked guest accesses debit the same per-frame operation budget at each call. The private trampoline accounts for inline memory accesses at observation boundaries, including faults, DSP and nested calls. All lane, address, watchpoint and input checks, guest data, wire format and simulation identity remain unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_modes.cpp": {
       "sha256": "442e0798b42f8d4d9b0a3ec704cbb0e28724abfffe06cbb2f4ff1679cd78cf98",
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "48712369780d1ceddcfe28e784d47e73af03cc6f86fb803d3ea926678133e942",
-      "reason": "Same jointventure-eight-v1 change set (never released): Adventure lobby rule, hub scenery kept, own view in cutscenes"
+      "sha256": "9611247b6b56474115fb6b9bffa7a516680ea480d17c11f41bdb254430b09536",
+      "reason": "Sample model detail once per private camera pass, preserve its shaded UVs, avoid duplicate writes in composed presentation RAM, and count forward steps for the overlay only. No canonical simulation, inputs, packets, checkpoint or peer hash changes."
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -760,8 +764,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "6c5b3ac61b5749f825328c38321029d0af93ad3555db663cbd08622fbd93312e",
-      "reason": "Offline Modern visual assets only. Added presentation yaw metadata and temporary road wheel draw correction with restoration. No online protocol, input, gameplay or checkpoint format changes."
+      "sha256": "f584388e7e2ef5de1c9a1fc287440942d86347a034f3da33b3385f58401d0c7f",
+      "reason": "Offline Character Select adds a funcs-only scene hook for three custom racers. The generator change records the reviewed native source digest only. No owned hook, guest store, state, input, contract or protocol changes."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

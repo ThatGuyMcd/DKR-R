@@ -29,7 +29,7 @@ inline constexpr std::array<Seed, 4> common{{
 // Normalized, mip-free raster keys observed from the stock title intro and
 // attract scenes. Keep first-use order so the background worker prioritizes
 // the first title scene while the game starts.
-inline constexpr std::array<Seed, 35> titleKeys{{
+inline constexpr std::array<Seed, 41> titleKeys{{
     {0x3919bf522d24d6faULL, {0xfc127eacU, 0xf00ff23fU, 0xc8104a50U, 0x00182c0fU, 0x088a000cU}},
     {0xa687e7cc565907adULL, {0xfc119623U, 0xff2fffffU, 0x00504240U, 0x00000c0fU, 0x008a000bU}},
     {0x590ea944ad11acffULL, {0xfc119623U, 0xff2fffffU, 0x00504240U, 0x00000c0fU, 0x03ba440bU}},
@@ -65,6 +65,13 @@ inline constexpr std::array<Seed, 35> titleKeys{{
     {0x3b9c177acc676274ULL, {0xfc2266acU, 0x1010923fU, 0x001045d8U, 0x00182c0fU, 0x088e0008U}},
     {0x647afc2439a2b48cULL, {0xfc5616acU, 0x112cfe7fU, 0x00504240U, 0x00000c0fU, 0x019b100bU}},
     {0xbd8ee98d8f7b1c5cULL, {0xfc127eacU, 0xf00ff23fU, 0xc8112078U, 0x00182c0fU, 0x099b1008U}},
+    // Additional title passes observed with high-precision colour.
+    {0x25792bd31e7f76b9ULL, {0x00fffeacU, 0x80fe7638U, 0xc81045d8U, 0x00182c0fU, 0x28000008U}},
+    {0x4c1a02b988951200ULL, {0x00fffeacU, 0x80fe7638U, 0x005049d8U, 0x00180000U, 0x28000028U}},
+    {0xba8f8c45a8b13364ULL, {0x00fffeacU, 0x80fe7638U, 0xc8113078U, 0x00182c0fU, 0x28000008U}},
+    {0x6ded46fb27e41bd6ULL, {0x000001ffU, 0x0ffc017dU, 0x00504240U, 0x00000c0fU, 0x2800000aU}},
+    {0x323d063de887af9dULL, {0x001216acU, 0x80fffe38U, 0xc8113078U, 0x00182c0fU, 0x284a1408U}},
+    {0x60919c5683417ce5ULL, {0x00127eacU, 0xf00ff23fU, 0xc8105858U, 0x00182c0fU, 0x284a1408U}},
 }};
 
 // Normalized keys observed on Ancient Lake, Ancient Lake DS and Clockwork
@@ -119,7 +126,7 @@ inline constexpr std::size_t sharedRaceKeys = 18;
 
 // The cache is created synchronously during application setup. Limit automatic
 // preparation to that call. In particular a mid-game MSAA reset must not wait.
-enum class Plan { None, Casual, Trial };
+enum class Plan { None, Casual, Trial, Online };
 inline thread_local Plan activePlan = Plan::None;
 struct Setup {
     Plan previous;
@@ -136,12 +143,36 @@ inline Plan choose(bool offline, bool trial, unsigned processors, const char* co
     return trial ? Plan::Trial : Plan::Casual;
 }
 
+inline Plan graphics_plan(Plan base, bool online, bool hardware, unsigned processors, const char* control) {
+    if (base != Plan::None || !hardware || !online || processors < 4 || (control && std::strcmp(control, "0") == 0))
+        return base;
+    return Plan::Online;
+}
+constexpr bool extra_title_key(const Seed& title) {
+    for (const auto& race : raceKeys)
+        if (title.key == race.key)
+            return false;
+    return true;
+}
+constexpr std::size_t warm_count(Plan plan) {
+    return plan == Plan::None ? 0 : (plan == Plan::Online ? sharedRaceKeys : raceKeys.size());
+}
+
 // Some RT64 builds only support regular pipeline submission.
 template <class Cache, class = void> struct has_native_warmup : std::false_type {};
 template <class Cache>
 struct has_native_warmup<Cache, std::void_t<decltype(std::declval<Cache&>().nativeWarmupEnabled(
                                     std::declval<Cache&>().device, std::declval<Cache&>().shaderFormat))>>
     : std::true_type {};
+
+// Validate the recorded description first, then match the actual target.
+// The HDR flag is part of the pipeline key, even for otherwise identical
+// draws. Use the resolved format rather than guessing from the user preset.
+template <class Cache, class Description> Description for_framebuffer(const Cache& cache, Description shader) {
+    if constexpr (has_native_warmup<Cache>::value)
+        shader.flags.usesHDR = cache.usesHDR;
+    return shader;
+}
 
 template <class Description, class Submit> bool submit_key(const Seed& seed, Submit submit) {
     static_assert(std::is_trivially_copyable_v<Description>);
@@ -173,8 +204,9 @@ template <class Description, class Cache> void queue(Cache& cache) {
         if (cache.nativeWarmupEnabled(cache.device, cache.shaderFormat)) {
             const auto prepare = [&](const auto& keys) {
                 for (const auto& seed : keys)
-                    submitted +=
-                        submit_key<Description>(seed, [&](const auto& shader) { cache.submitNativeWarmup(shader); });
+                    submitted += submit_key<Description>(seed, [&](const auto& shader) {
+                        cache.submitNativeWarmup(for_framebuffer(cache, shader));
+                    });
             };
             if (trial) {
                 prepare(raceKeys);
@@ -185,18 +217,29 @@ template <class Description, class Cache> void queue(Cache& cache) {
                              std::chrono::duration<double, std::milli>(elapsed).count());
             } else {
                 prepare(titleKeys);
+                // The late title camera also uses a race pipeline. The
+                // hardware path already queues this entry with raceKeys.
+                static_assert(raceKeys[16].key == 0xaa7a00154c700e22ULL);
+                prepare(std::array<Seed, 1>{raceKeys[16]});
                 std::fprintf(stderr, "[cpu-title-prep] requested=%u\n", submitted);
             }
             return;
         }
     }
 
-    const auto submit = [&](const auto& shader) { cache.submit(shader); };
+    const auto submit = [&](const auto& shader) { cache.submit(for_framebuffer(cache, shader)); };
     if (activePlan != Plan::None) {
         // GPU workers run asynchronously. The normal ubershader is available
         // if the first frame arrives before a specialized pipeline is ready.
-        for (std::size_t i = 0; i < (trial ? raceKeys.size() : sharedRaceKeys); ++i)
+        for (std::size_t i = 0; i < warm_count(activePlan); ++i)
             submitted += submit_key<Description>(raceKeys[i], submit);
+        // Fill only the missing intro pipelines in an offline casual boot.
+        // Never displace the compact online set or delay timed-run startup.
+        if (activePlan == Plan::Casual) {
+            for (const auto& key : titleKeys)
+                if (extra_title_key(key))
+                    submitted += submit_key<Description>(key, submit);
+        }
         std::fprintf(stderr, "[race-shaders] queued=%u\n", submitted);
     } else if (control && std::strcmp(control, "1") == 0) {
         // The original opt-in keys were recorded before normalization.
@@ -205,7 +248,7 @@ template <class Description, class Cache> void queue(Cache& cache) {
                 Description shader{};
                 std::memcpy(&shader, seed.words.data(), sizeof(shader));
                 if (shader.hash() == seed.key) {
-                    cache.submit(shader);
+                    submit(shader);
                     ++submitted;
                 }
             }

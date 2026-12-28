@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -178,7 +179,37 @@ class WorkloadScope {
     }
     WorkloadScope(const WorkloadScope&) = delete;
 };
+// The first successful upload can appear immediately. If HD is evicted again
+// soon afterwards, wait for the entire animation to remain resident before
+// switching back. Don't rebind the family on every streaming/cache cycle.
+struct ResidencyHold {
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point last_loss{}, stable_after{};
+    bool lost = false, waiting = false, visible = false;
+    bool allow(bool ready, Clock::time_point now) {
+        if (!ready) {
+            if (visible) {
+                waiting = lost && now - last_loss < std::chrono::seconds(3);
+                last_loss = now;
+                lost = true;
+            }
+            stable_after = {};
+            return visible = false;
+        }
+        if (waiting) {
+            if (stable_after == Clock::time_point{})
+                stable_after = now + std::chrono::seconds(1);
+            if (now < stable_after)
+                return false;
+            stable_after = {};
+            waiting = false;
+        }
+        return visible = true;
+    }
+};
 struct Frame {
+    std::vector<ResidencyHold> residency;
+    ResidencyHold::Clock::time_point recheck = ResidencyHold::Clock::time_point::max();
     std::unordered_set<std::uint64_t> blocked;
     SelectionPtr selection;
     const void* map = nullptr;
@@ -200,8 +231,13 @@ void capture(const void* renderer, Map& map, Replacements& replacements, Version
     const auto epoch = at == r.caches.end() ? 0 : at->second.epoch;
     const auto era = at == r.caches.end() ? 0 : at->second.era;
     const bool overflow = at != r.caches.end() && at->second.overflow;
-    if (frame.map != &map || frame.selection != selected || frame.epoch != epoch || frame.era != era ||
-        frame.source_version != global || frame.overflow != overflow) {
+    const bool reset = frame.map != &map || frame.selection != selected || frame.era != era;
+    const auto now = ResidencyHold::Clock::now();
+    if (reset || frame.epoch != epoch || frame.source_version != global || frame.overflow != overflow ||
+        now >= frame.recheck) {
+        if (reset)
+            frame.residency.assign(selected ? selected->groups.size() : 0, {});
+        frame.recheck = ResidencyHold::Clock::time_point::max();
         frame.map = &map;
         frame.selection = selected;
         frame.epoch = epoch;
@@ -212,11 +248,16 @@ void capture(const void* renderer, Map& map, Replacements& replacements, Version
         frame.overflow = overflow;
         if (selected && selected->map == &map.replacementMap) {
             frame.force_native |= selected->force_native;
+            std::size_t index = 0;
             for (const auto& group : selected->groups) {
                 bool ready = group.complete && selected->era == era;
                 for (const auto& member : group.members)
                     if (member.path.empty() || !map.replacementMap.getFromRelativePath(member.layer, member.path))
                         ready = false;
+                auto& hold = frame.residency[index++];
+                ready = hold.allow(ready, now);
+                if (hold.waiting && hold.stable_after != ResidencyHold::Clock::time_point{})
+                    frame.recheck = std::min(frame.recheck, hold.stable_after);
                 if (!ready)
                     for (const auto& member : group.members)
                         frame.blocked.insert(member.hash);

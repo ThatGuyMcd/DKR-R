@@ -1879,16 +1879,20 @@ void InstallManager::Impl::commit(std::string mode, std::string instance, std::s
             if (!previous.empty() && replacing_selected && text(previous, "digest", 64) != digest) {
                 library.select(digest);
                 Json values = Json::object();
-                for (const auto& [key, value] : previous.value("settings", Json::object()).items()) {
-                    auto trial = values;
-                    trial[key] = value;
-                    try {
-                        dkr::mods::code::configuration(*package, trial);
-                        values = std::move(trial);
-                    } catch (...) {
-                        warnings.push_back(
-                            "Setting '" + key +
-                            "' changed in this release. Its original value is kept in the transaction backup.");
+                // items() borrows its JSON. Keep the selected mod's settings alive throughout migration.
+                const auto settings = previous.find("settings");
+                if (settings != previous.end() && settings->is_object()) {
+                    for (const auto& [key, value] : settings->items()) {
+                        auto trial = values;
+                        trial[key] = value;
+                        try {
+                            dkr::mods::code::configuration(*package, trial);
+                            values = std::move(trial);
+                        } catch (...) {
+                            warnings.push_back(
+                                "Setting '" + key +
+                                "' changed in this release. Its original value is kept in the transaction backup.");
+                        }
                     }
                 }
                 library.settings(digest, values);

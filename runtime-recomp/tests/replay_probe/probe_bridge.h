@@ -29,8 +29,7 @@ typedef struct dkr_probe_memory_guard {
     uint8_t* ram;
     size_t bytes;
     uint64_t budget;
-    uint64_t* operations;
-    uint64_t* accesses;
+    uint64_t operations; // All operations charged so far, including checked inline memory.
     int watching;
 } dkr_probe_memory_guard;
 extern dkr_probe_memory_guard* dkr_probe_memory_guard_current;

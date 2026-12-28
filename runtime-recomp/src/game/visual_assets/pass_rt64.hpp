@@ -29,6 +29,7 @@ struct MaterialScope {
 class Pass {
     std::shared_ptr<const Catalogue> assets;
     Residency residency;
+    std::array<EmblemSelection, 2> emblem_selection{};
     int map = -1;
     unsigned remaining = 450000;
     const Rule* admitted = nullptr;
@@ -47,11 +48,17 @@ class Pass {
         return std::min(64.F, std::floor(32767.F / extent));
     }
     void submit(RT64::State& s, unsigned scratch, const Mesh& mesh, hlslpp::float4x4 transform, unsigned tile, float u,
-                float v) {
+                float v, unsigned opacity = 255) {
         auto& rsp = *s.rsp;
         auto& rdp = *s.rdp;
         const auto hash = rdp.tileReplacementHashes[tile];
+        const auto tint = rdp.primColorStack[rdp.primColorStackSize - 1];
         runtime::NativeDrawScope restore(s);
+        if (opacity != 255) {
+            rdp.setPrimColor(0, 0, 0xffffff00U | lit_channel(opacity, float(tint.w)));
+            // Translucent exposure samples test depth but do not write it.
+            rdp.setOtherMode(G_CYC_2CYCLE | G_TF_POINT | G_TP_PERSP, 0x005049d8U);
+        }
         const float precision = units(mesh);
         for (unsigned i = 0; i < 3; ++i)
             transform[i] *= 1.F / precision;
@@ -59,15 +66,19 @@ class Pass {
         rsp.modelMatrixStackSize = 3;
         rsp.modelViewProjChanged = true;
         rsp.modelViewProjInserted = false;
+        // Include the original tile path (tyres and generated scenery).
+        rdp.setCombine(runtime::vehicles::lighting::combine(!mesh.solid));
         if (mesh.texture || mesh.solid) {
-            rdp.setCombine(runtime::vehicles::lighting::combine(!mesh.solid));
             rsp.setTexture(0, 0, mesh.solid ? 0 : 1, 0xffff, 0xffff);
             if (mesh.texture) {
                 // Only the UV domain is virtual. RT64 samples the preloaded
                 // full resolution image without a guest TMEM upload.
                 rdp.setTile(0, G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, 0, 0, G_TX_CLAMP, G_TX_CLAMP, 5, 5, 0, 0);
                 rdp.setTileSize(0, 0, 0, 31 * 4, 31 * 4);
-                rdp.setTileReplacementHash(0, mesh.texture);
+                const auto key = mesh.rice_alias
+                                     ? emblem_selection[mesh.rice_alias & 1U].resolve(mesh, s.ext.textureCache)
+                                     : mesh.texture;
+                rdp.setTileReplacementHash(0, key);
                 u = v = 32 * 31;
             }
         } else {
@@ -85,9 +96,9 @@ class Pass {
                 out.x = std::lround(p.x * precision);
                 out.y = std::lround(p.y * precision);
                 out.z = std::lround(p.z * precision);
-                out.color.r = p.color >> 16;
-                out.color.g = p.color >> 8;
-                out.color.b = p.color;
+                out.color.r = lit_channel(p.color >> 16, float(tint.x));
+                out.color.g = lit_channel(p.color >> 8, float(tint.y));
+                out.color.b = lit_channel(p.color, float(tint.z));
                 out.color.a = 255;
                 std::memcpy(s.RDRAM + scratch + i * sizeof(out), &out, sizeof(out));
             }
@@ -198,10 +209,32 @@ class Pass {
                 const float size = length(matrix[0]);
                 if (!(size > 0 && size < 1000))
                     return false;
-                if (foliage(r->shape) || r->shape == Shape::Balloon) {
+                // The round buoy keeps its smile facing the player as the
+                // original sprite does, independent of the approach direction.
+                const bool sculpted = r->shape == Shape::Model && r->owner == "billboard-sculpted";
+                const bool buoy = sculpted && r->source == "ASSET_SPRITE_OBJECTS_BUOY";
+                const bool coin = sculpted && r->source == "ASSET_SPRITE_OBJECTS_SILVERCOIN";
+                const bool flag = sculpted && r->source == "ASSET_SPRITE_OBJECTS_CHECKPOINTFLAG";
+                const bool string = sculpted && r->source == "ASSET_SPRITE_OBJECTS_BALLOONSTRING";
+                if (foliage(r->shape) || r->shape == Shape::Balloon || buoy || coin || flag || string) {
                     // Keep the authored billboard basis (including camera roll).
                     // Use the same transformed anchor as the native append draw.
                     matrix[3] += positions[rsp.indices[0]];
+                    // Keep sprite animation tied to the original frame index.
+                    // Pivot the pennant about its pole and the cord about its knot.
+                    if ((coin || flag || string) && b.frames) {
+                        const auto phase = 2.F * std::numbers::pi_v<float> * float(b.frame) / float(b.frames);
+                        if (string) {
+                            matrix[1] += matrix[0] * (.09F * std::sin(phase));
+                        } else {
+                            const float angle = coin ? phase : .31F * std::sin(phase);
+                            const auto x = matrix[0], z = matrix[2];
+                            matrix[0] = x * std::cos(angle) - z * std::sin(angle);
+                            matrix[2] = z * std::cos(angle) + x * std::sin(angle);
+                            if (flag)
+                                matrix[3] += (matrix[0] - x) * 13.5F;
+                        }
+                    }
                 } else {
                     matrix = rsp.modelMatrixStack[0];
                     for (unsigned i = 0; i < 3; ++i)
@@ -222,8 +255,10 @@ class Pass {
                 return false;
             frame = frame.subspan(start, b.total);
         }
+        const bool blur = rotor(r->shape) && lod == 0 && !frame.empty();
         if (b.part == 0) {
-            if ((!whole && frame.size() != b.total) || rdp.colorCombinerStackSize >= RDP_EXTENDED_STACK_SIZE ||
+            if (!rdp.primColorStackSize || (!whole && frame.size() != b.total) ||
+                rdp.colorCombinerStackSize >= RDP_EXTENDED_STACK_SIZE ||
                 rdp.primColorStackSize >= RDP_EXTENDED_STACK_SIZE || rdp.envColorStackSize >= RDP_EXTENDED_STACK_SIZE)
                 return false;
             unsigned faces = 0;
@@ -234,6 +269,8 @@ class Pass {
                 if (!available(state, m.texture))
                     return false;
             }
+            if (blur)
+                faces += 2 * unsigned(frame.front().indices.size() / 3);
             if (faces > remaining || !faces)
                 return false;
             indices.resize(capacity);
@@ -248,11 +285,18 @@ class Pass {
         else if (!b.part) {
             if (rotor(r->shape)) {
                 const auto& pose = rotors.pose(attachment_owner);
-                const float c = std::cos(pose.angle), s = std::sin(pose.angle);
-                auto spinning = matrix;
-                spinning[0] = matrix[0] * c + matrix[1] * s;
-                spinning[1] = matrix[1] * c - matrix[0] * s;
-                submit(state, scratch, frame.front(), spinning, tile, u, v);
+                const auto blades = [&](float angle, unsigned opacity) {
+                    const float c = std::cos(angle), s = std::sin(angle);
+                    auto spinning = matrix;
+                    spinning[0] = matrix[0] * c + matrix[1] * s;
+                    spinning[1] = matrix[1] * c - matrix[0] * s;
+                    submit(state, scratch, frame.front(), spinning, tile, u, v, opacity);
+                };
+                if (blur) {
+                    blades(pose.angle - 2 * pose.trail_step(), 38);
+                    blades(pose.angle - pose.trail_step(), 76);
+                }
+                blades(pose.angle, 255);
                 frame = frame.subspan(1);
                 if (assets->diagnostics)
                     std::fprintf(stderr, "[visual-assets] rotor owner=%08X angle=%.4f rpm=%.1f\n", attachment_owner,

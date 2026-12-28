@@ -570,6 +570,10 @@
       "sha256": "88d05bec86a63b68e1b6570c4983085127ce2de622b9c583e6bc76b7521a9d6c"
     },
     {
+      "path": "patches/enhanced-water/dkr-descriptor-safety.patch",
+      "sha256": "b7e1a862c31b0a46eec73cf4ea7f07a7c696147807deb1c3cf24fb21adba3f73"
+    },
+    {
       "path": "patches/enhanced-water/dkr-upload-safety.patch",
       "sha256": "f8872c5f97cdd2d1566b2187568549c7144552e911764b044a68b015a94b2240"
     },
@@ -766,12 +770,20 @@
       "sha256": "137e207cbcaadcf467ed6e5cb240b234e47219ff91eee978e7ac74a4a3d29d5c"
     },
     {
+      "path": "patches/rt64/staged/rt64-delivery26.patch",
+      "sha256": "bf046e23e5714bf9f749a08b076e3f95b50ad4f3b0175769519d9e5ebb909456"
+    },
+    {
+      "path": "patches/rt64/staged/rt64-interpolation26.patch",
+      "sha256": "c805e525a63b1ba62fadb16e937f1ac6beb966958bf5c708cc050ee32e90a1fd"
+    },
+    {
       "path": "patches/rt64/staged/0021-trace-raster-workloads.patch",
       "sha256": "a4d988dd3bd88b091467b16f937253f8342550fb1600c0177da329654fdafb21"
     },
     {
       "path": "patches/rt64/staged/0015-warm-common-raster-keys.patch",
-      "sha256": "ffb9a59f02746817d2c46401ffed24ef1db1d66cfa59a2d0ae9f20fd9509df4c"
+      "sha256": "160701d59253696503e27a05e9248f3131db33f763d6236774a3bc4a10be558c"
     },
     {
       "path": "patches/rt64/staged/0011-raster-compile-wakeups.patch",

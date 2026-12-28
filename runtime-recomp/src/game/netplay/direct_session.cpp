@@ -2,6 +2,7 @@
 #include "netplay/session_chat/chat.hpp"
 #include "netplay/session_chat/voice.hpp"
 #include "netplay/session_chat/race_faces.hpp"
+#include "netplay/session_chat/platform.hpp"
 #include "netplay/session_chat/owner_glue.hpp"
 #include "netplay/session_chat/settings.hpp"
 #include "netplay/peer_relay/owner_glue.hpp"
@@ -1057,6 +1058,7 @@ void DirectSession::disconnect_locally(std::string_view reason, bool announce) {
         is_host_ = false;
         // A retired transport will not pump the directory owner again.
         dkr::faces::room.reset(match_id_);
+        dkr::platform_badge::room.reset(match_id_);
         dkr::voice::room.reset(match_id_);
         retire_directory_room(this);
         lobby_locked_ = false;
@@ -6422,6 +6424,11 @@ void DirectSession::pump_locked() {
                 const bool admitted = is_host_ ? (party->enabled ? party->peer(packet_sender) != nullptr
                                                                  : peer_by_sender(packet_sender) != nullptr)
                                                : (packet_sender == host_sender_id_ && source == host_address_);
+                if (admitted && party->enabled && !party->running && !party->stopping &&
+                    message.body.size() >= 6 && message.body[5] == dkr::platform_badge::Kind) {
+                    dkr::platform_badge::room.receive(packet_sender, message.body);
+                    continue;
+                }
                 if (admitted && party->enabled && message.body.size() >= 6 && message.body[5] == dkr::faces::Kind) {
                     dkr::faces::room.receive(packet_sender, message.body, dkr::faces::Clock::now());
                     continue;

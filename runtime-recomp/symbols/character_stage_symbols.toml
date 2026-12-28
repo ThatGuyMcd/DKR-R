@@ -1,0 +1,23 @@
+# Native single-view Character Select. Matrix addresses differ between the two US payloads.
+schema = 1
+header = "character_stage_symbols.hpp"
+table = "sdk"
+hex = "upper"
+symbols = [
+  "gViewMatrixF",
+  "gInverseViewMatrixF",
+  "gPerspectiveMatrixF",
+  "gViewProjMatrixF",
+  "gInverseViewMatrix",
+  "gPerspectiveMatrix",
+]
+template = '''#pragma once
+#include <array>
+#include <cstdint>
+namespace dkr::runtime::character_stage_symbols {
+using Matrices = std::array<std::uint32_t, 6>;
+inline constexpr Matrices symbols77{@ALL:77@};
+inline constexpr Matrices symbols80{@ALL:80@};
+inline constexpr const Matrices& for_revision(bool us_v80) { return us_v80 ? symbols80 : symbols77; }
+}
+'''

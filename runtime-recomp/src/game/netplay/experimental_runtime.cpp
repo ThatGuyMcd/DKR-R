@@ -1524,7 +1524,6 @@ bool run_runtime(ultramodern::renderer::WindowHandle window, const std::filesyst
                     }
                     shared.observe(scene, local, launch->player_count);
                     host_settings_check.pulse(&lobby, initial.host, session.epoch(), now);
-                    const bool dynamic = lobby.view().room.rules.automatic_input_delay;
                     const bool delay_paused =
                         pump.view().wait == PumpWait::ScenePeers || pump.view().wait == PumpWait::ScenePreparation;
                     live_delay.pulse(session.epoch(), 1, session.frontier(), delay_paused,

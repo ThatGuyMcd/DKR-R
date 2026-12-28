@@ -3,6 +3,7 @@
 
 int main() {
     using namespace ultramodern::renderer;
+    namespace display = dkr::display;
     GraphicsConfig accurate{};
     accurate.ar_option = AspectRatio::Expand;
     accurate.hr_option = HUDRatioMode::Original;
@@ -52,12 +53,23 @@ int main() {
         config.ar_option = AspectRatio::Expand;
         config.hr_option = HUDRatioMode::Original;
         config.api_option = GraphicsApi::Vulkan;
-        dkr::runtime::mobile_graphics::apply_preset(config, preset);
+        display::Settings screen{display::Aspect::Window, -1, 4};
+        dkr::runtime::mobile_graphics::apply_preset(config, screen, preset);
         if (config.ar_option != AspectRatio::Expand || config.hr_option != HUDRatioMode::Original ||
             config.api_option != GraphicsApi::Vulkan || config.ds_option != 1 ||
             config.msaa_option != Antialiasing::None)
             return 3;
         const bool quality = preset == dkr::runtime::mobile_graphics::Preset::Quality;
+        if (screen.height != (quality ? 0 : 480) || screen.legacy_downsample != 1)
+            return 11;
+        if (quality) {
+            for (const auto size : {display::Size{1280, 800}, display::Size{1196, 800}, display::Size{1600, 1000},
+                                    display::Size{1920, 1080}, display::Size{2400, 1080}}) {
+                const auto resolved = display::resolve(screen, size.width, size.height);
+                if (resolved.render != size || resolved.integer)
+                    return 12;
+            }
+        }
         if (config.res_option != (quality ? Resolution::Auto : Resolution::Original2x) ||
             config.hpfb_option != (quality ? HighPrecisionFramebuffer::On : HighPrecisionFramebuffer::Off) ||
             config.rr_manual_value != (preset == dkr::runtime::mobile_graphics::Preset::Battery ? 30 : 60))
@@ -68,7 +80,10 @@ int main() {
         GraphicsConfig config{};
         config.ar_option = AspectRatio::Expand;
         config.hr_option = HUDRatioMode::Original;
-        dkr::runtime::mobile_graphics::apply_preset(config, preset);
+        display::Settings screen{display::Aspect::Window, 1080, 4};
+        dkr::runtime::mobile_graphics::apply_preset(config, screen, preset);
+        if (screen.height != 240 || screen.legacy_downsample != 1)
+            return 13;
         if (config.res_option != Resolution::Original || config.ds_option != 1 ||
             config.msaa_option != Antialiasing::None || config.hpfb_option != HighPrecisionFramebuffer::Off ||
             config.ar_option != AspectRatio::Expand || config.hr_option != HUDRatioMode::Original ||
@@ -84,22 +99,35 @@ int main() {
             GraphicsConfig config{};
             config.res_option = Resolution::Auto;
             config.msaa_option = Antialiasing::MSAA8X;
-            dkr::runtime::mobile_graphics::apply_preset(config, preset);
+            const display::Stereo stereo{display::StereoMode::SideBySide, 6, 512};
+            display::Settings screen{display::Aspect::Wide, 2160, 2, stereo};
+            dkr::runtime::mobile_graphics::apply_preset(config, screen, preset);
+            if (screen.aspect != display::Aspect::Wide || screen.stereo != stereo)
+                return 14;
             const int anisotropy = preset_anisotropy(preset);
-            if (matching_preset(config, anisotropy, true) != preset)
+            if (matching_preset(config, screen, anisotropy, true) != preset)
                 return 6;
-            if (matching_preset(config, anisotropy, false) != (low_load ? std::nullopt : std::optional{preset}))
+            if (matching_preset(config, screen, anisotropy, false) != (low_load ? std::nullopt : std::optional{preset}))
                 return 7;
-            if (matching_preset(config, anisotropy == 16 ? 4 : 16, true))
+            if (matching_preset(config, screen, anisotropy == 16 ? 4 : 16, true))
                 return 8;
             auto tuned = config;
             tuned.msaa_option = Antialiasing::MSAA4X;
-            if (matching_preset(tuned, anisotropy, true))
+            if (matching_preset(tuned, screen, anisotropy, true))
                 return 9;
             tuned = config;
             tuned.rr_manual_value = 120;
-            if (matching_preset(tuned, anisotropy, true))
+            if (matching_preset(tuned, screen, anisotropy, true))
                 return 10;
+            screen.legacy_downsample = 2;
+            if (matching_preset(config, screen, anisotropy, true))
+                return 15;
+            screen.legacy_downsample = 1;
+            for (const int height : {-1, 800, 2160}) {
+                screen.height = height;
+                if (matching_preset(config, screen, anisotropy, true) || screen.height != height)
+                    return 16;
+            }
         }
     }
     std::cout << "PASS: explicit performance budgets and HUD/API/aspect preservation\n";

@@ -1,5 +1,6 @@
 #include "../session_log.hpp"
 #include "live_delay.hpp"
+#include "correction_margin.hpp"
 #include "response_trace.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -139,8 +140,11 @@ bool decode(std::span<const std::uint8_t> b, DelayMessage& m) {
     m = n;
     return true;
 }
-void DelayPolicy::reset(unsigned, Clock::time_point now) {
+void DelayPolicy::reset(unsigned, Clock::time_point now, bool raised_margin) {
     changed_ = stable_ = now;
+    // After independent receivers needed another frame, don't undo that
+    // change at the next quiet report. This only defers a reduction.
+    hold_until_ = raised_margin ? now + std::chrono::seconds(3) : now;
     recovery_until_ = {};
     pressure_reports_ = 0;
 }
@@ -225,8 +229,15 @@ std::optional<unsigned> DelayPolicy::evaluate(unsigned current, unsigned window,
     // after a real network block and probe the last two frames slowly.
     const bool spare = current > 2 && window >= 6 && !busy && !pressure && rtt_ms && late <= 1;
     const bool drain = !waits && ((short_path && current > 1 && !late) || spare);
-    const auto reduction = drain ? std::chrono::milliseconds(500) : std::chrono::milliseconds(2000);
-    if (current && now >= recovery_until_ && now - stable_ >= reduction && now - changed_ >= reduction) {
+    // A single quiet half-second between bursts is not evidence that a
+    // transiting input will stay ahead. Avoid cycling the same 3-5 ticks
+    // of lead on longer links. Keep rapid recovery above the transit cost,
+    // on short links, and whenever actual input starvation requires a raise.
+    const bool near_transit = busy && window >= 12 && rtt_ms >= 90 && rtt_ms <= 260 &&
+                              current >= 3 && current <= 5 && (current - 1) * 1000 <= rtt_ms * 30;
+    const auto reduction = std::chrono::milliseconds(near_transit ? 5000 : (drain ? 500 : 2000));
+    if (current && now >= recovery_until_ && now >= hold_until_ && now - stable_ >= reduction &&
+        now - changed_ >= reduction) {
         changed_ = stable_ = now;
         return current - 1;
     }
@@ -547,6 +558,7 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             if (origin == reports_.end() || now - origin->second.at > std::chrono::seconds(2))
                 continue;
             unsigned late = 0, waits = 0, blocked = 0;
+            CorrectionMargin margin;
             bool fresh = true, measured = true, pressure = false, busy = false;
             bool slow_receiver = false, covered_pressure = true;
             bool receiver_under_load = false;
@@ -570,6 +582,8 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
                     }
                     late = std::max(late, m.owner_late[owner]);
                     waits = std::max(waits, m.owner_waits[owner]);
+                    margin.observe(m.owner_samples[owner], m.owner_late[owner], m.replay_us, m.interval_us,
+                                   m.blocked_ms, m.arrival_age_ms, m.rtt_ms);
                     measured &= m.owner_samples[owner] != 0 || m.owner_waits[owner] != 0;
                     if (m.owner_waits[owner])
                         blocked = std::max(blocked, m.blocked_ms);
@@ -599,9 +613,24 @@ void LiveDelay::pulse(std::uint64_t epoch, std::uint64_t controls, std::uint32_t
             auto [policy, inserted] = policies_.try_emplace(member);
             if (inserted)
                 policy->second.reset(origin->second.message.delay, now);
+            // Independent receivers must be spending real time replaying.
+            // A long path on its own should shed its initial buffer quickly.
+            const auto lead = origin->second.message.delay;
+            if (id.dynamic && id.local_racer && racers.size() >= 4 && fresh && measured && window_ >= 12 &&
+                rtt >= 90 && rtt <= 260 && lead >= 3 && lead <= 5 && margin.replay_busy >= 2)
+                busy = true;
             auto target = policy->second.evaluate(origin->second.message.delay, window_, origin->second.message.rtt_ms,
                                                   late, waits, fresh, measured, now, pressure, busy, blocked,
                                                   slow_receiver && origin->second.cost.forward_bound());
+            const auto adjusted = margin.adjust(target, origin->second.message.delay, origin->second.message.rtt_ms,
+                                                unsigned(racers.size()), window_, id.dynamic && fresh && measured,
+                                                id.local_racer, member == id.local);
+            if (adjusted != target) {
+                target = adjusted;
+                const bool raised = id.dynamic && id.local_racer && racers.size() == 8 && window_ >= 12 &&
+                                    target && *target > lead && *target <= 5 && lead >= 2;
+                policy->second.reset(target.value_or(lead), now, raised);
+            }
             if (!target)
                 continue;
             // A full observer-hosted race has two transport hops. Repeated

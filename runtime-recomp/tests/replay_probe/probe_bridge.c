@@ -77,9 +77,18 @@ static void check_watch(void) {
     }
 }
 
+// The guard charges every access immediately. Between bridge calls only
+// checked inline reads and writes can advance it. Account that exact delta
+// before exposing counters to diagnostics, the DSP or nested calls.
+static void account_inline(void) {
+    probe.result.memory_accesses += probe.memory_guard.operations - probe.result.operations;
+    probe.result.operations = probe.memory_guard.operations;
+}
+
 void dkr_probe_block(const char* operation) {
     if (!probe.active)
         abort();
+    account_inline();
     probe.result.blocked = operation;
     // This is a normal transactional prediction fence, not a guest fault.
     // Do not consume the bounded boss-failure diagnostics on an expected retry.
@@ -101,7 +110,8 @@ int dkr_probe_diagnostic_read(uint8_t* ram, uint32_t address, unsigned width, ui
 void dkr_probe_checkpoint(void) {
     if (!probe.active)
         abort();
-    if (++probe.result.operations > probe.budget)
+    ++probe.result.operations;
+    if (++probe.memory_guard.operations > probe.budget)
         dkr_probe_block("operation-budget");
 }
 void dkr_probe_enter(const char* function) {
@@ -227,6 +237,8 @@ static void remember_dma(uint8_t* scratch, uint32_t addr, unsigned length) {
 
 int dkr_probe_dsp_begin(uint8_t* ram, uint8_t* scratch) {
     recording = NULL;
+    if (probe.active)
+        account_inline();
     if (!probe.active || probe.watch_address || ram != probe.ram || !scratch || probe.result.operations >= probe.budget)
         return 0;
     for (unsigned i = 0; i < DSP_SLOTS; ++i) {
@@ -249,6 +261,7 @@ int dkr_probe_dsp_begin(uint8_t* ram, uint8_t* scratch) {
         }
         memcpy(scratch, t->result, sizeof(t->result));
         probe.result.operations += t->operations;
+        probe.memory_guard.operations = probe.result.operations;
         probe.result.memory_accesses += t->accesses;
         probe.last_file = t->file;
         probe.last_line = t->line;
@@ -270,6 +283,7 @@ void dkr_probe_dsp_finish(uint8_t* scratch) {
     recording = NULL;
     if (!t || !probe.active || !t->count || scratch != recording_dmem)
         return;
+    account_inline();
     for (unsigned i = 0; i < t->count; ++i) {
         AudioBlock* b = &t->blocks[i];
         memcpy(b->final, probe.ram + b->address, DSP_BLOCK);
@@ -358,11 +372,11 @@ static dkr_probe_result run_frame(dkr_probe_entry entry, uint8_t* ram, size_t by
         return rejected;
     }
     probe.active = 1;
-    probe.memory_guard = (dkr_probe_memory_guard){
-        ram, bytes, budget, &probe.result.operations, &probe.result.memory_accesses, probe.watch_address != 0};
+    probe.memory_guard = (dkr_probe_memory_guard){ram, bytes, budget, 0, probe.watch_address != 0};
     dkr_probe_memory_guard_current = &probe.memory_guard;
     if (setjmp(probe.boundary) == 0) {
         entry(ram, context);
+        account_inline();
         check_watch();
         if (probe.result.stack_depth)
             dkr_probe_block("unbalanced-guest-return");
@@ -390,6 +404,8 @@ dkr_probe_result dkr_probe_run(dkr_probe_entry entry, uint8_t* ram, size_t bytes
 }
 dkr_probe_result dkr_probe_run_native(dkr_probe_entry entry, uint8_t* ram, struct recomp_context* context) {
     dkr_probe_result rejected = {0};
+    if (probe.active)
+        account_inline();
     if (!probe.active || !probe.native_callbacks || !mod_service || ram != probe.ram || !entry || !context ||
         probe_frame + 1 >= DKR_PROBE_NATIVE_DEPTH || probe.result.operations >= probe.budget) {
         rejected.blocked = "invalid-owned-native-invocation";
@@ -408,6 +424,7 @@ dkr_probe_result dkr_probe_run_native(dkr_probe_entry entry, uint8_t* ram, struc
     // Charge the SAME root budget. Recursing through native callbacks cannot
     // obtain another budget or bypass the aggregate guest-stack bound.
     parent->result.operations += result.operations;
+    parent->memory_guard.operations = parent->result.operations;
     parent->result.memory_accesses += result.memory_accesses;
     parent->result.guest_entries += result.guest_entries;
     return result;

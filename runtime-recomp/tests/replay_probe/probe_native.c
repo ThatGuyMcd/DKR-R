@@ -122,7 +122,10 @@ static dkr_probe_native_state state;
    the renderer may replace it, or keep it, using its own immutable image. */
 void dkr_probe_mesh_begin(uint8_t* ram, recomp_context* ctx, dkr_owned_draw_event* e) {
     memset(e, 0, sizeof(*e));
-    if (!canonical_presentation || state.scene_unload_phase)
+    // The personal camera already selected and lit its model before this
+    // draw. Do not replace it later with a fast-shaded model whose reflective
+    // coordinates belong to another draw. Split views still need observation.
+    if (!canonical_presentation || state.scene_unload_phase || dkr_probe_local_pass_viewer() >= 0)
         return;
     const uint32_t object = (uint32_t)ctx->r5;
     const uint32_t dl = DKR_PROBE_REVISION == 77 ? 0x8011AE8CU : 0x8011B40CU;
@@ -1071,6 +1074,11 @@ static void draw_marker(uint8_t* rdram, gpr pointer, unsigned kind, unsigned tok
     draw_event(kind, (uint32_t)MEM_W(0, pointer), token);
 }
 static int owned_presentation_hook(const char* name, uint8_t* rdram, recomp_context* ctx) {
+    // Select the model before the isolated one-camera draw shades its vertices
+    // and emits its material list. Rebuilding a different LOD after the draw
+    // otherwise alternates fast and fancy lighting as the distance changes.
+    if (strcmp(name, "dkr_apply_maximum_racer_detail") == 0 && dkr_probe_local_pass_detail())
+        return dkr_probe_full_detail_hook(name, rdram, ctx);
     if (strcmp(name, "dkr_presentation_object_begin") == 0) {
         const uint32_t view = DKR_PROBE_REVISION == 77 ? 0x8011B0B4U : 0x8011B634U;
         // At this pinned site a0 is already the trace category (2). The

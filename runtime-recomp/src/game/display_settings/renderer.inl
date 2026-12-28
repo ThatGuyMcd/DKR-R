@@ -16,8 +16,10 @@ void ApplyDisplayRequest(RT64::Application& application, bool notify, bool origi
     if (application.device)
         if (const auto limit = application.device->getCapabilities().maxTextureSize)
             device_limit = unsigned(std::min<std::uint64_t>(limit, DimensionLimit));
-    if (!dkr::runtime::enhancements::modern_presentation_enabled())
+    if (!dkr::runtime::enhancements::modern_presentation_enabled()) {
+        active_wide_16_9 = false;
         return;
+    }
     auto request = *published.load();
     if (original_canvas)
         request.aspect = Aspect::Original;
@@ -33,6 +35,7 @@ void ApplyDisplayRequest(RT64::Application& application, bool notify, bool origi
     config.resolution = RT64::UserConfiguration::Resolution::Manual;
     config.resolutionMultiplier = value.scale;
     config.downsampleMultiplier = value.downsample;
+    active_wide_16_9 = !original_canvas && request.stereo.mode == StereoMode::Off && value.aspect == 16. / 9.;
     dkr::runtime::enhancements::set_fit_to_window_enabled(std::abs(value.aspect - 4. / 3.) > 0.000001);
     if (changed) {
         if (notify)

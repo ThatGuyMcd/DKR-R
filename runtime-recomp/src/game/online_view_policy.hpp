@@ -70,6 +70,26 @@ struct Plan {
     bool own_view = false;
     bool hub = false;
 };
+// HudElement_LapText animates in absolute screen coordinates. Match the
+// single-camera endpoints while retaining each word's distance to its stop.
+// The 5th-8th cameras already own a single-player HUD.
+inline constexpr int lap_stop(unsigned layout, unsigned owner, unsigned element, int stop) {
+    if (!layout || layout > 3 || owner > layout)
+        return stop;
+    const bool right = owner & 1U;
+    const bool pair = layout == 1;
+    if (element == 29 && stop == (pair ? -31 : right ? 50 : -100))
+        return -41; // FINAL
+    if (element == 30) {
+        if (stop == (pair ? -16 : right ? 60 : -90))
+            return -21; // LAP 2
+        if (stop == (pair ? 41 : right ? 100 : -50))
+            return 51; // FINAL LAP
+    }
+    if (element == 31 && stop == (pair ? 27 : right ? 91 : -59))
+        return 32; // 2
+    return stop;
+}
 // The two Wrong Way sprites share a slide authored around the split column.
 // After the ordinary widget transform their resting midpoint in the 320-wide
 // HUD is 103 on the left and 208 on the right. Translate both parts together,

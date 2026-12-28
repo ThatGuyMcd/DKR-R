@@ -27,6 +27,16 @@ int main() {
             if (!ok)
                 throw std::runtime_error(message);
         };
+        {
+            using namespace std::chrono_literals;
+            w::ResidencyHold water;
+            const auto now = w::ResidencyHold::Clock::time_point{};
+            check(water.allow(true, now), "First HD load delayed");
+            check(!water.allow(false, now) && water.allow(true, now + 1ms), "First recovery blocked");
+            check(!water.allow(false, now + 2ms) && !water.allow(true, now + 3ms), "HD flicker on repeated loss");
+            check(!water.allow(false, now + 800ms) && !water.allow(true, now + 900ms), "Rapid reload leaked");
+            check(!water.allow(true, now + 1500ms) && water.allow(true, now + 1900ms), "Wrong HD recovery time");
+        }
         Map map;
         int renderer = 0, old_slot = 0, new_slot = 0, texture = 0;
         auto complete = w::select_families(&map.replacementMap, 1, {{{{1, 0, "A"}, {2, 0, "B"}}, true}});
