@@ -422,6 +422,10 @@
         {
           "path": "patches/plume/0007-probe-required-d3d12-shader-model.patch",
           "sha256": "feab334e92d2e32c725b48ee0d4d344ea9553816e8f75844067b4cd3316f42ca"
+        },
+        {
+          "path": "patches/plume/0008-reserve-background-graphics-queue.patch",
+          "sha256": "61e8d58000ae45508578c13d63312109f7615bef5cc4b6c93dc8727636f82d6c"
         }
       ]
     },

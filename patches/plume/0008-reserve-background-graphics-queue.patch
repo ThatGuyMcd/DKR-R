@@ -1,0 +1,133 @@
+diff --git a/plume_render_interface.h b/plume_render_interface.h
+index 20485570540adaf0d97c50a67c8acfb13cfc8645..9fd219c9fdcb54d6aadf995565b7c68964557505 100644
+--- a/plume_render_interface.h
++++ b/plume_render_interface.h
+@@ -232,6 +232,7 @@ namespace plume {
+         virtual std::unique_ptr<RenderPipeline> createGraphicsPipeline(const RenderGraphicsPipelineDesc &desc) = 0;
+         virtual std::unique_ptr<RenderPipeline> createRaytracingPipeline(const RenderRaytracingPipelineDesc &desc, const RenderPipeline *previousPipeline = nullptr) = 0;
+         virtual std::unique_ptr<RenderCommandQueue> createCommandQueue(RenderCommandListType type) = 0;
++        virtual std::unique_ptr<RenderCommandQueue> reserveBackgroundGraphicsQueue() { return nullptr; }
+         virtual std::unique_ptr<RenderBuffer> createBuffer(const RenderBufferDesc &desc) = 0;
+         virtual std::unique_ptr<RenderTexture> createTexture(const RenderTextureDesc &desc) = 0;
+         virtual std::unique_ptr<RenderAccelerationStructure> createAccelerationStructure(const RenderAccelerationStructureDesc &desc) = 0;
+diff --git a/plume_vulkan.cpp b/plume_vulkan.cpp
+index f1dd5032706fe9396c42b1a25075b11ffb308a3d..71e8e7ab516d71cc36cd7a2c278d84de2362ca43 100644
+--- a/plume_vulkan.cpp
++++ b/plume_vulkan.cpp
+@@ -3545,7 +3545,7 @@ namespace plume {
+ 
+     // VulkanCommandQueue
+ 
+-    VulkanCommandQueue::VulkanCommandQueue(VulkanDevice *device, RenderCommandListType type) {
++    VulkanCommandQueue::VulkanCommandQueue(VulkanDevice *device, RenderCommandListType type, bool reserved) {
+         assert(device != nullptr);
+         assert(type != RenderCommandListType::UNKNOWN);
+ 
+@@ -3553,7 +3553,7 @@ namespace plume {
+         this->type = type;
+ 
+         familyIndex = device->queueFamilyIndices[toFamilyIndex(type)];
+-        device->queueFamilies[familyIndex].add(this);
++        device->queueFamilies[familyIndex].add(this, reserved);
+     }
+ 
+     VulkanCommandQueue::~VulkanCommandQueue() {
+@@ -3703,19 +3703,25 @@ namespace plume {
+     
+     // VulkanQueueFamily
+ 
+-    void VulkanQueueFamily::add(VulkanCommandQueue *virtualQueue) {
++    void VulkanQueueFamily::add(VulkanCommandQueue *virtualQueue, bool reserved) {
+         assert(virtualQueue != nullptr);
+ 
+-        // Insert virtual queue into the queue with the least amount of virtual queues.
+-        uint32_t queueIndex = 0;
+-        uint32_t lowestCount = UINT_MAX;
+-        for (uint32_t i = 0; i < queues.size(); i++) {
+-            uint32_t virtualQueueCount = uint32_t(queues[i].virtualQueues.size());
+-            if (virtualQueueCount < lowestCount) {
+-                queueIndex = i;
+-                lowestCount = virtualQueueCount;
++        // Keep the last queue available exclusively to the offscreen worker.
++        // Gameplay queues retain their normal balancing across the other queues.
++        uint32_t queueIndex = reserved ? uint32_t(queues.size() - 1) : 0;
++        if (!reserved) {
++            uint32_t lowestCount = UINT_MAX;
++            for (uint32_t i = 0; i < queues.size(); i++) {
++                const auto &candidate = queues[i];
++                if (!candidate.reserved && candidate.virtualQueues.size() < lowestCount) {
++                    queueIndex = i;
++                    lowestCount = uint32_t(candidate.virtualQueues.size());
++                }
+             }
+         }
++        else {
++            queues[queueIndex].reserved = true;
++        }
+ 
+         if (queues[queueIndex].mutex == nullptr) {
+             queues[queueIndex].mutex = std::make_unique<std::mutex>();
+@@ -3729,7 +3735,11 @@ namespace plume {
+     void VulkanQueueFamily::remove(VulkanCommandQueue *virtualQueue) {
+         assert(virtualQueue != nullptr);
+ 
+-        queues[virtualQueue->queueIndex].virtualQueues.erase(virtualQueue);
++        auto &queue = queues[virtualQueue->queueIndex];
++        queue.virtualQueues.erase(virtualQueue);
++        if (queue.virtualQueues.empty()) {
++            queue.reserved = false;
++        }
+     }
+ 
+     // VulkanDevice
+@@ -4184,6 +4194,14 @@ namespace plume {
+         return std::make_unique<VulkanRaytracingPipeline>(this, desc, previousPipeline);
+     }
+ 
++    std::unique_ptr<RenderCommandQueue> VulkanDevice::reserveBackgroundGraphicsQueue() {
++        auto &family = queueFamilies[queueFamilyIndices[toFamilyIndex(RenderCommandListType::DIRECT)]];
++        if (family.queues.size() < 2 || !family.queues.back().virtualQueues.empty()) {
++            return nullptr;
++        }
++        return std::make_unique<VulkanCommandQueue>(this, RenderCommandListType::DIRECT, true);
++    }
++
+     std::unique_ptr<RenderCommandQueue> VulkanDevice::createCommandQueue(RenderCommandListType type) {
+         return std::make_unique<VulkanCommandQueue>(this, type);
+     }
+diff --git a/plume_vulkan.h b/plume_vulkan.h
+index 0a1edbe31df57f614314d0d076c1c6051074de60..532808c9efe82845c42bdd947bee703ae6f67d6e 100644
+--- a/plume_vulkan.h
++++ b/plume_vulkan.h
+@@ -371,7 +371,7 @@ namespace plume {
+         std::unordered_set<VulkanSwapChain *> swapChains;
+         RenderCommandListType type = RenderCommandListType::UNKNOWN;
+ 
+-        VulkanCommandQueue(VulkanDevice *device, RenderCommandListType type);
++        VulkanCommandQueue(VulkanDevice *device, RenderCommandListType type, bool reserved = false);
+         ~VulkanCommandQueue() override;
+         std::unique_ptr<RenderCommandList> createCommandList() override;
+         std::unique_ptr<RenderSwapChain> createSwapChain(const RenderSwapChainDesc &desc) override;
+@@ -393,12 +393,13 @@ namespace plume {
+         VkQueue vk;
+         std::unique_ptr<std::mutex> mutex;
+         std::unordered_set<const VulkanCommandQueue *> virtualQueues;
++        bool reserved = false;
+     };
+ 
+     struct VulkanQueueFamily {
+         std::vector<VulkanQueue> queues;
+ 
+-        void add(VulkanCommandQueue *virtualQueue);
++        void add(VulkanCommandQueue *virtualQueue, bool reserved);
+         void remove(VulkanCommandQueue *virtualQueue);
+     };
+ 
+@@ -427,6 +428,7 @@ namespace plume {
+         std::unique_ptr<RenderPipeline> createGraphicsPipeline(const RenderGraphicsPipelineDesc &desc) override;
+         std::unique_ptr<RenderPipeline> createRaytracingPipeline(const RenderRaytracingPipelineDesc &desc, const RenderPipeline *previousPipeline) override;
+         std::unique_ptr<RenderCommandQueue> createCommandQueue(RenderCommandListType type) override;
++        std::unique_ptr<RenderCommandQueue> reserveBackgroundGraphicsQueue() override;
+         std::unique_ptr<RenderBuffer> createBuffer(const RenderBufferDesc &desc) override;
+         std::unique_ptr<RenderTexture> createTexture(const RenderTextureDesc &desc) override;
+         std::unique_ptr<RenderAccelerationStructure> createAccelerationStructure(const RenderAccelerationStructureDesc &desc) override;
