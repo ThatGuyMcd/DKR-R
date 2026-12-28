@@ -45,7 +45,7 @@ fs::path asset(const fs::path& root, const std::string& name) {
     fs::path rel(std::u8string(name.begin(), name.end()));
     require(!rel.has_root_path(), "An asset uses an absolute path.");
     auto file = root;
-    for (auto& part : rel) {
+    for (const auto& part : rel) {
         require(!part.empty() && part != "." && part != "..", "An asset points outside this track.");
         file /= part;
         require(!fs::is_symlink(fs::symlink_status(file)), "Links are not supported inside a track.");
