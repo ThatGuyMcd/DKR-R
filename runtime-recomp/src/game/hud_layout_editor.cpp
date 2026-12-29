@@ -111,8 +111,9 @@ bool button(const char* text, float width = 0) {
     const bool reset = caption.starts_with("RESET") || caption.starts_with("DELETE") || caption == "REPLACE";
     const bool apply = caption.starts_with("APPLY") || caption.starts_with("SAVE") || caption == "COPY";
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.F);
-    ImGui::PushStyleColor(ImGuiCol_Button, reset ? IM_COL32(133, 52, 22, 255)
-                                               : apply ? IM_COL32(8, 115, 97, 255) : IM_COL32(20, 57, 77, 255));
+    ImGui::PushStyleColor(ImGuiCol_Button, reset   ? IM_COL32(133, 52, 22, 255)
+                                           : apply ? IM_COL32(8, 115, 97, 255)
+                                                   : IM_COL32(20, 57, 77, 255));
     const bool pressed = ImGui::Button((std::string("##hud-") + text).c_str(), size);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();

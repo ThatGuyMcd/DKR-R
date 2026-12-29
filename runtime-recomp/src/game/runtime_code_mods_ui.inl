@@ -272,15 +272,17 @@ void DrawCustomMagicCodeLibrary(float requested_width, bool locked) {
             ImGui::PushID(item.digest.c_str());
             PaddockEnter enter(int(first + col) + 4);
             bool settings = false;
-            const bool details = DrawLibraryCard(cards[col], {grid.x + col * (card_width + kModsCardGap), y},
-                                                 card_width, height, false, busy, [&](bool enabled) {
-                                                     if (item.selected && (!enabled || item.approved))
-                                                         g_code_library.enable(item.digest, enabled);
-                                                     else {
-                                                         g_code_details = item.digest;
-                                                         g_code_details_request = true;
-                                                     }
-                                                 }, &settings);
+            const bool details = DrawLibraryCard(
+                cards[col], {grid.x + col * (card_width + kModsCardGap), y}, card_width, height, false, busy,
+                [&](bool enabled) {
+                    if (item.selected && (!enabled || item.approved))
+                        g_code_library.enable(item.digest, enabled);
+                    else {
+                        g_code_details = item.digest;
+                        g_code_details_request = true;
+                    }
+                },
+                &settings);
             if (details || settings) {
                 g_code_scroll_to_settings = settings;
                 g_code_details = item.digest;

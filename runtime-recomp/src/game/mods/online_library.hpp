@@ -234,8 +234,8 @@ inline std::string title_for(const Manifest& manifest, const Payload& p) {
 }
 } // namespace library
 inline void fetch_library_impl(const Manifest& manifest, const std::filesystem::path& directory,
-                               const std::set<std::string>& local, std::stop_token stop, const LibraryProgress& progress,
-                               bool public_selection) {
+                               const std::set<std::string>& local, std::stop_token stop,
+                               const LibraryProgress& progress, bool public_selection) {
     library::check_cancelled(stop);
     std::atomic<std::size_t> index{0};
     std::vector<std::string> errors(manifest.payloads.size());

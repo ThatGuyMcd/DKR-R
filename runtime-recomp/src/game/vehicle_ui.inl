@@ -352,9 +352,9 @@ void DrawVehicleImportConfirm(bool locked) {
     if (PaddockButton("Import selected", PaddockButtonKind::Confirm)) {
         const auto policy = replace && !chosen.conflicts.empty() ? vehicle_mods::ImportPolicy::ReplaceSameName
                                                                  : vehicle_mods::ImportPolicy::KeepBoth;
-        g_vehicle_library.job([chosen = std::move(chosen), policy](auto& library, auto&) {
-            library.import_prepared(chosen, policy);
-        }, "Selected vehicles imported.");
+        g_vehicle_library.job(
+            [chosen = std::move(chosen), policy](auto& library, auto&) { library.import_prepared(chosen, policy); },
+            "Selected vehicles imported.");
     }
     ImGui::EndDisabled();
     ImGui::EndDisabled();

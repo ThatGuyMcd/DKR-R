@@ -462,8 +462,8 @@ void inbox(const Project& p, const Snapshot& s, const std::function<void(const s
     if (ui::BeginPopupModal(withdraw, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
         ui::TextWrapped("Remove this revision from review? Your local copy will be kept.");
         ui::Spacing();
-        const bool keep = ui::Button("Keep revision", {160.F, 42.F}) ||
-                          ui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+        const bool keep =
+            ui::Button("Keep revision", {160.F, 42.F}) || ui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
         if (ui::IsWindowAppearing())
             ui::SetItemDefaultFocus();
         if (keep || !can("withdraw"))
@@ -555,7 +555,8 @@ void draw_library(const Project& p, const std::filesystem::path& zip_path,
         trial = {};
         form = {};
         banner(gold, "Local project");
-        ui::TextWrapped("Keep editing and testing offline. Sign in with Discord in the launcher to send a mod request.");
+        ui::TextWrapped(
+            "Keep editing and testing offline. Sign in with Discord in the launcher to send a mod request.");
         return;
     }
     if (offline_only(p)) {

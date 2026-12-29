@@ -17,8 +17,8 @@ inline void draw_mipmap_loading_modal() {
     ImGui::SetNextWindowSize(ImVec2{std::max(160.0F, std::min(386.0F, viewport->WorkSize.x - 40.0F)), 0.0F},
                              ImGuiCond_Always);
     if (begin_dialog_modal(title, nullptr,
-                           ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                               ImGuiWindowFlags_NoSavedSettings)) {
+                           ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                               ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
         if (!visible)
             ImGui::CloseCurrentPopup();
         else {

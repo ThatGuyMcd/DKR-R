@@ -1584,7 +1584,8 @@ void OlRequestJoin(const OnlineFrame& frame) {
 }
 
 // Start a lobby, or join one with a code.
-void DrawOlHostCard(ImVec2 at, float width, float height, const OnlineFrame& frame, bool previous_save, bool slim = false) {
+void DrawOlHostCard(ImVec2 at, float width, float height, const OnlineFrame& frame, bool previous_save,
+                    bool slim = false) {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     PaintOlChoice(draw, at, {at.x + width, at.y + height}, {0x9FF0D9, 0x3FB79E, 0x0C5A5A, 0x083A45});
     const OlSignboard board = slim ? OlSignboard{17.F, 14.F, 14.F, 28.F} : OlSignboardMetrics();
@@ -2038,7 +2039,8 @@ void DrawOlChecklist(float width, const OnlineFrame& frame) {
 
 // Stage menu ownership until Apply. Back must leave the existing choice intact.
 bool DrawOlMenuOwnership(float width) {
-    static const std::vector<std::string> choices{"Host until character select", "Host for shared menus", "All players"};
+    static const std::vector<std::string> choices{"Host until character select", "Host for shared menus",
+                                                  "All players"};
     static int draft = 0;
     constexpr const char* title = "Lobby choices###host-menu-control";
     const auto label = "Who controls the menus?   " + choices[std::clamp(g_online_host_control, 0, 2)];
@@ -2057,8 +2059,8 @@ bool DrawOlMenuOwnership(float width) {
     OlParagraph("Choose who can navigate shared menus.", 15.F, kOlSoft, inner);
     for (int index = 0; index < 3; ++index) {
         PaddockGap(7.F);
-        if (PaddockButton(choices[index].c_str(), draft == index ? PaddockButtonKind::Selected :
-                                                                   PaddockButtonKind::Settings, inner))
+        if (PaddockButton(choices[index].c_str(),
+                          draft == index ? PaddockButtonKind::Selected : PaddockButtonKind::Settings, inner))
             draft = index;
     }
     PaddockGap(14.F);
@@ -2111,17 +2113,21 @@ void DrawOlHostSettings(float width) {
             ImGui::Dummy({inner, height});
         };
         if (advanced) {
-            changed |= OlSwitchRow("##development-lobby", "Development lobby",
-                                   "Allows host tool commands. All racers must agree. Progress is temporary; achievements are paused.",
-                                   &g_online_development, width, false);
-            changed |= OlSwitchRow("##full-detail-lobby", "Full detail",
-                                   "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
-                                   &g_online_full_detail, width, false);
+            changed |= OlSwitchRow(
+                "##development-lobby", "Development lobby",
+                "Allows host tool commands. All racers must agree. Progress is temporary; achievements are paused.",
+                &g_online_development, width, false);
+            changed |= OlSwitchRow(
+                "##full-detail-lobby", "Full detail",
+                "Single-player racer detail, draw distance and scenery for every racer. All racers need this build.",
+                &g_online_full_detail, width, false);
             DrawOlProxyHost(width);
             PaddockGap(10.F);
             OlParagraph("Choose Adventure or Tracks after character select. In Adventure, the leader opens doors.",
                         14.F, kOlSoft, width);
-        } else if (ImGui::BeginTable("##next-lobby", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings, {width, 0.F})) {
+        } else if (ImGui::BeginTable("##next-lobby", 2,
+                                     ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings,
+                                     {width, 0.F})) {
             const auto cell = [&](auto draw) {
                 ImGui::TableNextColumn();
                 DrawOlCard(ImGui::GetContentRegionAvail().x, OlPanelLook{}, draw, 11.F);
@@ -2136,34 +2142,38 @@ void DrawOlHostSettings(float width) {
             });
             cell([&](float w) {
                 int racers = g_online_maximum_players - 2;
-                if (OlSelect("maximum-racers", "Maximum players", &racers, {"2","3","4","5","6","7","8"}, w)) {
+                if (OlSelect("maximum-racers", "Maximum players", &racers, {"2", "3", "4", "5", "6", "7", "8"}, w)) {
                     g_online_maximum_players = racers + 2;
                     changed = true;
                 }
             });
+            cell([&](float w) { changed |= DrawOlMenuOwnership(w); });
             cell([&](float w) {
-                changed |= DrawOlMenuOwnership(w);
+                changed |= OlSelect(
+                    "save-seed", "Online Adventure save", &g_online_save_seed_mode,
+                    {"Copy my single-player save", "Start with a fresh save", "Continue with previous session"}, w);
             });
             cell([&](float w) {
-                changed |= OlSelect("save-seed", "Online Adventure save", &g_online_save_seed_mode,
-                                    {"Copy my single-player save", "Start with a fresh save", "Continue with previous session"}, w);
-            });
-            cell([&](float w) {
-                changed |= OlRange("experimental-window", "Prediction window (frames)", &g_online_rollback_window, 2, 20, w);
+                changed |=
+                    OlRange("experimental-window", "Prediction window (frames)", &g_online_rollback_window, 2, 20, w);
             });
             cell([&](float w) {
                 toggle(w, "##automatic-delay", "Dynamic Input Delay", g_online_automatic_delay,
                        "Continuously balances input delay and connection stability during gameplay.");
             });
             cell([&](float w) {
-                changed |= OlRange("input-delay", "Manual input delay (frames)", &g_online_manual_delay, 0, 9, w, g_online_automatic_delay);
+                changed |= OlRange("input-delay", "Manual input delay (frames)", &g_online_manual_delay, 0, 9, w,
+                                   g_online_automatic_delay);
             });
             cell([&](float w) {
-                toggle(w, "##record-replay", "Record game replay", g_online_record_replay, "Records game inputs for replay tools, not a video.");
+                toggle(w, "##record-replay", "Record game replay", g_online_record_replay,
+                       "Records game inputs for replay tools, not a video.");
             });
             ImGui::EndTable();
-            OlParagraph("Races support up to 8 players. Minigames have 4 seats. Other racers watch until the next event. "
-                        "With 5 or more racers everyone sees their own racer full screen.", 14.F, kOlSoft, width);
+            OlParagraph(
+                "Races support up to 8 players. Minigames have 4 seats. Other racers watch until the next event. "
+                "With 5 or more racers everyone sees their own racer full screen.",
+                14.F, kOlSoft, width);
         }
         if (changed)
             SaveSettings();
@@ -2745,8 +2755,7 @@ void DrawOlFriends(float width, const OnlineFrame& frame) {
         const bool wide_filters = inner >= 715.F;
         const auto tools = ImGui::GetCursorScreenPos();
         if (OlInput("##friend-search", nullptr, g_friend_search, sizeof(g_friend_search),
-                    wide_filters ? inner - 398.F : inner, search) ==
-            OlInputResult::Gamepad) {
+                    wide_filters ? inner - 398.F : inner, search) == OlInputResult::Gamepad) {
             RequestFriendSearchKeyboard();
         }
         PaddockGap(12.0F);
@@ -3036,8 +3045,10 @@ void DrawOlGrid(float width, const OnlineFrame& frame, bool overview) {
     const float number_height = compact ? 20.0F : 26.0F;
     const bool review = overview && !view.pending_joins.empty();
     const float row_gap = review ? 4.F : overview ? 6.F : compact ? 8.0F : 12.0F;
-    const float least_height = review ? 54.F : overview ? std::clamp(ImGui::GetIO().DisplaySize.y * .078F, 57.F, 84.F)
-                                        : compact ? 58.0F : 76.0F;
+    const float least_height = review     ? 54.F
+                               : overview ? std::clamp(ImGui::GetIO().DisplaySize.y * .078F, 57.F, 84.F)
+                               : compact  ? 58.0F
+                                          : 76.0F;
     const int columns = width < (compact ? 480.F : 660.F) ? 1 : 2;
     const float cell = (width - 14.0F * (columns - 1)) / columns;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -3048,8 +3059,8 @@ void DrawOlGrid(float width, const OnlineFrame& frame, bool overview) {
     // Measure every slot, then lay rows out at their tallest.
     std::vector<float> heights(static_cast<std::size_t>(maximum), least_height);
     const auto body_width = [&](const Player& player, bool removable) {
-        return cell - (overview && player.occupied ? 4.F : badge) - gutter - (player.occupied ? avatar + gutter : 0.0F) - 10.0F -
-               (removable ? 40.0F + gutter : 0.0F);
+        return cell - (overview && player.occupied ? 4.F : badge) - gutter -
+               (player.occupied ? avatar + gutter : 0.0F) - 10.0F - (removable ? 40.0F + gutter : 0.0F);
     };
     // Use the same badge for measuring and painting. Narrow cards keep WEB visible in the wrapping detail row.
     std::array<dkr::platform_badge::Badge, kMaximumPlayers> platforms{};
@@ -3060,8 +3071,8 @@ void DrawOlGrid(float width, const OnlineFrame& frame, bool overview) {
         const auto platform = platforms[slot];
         const float body = body_width(player, OlPartyActive() || (view.host && !you));
         const float tags = (player.host ? 50.F : 0.F) + (you ? 42.F : 0.F);
-        const float label_width = overview ? std::min(body, OlPlatformWidth(platform) - 6.F)
-                                           : OlPlatformRowWidth(platform, body, tags);
+        const float label_width =
+            overview ? std::min(body, OlPlatformWidth(platform) - 6.F) : OlPlatformRowWidth(platform, body, tags);
         if (const float w = label_width; w > 0.F) {
             items.push_back({w, [draw, platform, w](ImVec2 at) { DrawOlPlatforms(draw, at, platform, w); }});
         }
@@ -3160,15 +3171,19 @@ void DrawOlGrid(float width, const OnlineFrame& frame, bool overview) {
         platforms[static_cast<std::size_t>(slot)] = dkr::platform_badge::room.get(player.peer_id);
         if (CompactLayoutStep() >= 0 && CompactLayoutStep() < 4) {
             using namespace dkr::platform_badge;
-            constexpr Badge examples[] = {{System::Windows, Client::Desktop}, {System::Linux, Client::Desktop},
-                                          {System::SteamDeck, Client::Desktop}, {System::Mac, Client::Browser}};
+            constexpr Badge examples[] = {{System::Windows, Client::Desktop},
+                                          {System::Linux, Client::Desktop},
+                                          {System::SteamDeck, Client::Desktop},
+                                          {System::Mac, Client::Browser}};
             platforms[slot] = examples[slot % 4];
         }
         const float body_height = strong.line + 3.0F + measure_meta(meta_items(static_cast<std::size_t>(slot)), body);
         heights[static_cast<std::size_t>(slot)] =
-            std::max(least_height, body_height + (review ? 6.F : compact ? 14.F : 20.F)) +
-            (!overview && OlLobbyFriendAction(player.peer_id, static_cast<std::size_t>(slot) == view.local_slot)
-                 ? 48.F : 0.F);
+            std::max(least_height, body_height + (review    ? 6.F
+                                                  : compact ? 14.F
+                                                            : 20.F)) +
+            (!overview && OlLobbyFriendAction(player.peer_id, static_cast<std::size_t>(slot) == view.local_slot) ? 48.F
+                                                                                                                 : 0.F);
     }
     float y = origin.y;
     for (int row = 0; row * columns < maximum; ++row) {
@@ -3190,8 +3205,9 @@ void DrawOlGrid(float width, const OnlineFrame& frame, bool overview) {
                 const unsigned fill = you ? 0x0D3550U : overview && player.ready ? 0x0A3339U : kOlPanel;
                 PaddockFill(draw, a, b, PaddockRound(10.0F), PaddockCol(fill));
                 PaddockStroke(draw, a, b, PaddockRound(10.0F),
-                              overview && you ? PaddockCol(kOlAmber) :
-                                  PaddockMix(PaddockRgb(kOlRing), PaddockRgb(kOlGo), ready), 2.0F);
+                              overview && you ? PaddockCol(kOlAmber)
+                                              : PaddockMix(PaddockRgb(kOlRing), PaddockRgb(kOlGo), ready),
+                              2.0F);
             } else {
                 PaddockStroke(draw, a, b, PaddockRound(10.0F), PaddockCol(0x1A3B4D), 2.0F);
             }
@@ -3289,7 +3305,7 @@ std::string OlJoinReason(const dkr::runtime::netplay::PendingJoinView& pending, 
         return OlPartyLive() ? "A running race accepts spectators only" : "No space for this requested role";
     const auto watch = g_ol_party.pending_watch.find(pending.request_id);
     return watch != g_ol_party.pending_watch.end() && watch->second ? "Wants to watch - no controller port"
-                                                                  : "Wants a racing place";
+                                                                    : "Wants a racing place";
 }
 
 constexpr const char* kOlJoinActions[] = {"Let in", "Decline", "Block for session"};
@@ -3329,7 +3345,8 @@ void DrawOlGate(float width, const OnlineFrame& frame, bool compact = false) {
     if (!compact) {
         const bool syncing = std::all_of(view.pending_joins.begin(), view.pending_joins.end(),
                                          [](const PendingJoinView& p) { return p.preparing_mods; });
-        PaddockText(OlSignType(20.0F, 1.5F), PaddockRgb(kOlAmber), syncing ? "Syncing mods" : "Join requests", inner, true);
+        PaddockText(OlSignType(20.0F, 1.5F), PaddockRgb(kOlAmber), syncing ? "Syncing mods" : "Join requests", inner,
+                    true);
         PaddockGap(6.0F);
     }
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -3422,8 +3439,8 @@ void DrawOlStartBar(float width, const OnlineFrame& frame, bool overview = false
         g_online_development_consent = false;
     }
     if (view.room.rules.development) {
-        OlParagraph("Development lobby. The host can change gameplay with tools. Progress is temporary.",
-                    14.0F, kOlError, width, true);
+        OlParagraph("Development lobby. The host can change gameplay with tools. Progress is temporary.", 14.0F,
+                    kOlError, width, true);
         constexpr const char* title = "Development lobby###development-consent";
         static bool consent = false;
         static std::uint64_t consent_room = 0;
@@ -3434,14 +3451,15 @@ void DrawOlStartBar(float width, const OnlineFrame& frame, bool overview = false
         }
         if (ImGui::IsPopupOpen(title)) {
             const auto* vp = ImGui::GetMainViewport();
-            ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F,.5F});
-            ImGui::SetNextWindowSize({std::min(610.F, vp->WorkSize.x-32.F),0.F});
+            ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+            ImGui::SetNextWindowSize({std::min(610.F, vp->WorkSize.x - 32.F), 0.F});
             if (BeginPaddockModalWindow(title, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
                 OlParagraph("The host can change gameplay with tools. Progress is temporary.", 16.F, kOlAmber,
                             ImGui::GetContentRegionAvail().x);
-                OlSwitchRow("##consent", "I agree to development commands for this lobby", "",
-                            &consent, ImGui::GetContentRegionAvail().x, false);
-                const bool cancel = OlButton("Cancel") || consent_room != room_key || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                OlSwitchRow("##consent", "I agree to development commands for this lobby", "", &consent,
+                            ImGui::GetContentRegionAvail().x, false);
+                const bool cancel = OlButton("Cancel") || consent_room != room_key ||
+                                    ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
                                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
                 ImGui::SameLine();
                 {
@@ -3977,9 +3995,7 @@ struct OlDialogButton {
 
 int DrawOlDialogActions(std::initializer_list<OlDialogButton> buttons) {
     // .race-button: 10 px 16 px of padding, 43 px tall, 12 px apart.
-    const auto width = [](const char* label) {
-        return std::ceil(PaddockButtonWidth(label, PaddockButtonKind::Plain));
-    };
+    const auto width = [](const char* label) { return std::ceil(PaddockButtonWidth(label, PaddockButtonKind::Plain)); };
     float total = 0.0F;
     for (const OlDialogButton& button : buttons)
         total += width(button.label);
@@ -3997,10 +4013,11 @@ int DrawOlDialogActions(std::initializer_list<OlDialogButton> buttons) {
         const float w = std::min(width(button.label), available);
         if (index > 0 && total <= available)
             ImGui::SameLine(buttons.size() == 2 ? left + available - w : 0.F);
-        const bool accept = std::string_view(button.label) == "SAVE PICTURE" ||
-                            std::string_view(button.label) == "USE SELECTED";
-        const auto kind = button.red ? PaddockButtonKind::Destructive :
-                          accept ? PaddockButtonKind::Confirm : PaddockButtonKind::Plain;
+        const bool accept =
+            std::string_view(button.label) == "SAVE PICTURE" || std::string_view(button.label) == "USE SELECTED";
+        const auto kind = button.red ? PaddockButtonKind::Destructive
+                          : accept   ? PaddockButtonKind::Confirm
+                                     : PaddockButtonKind::Plain;
         if (PaddockButton(button.label, kind, total > available ? available : w, 43.F))
             pressed = index;
         ++index;
@@ -4018,9 +4035,8 @@ bool BeginOlDialog(const char* name) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0F);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(0x0C3046));
     ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x35758A));
-    const bool visible = ImGui::BeginPopupModal(name, nullptr,
-                                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
-                                                    ImGuiWindowFlags_NoResize);
+    const bool visible = ImGui::BeginPopupModal(
+        name, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize);
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
     if (!visible)
@@ -4301,7 +4317,8 @@ void DrawOlMain(float width, const OnlineFrame& frame) {
             const auto* vp = ImGui::GetMainViewport();
             ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
             ImGui::SetNextWindowSize({std::min(460.F, vp->WorkSize.x - 32.F), 0.F});
-            if (BeginPaddockModalWindow("Account menu", ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            if (BeginPaddockModalWindow("Account menu",
+                                        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
                 const auto tile = [&](const char* name) {
                     return PaddockButton(name, PaddockButtonKind::Settings, ImGui::GetContentRegionAvail().x);
                 };
@@ -4581,12 +4598,12 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
             PaintPageAction(account, false);
             const bool local_card = active && !presence->signed_in && view.local_slot < view.room.players.size() &&
                                     view.room.players[view.local_slot].occupied;
-            const std::string nickname = local_card ? view.room.players[view.local_slot].display_name
-                                                    : presence->account_name;
+            const std::string nickname =
+                local_card ? view.room.players[view.local_slot].display_name : presence->account_name;
             DrawOlSelfAvatar(draw, {account.min.x + 6.F, account.min.y + 4.F}, 32.F,
                              nickname.empty() ? g_online_player_name : nickname.c_str());
-            OlRoomLine({account.min.x + 45.F, account.min.y + 11.F}, 115.F,
-                       nickname.empty() ? "Profile" : nickname, 0xFFFFFF);
+            OlRoomLine({account.min.x + 45.F, account.min.y + 11.F}, 115.F, nickname.empty() ? "Profile" : nickname,
+                       0xFFFFFF);
             if (account.pressed && !active)
                 state.section = OlSection::Profile;
         }
@@ -4604,7 +4621,8 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
             ImGui::SetCursorScreenPos({origin.x + page - (login ? 455.F : 260.F), origin.y + 14.F});
         const std::string count = presence->connected && presence->count_available
                                       ? std::to_string(presence->online) + " players online"
-                                      : active ? "Players online unavailable" : "Sign in for player count";
+                                  : active ? "Players online unavailable"
+                                           : "Sign in for player count";
         OlParagraph(count, 16.F, kOlGoText, std::min(260.F, page));
         if (login) {
             ImGui::SetCursorScreenPos({origin.x + page - 193.F, origin.y + 6.F});
@@ -4630,7 +4648,8 @@ void DrawOnlinePage(float available_width, bool launcher, bool rom_ready) {
         const auto directory = dkr::online::view();
         PaddockGap(6.F);
         OlParagraph(directory->connected && directory->count_available
-                        ? std::to_string(directory->online) + (directory->online == 1 ? " player online" : " players online")
+                        ? std::to_string(directory->online) +
+                              (directory->online == 1 ? " player online" : " players online")
                     : directory->signed_in ? "Players online: unavailable"
                                            : "Sign in with Discord to connect",
                     14.F, kOlGoText, text_width);

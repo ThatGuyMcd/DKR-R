@@ -91,7 +91,8 @@ int main() {
         }
         const auto who = peers[3].typists(now);
         check(who.size() == 1 && who.front().name == "Pilot" && who.front().id == 2, "typing uses the roster");
-        check(edits == 1 && peers[2].typists(now).empty() && peers[4].typists(now).empty(), "no keystroke stream or echo");
+        check(edits == 1 && peers[2].typists(now).empty() && peers[4].typists(now).empty(),
+              "no keystroke stream or echo");
         check(!peers[1].receive(2, edit, now) && !peers[1].receive(9, edit, now), "reject stale or unseated presenter");
         check(peers[3].typists(now + 5s).empty(), "typing expires after loss");
         peers[2].editing(false, now);
@@ -110,7 +111,7 @@ int main() {
         check(peers[2].send("Go!", err, now), "chat send");
         pump(10, true);
         check(peers[3].typists(now).empty(), "sent message clears typing");
-        peers[3].typing_scope(true, std::array<Id,1>{2});
+        peers[3].typing_scope(true, std::array<Id, 1>{2});
         check(peers[3].typists(now).empty(), "ignore blocked seat");
     }
 

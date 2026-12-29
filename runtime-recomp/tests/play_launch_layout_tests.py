@@ -187,7 +187,9 @@ def main():
                     assert 0 <= row["bar-right"] - row["button-right"] <= 48, result
                 else:
                     assert abs(button_width - speedrunning_width) <= 1, result
-                    assert abs(row["speedrunning-left"] + row["button-right"] - row["bar-left"] - row["bar-right"]) <= 2, result
+                    assert (
+                        abs(row["speedrunning-left"] + row["button-right"] - row["bar-left"] - row["bar-right"]) <= 2
+                    ), result
             else:
                 assert row["speedrunning-visible"] == 0, result
                 assert row["exit-visible"] == 1, result

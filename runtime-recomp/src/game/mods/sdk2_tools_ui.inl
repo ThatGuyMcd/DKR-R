@@ -78,8 +78,8 @@ void DrawSdk2Debug() {
             const ImVec2 size = ImGui::CalcTextSize(line.label.c_str());
             const float x = std::clamp(line.x1 * display.x, 8.F, std::max(8.F, display.x - size.x - 8.F));
             const float y = std::clamp(line.y1 * display.y, 5.F, std::max(5.F, display.y - size.y - 5.F));
-            draw->AddRectFilled({x - 7.F, y - 4.F}, {x + size.x + 7.F, y + size.y + 4.F},
-                                IM_COL32(6, 30, 45, 224), 6.F);
+            draw->AddRectFilled({x - 7.F, y - 4.F}, {x + size.x + 7.F, y + size.y + 4.F}, IM_COL32(6, 30, 45, 224),
+                                6.F);
             draw->AddText({x, y}, colour, line.label.c_str());
         }
     }
@@ -182,7 +182,8 @@ void DrawSdk2Tools() {
                     else
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
                 }
-                if (dkr::runtime::ui::begin_dialog_modal("Confirm action", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                if (dkr::runtime::ui::begin_dialog_modal("Confirm action", nullptr,
+                                                         ImGuiWindowFlags_AlwaysAutoResize)) {
                     ImGui::TextWrapped("%s?", label.c_str());
                     if (ImGui::Button("Confirm", {160, 40})) {
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
@@ -571,8 +572,9 @@ void DrawSdk2Tools() {
                                                  ImGuiWindowFlags_AlwaysAutoResize)) {
             const std::string shortcut =
                 g_sdk2_key_capture ? "Press a key (Esc cancels)"
-                : g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN ? "Choose key"
-                : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(g_sdk2_tools_key));
+                : g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN
+                    ? "Choose key"
+                    : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(g_sdk2_tools_key));
             if (PaddockButton(shortcut.c_str(), PaddockButtonKind::Settings, 270.F))
                 g_sdk2_key_capture = true;
             ImGui::SameLine();

@@ -40,9 +40,11 @@ void StoreGridCard(const StoreJson& row, float width, float title_height) {
             StoreOpenMod(row, true);
         PaddockGap(3.F);
         StoreGridMetadata(StoreText(row, "author", 100) + "  ·  " + StoreText(row, "version", 80), inner);
-        StoreGridMetadata(StoreRating(row) + "  ·  " + dkr::localisation::format("library.counts",
-                              {{"downloads", dkr::store::community::count(row, "downloadCount")},
-                               {"comments", dkr::store::community::count(row, "commentCount")}}), inner);
+        StoreGridMetadata(StoreRating(row) + "  ·  " +
+                              dkr::localisation::format(
+                                  "library.counts", {{"downloads", dkr::store::community::count(row, "downloadCount")},
+                                                     {"comments", dkr::store::community::count(row, "commentCount")}}),
+                          inner);
         PaddockGap(8.F);
         const float gap = 8.F;
         const bool side = inner >= 218.F;

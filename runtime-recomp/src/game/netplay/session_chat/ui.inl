@@ -49,10 +49,9 @@ void PumpSessionChatUi() {
     // R3 is a game binding on some layouts. Only intercept it in the pause
     // menu or an already focused chat, and never while another dialog owns it.
     if (view.active && (g_overlay_visible.load() || g_session_chat.editor) &&
-        dkr::runtime::netplay::session().presentation_active() &&
-        g_text_entry_target == TextEntryTarget::None && ImGui::GetCurrentContext()->OpenPopupStack.empty() &&
-        !g_online_code_keyboard_visible.load() && !dkr::runtime::hud::editor::active() &&
-        ImGui::IsKeyPressed(ImGuiKey_GamepadR3, false)) {
+        dkr::runtime::netplay::session().presentation_active() && g_text_entry_target == TextEntryTarget::None &&
+        ImGui::GetCurrentContext()->OpenPopupStack.empty() && !g_online_code_keyboard_visible.load() &&
+        !dkr::runtime::hud::editor::active() && ImGui::IsKeyPressed(ImGuiKey_GamepadR3, false)) {
         g_session_chat.editor = true;
         dkr::chat::typing = true;
         g_overlay_visible = false;
@@ -126,9 +125,11 @@ bool DrawSessionTyping(ImVec2 pos, float width, bool badge) {
         return false;
     auto* draw = badge ? ImGui::GetForegroundDrawList() : ImGui::GetWindowDrawList();
     const auto label = OlRead(badge ? 16.F : 13.F, true, 1.1F);
-    const std::string suffix = people.size() == 1 ? " is typing..." : " +" + std::to_string(people.size() - 1) + " typing...";
+    const std::string suffix =
+        people.size() == 1 ? " is typing..." : " +" + std::to_string(people.size() - 1) + " typing...";
     const float padding = badge ? 50.F : 28.F;
-    const auto name = PaddockEllipsize(label, people.front().name, std::max(1.F, width - PaddockMeasure(label, suffix) - padding - 14.F));
+    const auto name = PaddockEllipsize(label, people.front().name,
+                                       std::max(1.F, width - PaddockMeasure(label, suffix) - padding - 14.F));
     const float length = PaddockMeasure(label, name);
     if (badge) {
         PaddockPanel(draw, pos, {pos.x + padding + length + PaddockMeasure(label, suffix) + 14.F, pos.y + 44.F},
@@ -142,14 +143,15 @@ bool DrawSessionTyping(ImVec2 pos, float width, bool badge) {
     for (int i = 0; i < 3; ++i)
         draw->AddCircleFilled({x + 5.F + i * 5.F, y + 7.F}, 1.2F, ink);
     PaddockDrawRun(draw, label, {pos.x + padding, pos.y}, ink, name.data(), name.data() + name.size());
-    PaddockDrawRun(draw, label, {pos.x + padding + length, pos.y}, PaddockCol(0xFFFFFF), suffix.data(), suffix.data() + suffix.size());
+    PaddockDrawRun(draw, label, {pos.x + padding + length, pos.y}, PaddockCol(0xFFFFFF), suffix.data(),
+                   suffix.data() + suffix.size());
     return true;
 }
 
 // Messages already carry host UTC seconds. Keep pending and legacy rows untimed.
 std::string SessionMessageTime(const dkr::chat::Message& message) {
-    if (message.delivery != dkr::chat::Delivery::Sent || message.seconds == 0 ||
-        message.seconds > 32503679999ULL || !std::in_range<std::time_t>(message.seconds))
+    if (message.delivery != dkr::chat::Delivery::Sent || message.seconds == 0 || message.seconds > 32503679999ULL ||
+        !std::in_range<std::time_t>(message.seconds))
         return {};
     const auto time = static_cast<std::time_t>(message.seconds);
     std::tm local{};
@@ -203,7 +205,10 @@ void DrawSessionChatPanel(float width, bool game = false, float available = 0.F)
             return;
         }
         PaddockGap(10.F);
-        ImGui::BeginChild("messages", {inner, compact ? std::max(80.F, available - 196.F) : game ? 190.F : 180.F},
+        ImGui::BeginChild("messages",
+                          {inner, compact ? std::max(80.F, available - 196.F)
+                                  : game  ? 190.F
+                                          : 180.F},
                           false, ImGuiWindowFlags_NoSavedSettings);
         const bool at_bottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 8.F;
         const float content = std::max(20.F, ImGui::GetContentRegionAvail().x);
@@ -250,8 +255,9 @@ void DrawSessionChatPanel(float width, bool game = false, float available = 0.F)
         const auto input = OlInput("##message", nullptr, g_session_chat.draft, sizeof(g_session_chat.draft),
                                    compact ? inner - 66.F : inner, options);
         if (!disabled && before != std::hash<std::string_view>{}(g_session_chat.draft))
-            dkr::chat::channel(&dkr::runtime::netplay::session())->editing(
-                std::string_view(g_session_chat.draft).find_first_not_of(" \t\r\n") != std::string_view::npos);
+            dkr::chat::channel(&dkr::runtime::netplay::session())
+                ->editing(std::string_view(g_session_chat.draft).find_first_not_of(" \t\r\n") !=
+                          std::string_view::npos);
         const bool open_keyboard = !game && !disabled && g_text_entry_target == TextEntryTarget::None &&
                                    !g_online_code_keyboard_visible.load() &&
                                    ImGui::GetCurrentContext()->OpenPopupStack.empty() &&

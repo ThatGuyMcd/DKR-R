@@ -20,15 +20,15 @@ struct RunCorner {
 // between their resting bounds and the inventory or minimap below.
 struct RunSplitBand {
     float top, bottom;
-    float height() const { return bottom - top; }
+    float height() const {
+        return bottom - top;
+    }
 };
 
 RunSplitBand RunClockBand(float height, bool right) {
     namespace hud = dkr::runtime::hud;
     namespace groups = hud::groups;
-    const auto bounds = [](hud::Widget w) {
-        return groups::bounds(groups::Scenario::Race, groups::Target::Single, w);
-    };
+    const auto bounds = [](hud::Widget w) { return groups::bounds(groups::Scenario::Race, groups::Target::Single, w); };
     const auto arrows = bounds(hud::Widget::CourseArrows);
     const auto lower = bounds(right ? hud::Widget::Minimap : hud::Widget::Weapon);
     return {height * (arrows.y + arrows.h + 2.F) / 240.F, height * (lower.y - 2.F) / 240.F};
@@ -154,7 +154,8 @@ void DrawRunHudPreview(float width, bool replay) {
         auto line = ImVec2{pos.x + padding, pos.y + 6.F * fit};
         draw->PushClipRect(pos, {pos.x + x, pos.y + h * fit}, true);
         for (const auto& [value, color] : visible_lines) {
-            draw->AddText(type.font, type.size * fit, line, PaddockCol(color), value.data(), value.data() + value.size());
+            draw->AddText(type.font, type.size * fit, line, PaddockCol(color), value.data(),
+                          value.data() + value.size());
             line.y += lh * fit;
         }
         draw->PopClipRect();

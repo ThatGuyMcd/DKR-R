@@ -42,8 +42,8 @@ void DrawOlSessionLinks(float width) {
     constexpr const char* choices = "Host transfer###session-host-panel";
     static links::Id last_room = 0, last_serial = 0;
     const auto& offered = state.handover.proposal();
-    const bool new_offer = offered && state.handover.phase() == links::Phase::Offered &&
-                           offered->successor == local && (state.scope.room != last_room || offered->serial != last_serial);
+    const bool new_offer = offered && state.handover.phase() == links::Phase::Offered && offered->successor == local &&
+                           (state.scope.room != last_room || offered->serial != last_serial);
     if (OlButton("Host transfer", OlTone::Plain, std::min(width, 230.F)) || new_offer) {
         last_room = state.scope.room;
         last_serial = offered ? offered->serial : 0;
@@ -63,8 +63,7 @@ void DrawOlSessionLinks(float width) {
     ImGui::BeginChild("##host-links", {0.F, -62.F}, false);
     DrawOlFeature(
         std::max(1.F, ImGui::GetContentRegionAvail().x - 8.F), "Session networking",
-        "Direct racer input links keep spectators outside the racing input path.",
-        [&](float inner) {
+        "Direct racer input links keep spectators outside the racing input path.", [&](float inner) {
             const auto now = links::Clock::now();
             unsigned active = 0;
             for (const auto& [pair, sample] : state.samples)
@@ -85,8 +84,8 @@ void DrawOlSessionLinks(float width) {
             if (state.finished && phase == links::Phase::Committed) {
                 const auto& committed = state.handover.proposal();
                 if (committed)
-                    OlParagraph("Host changed. " + name(committed->successor) + " is hosting.", 15.F,
-                                kOlCream, inner, true);
+                    OlParagraph("Host changed. " + name(committed->successor) + " is hosting.", 15.F, kOlCream, inner,
+                                true);
             }
             if (active_transfer) {
                 OlHeading("Host transfer", 21.F, kOlCream, inner);

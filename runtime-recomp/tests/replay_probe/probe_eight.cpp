@@ -827,8 +827,8 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
             for (std::uint32_t n = 0; n < slots && index < slots; ++n) {
                 const auto slot = base + index * 20U;
                 const auto data = read(slot), size = read(slot + 4);
-                if (data <= pass.begin[0] && pass.begin[0] - data < size &&
-                    dkr_memory_slot(view, 0, index) && dkr_memory_read(view, slot + 8, 2)) {
+                if (data <= pass.begin[0] && pass.begin[0] - data < size && dkr_memory_slot(view, 0, index) &&
+                    dkr_memory_read(view, slot + 8, 2)) {
                     first = table + slots * 20U;
                     last = table + read(pool + 12);
                     task = data - 0x80000000U;
@@ -844,8 +844,11 @@ extern "C" const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t 
             const auto end = at + length;
             while (at < end) {
                 const bool asset = at >= first && at < last && (at < task || at >= task_end);
-                const auto next = std::min(end, at < first ? first : at < task ? task :
-                                                   at < task_end ? task_end : at < last ? last : end);
+                const auto next = std::min(end, at < first      ? first
+                                                : at < task     ? task
+                                                : at < task_end ? task_end
+                                                : at < last     ? last
+                                                                : end);
                 if (asset)
                     std::memcpy(out + at, pass.image.data() + at, next - at);
                 else

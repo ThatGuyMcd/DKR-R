@@ -26,13 +26,37 @@ bool ModdedSaveDraftLayoutCheck();
 void PlayLaunchCaptureCheck();
 void SaveDraftCaptureCheck();
 
-constexpr int kCompactCheckPages[] = {kPageOnlineMp, kPageOnlineMp, kPageOnlineMp, kPageOnlineMp,
-                                      kPageGraphics, kPageControls, kPageSaveManager, kPageAchievements,
-                                      kPageAbout, kPageSound, 0, kPageControls, kPageControls,
-                                      kPageGraphics, kPageGraphics, kPageGraphics, kPageGraphics, kPageGraphics,
-                                      kPageSound, kPageSound, kPageSound,
-                                      kPageControls, kPageControls, kPageControls, 0, kPageModsHacks,
-                                      kPageModLibrary, kPageOnlineMp, 0, kPageControls, kPageControls};
+constexpr int kCompactCheckPages[] = {kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageGraphics,
+                                      kPageControls,
+                                      kPageSaveManager,
+                                      kPageAchievements,
+                                      kPageAbout,
+                                      kPageSound,
+                                      0,
+                                      kPageControls,
+                                      kPageControls,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageSound,
+                                      kPageSound,
+                                      kPageSound,
+                                      kPageControls,
+                                      kPageControls,
+                                      kPageControls,
+                                      0,
+                                      kPageModsHacks,
+                                      kPageModLibrary,
+                                      kPageOnlineMp,
+                                      0,
+                                      kPageControls,
+                                      kPageControls};
 int CompactLayoutStep() {
     if (g_launcher_layout_root.empty() || g_launcher_layout_step >= int(std::size(kCompactCheckPages)))
         return -1;
@@ -40,10 +64,10 @@ int CompactLayoutStep() {
     return mode && std::string_view(mode) == "1" ? g_launcher_layout_step : -1;
 }
 
-constexpr int kPinnedCheckPages[] = {
-    kPageGraphics, kPageGraphics, kPageControls, kPageControls, kPageModsHacks, kPageModsHacks, kPageAbout, kPageAbout,
-    kPageModLibrary, kPageModLibrary, kPageControls, kPageControls, kPageModsHacks, kPageModsHacks,
-    kPageModsHacks, kPageModsHacks};
+constexpr int kPinnedCheckPages[] = {kPageGraphics,   kPageGraphics,   kPageControls,  kPageControls,
+                                     kPageModsHacks,  kPageModsHacks,  kPageAbout,     kPageAbout,
+                                     kPageModLibrary, kPageModLibrary, kPageControls,  kPageControls,
+                                     kPageModsHacks,  kPageModsHacks,  kPageModsHacks, kPageModsHacks};
 int PinnedLayoutStep() {
     if (g_launcher_layout_root.empty() || g_launcher_layout_step >= int(std::size(kPinnedCheckPages)))
         return -1;
@@ -98,8 +122,12 @@ void LibrarySelectCheckView(int step, int& page) {
     if (CompactLayoutStep() >= 0) {
         page = kCompactCheckPages[step];
         if (page == kPageControls) {
-            g_controls_section = step == 29 ? 0 : step == 30 ? 2 : step == 11 ? 4 : step == 12 ? 5 :
-                                 step >= 21 ? step - 20 : 0;
+            g_controls_section = step == 29   ? 0
+                                 : step == 30 ? 2
+                                 : step == 11 ? 4
+                                 : step == 12 ? 5
+                                 : step >= 21 ? step - 20
+                                              : 0;
             g_controls_page.device_detail = step == 29;
             g_controls_page.axis_detail = step == 30;
         }
@@ -230,10 +258,10 @@ void LauncherLayoutCheckCapture(SDL_Renderer* renderer, int current_page) {
     SDL_FreeSurface(surface);
     if (!saved)
         return;
-    const int page = g_leaderboard_layout_check || CompactLayoutStep() >= 0 || PinnedLayoutStep() >= 0 ||
-                             LibraryLayoutStep() >= 0
-                         ? current_page
-                         : kLauncherLayoutPages[std::size_t(g_launcher_layout_step)];
+    const int page =
+        g_leaderboard_layout_check || CompactLayoutStep() >= 0 || PinnedLayoutStep() >= 0 || LibraryLayoutStep() >= 0
+            ? current_page
+            : kLauncherLayoutPages[std::size_t(g_launcher_layout_step)];
     std::fprintf(stderr, "[launcher-layout][isolated-check] step=%d page=%d width=%d height=%d captured\n",
                  g_launcher_layout_step, page, width, height);
     std::fprintf(stderr, "[localisation][isolated-check] step=%d language=%s atlas=%dx%d texture=%p\n",
@@ -246,7 +274,8 @@ void LauncherLayoutCheckCapture(SDL_Renderer* renderer, int current_page) {
     else
         PlayLaunchCaptureCheck();
     const bool checked_compact = CompactLayoutStep() == int(std::size(kCompactCheckPages)) - 1 ||
-                                 PinnedLayoutStep() == int(std::size(kPinnedCheckPages)) - 1 || LibraryLayoutStep() == 11;
+                                 PinnedLayoutStep() == int(std::size(kPinnedCheckPages)) - 1 ||
+                                 LibraryLayoutStep() == 11;
     ++g_launcher_layout_step;
     g_launcher_layout_at = PaddockClock();
     if (checked_compact || (PlayLaunchLayoutCheck() && g_launcher_layout_step == 6) ||

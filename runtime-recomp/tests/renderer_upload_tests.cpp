@@ -32,8 +32,8 @@ int main() {
         if (!gate.ready(unrelated, 0) || gate.ready(cache, 0) || gate.ready(cache, .1))
             return 102;
         ++gate.submitted;
-        for (auto* queue : {&cache.uploadQueue, &cache.resolvedPathQueue, &cache.streamResultQueue,
-                            &cache.streamDescStack}) {
+        for (auto* queue :
+             {&cache.uploadQueue, &cache.resolvedPathQueue, &cache.streamResultQueue, &cache.streamDescStack}) {
             if (gate.ready(cache, .2))
                 return 103;
             queue->push(1);

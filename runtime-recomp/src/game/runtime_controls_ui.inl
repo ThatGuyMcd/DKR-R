@@ -271,10 +271,10 @@ bool ControlsTile(const char* label, float width, bool enabled = true, const cha
     PaddockPanel(draw, press.min, press.max,
                  {PaddockRound(8.F), PaddockRgb(highlight ? 0x16465D : 0x0D2D3F),
                   PaddockRgb(highlight ? 0xFFCE6A : 0x28556B), 1.F});
-    OlParagraphAt(draw, {press.min.x + 12.F, press.min.y + (height - lines * type.line) * .5F},
-                  text, 16.F, enabled ? kSetText : kSetMuted, width - 50.F, true);
+    OlParagraphAt(draw, {press.min.x + 12.F, press.min.y + (height - lines * type.line) * .5F}, text, 16.F,
+                  enabled ? kSetText : kSetMuted, width - 50.F, true);
     PaddockChevron(draw, {press.max.x - 24.F, press.min.y + height * .5F - 5.F}, -45.F, 10.F,
-                    PaddockRgb(enabled ? kSetText : kSetMuted), 2.F);
+                   PaddockRgb(enabled ? kSetText : kSetMuted), 2.F);
     PaddockEndPress(press, 8.F);
     if (!enabled && reason && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("%s", reason);
@@ -430,8 +430,8 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
         fields.End();
         fields.Begin();
         {
-            const bool modern = dkr::runtime::enhancements::modern_options_visible(
-                dkr::runtime::enhancements::presentation_profile());
+            const bool modern =
+                dkr::runtime::enhancements::modern_options_visible(dkr::runtime::enhancements::presentation_profile());
             const OlDisabled disabled(!rumble || !modern);
             int strength = static_cast<int>(std::lround(platform::rumble_strength() * 100.F));
             if (SettingsRange("##rumble-strength", "Rumble strength", &strength, 0, 100, cell,
@@ -476,9 +476,9 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
     }
     fields.Finish();
     g_inline_display_choices = was_inline;
-    const std::string hint = !g_display_field_hint.empty() ? g_display_field_hint :
-        state.device_detail ? "Controller Paks and the input backend are shared by all players." :
-                              "Changes are saved automatically for " + player + ".";
+    const std::string hint = !g_display_field_hint.empty() ? g_display_field_hint
+                             : state.device_detail ? "Controller Paks and the input backend are shared by all players."
+                                                   : "Changes are saved automatically for " + player + ".";
     if (state.device_detail && !g_controller_mapping_status.empty()) {
         PaddockGap(12.F);
         DrawFriendlyStatus(g_controller_mapping_status, width, dkr::runtime::copy::Area::Controller);
@@ -499,7 +499,8 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
                 const float preview_width = box.Inner();
                 PaddockText(PaddockReading(18.0F, true, 1.4F), PaddockRgb(kSetText), "Input test", preview_width);
                 PaddockGap(6.0F);
-                ControlsNote(status.connected ? "Move the stick or press a button." : "Connect a controller to test input.",
+                ControlsNote(status.connected ? "Move the stick or press a button."
+                                              : "Connect a controller to test input.",
                              preview_width);
                 const auto preview = platform::player_input_preview(g_selected_player);
                 ControlsAxis("Horizontal", preview.stick_x, status.connected, preview_width);
@@ -520,15 +521,17 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
             if (SettingsDropdown("assignment", "Controller assignment", &assignment,
                                  {"Automatic \xC2\xB7 first available player", "Manual"}, inner)) {
                 platform::set_controller_assignment_mode(assignment == 1
-                    ? dkr::runtime::controllers::AssignmentMode::Manual
-                    : dkr::runtime::controllers::AssignmentMode::Automatic);
+                                                             ? dkr::runtime::controllers::AssignmentMode::Manual
+                                                             : dkr::runtime::controllers::AssignmentMode::Automatic);
                 commit();
             }
             ControlsNote("For this player. Keyboard input still needs a focused game window.", inner);
         } else {
             // The connection line: a dot, then what the player has.
             {
-                std::string line = status.connected ? "Connected" : status.assigned ? "Disconnected" : "No controller assigned";
+                std::string line = status.connected  ? "Connected"
+                                   : status.assigned ? "Disconnected"
+                                                     : "No controller assigned";
                 if (status.connected && status.rumble)
                     line += " \xC2\xB7 Rumble";
                 if (status.connected && status.gyro)
@@ -549,17 +552,17 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
             } else if (!status.mapping_source.empty()) {
                 ControlsNote("Input map: " + status.mapping_source, inner);
             }
-                ControlsNote(std::string("Active: ") + platform::input_backend_name(platform::active_input_backend()), inner,
-                             kSetText);
-                if (dkr::runtime::copy::looks_like_error(platform::input_backend_detail()))
-                    DrawIssue(platform::input_backend_detail(), dkr::runtime::copy::Area::Controller);
-                else
-                    DrawTechnicalDetails(platform::input_backend_detail(), "Controller details");
-                ControlsNote(platform::input_backend_switch_pending() ? "Switching controller backend..." : "", inner,
-                             platform::input_backend_switch_pending() ? kSetWarm : kSetMuted);
-                ControlsNote(sdl3_native ? "Switch to SDL2 to create or import controller mappings."
-                                         : "Import or export custom controller mappings.",
-                             inner);
+            ControlsNote(std::string("Active: ") + platform::input_backend_name(platform::active_input_backend()),
+                         inner, kSetText);
+            if (dkr::runtime::copy::looks_like_error(platform::input_backend_detail()))
+                DrawIssue(platform::input_backend_detail(), dkr::runtime::copy::Area::Controller);
+            else
+                DrawTechnicalDetails(platform::input_backend_detail(), "Controller details");
+            ControlsNote(platform::input_backend_switch_pending() ? "Switching controller backend..." : "", inner,
+                         platform::input_backend_switch_pending() ? kSetWarm : kSetMuted);
+            ControlsNote(sdl3_native ? "Switch to SDL2 to create or import controller mappings."
+                                     : "Import or export custom controller mappings.",
+                         inner);
         }
         PaddockGap(12.F);
         if (SettingsButton("Done", inner))
@@ -570,7 +573,8 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
 
 // ------------------------------------------------------------ bindings
 
-void DrawControlsBindings(ControlsPageState& state, float width, const std::function<void()>& commit, int binding_group) {
+void DrawControlsBindings(ControlsPageState& state, float width, const std::function<void()>& commit,
+                          int binding_group) {
     namespace input = dkr::runtime::input;
     const bool keyboard = input::keyboard_player() == static_cast<int>(g_selected_player);
     ControlsScope(false, width);
@@ -745,8 +749,8 @@ void DrawControlsBindings(ControlsPageState& state, float width, const std::func
 
 // ------------------------------------------------------------ stick response
 
-bool ControlsSlider(const char* id, const char* label, int& value, int low, int high, float width,
-                    int scale = 1, const char* help = nullptr) {
+bool ControlsSlider(const char* id, const char* label, int& value, int low, int high, float width, int scale = 1,
+                    const char* help = nullptr) {
     const auto at = ImGui::GetCursorScreenPos();
     auto* draw = ImGui::GetWindowDrawList();
     const auto caption = dkr::localisation::source(label);
@@ -757,8 +761,8 @@ bool ControlsSlider(const char* id, const char* label, int& value, int low, int 
     const float height = stacked ? h + 62.F : std::max(60.F, h + 16.F);
     PaddockPanel(draw, at, {at.x + width, at.y + height},
                  {PaddockRound(8.F), PaddockRgb(0x0D2D3F), PaddockRgb(0x28556B), 1.F});
-    OlParagraphAt(draw, {at.x + 12.F, at.y + (stacked ? 8.F : (height - h) * .5F)},
-                  caption, 16.F, kSetText, text, true);
+    OlParagraphAt(draw, {at.x + 12.F, at.y + (stacked ? 8.F : (height - h) * .5F)}, caption, 16.F, kSetText, text,
+                  true);
     const float y = at.y + (stacked ? height - 27.F : height * .5F);
     ImGui::SetCursorScreenPos({at.x + (stacked ? 12.F : text + 23.F), y - 22.F});
     const auto range = PaddockRange(id, &value, low, high, stacked ? std::max(36.F, width - 96.F) : bar);
@@ -781,8 +785,8 @@ bool ControlsSlider(const char* id, const char* label, int& value, int low, int 
 
 void DrawControlsDriving(ControlsPageState& state, float width, const std::function<void()>& commit) {
     namespace input = dkr::runtime::input;
-    ControlsGroupTitle(width, "Player " + std::to_string(g_selected_player + 1U) + " steering",
-                       state.axis_detail, "Sensitivity & axes", "Vehicle axes");
+    ControlsGroupTitle(width, "Player " + std::to_string(g_selected_player + 1U) + " steering", state.axis_detail,
+                       "Sensitivity & axes", "Vehicle axes");
     SettingsColumns fields(width, width < 755.F, 12.F);
     const float cell = fields.column;
     g_display_field_hint.clear();
@@ -828,8 +832,9 @@ void DrawControlsDriving(ControlsPageState& state, float width, const std::funct
         }
         fields.End();
     }
-    constexpr std::array<const char*, 6> axes{"Car horizontal invert", "Car vertical invert",
-        "Hovercraft horizontal invert", "Hovercraft vertical invert", "Plane horizontal invert", "Plane vertical invert"};
+    constexpr std::array<const char*, 6> axes{"Car horizontal invert",        "Car vertical invert",
+                                              "Hovercraft horizontal invert", "Hovercraft vertical invert",
+                                              "Plane horizontal invert",      "Plane vertical invert"};
     const int first = state.axis_detail ? 3 : 0;
     for (int axis = first; axis < first + 3; ++axis) {
         const auto type = static_cast<input::VehicleClass>(axis / 2);
@@ -1221,8 +1226,11 @@ void DrawControlsPage(float available_width, bool live) {
             ImGui::OpenPopup("Controls help");
         const float bottom = std::max(after_heading.y, ImGui::GetItemRectMax().y);
         if (ImGui::IsPopupOpen("Controls help") &&
-            BeginPaddockModalWindow("Controls help", ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-            ControlsNote("Choose a local player, then assign a controller. Use Input test to check the stick and buttons.", 395.F);
+            BeginPaddockModalWindow("Controls help",
+                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            ControlsNote(
+                "Choose a local player, then assign a controller. Use Input test to check the stick and buttons.",
+                395.F);
             ControlsNote("Keyboard player, Controller Paks, backend and steering response are shared settings.", 395.F);
             ControlsNote("Memory Pak stores game data. Rumble Pak enables vibration. Both can stay enabled.", 395.F);
             ControlsNote("The response curve displays 1.00 as 100%.", 395.F);
@@ -1279,9 +1287,10 @@ void DrawControlsPage(float available_width, bool live) {
         binding_group = LauncherCategoryTabs("control-groups", groups, {}, binding_group, width);
         PaddockGap(6.F);
     }
-    const int section = g_controls_section == 1 ? 10 + binding_group :
-                        g_controls_section == 0 && state.device_detail ? 20 :
-                        g_controls_section == 2 && state.axis_detail ? 21 : g_controls_section;
+    const int section = g_controls_section == 1                          ? 10 + binding_group
+                        : g_controls_section == 0 && state.device_detail ? 20
+                        : g_controls_section == 2 && state.axis_detail   ? 21
+                                                                         : g_controls_section;
     PageScrollBody body("##control-fields", section, width);
     // Narrow layouts keep the inline undo bar.
     if (state.undo && !beside_title) {

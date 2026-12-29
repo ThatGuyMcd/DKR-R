@@ -265,8 +265,8 @@ void DrawGraphicsPage(float available_width, bool live) {
                     if (SettingsButton("<##prev-display", 40.F))
                         state.display_detail = !state.display_detail;
                     ImGui::SameLine(0.F, 10.F);
-                    SettingsButton(state.display_detail ? "2 / 2" : "1 / 2", 50.F, true,
-                                   SettingsButtonTone::Plain, false, nullptr, 3.F);
+                    SettingsButton(state.display_detail ? "2 / 2" : "1 / 2", 50.F, true, SettingsButtonTone::Plain,
+                                   false, nullptr, 3.F);
                     ImGui::SameLine(0.F, 8.F);
                     if (SettingsButton(">##next-display", 40.F))
                         state.display_detail = !state.display_detail;
@@ -363,15 +363,16 @@ void DrawGraphicsPage(float available_width, bool live) {
                     fields.Begin();
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
                     const bool locked = live && (owned_camera_settings_deferred || dkr::runtime::time_trial::active());
-                    if (SettingsDropdown("window-mode", "Window mode", &window,
-                                         {"Windowed", "Fullscreen Borderless", "Windowed Borderless", "Exclusive Fullscreen"},
-                                         fields.column,
-                                         locked,
-                                         locked ? "Change window mode after this session."
-                                                : "Drag the top grip or resize from the edges in Windowed Borderless.")) {
+                    if (SettingsDropdown(
+                            "window-mode", "Window mode", &window,
+                            {"Windowed", "Fullscreen Borderless", "Windowed Borderless", "Exclusive Fullscreen"},
+                            fields.column, locked,
+                            locked ? "Change window mode after this session."
+                                   : "Drag the top grip or resize from the edges in Windowed Borderless.")) {
                         const bool full = dkr::delivery::fullscreen_choice(window);
-                        if (live || g_display_preview.start(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()),
-                                                            config.wm_option, window)) {
+                        if (live ||
+                            g_display_preview.start(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()),
+                                                    config.wm_option, window)) {
                             config.wm_option = full ? WindowMode::Fullscreen : WindowMode::Windowed;
                             if (full)
                                 dkr::delivery::exclusive.store(window == 3);
@@ -476,11 +477,12 @@ void DrawGraphicsPage(float available_width, bool live) {
                                             fields.column);
                             else if (live && active == software::Mode::CpuOnly)
                                 PaddockText(PaddockReading(14.F), PaddockRgb(0xBFD4DBU),
-                                            "This game is using CPU Only. GPU Assisted applies next game.", fields.column);
+                                            "This game is using CPU Only. GPU Assisted applies next game.",
+                                            fields.column);
                         } else {
-                            changed |= SettingsRange("##accurate-resolution", "Resolution", &g_accurate_resolution_scale,
-                                                     dkr::display::MinimumAccurateScale, dkr::display::MaximumAccurateScale,
-                                                     fields.column, GraphicsTimes,
+                            changed |= SettingsRange("##accurate-resolution", "Resolution",
+                                                     &g_accurate_resolution_scale, dkr::display::MinimumAccurateScale,
+                                                     dkr::display::MaximumAccurateScale, fields.column, GraphicsTimes,
                                                      "1x is 320 x 240. Higher resolutions use more processing power.");
                         }
                         fields.End();
@@ -495,9 +497,9 @@ void DrawGraphicsPage(float available_width, bool live) {
                     if (!detail) {
                         fields.Begin();
                         edited = SettingsDropdown(
-                        "display-stereo", "Stereoscopic 3D", &stereo_mode, {"Off", "Side by side", "Red/cyan"},
-                        fields.column, false,
-                        "Two views for local single-player driving. Uses hardware graphics at the game frame rate.");
+                            "display-stereo", "Stereoscopic 3D", &stereo_mode, {"Off", "Side by side", "Red/cyan"},
+                            fields.column, false,
+                            "Two views for local single-player driving. Uses hardware graphics at the game frame rate.");
                         fields.End();
                         stereo.mode = StereoMode(stereo_mode);
                     } else if (stereo.mode != StereoMode::Off) {

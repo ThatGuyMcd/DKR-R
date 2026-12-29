@@ -19,8 +19,8 @@ bool DrawSpeedrunningWelcome(bool entered, bool signed_in, bool staff, const dkr
     const float width = ImGui::GetContentRegionAvail().x;
     const float right_edge = ImGui::GetCursorPosX() + width;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {10.F, 5.F});
-    OlParagraph("Choose a race, set up a run and compare your times. Practice runs stay on your device.",
-                16.F, kOlInk, width);
+    OlParagraph("Choose a race, set up a run and compare your times. Practice runs stay on your device.", 16.F, kOlInk,
+                width);
     PaddockGap(8.F);
     if (ImGui::CollapsingHeader("Run guide and posting times")) {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
@@ -32,7 +32,7 @@ bool DrawSpeedrunningWelcome(bool entered, bool signed_in, bool staff, const dkr
         ImGui::BeginGroup();
         OlParagraph("Where to find things", 18.F, kOlAmber, column, true, 1.25F);
         PaddockGap(3.F);
-        for (const auto *line :
+        for (const auto* line :
              {"Top Players — See who's leading overall and how the points work.",
               "Vanilla Tracks — Check the times for the original tracks.",
               "Custom Tracks — Check the times for tracks made by the community.",
@@ -54,7 +54,7 @@ bool DrawSpeedrunningWelcome(bool entered, bool signed_in, bool staff, const dkr
         ImGui::BeginGroup();
         OlParagraph("Posting your first run", 18.F, kOlAmber, column, true, 1.25F);
         PaddockGap(3.F);
-        for (const auto *step :
+        for (const auto* step :
              {"1. Sign in with Discord before you start a run you want to post. Once you're signed in, come back to "
               "the Launcher.",
               "2. Go to Runs > Run, pick a track or a Full Game category and hit Start Run.",

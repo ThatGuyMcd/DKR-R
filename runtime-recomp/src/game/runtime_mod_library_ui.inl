@@ -194,8 +194,8 @@ LibraryCardView DescribeLibraryCard(const LibraryEntry& entry, bool characters, 
             view.info += dkr::localisation::source(name);
         }
     }
-    UseInstalledCover(view, std::string(characters ? "legacy-character:" : "legacy-track:") + item.id + ":" +
-                                item.revision);
+    UseInstalledCover(view,
+                      std::string(characters ? "legacy-character:" : "legacy-track:") + item.id + ":" + item.revision);
     view.size = FormatModSize(item.managed_bytes);
     const bool mismatch = revision != 0U && !ready;
     if (item.hidden) {
@@ -249,8 +249,7 @@ float MeasureLibraryCard(const LibraryCardView& view, float width) {
 
 // Returns true when Details was pressed.
 bool DrawLibraryCard(const LibraryCardView& view, ImVec2 origin, float width, float height, bool characters,
-                     bool locked, const std::function<void(bool)>& code_toggle = {},
-                     bool* open_settings = nullptr) {
+                     bool locked, const std::function<void(bool)>& code_toggle = {}, bool* open_settings = nullptr) {
     using namespace dkr::mods;
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float inner = std::max(width - 36.0F, 1.0F);
@@ -771,9 +770,8 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
         const int columns = InstalledCardColumns(width);
         const float card_width = std::floor((width - kModsCardGap * (columns - 1)) / columns);
         const std::string layout_key = key + '#' + std::to_string(InstalledCoverRevision()) + '#' +
-                                       std::to_string(card_width) + '#' +
-                                       std::to_string(g_font_generation) + '#' + std::to_string(active) +
-                                       (locked ? 'L' : 'U');
+                                       std::to_string(card_width) + '#' + std::to_string(g_font_generation) + '#' +
+                                       std::to_string(active) + (locked ? 'L' : 'U');
         auto& views = g_library_card_views[characters ? 1 : 0];
         if (state.layout_key != layout_key) {
             views.clear();

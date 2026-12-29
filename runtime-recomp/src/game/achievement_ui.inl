@@ -181,8 +181,8 @@ void DrawAchievementToast(bool example = false) {
     auto* draw = ImGui::GetWindowDrawList();
     const ImVec2 text{x + padding + 64.F * scale, y + padding};
     draw->AddText(label.font, label.size, text, PaddockRgb(0xFFCB66), "ACHIEVEMENT UNLOCKED");
-    draw->AddText(title.font, title.size, {text.x, text.y + label.size + 6.F}, PaddockRgb(0xFFF6DA),
-                  caption, nullptr, text_width);
+    draw->AddText(title.font, title.size, {text.x, text.y + label.size + 6.F}, PaddockRgb(0xFFF6DA), caption, nullptr,
+                  text_width);
     ImGui::End();
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
@@ -346,11 +346,10 @@ bool DrawAchievementGalleryCard(const ach::Definition& badge, const ach::Entry& 
         const float y = press.max.y - 12.F;
         const float fraction = std::clamp(float(entry.progress) / float(badge.target), 0.F, 1.F);
         const float left = row ? press.max.x - 162.F : press.min.x + 12.F;
-        PaddockFill(draw, {left, y}, {press.max.x - 12.F, y + 4.F}, PaddockRound(2.F),
-                    PaddockCol(0x071B28));
+        PaddockFill(draw, {left, y}, {press.max.x - 12.F, y + 4.F}, PaddockRound(2.F), PaddockCol(0x071B28));
         if (fraction > 0.F)
-            PaddockFill(draw, {left, y}, {left + (press.max.x - 12.F - left) * fraction, y + 4.F},
-                        PaddockRound(2.F), PaddockCol(kSetWarm));
+            PaddockFill(draw, {left, y}, {left + (press.max.x - 12.F - left) * fraction, y + 4.F}, PaddockRound(2.F),
+                        PaddockCol(kSetWarm));
     }
     ImGui::PopID();
     return press.pressed;
@@ -487,9 +486,9 @@ void DrawAchievementGallery(float width, const ach::View& state, const std::vect
             float card_height = card_width >= 600.F ? 62.F : 109.F;
             for (std::size_t index = row; index < end; ++index) {
                 const auto& badge = definitions[entries[index]];
-                card_height = std::max(card_height, card_width >= 600.F
-                    ? 42.F + PaddockTextHeight(title, badge.title, card_width - 243.F)
-                    : 87.F + PaddockTextHeight(title, badge.title, card_width - 22.F));
+                card_height = std::max(
+                    card_height, card_width >= 600.F ? 42.F + PaddockTextHeight(title, badge.title, card_width - 243.F)
+                                                     : 87.F + PaddockTextHeight(title, badge.title, card_width - 22.F));
             }
             for (std::size_t index = row; index < end; ++index) {
                 const unsigned id = entries[index];
@@ -505,7 +504,7 @@ void DrawAchievementGallery(float width, const ach::View& state, const std::vect
         }
         if (entries.empty())
             DetailText(g_achievement_section == 1 ? "Open a locked achievement in Gallery and choose Pin goal."
-                                                 : "No achievements match those filters.",
+                                                  : "No achievements match those filters.",
                        available, kSetMuted);
     }
     ImGui::EndChild();
@@ -541,8 +540,8 @@ void DrawAchievementsPage(float width) {
     g_achievement_reset_scroll |= previous != g_achievement_section;
     PaddockGap(10.F);
     if (g_achievement_section >= 2) {
-        const float height = std::max(112.F, PanelFooterBounds(ImGui::GetCurrentWindow()).Max.y -
-                                                 ImGui::GetCursorScreenPos().y - 8.F);
+        const float height =
+            std::max(112.F, PanelFooterBounds(ImGui::GetCurrentWindow()).Max.y - ImGui::GetCursorScreenPos().y - 8.F);
         if (ImGui::BeginChild("##badge-options", {width, height}, false,
                               ImGuiWindowFlags_NavFlattened | ImGuiWindowFlags_NoBackground)) {
             LibraryNavigationScrollWindow(ImGui::GetCurrentWindow());
@@ -662,7 +661,7 @@ void DrawAchievementsPage(float width) {
     const auto cancel_confirmation = [](DumpActionRow& actions) {
         const bool cancel = actions.Button("Cancel") ||
                             (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                                                           ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+                                                          ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
         ImGui::SetItemDefaultFocus();
         if (cancel)
             ImGui::CloseCurrentPopup();

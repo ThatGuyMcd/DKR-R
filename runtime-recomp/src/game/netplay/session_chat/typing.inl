@@ -58,7 +58,8 @@ void Channel::clear_typist(Id peer) {
         if (typing_.local_until != Clock::time_point{})
             ++typing_.revision;
         typing_.local_until = {};
-    } else if (const auto it = typing_.peers.find(peer); it != typing_.peers.end() && it->second.until != Clock::time_point{}) {
+    } else if (const auto it = typing_.peers.find(peer);
+               it != typing_.peers.end() && it->second.until != Clock::time_point{}) {
         it->second.until = {};
         ++typing_.revision;
     }
@@ -152,12 +153,14 @@ void Channel::poll_typing(std::vector<Packet>& packets, Clock::time_point now) {
         if (!typing_.epoch || !eligible(context_.host))
             return;
         if (typing_.ack) {
-            packets.push_back({context_.host, signal_header(SignalKind::Ack, context_.room, typing_.epoch, typing_.race)});
+            packets.push_back(
+                {context_.host, signal_header(SignalKind::Ack, context_.room, typing_.epoch, typing_.race)});
             typing_.ack = false;
             typing_.peers[context_.host].ready = true;
             return;
         }
-        if (now < typing_.next_send || (typing_.sent == active && (!active || now < typing_.peers[context_.host].next_update)))
+        if (now < typing_.next_send ||
+            (typing_.sent == active && (!active || now < typing_.peers[context_.host].next_update)))
             return;
         auto frame = signal_header(SignalKind::Edit, context_.room, typing_.epoch, typing_.race);
         put(frame, ++typing_.sequence);
@@ -179,15 +182,15 @@ void Channel::poll_typing(std::vector<Packet>& packets, Clock::time_point now) {
         auto& target = typing_.peers[peer.id];
         if (!target.ready) {
             if (target.offers < 3 && now >= target.next_offer) {
-                packets.push_back({peer.id, signal_header(SignalKind::Offer, context_.room, typing_.epoch, typing_.race)});
+                packets.push_back(
+                    {peer.id, signal_header(SignalKind::Offer, context_.room, typing_.epoch, typing_.race)});
                 ++target.offers;
                 target.next_offer = now + 2s;
             }
             continue;
         }
-        if (now < target.next_send ||
-            (target.published == typing_.revision &&
-             (target.next_update == Clock::time_point{} || now < target.next_update)))
+        if (now < target.next_send || (target.published == typing_.revision &&
+                                       (target.next_update == Clock::time_point{} || now < target.next_update)))
             continue;
         auto frame = signal_header(SignalKind::Snapshot, context_.room, typing_.epoch, typing_.race);
         put(frame, ++typing_.sequence);

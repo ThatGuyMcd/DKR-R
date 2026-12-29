@@ -271,9 +271,8 @@ void Channel::configure(Context next, Clock::time_point now) {
     std::erase_if(immediate_,
                   [&](const auto& row) { return context_.local == context_.host && !member(std::get<0>(row.first)); });
     if (roster) {
-        std::erase_if(typing_.peers, [&](const auto& entry) {
-            return entry.first != context_.host && !member(entry.first);
-        });
+        std::erase_if(typing_.peers,
+                      [&](const auto& entry) { return entry.first != context_.host && !member(entry.first); });
         std::erase_if(requests_, [&](const auto& row) { return !member(row.first); });
         std::erase_if(authors_, [&](const auto& row) { return !member(row.first); });
         std::erase_if(ingress_, [&](const auto& row) { return !member(row.first); });

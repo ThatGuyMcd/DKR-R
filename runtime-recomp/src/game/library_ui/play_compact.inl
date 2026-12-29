@@ -1,9 +1,10 @@
 // These controls share the launcher's existing settings, session and save services.
 float DrawPlayPresence(ImVec2 origin, float width, const dkr::runtime::copy::HeaderLayout& layout, float title) {
     const auto online = dkr::online::view();
-    const std::string label = online->connected && online->count_available
-                                  ? std::to_string(online->online) + (online->online == 1 ? " player online" : " players online")
-                                  : std::string(dkr::localisation::source("Players online unavailable"));
+    const std::string label =
+        online->connected && online->count_available
+            ? std::to_string(online->online) + (online->online == 1 ? " player online" : " players online")
+            : std::string(dkr::localisation::source("Players online unavailable"));
     const auto type = PaddockReading(15.F, true, 1.25F);
     const float size = PaddockMeasure(type, label);
     const float left = layout.action_x - 18.F - size;

@@ -184,7 +184,8 @@ void DrawUpdateNotice(dkr::runtime::ui::StartupResult& result, bool& running) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5F, 0.5F});
     ImGui::SetNextWindowSize({std::min(620.0F, ImGui::GetIO().DisplaySize.x - 32.0F), 0}, ImGuiCond_Appearing);
     if (!BeginPaddockModalWindow("DKR-R updates", ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings,
-                                 false, snapshot.state == dkr::updates::State::Downloading ? "Downloading update" : nullptr))
+                                 false,
+                                 snapshot.state == dkr::updates::State::Downloading ? "Downloading update" : nullptr))
         return;
     auto width = ImGui::GetContentRegionAvail().x;
     if (!snapshot.version.empty() && snapshot.state != dkr::updates::State::Current)
@@ -196,8 +197,9 @@ void DrawUpdateNotice(dkr::runtime::ui::StartupResult& result, bool& running) {
         DetailText("Download size: " + std::to_string(snapshot.total / 1024 / 1024) + " MiB", width, kSetMuted);
     if (snapshot.state == dkr::updates::State::Downloading) {
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, PaddockRgb(0x36D6B7));
-        ImGui::ProgressBar(snapshot.total ? std::clamp(float(double(snapshot.received) / double(snapshot.total)), 0.F, 1.F)
-                                         : 0.F, {width, 10.F}, "");
+        ImGui::ProgressBar(
+            snapshot.total ? std::clamp(float(double(snapshot.received) / double(snapshot.total)), 0.F, 1.F) : 0.F,
+            {width, 10.F}, "");
         ImGui::PopStyleColor();
         DetailText(std::to_string(snapshot.received / 1024 / 1024) + " MiB downloaded", width, kSetMuted);
         PaddockGap(12.0F);
@@ -207,7 +209,8 @@ void DrawUpdateNotice(dkr::runtime::ui::StartupResult& result, bool& running) {
     if (DetailRaceButton(snapshot.quiver_managed || snapshot.state == dkr::updates::State::Current ||
                                  snapshot.state == dkr::updates::State::Failed
                              ? "CLOSE"
-                             : snapshot.state == dkr::updates::State::Downloading ? "HIDE" : "BACK",
+                         : snapshot.state == dkr::updates::State::Downloading ? "HIDE"
+                                                                              : "BACK",
                          width, 0x0A6EA1, snapshot.state == dkr::updates::State::Preparing))
         ImGui::CloseCurrentPopup();
     if (snapshot.state == dkr::updates::State::Available) {

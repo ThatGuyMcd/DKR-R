@@ -111,8 +111,8 @@ void ModSync::consent(bool accept, bool keep_offline, std::string code_offer) {
 }
 void ModSync::consent_host_files(std::string_view offer, bool accept) {
     std::lock_guard lock(mutex_);
-    if (state_.phase != SyncPhase::Review || !state_.host_files || offer.empty() ||
-        state_.offer != offer || decision_.has_value())
+    if (state_.phase != SyncPhase::Review || !state_.host_files || offer.empty() || state_.offer != offer ||
+        decision_.has_value())
         return;
     decision_ = accept;
     changed_.notify_all();
@@ -168,8 +168,8 @@ bool ModSync::prepare_host(SyncSettings settings, std::filesystem::path legacy, 
                                           settings.host_version, settings.imported_roms, stage);
                 // One host worker serves all peers. Share concurrent reads
                 // without retaining an archive after the last sender leaves it.
-                frozen.reload = [cache, active = std::map<std::string, std::weak_ptr<const Bytes>>{}]
-                                (const Payload& item) mutable -> std::shared_ptr<const Bytes> {
+                frozen.reload = [cache, active = std::map<std::string, std::weak_ptr<const Bytes>>{}](
+                                    const Payload& item) mutable -> std::shared_ptr<const Bytes> {
                     auto& slot = active[item.digest];
                     if (auto existing = slot.lock())
                         return existing;
@@ -575,10 +575,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                                                                : 120;
         if (deadlines.expired(int(phase), std::chrono::seconds(limit), Clock::now()))
             throw Error("This mod admission phase exceeded its time budget. Retry to reuse verified files.");
-        dkr::lobby_stability::counters(
-            this, download.received_bytes(),
-            offer_bytes, wire_bytes,
-            cached_bytes, retries);
+        dkr::lobby_stability::counters(this, download.received_bytes(), offer_bytes, wire_bytes, cached_bytes, retries);
         SyncPacket packet;
         unsigned drained = 0;
         while (drained++ < 32 && link_.receive(packet)) {
@@ -586,9 +583,8 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             if (message.manifest != download.digest())
                 throw Error("Mod response belongs to a different host selection.");
             if (message.operation == Operation::Progress) {
-                if (download.phase() != TransferPhase::Payloads ||
-                    message.total != offer_bytes || message.bytes.empty() ||
-                    message.bytes[0] != static_cast<std::uint8_t>(ProgressPhase::Downloading))
+                if (download.phase() != TransferPhase::Payloads || message.total != offer_bytes ||
+                    message.bytes.empty() || message.bytes[0] != static_cast<std::uint8_t>(ProgressPhase::Downloading))
                     continue;
                 const std::string label(message.bytes.begin() + 1, message.bytes.end());
                 if (label == dkr::lobby_stability::Queued || label == dkr::lobby_stability::SlotReady) {
@@ -691,26 +687,26 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 // these authenticated status packets grant no asset access.
                 auto heartbeat = stage_heartbeat(ProgressPhase::Review);
                 if (!host_files && std::any_of(download.manifest().payloads.begin(), download.manifest().payloads.end(),
-                                [](const auto& p) { return p.kind == PayloadKind::Xdelta; })) {
+                                               [](const auto& p) { return p.kind == PayloadKind::Xdelta; })) {
                     progress("Checking the packaged mod importer before downloading");
                     verify_online_worker(settings.worker, settings.online_root, stop);
                 }
                 if (!host_files) {
                     progress("Checking installed patches to avoid unnecessary downloads");
-                    verified = cache_installed_payloads(download.manifest(), settings.online_root / "payloads",
-                                                    settings.offline_legacy_root, stop, settings.offline_tracks_root,
-                                                    settings.offline_code_root, settings.host_version);
+                    verified = cache_installed_payloads(
+                        download.manifest(), settings.online_root / "payloads", settings.offline_legacy_root, stop,
+                        settings.offline_tracks_root, settings.offline_code_root, settings.host_version);
                 }
                 if (!host_files && settings.library &&
                     library::needs_download(download.manifest(), settings.online_root, verified, stop)) {
                     progress("Fetching missing verified releases from the Mod Library");
                     try {
                         settings.library(download.manifest(), settings.online_root / "payloads", verified, stop,
-                                     [&](std::uint64_t resolved, std::uint64_t transferred) {
-                                         std::lock_guard lock(mutex_);
-                                         state_.received = resolved;
-                                         state_.library_bytes = transferred;
-                                     });
+                                         [&](std::uint64_t resolved, std::uint64_t transferred) {
+                                             std::lock_guard lock(mutex_);
+                                             state_.received = resolved;
+                                             state_.library_bytes = transferred;
+                                         });
                     } catch (const library::Unlisted& missing) {
                         if (!settings.player_hosted || missing.digests.empty())
                             throw;

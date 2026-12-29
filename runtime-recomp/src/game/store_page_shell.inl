@@ -122,8 +122,9 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
     if (browsing && !banner) {
         static bool show_featured = false;
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.F, 0.F});
-        PaddockDisclosure spotlight("##store-spotlight", store->cached ? "Community spotlight · Offline catalogue"
-                                                                    : "Community spotlight", show_featured, width);
+        PaddockDisclosure spotlight("##store-spotlight",
+                                    store->cached ? "Community spotlight · Offline catalogue" : "Community spotlight",
+                                    show_featured, width);
         if (spotlight.Open())
             DrawLauncherFeatured(spotlight.Inner(), game_running, true);
         spotlight.End();
@@ -146,9 +147,8 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
             error.End();
         } else
             StoreMessage("Couldn't complete that action", store->error, width);
-    }
-    else if (!store->status.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page) &&
-             (store->status == "Your change was saved." || store->status.starts_with("Library account deleted"))) {
+    } else if (!store->status.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page) &&
+               (store->status == "Your change was saved." || store->status.starts_with("Library account deleted"))) {
         StoreNote(dkr::localisation::source(store->status), width, false);
         if (StoreButton("Dismiss message"))
             service.clear_messages();

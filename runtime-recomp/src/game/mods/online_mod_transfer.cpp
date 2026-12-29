@@ -20,8 +20,8 @@ void validate(const Message& value) {
         return;
     }
     if (operation == Operation::Progress) {
-        if (!value.payload.empty() || !value.total || value.offset > value.total ||
-            value.bytes.empty() || value.bytes.size() > 241 || value.bytes[0] < 1 || value.bytes[0] > 4 ||
+        if (!value.payload.empty() || !value.total || value.offset > value.total || value.bytes.empty() ||
+            value.bytes.size() > 241 || value.bytes[0] < 1 || value.bytes[0] > 4 ||
             std::any_of(value.bytes.begin() + 1, value.bytes.end(), [](auto c) { return c < 32 || c > 126; }))
             throw Error("Invalid online mod progress report.");
         return;
@@ -39,8 +39,8 @@ void validate(const Message& value) {
     if (payload != !value.payload.empty() ||
         (operation == Operation::Offer &&
          (!value.total || value.total > MaxManifestBytes || value.offset || !value.bytes.empty())) ||
-        ((payload || metadata) && (!value.total || value.total > (payload ? MaxStaged : MaxManifestBytes) ||
-                                   value.offset >= value.total)) ||
+        ((payload || metadata) &&
+         (!value.total || value.total > (payload ? MaxStaged : MaxManifestBytes) || value.offset >= value.total)) ||
         (chunk && (value.bytes.empty() || value.bytes.size() > value.total - value.offset)) ||
         (!chunk && !window && !value.bytes.empty()) ||
         (!payload && !metadata && operation != Operation::Offer && (value.total || value.offset)))
@@ -263,9 +263,8 @@ void Upload::request(const Message& message, std::size_t chunk) {
             source_ = found->second;
         } else if (!source_ || payload_ != message.payload) {
             const auto& items = bundle_->manifest.payloads;
-            const auto item = std::find_if(items.begin(), items.end(), [&](const Payload& p) {
-                return p.digest == message.payload;
-            });
+            const auto item =
+                std::find_if(items.begin(), items.end(), [&](const Payload& p) { return p.digest == message.payload; });
             if (item == items.end() || item->size != message.total || !bundle_->reload)
                 throw Error("The requested payload does not match the frozen offer.");
             source_.reset();

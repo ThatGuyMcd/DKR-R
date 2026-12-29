@@ -30,8 +30,8 @@ inline void show_tooltip(std::string_view text, ImVec2 lo, ImVec2 hi) {
     auto* context = ImGui::GetCurrentContext();
     const int frame = ImGui::GetFrameCount();
     const bool active = ImGui::IsItemActive();
-    const bool pointer = ImGui::IsWindowHovered() && (ImGui::IsMouseHoveringRect(lo, hi) ||
-                                                       (lo.x == hi.x && lo.y == hi.y));
+    const bool pointer =
+        ImGui::IsWindowHovered() && (ImGui::IsMouseHoveringRect(lo, hi) || (lo.x == hi.x && lo.y == hi.y));
     if (text.empty() || (tip.frame == frame && tip.context == context && tip.pointer && !pointer))
         return;
     const ImGuiID id =

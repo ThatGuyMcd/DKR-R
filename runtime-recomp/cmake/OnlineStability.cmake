@@ -202,7 +202,8 @@ function(dkr_add_online_stability)
         # Isolated real host/client admission with a locally supplied game and
         # worker. Never run or package the private test inputs in normal CI.
         add_executable(
-            DKRHostedSyncChecks EXCLUDE_FROM_ALL
+            DKRHostedSyncChecks
+            EXCLUDE_FROM_ALL
             "${_dkr_online_root}/runtime-recomp/tests/online_mod_sync_tests.cpp"
             "${_dkr_online_root}/runtime-recomp/src/game/rom_revision.cpp"
             "${_dkr_online_root}/runtime-recomp/src/game/startup_performance.cpp"
@@ -211,9 +212,7 @@ function(dkr_add_online_stability)
             DKRHostedSyncChecks
             PRIVATE DKRLegacyImportLibrary DKROnlineModPreparation DKRLegacyModLaunch DKROnlineStabilityCore
         )
-        target_include_directories(
-            DKRHostedSyncChecks PRIVATE "${DKR_DEPENDENCIES_DIR}/n64-modern-runtime/thirdparty"
-        )
+        target_include_directories(DKRHostedSyncChecks PRIVATE "${DKR_DEPENDENCIES_DIR}/n64-modern-runtime/thirdparty")
         if(TARGET DKRPortGame)
             get_target_property(preparation_links DKRPortGame LINK_DIRECTORIES)
             if(preparation_links)

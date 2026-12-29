@@ -14,8 +14,8 @@ namespace dkr::runtime::vehicles {
 // No access to the running World or its mutable selection and wheel state.
 class CameraCars {
     using Memory = lighting::road_wheels::Memory;
-    static constexpr std::array<unsigned, 21> kinds{
-        0, 7, 8, 13, 9, 14, 10, 15, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 12, 1};
+    static constexpr std::array<unsigned, 21> kinds{0,  7,  8,  13, 9,  14, 10, 15, 11, 16, 17,
+                                                    18, 19, 20, 21, 22, 23, 24, 25, 12, 1};
     using Packet = std::array<std::array<unsigned, 2>, kinds.size()>;
     std::array<Packet, 8> cars_{};
     std::size_t count_ = 0;

@@ -348,8 +348,8 @@ std::optional<TrackQuery> DrawOverallPlayerRuns(float width, bool& leaving) {
     if (!g_overall_profile.is_object()) {
         if (!g_overall_runs_requested && !DialogJobRunning())
             RefreshOverallPlayer(g_overall_player);
-        OlParagraph(DialogJobRunning() ? "Loading ranked runs..." : "No ranked runs are available for this player.", 15.F, kOlSoft,
-                    width);
+        OlParagraph(DialogJobRunning() ? "Loading ranked runs..." : "No ranked runs are available for this player.",
+                    15.F, kOlSoft, width);
         if (!DialogJobRunning() && OlButton("Try again"))
             RefreshOverallPlayer(g_overall_player);
         return {};
@@ -487,8 +487,8 @@ std::optional<TrackQuery> DrawOverallPlayerPanel(float width, const dkr::store::
             if (ImGui::IsPopupOpen(popup)) {
                 const auto* vp = ImGui::GetMainViewport();
                 ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
-                ImGui::SetNextWindowSize({std::min(730.F, vp->WorkSize.x - 32.F),
-                                          std::min(610.F, vp->WorkSize.y - 32.F)});
+                ImGui::SetNextWindowSize(
+                    {std::min(730.F, vp->WorkSize.x - 32.F), std::min(610.F, vp->WorkSize.y - 32.F)});
                 if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize)) {
                     bool leaving = false;
                     OlHeading(StoreText(player, "name", 96), 21.F, kOlCream, ImGui::GetContentRegionAvail().x);
@@ -498,7 +498,8 @@ std::optional<TrackQuery> DrawOverallPlayerPanel(float width, const dkr::store::
                     ImGui::EndChild();
                     ImGui::PopID();
                     PaddockGap(8.F);
-                    if (PaddockButton("Back") || next || leaving || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                    if (PaddockButton("Back") || next || leaving ||
+                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
                         ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                         g_overall_tab = OverallPlayerTab::Score;
                         ImGui::CloseCurrentPopup();

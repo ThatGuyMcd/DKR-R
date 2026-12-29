@@ -263,8 +263,7 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                 const auto prior = previous.find(song.info.sha256);
                 const auto remaining = resident_music::MaxRetainedPcm - music_retained_bytes;
                 if (!spill && prior != previous.end() && !prior->second.prepared.disk_backed &&
-                    prior->second.codec == song.info.codec &&
-                    prior->second.prepared.retained_bytes <= remaining) {
+                    prior->second.codec == song.info.codec && prior->second.prepared.retained_bytes <= remaining) {
                     prepared = std::move(prior->second.prepared);
                     ++reused_recordings;
                 } else {

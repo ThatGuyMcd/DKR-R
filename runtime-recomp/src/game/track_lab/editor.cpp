@@ -787,9 +787,10 @@ struct Editor {
             ui::OpenPopup("Track Lab tools");
         }
         ui::SetNextWindowPos(ui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
-        ui::SetNextWindowSize({std::min(dialog == 6 ? 680.f : 630.f, size.x * .90f),
-                               dialog == 9 || dialog == 6 ? std::min(620.f, size.y * .88f) : std::min(520.f, size.y * .8f)},
-                              ImGuiCond_Appearing);
+        ui::SetNextWindowSize(
+            {std::min(dialog == 6 ? 680.f : 630.f, size.x * .90f),
+             dialog == 9 || dialog == 6 ? std::min(620.f, size.y * .88f) : std::min(520.f, size.y * .8f)},
+            ImGuiCond_Appearing);
         if (!ui::BeginPopupModal("Track Lab tools", nullptr, ImGuiWindowFlags_NoSavedSettings))
             return;
         auto close = [&]() {

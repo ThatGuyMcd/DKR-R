@@ -177,7 +177,8 @@ int main() {
                 return bundle->payloads.at(item.digest);
             };
             Upload hosted(pending);
-            const Message request{Operation::PayloadRequest, digest, hash, 0, static_cast<std::uint32_t>(payload.size())};
+            const Message request{Operation::PayloadRequest, digest, hash, 0,
+                                  static_cast<std::uint32_t>(payload.size())};
             rejects([&] { hosted.request(request, 768); });
             check(reads == 0);
             hosted.request({Operation::Consent, digest}, 768);

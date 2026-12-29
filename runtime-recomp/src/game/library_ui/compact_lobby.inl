@@ -2,8 +2,8 @@
 // No party, directory, voice or chat membership is created.
 void PreviewLobby(dkr::runtime::netplay::SessionView& room, int step) {
     using namespace dkr::runtime::netplay;
-    constexpr const char* names[] = {"Pit Crew", "LimeRush", "Blue Skies", "DriftKing",
-                                     "Acorn", "Star Pilot", "Fast Lane", "Tide Rider"};
+    constexpr const char* names[] = {"Pit Crew", "LimeRush",   "Blue Skies", "DriftKing",
+                                     "Acorn",    "Star Pilot", "Fast Lane",  "Tide Rider"};
     room.host = step != 2;
     room.state = room.host ? ConnectionState::Hosting : ConnectionState::Lobby;
     room.local_slot = room.host ? 0 : 1;
@@ -53,8 +53,8 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
     const bool preview = CompactLayoutStep() >= 0;
     const bool watching = OlPartyWatching();
     const std::string caption = watching ? "Watching" : view.host ? "Hosting" : "Joined";
-    const std::string status = caption + (view.lobby_locked ? "  /  Locked" : "  /  Open") +
-                               "    " + std::to_string(ready) + " of " + std::to_string(racers) + " ready";
+    const std::string status = caption + (view.lobby_locked ? "  /  Locked" : "  /  Open") + "    " +
+                               std::to_string(ready) + " of " + std::to_string(racers) + " ready";
     auto* draw = ImGui::GetWindowDrawList();
     PaddockFill(draw, origin, {origin.x + width, origin.y + 72.F}, PaddockRound(11.F), PaddockCol(0x09404B));
     const float actions = view.host ? 387.F : 210.F;
@@ -63,20 +63,20 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
     for (float x = origin.x - 18.F; x < origin.x + width; x += 48.F)
         draw->AddLine({x, origin.y + 72.F}, {x + 48.F, origin.y}, PaddockCol(0x0A4B52), 17.F);
     draw->PopClipRect();
-    PaddockFill(draw, {origin.x + 12.F, origin.y + 15.F}, {origin.x + 54.F, origin.y + 57.F},
-                PaddockRound(9.F), PaddockCol(0x0B5862));
+    PaddockFill(draw, {origin.x + 12.F, origin.y + 15.F}, {origin.x + 54.F, origin.y + 57.F}, PaddockRound(9.F),
+                PaddockCol(0x0B5862));
     OlRoomFlag(draw, {origin.x + 25.F, origin.y + 26.F}, 0x56E1C9);
     const auto font = OlRead(19.F, true, 1.2F);
     const std::string title = view.room.name.empty() ? "Online lobby" : view.room.name;
     const auto short_title = PaddockEllipsize(font, title, title_width);
     PaddockDrawRun(draw, font, {origin.x + 66.F, origin.y + 11.F}, PaddockCol(kOlCream), short_title.data(),
-                    short_title.data() + short_title.size());
+                   short_title.data() + short_title.size());
     OlParagraphAt(draw, {origin.x + 66.F, origin.y + 39.F}, status, 14.F, kOlGoText, title_width);
     const float code_x = origin.x + width - actions;
     const auto code = NormalizeOnlineInvite(view.invite).substr(0U, 5U);
     OlParagraphAt(draw, {code_x, origin.y + 10.F}, "LOBBY CODE", 12.F, kOlSoft, 114.F, true);
-    OlParagraphAt(draw, {code_x, origin.y + 30.F}, preview || g_online_hide_lobby_code ? "*****" : code,
-                  19.F, kOlAmber, 114.F, true);
+    OlParagraphAt(draw, {code_x, origin.y + 30.F}, preview || g_online_hide_lobby_code ? "*****" : code, 19.F, kOlAmber,
+                  114.F, true);
     ImGui::SetCursorScreenPos({code_x + 116.F, origin.y + 15.F});
     if (OlButton(g_online_hide_lobby_code || preview ? "Show" : "Hide", OlTone::Plain, 70.F)) {
         g_online_hide_lobby_code = !g_online_hide_lobby_code;
@@ -100,14 +100,13 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
     ImGui::SetCursorScreenPos({origin.x, top});
     const auto flags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NavFlattened;
     // The grid can grow while a save is syncing. Keep approval controls outside its scroll area.
-    const float dock = requests && view.pending_joins.size() == 1 && body >= 390.F
-                           ? OlJoinDockHeight(grid, frame)
-                           : 0.F;
+    const float dock =
+        requests && view.pending_joins.size() == 1 && body >= 390.F ? OlJoinDockHeight(grid, frame) : 0.F;
     ImGui::BeginChild("##seats", {grid, body - dock}, false, flags);
     const float inside = std::max(1.F, ImGui::GetContentRegionAvail().x - 3.F);
     const auto line = ImGui::GetCursorScreenPos();
-    OlHeading(("Starting grid   " + std::to_string(racers) + " / " + std::to_string(maximum)).c_str(),
-              24.F, kOlCream, inside);
+    OlHeading(("Starting grid   " + std::to_string(racers) + " / " + std::to_string(maximum)).c_str(), 24.F, kOlCream,
+              inside);
     if (OlPartyActive())
         OlParagraphAt(draw, {line.x + inside - 124.F, line.y + 3.F}, std::to_string(OlPartySpectators()) + " watching",
                       14.F, kOlAmber, 124.F);
@@ -135,10 +134,10 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
     const bool voice_ok = voice.local < dkr::voice::Seats && !watching && !preview;
     // Reserve 390 px plus 32 px of padding for the host's two primary actions.
     const float voice_width = std::clamp(width - 720.F, 90.F, 170.F);
-    const auto voice_name = voice_width < 150.F ? "Voice"
+    const auto voice_name = voice_width < 150.F                          ? "Voice"
                             : !voice_ok || voice.mode == dkr::voice::Off ? "Voice - Off"
-                            : voice.mode == dkr::voice::Nearby         ? "Voice - Proximity"
-                                                                       : "Voice - Race";
+                            : voice.mode == dkr::voice::Nearby           ? "Voice - Proximity"
+                                                                         : "Voice - Race";
     ImGui::SetCursorScreenPos({origin.x, footer + 18.F});
     {
         const OlDisabled disabled(!voice_ok);

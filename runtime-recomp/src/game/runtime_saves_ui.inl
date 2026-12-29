@@ -819,7 +819,7 @@ void DrawSavesConfirmations(SavesPageState& state) {
     PaddockGap(8.F);
     const bool cancel = SavesRaceButton("CANCEL", std::min(inner, cancel_width)) ||
                         (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                                                       ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+                                                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
     ImGui::SetItemDefaultFocus();
     bool close = cancel;
     if (stack)

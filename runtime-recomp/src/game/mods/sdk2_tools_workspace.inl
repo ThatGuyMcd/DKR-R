@@ -213,10 +213,9 @@ void Sdk2ApplyWorkspace(const Sdk2Json& value, const dkr::sdk2::Panel& panel, co
 }
 void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& snapshot, Sdk2PanelDraft& draft) {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
-    ImGui::SetNextWindowSize(
-        {std::clamp(ImGui::GetIO().DisplaySize.x - 80.F, 300.F, 1040.F),
-         std::clamp(ImGui::GetIO().DisplaySize.y - 80.F, 240.F, 720.F)},
-        ImGuiCond_Appearing);
+    ImGui::SetNextWindowSize({std::clamp(ImGui::GetIO().DisplaySize.x - 80.F, 300.F, 1040.F),
+                              std::clamp(ImGui::GetIO().DisplaySize.y - 80.F, 240.F, 720.F)},
+                             ImGuiCond_Appearing);
     if (!dkr::runtime::ui::begin_dialog_modal("Tools workspace", nullptr,
                                               ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar))
         return;
@@ -232,125 +231,125 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
     }
     ImGui::BeginChild(sections[page], {0, std::max(40.F, ImGui::GetContentRegionAvail().y - 60)}, false);
     if (page == 0) {
-    for (unsigned i = 0; i < draft.watches.size();) {
-        ImGui::PushID(int(i));
-        auto& watch = draft.watches[i];
-        const auto* entity = Sdk2ResolveWatch(panel, snapshot, watch);
-        const dkr::sdk2::PropertyView* property = nullptr;
-        if (entity)
-            for (const auto& item : entity->properties)
-                if (item.id == watch.property)
-                    property = &item;
-        if (property) {
-            if (property->type == 1)
-                ImGui::Text("%s: %.3f %s", property->name.c_str(), std::bit_cast<float>(property->bits),
-                            property->unit.c_str());
+        for (unsigned i = 0; i < draft.watches.size();) {
+            ImGui::PushID(int(i));
+            auto& watch = draft.watches[i];
+            const auto* entity = Sdk2ResolveWatch(panel, snapshot, watch);
+            const dkr::sdk2::PropertyView* property = nullptr;
+            if (entity)
+                for (const auto& item : entity->properties)
+                    if (item.id == watch.property)
+                        property = &item;
+            if (property) {
+                if (property->type == 1)
+                    ImGui::Text("%s: %.3f %s", property->name.c_str(), std::bit_cast<float>(property->bits),
+                                property->unit.c_str());
+                else
+                    ImGui::Text("%s: %d %s", property->name.c_str(), int(property->bits), property->unit.c_str());
+            } else
+                ImGui::TextDisabled("Field %u: stale, absent or ambiguous target", watch.property);
+            if (ImGui::Button("Rebind to selected", {180, 34}) && panel.inspector)
+                for (const auto& selected : *panel.inspector)
+                    if (selected.slot == draft.arguments[0] && selected.generation == draft.arguments[1]) {
+                        const auto field = watch.property;
+                        draft.watches.erase(draft.watches.begin() + i);
+                        Sdk2PinWatch(panel, snapshot, draft, selected, field);
+                        break;
+                    }
+            if (ImGui::GetContentRegionAvail().x >= 298)
+                ImGui::SameLine();
+            const bool remove = ImGui::Button("Remove", {110, 34});
+            ImGui::PopID();
+            if (remove)
+                draft.watches.erase(draft.watches.begin() + i);
             else
-                ImGui::Text("%s: %d %s", property->name.c_str(), int(property->bits), property->unit.c_str());
-        } else
-            ImGui::TextDisabled("Field %u: stale, absent or ambiguous target", watch.property);
-        if (ImGui::Button("Rebind to selected", {180, 34}) && panel.inspector)
-            for (const auto& selected : *panel.inspector)
-                if (selected.slot == draft.arguments[0] && selected.generation == draft.arguments[1]) {
-                    const auto field = watch.property;
-                    draft.watches.erase(draft.watches.begin() + i);
-                    Sdk2PinWatch(panel, snapshot, draft, selected, field);
-                    break;
-                }
-        if (ImGui::GetContentRegionAvail().x >= 298)
-            ImGui::SameLine();
-        const bool remove = ImGui::Button("Remove", {110, 34});
-        ImGui::PopID();
-        if (remove)
-            draft.watches.erase(draft.watches.begin() + i);
-        else
-            ++i;
-    }
-    if (draft.watches.empty())
-        ImGui::TextDisabled("Select a property in an inspector and choose Pin this field to Watches.");
+                ++i;
+        }
+        if (draft.watches.empty())
+            ImGui::TextDisabled("Select a property in an inspector and choose Pin this field to Watches.");
     } else if (page == 1) {
-    ImGui::TextWrapped("Choose which actions appear in your favourites.");
-    const auto actions = Sdk2Registered(panel);
-    for (const auto& [action, field] : actions) {
-        ImGui::PushID(int(action));
-        bool pinned = draft.favourites.contains(action);
-        const auto caption = field.at("label").get<std::string>();
-        if (ImGui::Checkbox(caption.c_str(), &pinned)) {
-            if (pinned && draft.favourites.size() < 128)
-                draft.favourites.insert(action);
-            else
-                draft.favourites.erase(action);
+        ImGui::TextWrapped("Choose which actions appear in your favourites.");
+        const auto actions = Sdk2Registered(panel);
+        for (const auto& [action, field] : actions) {
+            ImGui::PushID(int(action));
+            bool pinned = draft.favourites.contains(action);
+            const auto caption = field.at("label").get<std::string>();
+            if (ImGui::Checkbox(caption.c_str(), &pinned)) {
+                if (pinned && draft.favourites.size() < 128)
+                    draft.favourites.insert(action);
+                else
+                    draft.favourites.erase(action);
+            }
+            ImGui::PopID();
         }
-        ImGui::PopID();
-    }
     } else {
-    ImGui::TextWrapped("Export or review a local workspace. Importing never runs commands automatically.");
-    auto [entry, inserted] = draft.text.try_emplace("workspace-file", std::array<char, 257>{});
-    auto& path = entry->second;
-    if (inserted) {
-        const auto native = (g_config_directory / "development" / (panel.id + "-tools.dkrtools")).u8string();
-        const std::string text(reinterpret_cast<const char*>(native.data()), native.size());
-        std::copy_n(text.begin(), std::min(text.size(), path.size() - 1), path.begin());
-    }
-    ImGui::SetNextItemWidth(std::max(80.F, ImGui::GetContentRegionAvail().x - 58));
-    ImGui::InputText("##workspace-file", path.data(), path.size());
-    ImGui::SameLine();
-    if (ImGui::Button("Keys", {50, 0}))
-        RequestCustomTextKeyboard("Workspace file (.dkrtools)", path.data(), path.size(),
-                                  [digest = panel.digest](const std::string& text) {
-                                      auto& to = g_sdk2_drafts[digest].text["workspace-file"];
-                                      to.fill(0);
-                                      std::copy_n(text.begin(), std::min(text.size(), to.size() - 1), to.begin());
-                                  });
-    bool busy = draft.preferences_job.valid();
-    if (busy && draft.preferences_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        try {
-            const auto value = draft.preferences_job.get();
-            if (value.starts_with("{"))
-                draft.preferences_preview = Sdk2Json::parse(value);
-            else
-                dkr::sdk2::notice(value);
-        } catch (const std::exception& e) {
-            dkr::sdk2::notice(e.what());
+        ImGui::TextWrapped("Export or review a local workspace. Importing never runs commands automatically.");
+        auto [entry, inserted] = draft.text.try_emplace("workspace-file", std::array<char, 257>{});
+        auto& path = entry->second;
+        if (inserted) {
+            const auto native = (g_config_directory / "development" / (panel.id + "-tools.dkrtools")).u8string();
+            const std::string text(reinterpret_cast<const char*>(native.data()), native.size());
+            std::copy_n(text.begin(), std::min(text.size(), path.size() - 1), path.begin());
         }
-        busy = false;
-    }
-    ImGui::BeginDisabled(busy);
-    if (ImGui::Button("Export new workspace", {240, 38})) {
-        const auto selected = std::filesystem::u8path(path.data());
-        const auto data = Sdk2WorkspaceDocument(panel, snapshot, draft).dump(2);
-        draft.preferences_job = std::async(std::launch::async, [selected, data] {
-            if (selected.extension() != ".dkrtools" || data.size() > 32768)
-                throw std::runtime_error("Choose a .dkrtools name; keep the workspace within 32 KiB.");
-            std::filesystem::create_directories(selected.parent_path());
-            dkr::mods::write_new_file(selected,
-                                      dkr::mods::View(reinterpret_cast<const std::uint8_t*>(data.data()), data.size()));
-            return std::string("Workspace exported. Existing files were not overwritten.");
-        });
-    }
-    if (ImGui::Button("Read / Review workspace", {240, 38})) {
-        const auto selected = std::filesystem::u8path(path.data());
-        draft.preferences_job = std::async(std::launch::async, [selected] {
-            if (selected.extension() != ".dkrtools")
-                throw std::runtime_error("Choose a .dkrtools workspace.");
-            const auto bytes = dkr::mods::read_file(selected, 32768);
-            return dkr::mods::code::parse_document(bytes, 32768).dump();
-        });
-    }
-    ImGui::EndDisabled();
-    if (draft.preferences_preview) {
-        ImGui::TextWrapped("Preview: %s", draft.preferences_preview->dump(2).c_str());
-        if (ImGui::Button("Apply reviewed local preset", {260, 38})) {
+        ImGui::SetNextItemWidth(std::max(80.F, ImGui::GetContentRegionAvail().x - 58));
+        ImGui::InputText("##workspace-file", path.data(), path.size());
+        ImGui::SameLine();
+        if (ImGui::Button("Keys", {50, 0}))
+            RequestCustomTextKeyboard("Workspace file (.dkrtools)", path.data(), path.size(),
+                                      [digest = panel.digest](const std::string& text) {
+                                          auto& to = g_sdk2_drafts[digest].text["workspace-file"];
+                                          to.fill(0);
+                                          std::copy_n(text.begin(), std::min(text.size(), to.size() - 1), to.begin());
+                                      });
+        bool busy = draft.preferences_job.valid();
+        if (busy && draft.preferences_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             try {
-                Sdk2ApplyWorkspace(*draft.preferences_preview, panel, snapshot, draft);
-                draft.preferences_preview.reset();
+                const auto value = draft.preferences_job.get();
+                if (value.starts_with("{"))
+                    draft.preferences_preview = Sdk2Json::parse(value);
+                else
+                    dkr::sdk2::notice(value);
             } catch (const std::exception& e) {
                 dkr::sdk2::notice(e.what());
             }
+            busy = false;
         }
-        if (ImGui::Button("Discard preview", {180, 38}))
-            draft.preferences_preview.reset();
-    }
+        ImGui::BeginDisabled(busy);
+        if (ImGui::Button("Export new workspace", {240, 38})) {
+            const auto selected = std::filesystem::u8path(path.data());
+            const auto data = Sdk2WorkspaceDocument(panel, snapshot, draft).dump(2);
+            draft.preferences_job = std::async(std::launch::async, [selected, data] {
+                if (selected.extension() != ".dkrtools" || data.size() > 32768)
+                    throw std::runtime_error("Choose a .dkrtools name; keep the workspace within 32 KiB.");
+                std::filesystem::create_directories(selected.parent_path());
+                dkr::mods::write_new_file(
+                    selected, dkr::mods::View(reinterpret_cast<const std::uint8_t*>(data.data()), data.size()));
+                return std::string("Workspace exported. Existing files were not overwritten.");
+            });
+        }
+        if (ImGui::Button("Read / Review workspace", {240, 38})) {
+            const auto selected = std::filesystem::u8path(path.data());
+            draft.preferences_job = std::async(std::launch::async, [selected] {
+                if (selected.extension() != ".dkrtools")
+                    throw std::runtime_error("Choose a .dkrtools workspace.");
+                const auto bytes = dkr::mods::read_file(selected, 32768);
+                return dkr::mods::code::parse_document(bytes, 32768).dump();
+            });
+        }
+        ImGui::EndDisabled();
+        if (draft.preferences_preview) {
+            ImGui::TextWrapped("Preview: %s", draft.preferences_preview->dump(2).c_str());
+            if (ImGui::Button("Apply reviewed local preset", {260, 38})) {
+                try {
+                    Sdk2ApplyWorkspace(*draft.preferences_preview, panel, snapshot, draft);
+                    draft.preferences_preview.reset();
+                } catch (const std::exception& e) {
+                    dkr::sdk2::notice(e.what());
+                }
+            }
+            if (ImGui::Button("Discard preview", {180, 38}))
+                draft.preferences_preview.reset();
+        }
     }
     ImGui::EndChild();
     ImGui::Separator();

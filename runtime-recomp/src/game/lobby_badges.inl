@@ -54,7 +54,10 @@ float DrawOlPlatforms(ImDrawList* draw, ImVec2 p, dkr::platform_badge::Badge val
         draw->AddRectFilled(p, at(available, 18), PaddockCol(0x245387), 4);
         caption(0, available, label.c_str(), 11.F, PaddockCol(0xFFF6DA));
         if (ImGui::IsMouseHoveringRect(p, at(available, 18)))
-            ImGui::SetTooltip("%s on %s (reported by client)", web ? "DKR-R Web" : balloon ? "Golden Balloon" : "DKR-R",
+            ImGui::SetTooltip("%s on %s (reported by client)",
+                              web       ? "DKR-R Web"
+                              : balloon ? "Golden Balloon"
+                                        : "DKR-R",
                               os.name);
         return available + 6.F;
     }

@@ -309,9 +309,9 @@ void show(Json& row) {
                 ImGui::SetNextItemWidth(-1.F);
                 ImGui::InputTextWithHint("##comment", "Write a comment", board.comment.data(), board.comment.size());
             }
-            const bool back = PaddockButton("Back") || (!ImGui::IsAnyItemActive() &&
-                              (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                               ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+            const bool back = PaddockButton("Back") ||
+                              (!ImGui::IsAnyItemActive() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                                             ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
             ImGui::SameLine();
             if (back) {
                 board.thread.clear();
@@ -377,8 +377,8 @@ void DrawCommunityEvents() {
         ImGui::SetNextWindowSize({std::min(760.F, size.x * .95F), size.y * .78F}, ImGuiCond_Appearing);
         ImGui::SetNextWindowPos({size.x * .5F, size.y * .5F}, ImGuiCond_Appearing, {.5F, .5F});
         if (dkr::runtime::ui::begin_dialog_window("Community events", &board.open,
-                                                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollWithMouse |
-                                                       ImGuiWindowFlags_NoScrollbar)) {
+                                                  ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollWithMouse |
+                                                      ImGuiWindowFlags_NoScrollbar)) {
             if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::GetIO().WantTextInput &&
                 (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
                 board.open = false;

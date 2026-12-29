@@ -132,8 +132,8 @@
       "reason": "Use the existing unsigned 32-bit progress total for larger optional bundles. The manifest format, per-file limits, digest checks, wire packets and simulation are unchanged. Prior clients can join every previously supported selection and reject oversized offers before admission."
     },
     "runtime-recomp/src/game/mods/online_mod_transfer.cpp": {
-      "sha256": "adf59a46cae8e37e9487ab04e8933066f82427d76d7010707d27a1436e00ed76",
-      "reason": "Use the existing unsigned 32-bit progress total for larger optional bundles. The manifest format, per-file limits, digest checks, wire packets and simulation are unchanged. Prior clients can join every previously supported selection and reject oversized offers before admission."
+      "sha256": "b80fb8723956508e3fd737764bbc5e28ef4860d787d4494bd4a85d09df900a16",
+      "reason": "The v1.0.28 changes to per-file transfer and the arena presentation probe were line-wrapped by clang-format. Formatting does not change the payload limits, simulated state, packet layout or peer identities."
     },
     "runtime-recomp/src/game/mods/online_mod_transfer.hpp": {
       "sha256": "30e964da7884e53e3561d3361f604d50658d1b174258f1be6fe28c9e51c6c85b",
@@ -600,8 +600,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "4d83a87d8a078eb013df0501403ef0bb77c2a3d2539ffe1fdd5ce2be94f59411",
-      "reason": "Local presentation only. The arena HUD keeps its own sprite allocation while the shared display task retains its geometry. No input, simulation, rollback, checkpoint or wire changes."
+      "sha256": "a3a61d1b14e8496837a6f09ea3bbd60a60d1557f7a7d66742e68d3de20f20d06",
+      "reason": "The v1.0.28 changes to per-file transfer and the arena presentation probe were line-wrapped by clang-format. Formatting does not change the payload limits, simulated state, packet layout or peer identities."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
       "sha256": "fd0c769ce2d1bc1d7c14a0e3b291ade4eb97ca8e898034f021e0c6bafba1c8c8",

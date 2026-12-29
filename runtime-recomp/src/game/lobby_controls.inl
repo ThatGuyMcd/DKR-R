@@ -93,8 +93,8 @@ void DrawOlSpectatorChoices(float width) {
                                       ports[std::size_t(selected)]);
     }
     PaddockGap(8.F);
-    OlParagraph("D-pad left/right: racer. C-up: camera. No controller port is assigned to a spectator.", 14.F,
-                kOlSoft, width);
+    OlParagraph("D-pad left/right: racer. C-up: camera. No controller port is assigned to a spectator.", 14.F, kOlSoft,
+                width);
 }
 
 void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
@@ -185,9 +185,9 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
                 }
                 ImGui::SameLine();
             }
-            if (OlButton("Back to watching") || (ImGui::IsWindowFocused() &&
-                                     (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))))
+            if (OlButton("Back to watching") ||
+                (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                              ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))))
                 ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }

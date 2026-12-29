@@ -592,8 +592,8 @@ void DrawAboutSupport(float width) {
             facts.push_back({"Memory", g_support_summary->memory});
             facts.push_back({"GPU", g_support_summary->gpu});
             if (storage)
-                facts = {{"Storage", "boot " + g_support_summary->boot_drive + "; DKR-R " +
-                                         g_support_summary->application_drive}};
+                facts = {{"Storage",
+                          "boot " + g_support_summary->boot_drive + "; DKR-R " + g_support_summary->application_drive}};
         } else {
             facts.push_back({"System", "Collecting system details..."});
         }
@@ -665,9 +665,9 @@ static bool AboutAction(const char* label, float width) {
 }
 
 static void AboutOverview(float width, bool help) {
-    constexpr std::array<const char*, 9> labels{
-        "Release information", "View release notes", "Quick start", "Online guide", "Official GitHub page",
-        "Troubleshooting", "Custom mods guide", "Graphics guide", "Section help"};
+    constexpr std::array<const char*, 9> labels{"Release information", "View release notes",   "Quick start",
+                                                "Online guide",        "Official GitHub page", "Troubleshooting",
+                                                "Custom mods guide",   "Graphics guide",       "Section help"};
     constexpr std::array<const char*, 9> body{
         "A native recompile of Diddy Kong Racing with modern graphics, online play and mods.",
         "",
@@ -714,10 +714,12 @@ static void AboutOverview(float width, bool help) {
         ImGui::OpenPopup(popup);
     }
     const auto display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowSize({std::clamp(display.x - 32.F, 180.F, 610.F), std::clamp(display.y - 32.F, 140.F, guide ? 290.F : 402.F)});
+    ImGui::SetNextWindowSize(
+        {std::clamp(display.x - 32.F, 180.F, 610.F), std::clamp(display.y - 32.F, 140.F, guide ? 290.F : 402.F)});
     ImGui::SetNextWindowPos({display.x * .5F, display.y * .5F}, ImGuiCond_Always, {.5F, .5F});
-    if (dkr::runtime::ui::begin_dialog_modal(popup, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-            ImGuiWindowFlags_NoSavedSettings)) {
+    if (dkr::runtime::ui::begin_dialog_modal(popup, nullptr,
+                                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                                 ImGuiWindowFlags_NoSavedSettings)) {
         g_paddock_modal_frame = ImGui::GetFrameCount();
         const float inner = ImGui::GetContentRegionAvail().x;
         SettingsCardTitle(labels[guide], inner);
@@ -740,7 +742,6 @@ static void AboutOverview(float width, bool help) {
         ImGui::EndPopup();
     }
 }
-
 
 void DrawAboutPage(float width, bool support) {
     struct Credit {

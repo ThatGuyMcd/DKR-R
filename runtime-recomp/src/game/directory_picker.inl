@@ -22,8 +22,8 @@ std::shared_ptr<const dkr::online::View> OlDirectoryPresentation() {
         v->signed_in = v->connected = v->count_available = true;
         v->online = 42;
         v->account_name = "TestRacer";
-        const char* names[] = {"Dino Domain GP", "Island Adventure", "Trophy Night", "Dragon Forest Cup",
-                               "Banana League", "Hidden Valley"};
+        const char* names[] = {"Dino Domain GP",    "Island Adventure", "Trophy Night",
+                               "Dragon Forest Cup", "Banana League",    "Hidden Valley"};
         const char* hosts[] = {"DinoFan", "Coconut", "StarPilot", "Acorn", "DriftKing", "Trail"};
         const unsigned size[] = {3, 2, 6, 1, 5, 3}, ping[] = {32, 50, 60, 118, 155, 10};
         for (unsigned i = 0; i < std::size(names); ++i) {
@@ -54,8 +54,8 @@ std::string OlRevisionLabel(std::string_view id) {
     return "Any US ROM";
 }
 
-void OlRoomLine(ImVec2 origin, float width, std::string_view label, unsigned colour, float px = 16.F,
-                bool bold = true, bool right = false) {
+void OlRoomLine(ImVec2 origin, float width, std::string_view label, unsigned colour, float px = 16.F, bool bold = true,
+                bool right = false) {
     auto* draw = ImGui::GetWindowDrawList();
     const auto type = OlRead(px, bold, 1.1F);
     const std::string shown = PaddockEllipsize(type, std::string(label), std::max(1.F, width));
@@ -67,9 +67,14 @@ void OlRoomLine(ImVec2 origin, float width, std::string_view label, unsigned col
 void OlRoomFlag(ImDrawList* draw, ImVec2 p, unsigned colour) {
     const auto ink = PaddockCol(colour);
     draw->AddLine({p.x, p.y}, {p.x, p.y + 20.F}, ink, 2.F);
-    draw->AddPolyline(std::array<ImVec2, 6>{{p, {p.x + 8.F, p.y - 1.F}, {p.x + 17.F, p.y + 1.F},
-                                              {p.x + 17.F, p.y + 12.F}, {p.x + 8.F, p.y + 10.F},
-                                              {p.x, p.y + 11.F}}}.data(), 6, ink, ImDrawFlags_None, 2.F);
+    draw->AddPolyline(std::array<ImVec2, 6>{{p,
+                                             {p.x + 8.F, p.y - 1.F},
+                                             {p.x + 17.F, p.y + 1.F},
+                                             {p.x + 17.F, p.y + 12.F},
+                                             {p.x + 8.F, p.y + 10.F},
+                                             {p.x, p.y + 11.F}}}
+                          .data(),
+                      6, ink, ImDrawFlags_None, 2.F);
 }
 
 const dkr::online::Room* DrawOlPicker(float width, float height, const dkr::online::View& snapshot,
@@ -107,7 +112,8 @@ const dkr::online::Room* DrawOlPicker(float width, float height, const dkr::onli
             --picker.page;
     }
     OlParagraphAt(ImGui::GetWindowDrawList(), {top.x + width - 98.F, top.y + 8.F},
-                  std::to_string(picker.page + 1) + " / " + std::to_string(pages), 16.F, kOlCream, 52.F, true, 1.3F, true);
+                  std::to_string(picker.page + 1) + " / " + std::to_string(pages), 16.F, kOlCream, 52.F, true, 1.3F,
+                  true);
     ImGui::SetCursorScreenPos({top.x + width - 44.F, top.y});
     {
         const OlDisabled disabled(picker.page + 1 >= pages);
@@ -158,19 +164,28 @@ const dkr::online::Room* DrawOlPicker(float width, float height, const dkr::onli
         const auto host = lobby.host.empty() && lobby.official ? std::string("DKR-R Official") : lobby.host;
         OlRoomLine({a.x + 71.F, y + 2.F}, width - detail - 184.F,
                    (lobby.track.empty() ? lobby.official ? "Official" : "Player-hosted" : lobby.track) +
-                       std::string(" · ") + host, kOlSoft, 14.F, false);
+                       std::string(" · ") + host,
+                   kOlSoft, 14.F, false);
         OlRoomLine({press.max.x - detail - 109.F, y - 9.F}, detail,
-                   mismatch ? OlRevisionLabel(rom) : lobby.locked ? "Locked" : DirectoryPhase(phase),
-                   mismatch || lobby.locked ? kOlError : phase == "racing" ? kOlAmber : kOlGoText, 16.F, true, true);
+                   mismatch       ? OlRevisionLabel(rom)
+                   : lobby.locked ? "Locked"
+                                  : DirectoryPhase(phase),
+                   mismatch || lobby.locked ? kOlError
+                   : phase == "racing"      ? kOlAmber
+                                            : kOlGoText,
+                   16.F, true, true);
         OlRoomLine({press.max.x - 102.F, y - 9.F}, 55.F,
                    std::to_string(old ? lobby.classic_occupied : lobby.racers) + " / " +
-                       std::to_string(old ? 4U : lobby.max_racers), kOlCream, 16.F, true, true);
+                       std::to_string(old ? 4U : lobby.max_racers),
+                   kOlCream, 16.F, true, true);
         if (const auto ping = lobby.median_rtt_ms) {
             const int bars = ping < 75 ? 4 : ping < 140 ? 3 : ping < 220 ? 2 : 1;
             for (int k = 0; k < 4; ++k) {
                 const auto x = press.max.x - 36.F + k * 6.F;
                 draw->AddRectFilled({x, y + 4.F - k * 4.F}, {x + 4.F, y + 9.F},
-                                    PaddockCol(k >= bars ? 0x416572 : bars < 3 ? kOlAmber : kOlGoText));
+                                    PaddockCol(k >= bars  ? 0x416572
+                                               : bars < 3 ? kOlAmber
+                                                          : kOlGoText));
             }
         }
     }
@@ -206,12 +221,14 @@ OlRoomPress DrawOlSelected(const dkr::online::Room& lobby, const OlRoom& room, f
                 break;
             initials += static_cast<char>(std::toupper(c));
         }
-        OlParagraphAt(draw, {at.x + 1.F, at.y + 11.F}, initials.empty() ? "?" : initials, 15.F, kOlCream, 38.F, true, 1.F, true);
+        OlParagraphAt(draw, {at.x + 1.F, at.y + 11.F}, initials.empty() ? "?" : initials, 15.F, kOlCream, 38.F, true,
+                      1.F, true);
         OlRoomLine({at.x + 50.F, at.y}, inner - 134.F, host, 0xFFFFFF);
-        OlRoomLine({at.x + 50.F, at.y + 22.F}, inner - 60.F, lobby.official ? "Coordinator" : "Host", kOlSoft, 14.F, false);
+        OlRoomLine({at.x + 50.F, at.y + 22.F}, inner - 60.F, lobby.official ? "Coordinator" : "Host", kOlSoft, 14.F,
+                   false);
         if (lobby.median_rtt_ms)
-            OlRoomLine({at.x + inner - 80.F, at.y + 10.F}, 80.F, std::to_string(lobby.median_rtt_ms) + " ms",
-                       kOlGoText, 15.F, false, true);
+            OlRoomLine({at.x + inner - 80.F, at.y + 10.F}, 80.F, std::to_string(lobby.median_rtt_ms) + " ms", kOlGoText,
+                       15.F, false, true);
         ImGui::Dummy({inner, 48.F});
         const auto fact = [&](const char* key, const std::string& value, unsigned ink = kOlCream) {
             const auto line = ImGui::GetCursorScreenPos();
@@ -223,16 +240,25 @@ OlRoomPress DrawOlSelected(const dkr::online::Room& lobby, const OlRoom& room, f
             draw->AddLine({line.x, line.y + 32.F}, {line.x + inner, line.y + 32.F}, PaddockCol(0x195261));
             ImGui::Dummy({inner, 33.F});
         };
-        fact("Game", classic ? "Compatibility Mode" : !lobby.track.empty() ? lobby.track :
-                     lobby.official ? "Adventure / Tracks" : "Player-hosted");
-        fact("Seats", classic ? room.summary : std::to_string(lobby.racers) + " / " + std::to_string(lobby.max_racers) +
-             " racing · " + std::to_string(lobby.spectators) + " watching");
-        fact("Game ROM", lobby.official ? OlRevisionLabel(classic ? lobby.classic_revision : lobby.revision) : "Match the host", kOlGoText);
-        fact("Session mods", !lobby.official ? "Check with host" : classic ? "Original" : lobby.selection ?
-             "Tracks + characters" : lobby.kart_pack ? "13 custom karts" : "Original");
+        fact("Game", classic                ? "Compatibility Mode"
+                     : !lobby.track.empty() ? lobby.track
+                     : lobby.official       ? "Adventure / Tracks"
+                                            : "Player-hosted");
+        fact("Seats", classic ? room.summary
+                              : std::to_string(lobby.racers) + " / " + std::to_string(lobby.max_racers) + " racing · " +
+                                    std::to_string(lobby.spectators) + " watching");
+        fact("Game ROM",
+             lobby.official ? OlRevisionLabel(classic ? lobby.classic_revision : lobby.revision) : "Match the host",
+             kOlGoText);
+        fact("Session mods", !lobby.official   ? "Check with host"
+                             : classic         ? "Original"
+                             : lobby.selection ? "Tracks + characters"
+                             : lobby.kart_pack ? "13 custom karts"
+                                               : "Original");
         if (!room.error.empty())
             OlParagraph(room.error, 14.F, kOlError, inner);
-        else if ((!classic && (lobby.selection || lobby.kart_pack || lobby.classic_next)) || lobby.locked || lobby.queued)
+        else if ((!classic && (lobby.selection || lobby.kart_pack || lobby.classic_next)) || lobby.locked ||
+                 lobby.queued)
             OlParagraph(room.note, 13.F, kOlSoft, inner);
         if (compatibility) {
             PaddockGap(4.F);

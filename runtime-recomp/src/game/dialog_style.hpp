@@ -71,8 +71,9 @@ inline bool begin_dialog_modal(const char* name, bool* open, ImGuiWindowFlags fl
         ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
         ImGui::SetNextWindowSizeConstraints({w, 0.F}, {w, vp->WorkSize.y - 24.F});
         const ScopedDialogStyle compact({26.F, 24.F});
-        if (!ImGui::BeginPopupModal(name, nullptr, flags | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
-                                                     ImGuiWindowFlags_NoSavedSettings))
+        if (!ImGui::BeginPopupModal(name, nullptr,
+                                    flags | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                        ImGuiWindowFlags_NoSavedSettings))
             return false;
         editor_heading(name);
         return true;

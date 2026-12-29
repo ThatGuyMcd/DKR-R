@@ -590,7 +590,8 @@ bool DrawPostReplayReview(const LocalReplay& replay, bool still_selected) {
     PaddockGap(12.F);
     const float action = std::max(1.F, std::min(178.F, (inner - 12.F) * .5F));
     const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain, action) || !still_selected ||
-                        ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
     ImGui::SetItemDefaultFocus();
     ImGui::SameLine(0.F, std::max(0.F, inner - 2.F * action));
     const bool submit = PaddockButton("Submit run", PaddockButtonKind::Primary, action);
@@ -649,7 +650,8 @@ void DrawReplayPosting(const LocalReplay& replay, float width, bool explain = fa
             ImGui::OpenPopup("Post to leaderboard?");
         }
         if (DrawPostReplayReview(replay, pending_owner == owner && pending_file == replay.file &&
-                                            pending_save == replay.saved) && !DialogJobRunning())
+                                             pending_save == replay.saved) &&
+            !DialogJobRunning())
             RankedJob([file = replay.file, profile = g_config_directory, best = merit, owner] {
                 return SubmitRankedReplay(file, profile, best, false, owner);
             });
@@ -871,10 +873,11 @@ void DrawTimeTrialHud(bool video = false, const trial::Progress* example = nullp
                                       ? std::min(unsigned(RunPreference(RunOption::Upcoming)),
                                                  state.lap_count + 1 - std::max(1U, state.lap))
                                       : 0U;
-            const int rows = (gap ? 1 : 0) + (splits ? 2 : 0) +
-                             (detail && state.recent_split && RunPreference(RunOption::LapDelta) ? 1 : 0) +
-                             (adventure ? 3 : int(upcoming)) +
-                             (splits && state.finish_update && !state.replay && state.adventure == trial::Adventure::None);
+            const int rows =
+                (gap ? 1 : 0) + (splits ? 2 : 0) +
+                (detail && state.recent_split && RunPreference(RunOption::LapDelta) ? 1 : 0) +
+                (adventure ? 3 : int(upcoming)) +
+                (splits && state.finish_update && !state.replay && state.adventure == trial::Adventure::None);
             // Extra rows must not push a large clock through the weapon icon.
             const float space = band.height() - 20.F - (state.total_updates ? 12.F : 0.F) - (adventure ? 12.F : 0.F);
             const float line = std::max(10.F, space / std::max(1, rows) - ImGui::GetStyle().ItemSpacing.y);
@@ -2132,8 +2135,8 @@ void DrawLeaderboardRanking(float width, const dkr::store::Json& ranking, TrackQ
             if (ImGui::IsPopupOpen(popup)) {
                 const auto* vp = ImGui::GetMainViewport();
                 ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
-                ImGui::SetNextWindowSize({std::min(730.F, vp->WorkSize.x - 32.F),
-                                          std::min(580.F, vp->WorkSize.y - 32.F)});
+                ImGui::SetNextWindowSize(
+                    {std::min(730.F, vp->WorkSize.x - 32.F), std::min(580.F, vp->WorkSize.y - 32.F)});
                 if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize)) {
                     ImGui::BeginChild("##record-list", {0.F, -58.F}, false);
                     DrawTrackRecordHistory(std::max(1.F, ImGui::GetContentRegionAvail().x - 8.F), *history, board);
@@ -2227,12 +2230,12 @@ void DrawLeaderboardRuns(float width, bool review) {
                     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
                     ImGui::SetNextWindowSize({std::min(650.F, vp->WorkSize.x - 32.F), 0.F});
                 }
-                if (selected == id &&
-                    BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+                if (selected == id && BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize |
+                                                                         ImGuiWindowFlags_NoSavedSettings)) {
                     const float body = ImGui::GetContentRegionAvail().x;
                     OlHeading(StoreText(run, "title", 100), 20.F, kOlCream, body);
-                    OlParagraph(StoreText(run, "name", 60) + (ticks ? " | " + LeaderboardTime(ticks) : ""),
-                                16.F, kOlAmber, body);
+                    OlParagraph(StoreText(run, "name", 60) + (ticks ? " | " + LeaderboardTime(ticks) : ""), 16.F,
+                                kOlAmber, body);
                     {
                         const OlDisabled launch(!CanLaunchLeaderboardReplay());
                         if (OlButton("Watch replay")) {
@@ -2278,10 +2281,9 @@ void DrawLeaderboardRuns(float width, bool review) {
                         });
                     };
                     PaddockGap(14.F);
-                    const bool back = OlButton("Back") ||
-                                      (ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive() &&
-                                       (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
-                                        ImGui::IsKeyPressed(ImGuiKey_Escape, false)));
+                    const bool back = OlButton("Back") || (ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive() &&
+                                                           (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                                                            ImGui::IsKeyPressed(ImGuiKey_Escape, false)));
                     ImGui::SetItemDefaultFocus();
                     ImGui::SameLine();
                     bool reject = false;
@@ -2755,42 +2757,41 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
     const float guide = PaddockButtonWidth(setup ? "?" : "Guide", PaddockButtonKind::Plain);
     const bool shortcuts = !live && width >= refresh + website + back + guide + 380.F;
     const float actions = refresh + website + 12.F + (shortcuts ? back + guide + 24.F : 0.F);
-    DrawSharedPageHeader(
-        width, category == Runs ? "SPEEDRUNNING" : "LEADERBOARDS", {}, actions, [&] {
-            {
-                const OlDisabled loading(snapshot->speedrun_loading || DialogJobRunning() ||
-                                         (showing_submissions && owner.empty()));
-                if (PageHeaderButton(snapshot->speedrun_loading ? "Refreshing...###speedrun-refresh"
-                                                                : "Refresh###speedrun-refresh",
-                                     std::min(width, refresh), 56.F)) {
-                    if (showing_submissions) {
-                        RefreshLeaderboardRuns(run_tab == ReviewRuns);
-                    } else if (category == TopPlayers) {
-                        g_account_standing = {};
-                        RefreshOverallRankings();
-                    } else if (category == Runs && run_tab == Replays) {
-                        g_refresh_replay_library = true;
-                        service.load_leaderboards();
-                    } else {
-                        service.load_leaderboards({}, query.id.empty() ? std::nullopt : std::optional(query));
-                    }
+    DrawSharedPageHeader(width, category == Runs ? "SPEEDRUNNING" : "LEADERBOARDS", {}, actions, [&] {
+        {
+            const OlDisabled loading(snapshot->speedrun_loading || DialogJobRunning() ||
+                                     (showing_submissions && owner.empty()));
+            if (PageHeaderButton(snapshot->speedrun_loading ? "Refreshing...###speedrun-refresh"
+                                                            : "Refresh###speedrun-refresh",
+                                 std::min(width, refresh), 56.F)) {
+                if (showing_submissions) {
+                    RefreshLeaderboardRuns(run_tab == ReviewRuns);
+                } else if (category == TopPlayers) {
+                    g_account_standing = {};
+                    RefreshOverallRankings();
+                } else if (category == Runs && run_tab == Replays) {
+                    g_refresh_replay_library = true;
+                    service.load_leaderboards();
+                } else {
+                    service.load_leaderboards({}, query.id.empty() ? std::nullopt : std::optional(query));
                 }
             }
-            if (width >= actions)
-                ImGui::SameLine(0.F, 12.F);
-            else
-                PaddockGap(12.F);
-            if (PaddockImportButton("Website###speedrun-website", std::min(width, website), false, true))
-                SDL_OpenURL(kLeaderboardWebsite);
-            if (shortcuts) {
-                ImGui::SameLine(0.F, 12.F);
-                if (PageHeaderButton("Back to Play", back, 56.F))
-                    g_page_navigation_request = kPagePlay;
-                ImGui::SameLine(0.F, 12.F);
-                if (PageHeaderButton(setup ? "?###run-help" : "Guide", guide, 56.F))
-                    start_tour();
-            }
-        });
+        }
+        if (width >= actions)
+            ImGui::SameLine(0.F, 12.F);
+        else
+            PaddockGap(12.F);
+        if (PaddockImportButton("Website###speedrun-website", std::min(width, website), false, true))
+            SDL_OpenURL(kLeaderboardWebsite);
+        if (shortcuts) {
+            ImGui::SameLine(0.F, 12.F);
+            if (PageHeaderButton("Back to Play", back, 56.F))
+                g_page_navigation_request = kPagePlay;
+            ImGui::SameLine(0.F, 12.F);
+            if (PageHeaderButton(setup ? "?###run-help" : "Guide", guide, 56.F))
+                start_tour();
+        }
+    });
     DrawLocalRunConfirmation();
     if (!live && !g_leaderboard_layout_check &&
         DrawSpeedrunningWelcome(entered, !owner.empty(), staff, snapshot->speedrun_catalogue.get()))

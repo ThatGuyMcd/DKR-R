@@ -1444,7 +1444,8 @@ ultramodern::renderer::WindowHandle dkr::runtime::platform::create_window() {
             // from making controller targets or binding cards unusably small.
             SDL_SetWindowMinimumSize(g_window, 800, 600);
             if (dkr::delivery::exclusive.load() &&
-                ultramodern::renderer::get_graphics_config().wm_option == ultramodern::renderer::WindowMode::Fullscreen &&
+                ultramodern::renderer::get_graphics_config().wm_option ==
+                    ultramodern::renderer::WindowMode::Fullscreen &&
                 !dkr::runtime::launcher::apply_window_mode(g_window, true, true)) {
                 auto config = ultramodern::renderer::get_graphics_config();
                 config.wm_option = ultramodern::renderer::WindowMode::Windowed;
@@ -1925,8 +1926,8 @@ void dkr::runtime::platform::update_fullscreen_cursor(const void* raw_event) {
         !launcher::apply_window_mode(g_window, config.wm_option == ultramodern::renderer::WindowMode::Fullscreen,
                                      dkr::delivery::exclusive.load())) {
         const Uint32 actual = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
-        config.wm_option = actual ? ultramodern::renderer::WindowMode::Fullscreen
-                                  : ultramodern::renderer::WindowMode::Windowed;
+        config.wm_option =
+            actual ? ultramodern::renderer::WindowMode::Fullscreen : ultramodern::renderer::WindowMode::Windowed;
         dkr::delivery::exclusive.store(actual == SDL_WINDOW_FULLSCREEN);
         ultramodern::renderer::set_graphics_config(config);
         ui::persist_settings();

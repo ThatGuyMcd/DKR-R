@@ -23,8 +23,14 @@ inline MenuPanelLayout menu_panel_layout(float width, float height) {
     const float content_x = margin + sidebar + gap;
     const float content_width = std::max(width - content_x - margin, 1.F);
     const float padding = std::min(std::round(23.F * scale), std::floor(content_width * .1F));
-    return {margin, std::max(height - margin * 2.F, 1.F), sidebar, content_x, content_width, padding,
-            std::round(19.F * scale), std::max(content_width - padding * 2.F, 1.F)};
+    return {margin,
+            std::max(height - margin * 2.F, 1.F),
+            sidebar,
+            content_x,
+            content_width,
+            padding,
+            std::round(19.F * scale),
+            std::max(content_width - padding * 2.F, 1.F)};
 }
 inline constexpr float CompactRailHeight = 760.F;
 struct SidebarPlacement {

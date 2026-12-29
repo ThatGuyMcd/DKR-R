@@ -937,8 +937,7 @@ class PageScrollBody {
     bool active_ = false;
 
   public:
-    PageScrollBody(const char* page, int section, float& width, bool enabled = true)
-        : width_(width), outer_(width) {
+    PageScrollBody(const char* page, int section, float& width, bool enabled = true) : width_(width), outer_(width) {
         // EndChild advances the parent by its own item spacing. Leaving too
         // little room here also triggers the shared page's end padding.
         const float clearance = std::max(10.F, ImGui::GetStyle().ItemSpacing.y + 2.F);
@@ -975,7 +974,9 @@ class PageScrollBody {
         width_ = outer_;
         active_ = false;
     }
-    ~PageScrollBody() { finish(); }
+    ~PageScrollBody() {
+        finish();
+    }
 };
 #include "localisation/literal_ui.inl"
 #include "localisation/font_ui.inl"
@@ -1846,8 +1847,8 @@ struct WindowPreview {
     bool exclusive = false;
     Uint64 deadline = 0;
     bool start(SDL_Window* win, WindowMode old_mode, int choice) {
-        if (deadline || !dkr::runtime::launcher::apply_window_mode(win, dkr::delivery::fullscreen_choice(choice),
-                                                                  choice == 3))
+        if (deadline ||
+            !dkr::runtime::launcher::apply_window_mode(win, dkr::delivery::fullscreen_choice(choice), choice == 3))
             return false;
         previous = old_mode;
         decorated = !dkr::delivery::borderless.load();
@@ -3542,9 +3543,11 @@ bool BeginPaddedModal(const char* name, ImGuiWindowFlags flags = 0, const ImVec2
     if (g_paddock_modal_windows > 0) {
         if (ImGui::IsPopupOpen(name)) {
             const ImVec2 screen = ImGui::GetMainViewport()->WorkSize;
-            ImGui::SetNextWindowSizeConstraints({0.F, 0.F}, {std::max(1.F, screen.x - 24.F), std::max(1.F, screen.y - 40.F)});
+            ImGui::SetNextWindowSizeConstraints({0.F, 0.F},
+                                                {std::max(1.F, screen.x - 24.F), std::max(1.F, screen.y - 40.F)});
         }
-        return BeginPaddockModalWindow(name, flags & ~(ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse));
+        return BeginPaddockModalWindow(name,
+                                       flags & ~(ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse));
     }
 #endif
         // Fit smaller screens without changing normal-size layouts. Let the
@@ -3678,10 +3681,11 @@ void DrawModLaunchModal() {
         return;
     if (hidden) {
         const auto* vp = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x - 16.F, vp->WorkPos.y + 16.F},
-                                ImGuiCond_Always, {1.F, 0.F});
-        if (ImGui::Begin("##launch-progress", nullptr, ImGuiWindowFlags_NoDecoration |
-                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x - 16.F, vp->WorkPos.y + 16.F}, ImGuiCond_Always,
+                                {1.F, 0.F});
+        if (ImGui::Begin("##launch-progress", nullptr,
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
             if (PaddockButton("Show launch progress", PaddockButtonKind::Settings))
                 hidden = false;
         }
@@ -4307,8 +4311,7 @@ SidebarLayout CalculateSidebarLayout(float panel_height, float panel_width) {
     constexpr float kMinimumButtonHeight = 30.0F;
     constexpr float kButtonCount = static_cast<float>(kSidebarOrder.size() - 1);
     constexpr float kItemSpacingCount = kButtonCount + 3.0F;
-    const float desired_logo =
-        std::min(112.F, std::max(panel_width - result.padding * 2.0F, kMinimumLogoSize));
+    const float desired_logo = std::min(112.F, std::max(panel_width - result.padding * 2.0F, kMinimumLogoSize));
     constexpr float desired_button = 40.F;
     const float fixed_height = dkr::library_ui::NavigationToggleHeight + result.padding * 2.0F + result.brand_gap +
                                result.action_section_gap + result.action_gap +
@@ -4807,7 +4810,10 @@ TextEntrySpec GetTextEntrySpec(TextEntryTarget target) {
                 "APPLY SEARCH",
                 true};
     case TextEntryTarget::Custom:
-        return {g_text_entry_custom, g_text_entry_capacity, g_text_entry_heading.c_str(), "Enter text",
+        return {g_text_entry_custom,
+                g_text_entry_capacity,
+                g_text_entry_heading.c_str(),
+                "Enter text",
                 g_text_entry_chat ? "Send" : "Apply",
                 g_text_entry_allow_empty};
     case TextEntryTarget::None:
@@ -4919,8 +4925,9 @@ void DrawTextEntryKeyboard() {
     ImGui::SetNextWindowSize(
         {std::min(760.0F, std::max(display.x - 32.0F, 1.0F)), std::min(548.0F, std::max(display.y - 32.0F, 1.0F))},
         ImGuiCond_Appearing);
-    if (!BeginPaddedModal(kPopupName, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
-                                      ImGuiWindowFlags_NoTitleBar, {18.F, 16.F})) {
+    if (!BeginPaddedModal(kPopupName,
+                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar,
+                          {18.F, 16.F})) {
         return;
     }
 
@@ -4939,9 +4946,11 @@ void DrawTextEntryKeyboard() {
     PaddockText(PaddockSign(23.F, 1.18F), PaddockRgb(0xFFF5D8), dkr::localisation::source(spec.heading), content);
     if (!compact)
         PaddockText(PaddockReading(15.F, false, 1.2F), PaddockRgb(0xB9D2DF),
-                    dkr::localisation::source(chat_keyboard
-                        ? "D-pad move   A type   B back   X delete   Y space   LB case   RB symbols   Start send"
-                        : "D-pad to select. A to enter."), content);
+                    dkr::localisation::source(
+                        chat_keyboard
+                            ? "D-pad move   A type   B back   X delete   Y space   LB case   RB symbols   Start send"
+                            : "D-pad to select. A to enter."),
+                    content);
     ImGui::SetNextItemWidth(-1.0F);
     {
         const ControlFontScope scope;
@@ -4967,8 +4976,9 @@ void DrawTextEntryKeyboard() {
         PaddockFill(list, key.min, key.max, PaddockRound(6.F), PaddockCol(selected ? 0xA53421 : 0x103E52));
         PaddockStroke(list, key.min, key.max, PaddockRound(6.F), PaddockCol(selected ? 0xFFBF49 : 0x2D728D),
                       selected ? 2.F : 1.F);
-        PaddockDrawRun(list, type, {key.min.x + (key_width - PaddockMeasure(type, key_label)) * .5F,
-                                    key.min.y + (key_height - type.line) * .5F},
+        PaddockDrawRun(list, type,
+                       {key.min.x + (key_width - PaddockMeasure(type, key_label)) * .5F,
+                        key.min.y + (key_height - type.line) * .5F},
                        PaddockCol(0xFFF5D8), key_label, key_label + 1);
         PaddockEndPress(key, 6.F, .98F);
         ImGui::PopID();
@@ -5019,13 +5029,14 @@ void DrawTextEntryKeyboard() {
     }
     ImGui::SameLine();
     if (PaddockButton(g_text_entry_lowercase ? "abc" : "ABC", PaddockButtonKind::Plain, edit_action_width,
-                      action_height) || shortcut(ImGuiKey_GamepadL1))
+                      action_height) ||
+        shortcut(ImGuiKey_GamepadL1))
         g_text_entry_lowercase = !g_text_entry_lowercase;
     ImGui::Dummy({0.0F, 4.0F});
     const auto cancel_id = ImGui::GetID("keyboard-cancel");
     if (chat_keyboard && chat_before != std::hash<std::string_view>{}(g_text_entry_edit))
-        dkr::chat::channel(&dkr::runtime::netplay::session())->editing(
-            std::string_view(g_text_entry_edit).find_first_not_of(" \t\r\n") != std::string_view::npos);
+        dkr::chat::channel(&dkr::runtime::netplay::session())
+            ->editing(std::string_view(g_text_entry_edit).find_first_not_of(" \t\r\n") != std::string_view::npos);
     ImGui::SetKeyOwner(ImGuiKey_GamepadFaceRight, cancel_id, ImGuiInputFlags_LockThisFrame);
     const bool cancel = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, cancel_id, ImGuiInputFlags_None) ||
                         ImGui::IsKeyPressed(ImGuiKey_Escape, false);
@@ -5039,9 +5050,9 @@ void DrawTextEntryKeyboard() {
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    const bool can_accept = chat_keyboard
-                                ? std::string_view(g_text_entry_edit).find_first_not_of(" \t\r\n") != std::string_view::npos
-                                : spec.allow_empty || g_text_entry_edit[0] != '\0';
+    const bool can_accept =
+        chat_keyboard ? std::string_view(g_text_entry_edit).find_first_not_of(" \t\r\n") != std::string_view::npos
+                      : spec.allow_empty || g_text_entry_edit[0] != '\0';
     ImGui::BeginDisabled(!can_accept);
     if (PaddockButton(spec.accept, PaddockButtonKind::Primary, finish_action_width, action_height) ||
         (can_accept && !cancel && g_text_entry_target != TextEntryTarget::None && shortcut(ImGuiKey_GamepadStart))) {
@@ -5056,8 +5067,7 @@ void DrawTextEntryKeyboard() {
 
 // Codes deliberately exclude ambiguous characters. Keep their places on
 // the keyboard so a letter is always in the same spot, even with a pad.
-template <typename Append>
-void DrawLobbyKeys(bool codes, Append append, bool quick_join = false) {
+template <typename Append> void DrawLobbyKeys(bool codes, Append append, bool quick_join = false) {
     constexpr std::string_view rows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
     const float gap = ImGui::GetIO().DisplaySize.y < 700.F ? 5.F : 7.F;
     const float left = ImGui::GetCursorPosX();
@@ -5083,12 +5093,16 @@ void DrawLobbyKeys(bool codes, Append append, bool quick_join = false) {
                             PaddockCol(0x031623));
             const unsigned idle = quick_join ? 0x14394D : 0x103E52;
             PaddockFill(draw, key.min, key.max, PaddockRound(quick_join ? 8.F : 6.F),
-                        PaddockCol(focused ? 0xA53421 : !allowed ? 0x092739 : key.hovered ? 0x19596C : idle));
+                        PaddockCol(focused       ? 0xA53421
+                                   : !allowed    ? 0x092739
+                                   : key.hovered ? 0x19596C
+                                                 : idle));
             PaddockStroke(draw, key.min, key.max, PaddockRound(6.F), PaddockCol(focused ? 0xFFBF49 : 0x2D728D),
                           focused ? 2.F : 1.F);
-            PaddockDrawRun(draw, type, {key.min.x + (width - PaddockMeasure(type, label)) * .5F,
-                                       key.min.y + (height - type.line) * .5F},
-                            PaddockCol(allowed ? 0xFFF5D8 : 0x7396A2), label, label + 1);
+            PaddockDrawRun(
+                draw, type,
+                {key.min.x + (width - PaddockMeasure(type, label)) * .5F, key.min.y + (height - type.line) * .5F},
+                PaddockCol(allowed ? 0xFFF5D8 : 0x7396A2), label, label + 1);
             PaddockEndPress(key, 6.F, .98F);
             if (ch == 'Q' && ImGui::IsWindowAppearing())
                 ImGui::SetItemDefaultFocus();
@@ -5120,7 +5134,7 @@ bool BeginLobbyKeyboard(const char* name) {
     ImGui::SetNextWindowSizeConstraints({width, 0.F}, {width, std::max(1.F, size.y - 32.F)});
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {.5F, .5F});
     return BeginPaddockModalWindow(name, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
-                                            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove);
+                                             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove);
 }
 
 // The Host / Quick Join keyboard edits the five boxes only. Request to join
@@ -5134,13 +5148,18 @@ bool LobbyCodeAction(const char* label, float width, float height, bool back = f
     const auto radius = PaddockRound(8.F);
     PaddockFill(draw, {press.min.x, press.min.y + 2.F}, {press.max.x, press.max.y + 2.F}, radius,
                 PaddockCol(done ? 0xA15A15 : 0x031623));
-    PaddockFill(draw, press.min, press.max, radius, PaddockCol(done ? 0xFFC65D : press.hovered ? 0x19596C
-                                                                                             : back ? 0x14394D : 0x0D5773));
+    PaddockFill(draw, press.min, press.max, radius,
+                PaddockCol(done            ? 0xFFC65D
+                           : press.hovered ? 0x19596C
+                           : back          ? 0x14394D
+                                           : 0x0D5773));
     PaddockStroke(draw, press.min, press.max, radius, PaddockCol(done ? 0xFFE29A : back ? 0x37647B : 0x148BB0), 1.F);
     if (back)
         PaddockChevron(draw, {press.min.x + 23.F, mid}, 135.F, 11.F, ink, 1.6F);
-    PaddockDrawRun(draw, text, {press.min.x + (width - PaddockMeasure(text, label)) * .5F + (back ? 8.F : 0.F),
-                                mid - text.line * .5F}, ink, label, PaddockLabelEnd(label));
+    PaddockDrawRun(
+        draw, text,
+        {press.min.x + (width - PaddockMeasure(text, label)) * .5F + (back ? 8.F : 0.F), mid - text.line * .5F}, ink,
+        label, PaddockLabelEnd(label));
     PaddockEndPress(press, 8.F);
     return press.pressed;
 }
@@ -5165,8 +5184,10 @@ void DrawOnlineCodeKeyboard() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.F);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(0x0C3046));
     ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x3494AC));
-    const bool opened = ImGui::BeginPopupModal(kPopupName, nullptr, ImGuiWindowFlags_NoTitleBar |
-        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
+    const bool opened =
+        ImGui::BeginPopupModal(kPopupName, nullptr,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
     if (!opened) {
@@ -5193,8 +5214,8 @@ void DrawOnlineCodeKeyboard() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6.F, gap});
     PaddockText(PaddockSign(30.F, 1.F), PaddockRgb(0xFFF0C2), "LOBBY CODE", std::max(1.F, inner - 56.F));
     for (int i = 0; i < 2; ++i)
-        PaddockChecker(ImGui::GetWindowDrawList(), {origin.x + inner - 48.F, origin.y + 9.F + i * 6.F},
-                       8, 6.F, i ? 0xFFBF50 : 0x0C3046, i ? 0x0C3046 : 0xFFBF50);
+        PaddockChecker(ImGui::GetWindowDrawList(), {origin.x + inner - 48.F, origin.y + 9.F + i * 6.F}, 8, 6.F,
+                       i ? 0xFFBF50 : 0x0C3046, i ? 0x0C3046 : 0xFFBF50);
     ImGui::SetNextItemWidth(-1.0F);
     {
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {12.F, std::max(1.F, (height - ImGui::GetFontSize()) * .5F)});
@@ -5215,8 +5236,8 @@ void DrawOnlineCodeKeyboard() {
         BackspaceOnlineCodeCharacter();
     if (LobbyKeyShortcut(ImGuiKey_GamepadFaceUp))
         g_online_code_entry[0] = '\0';
-    const bool cancel = LobbyCodeAction("Back", 95.F, height, true) ||
-                        LobbyKeyShortcut(ImGuiKey_GamepadFaceRight) || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    const bool cancel = LobbyCodeAction("Back", 95.F, height, true) || LobbyKeyShortcut(ImGuiKey_GamepadFaceRight) ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape);
     ImGui::SameLine(left + inner - 70.F);
     const bool done = LobbyCodeAction("Done", 70.F, height, false, true) || LobbyKeyShortcut(ImGuiKey_GamepadStart);
     ImGui::PopStyleVar();
@@ -5277,9 +5298,10 @@ void DrawFriendCodeKeyboard() {
     if (!BeginLobbyKeyboard(kPopupName)) {
         return;
     }
-    PaddockText(PaddockReading(16.F), PaddockRgb(0xFFF5D8),
-                dkr::localisation::source("Enter the 8 characters of the Friend Code. The DKR- prefix is added automatically."),
-                ImGui::GetContentRegionAvail().x);
+    PaddockText(
+        PaddockReading(16.F), PaddockRgb(0xFFF5D8),
+        dkr::localisation::source("Enter the 8 characters of the Friend Code. The DKR- prefix is added automatically."),
+        ImGui::GetContentRegionAvail().x);
     ImGui::SetNextItemWidth(-1.0F);
     {
         const ControlFontScope scope;
@@ -5360,8 +5382,8 @@ void DrawFriendSearchKeyboard() {
     if (!BeginLobbyKeyboard(kPopupName)) {
         return;
     }
-    PaddockText(PaddockReading(16.F), PaddockRgb(0xFFF5D8), dkr::localisation::source("Find a racer by name or nickname."),
-                ImGui::GetContentRegionAvail().x);
+    PaddockText(PaddockReading(16.F), PaddockRgb(0xFFF5D8),
+                dkr::localisation::source("Find a racer by name or nickname."), ImGui::GetContentRegionAvail().x);
     ImGui::Dummy({0.0F, 8.0F});
     ImGui::SetNextItemWidth(-1.0F);
     {
@@ -5405,7 +5427,8 @@ void DrawFriendSearchKeyboard() {
     }
     ImGui::SameLine();
     if ((PaddockButton(search_label, PaddockButtonKind::Confirm, action_width, action_height) ||
-         LobbyKeyShortcut(ImGuiKey_GamepadStart)) && !cancel) {
+         LobbyKeyShortcut(ImGuiKey_GamepadStart)) &&
+        !cancel) {
         std::memcpy(g_friend_search, g_friend_search_edit, sizeof(g_friend_search));
         g_friend_search[sizeof(g_friend_search) - 1U] = '\0';
         ImGui::CloseCurrentPopup();
@@ -5476,9 +5499,8 @@ void UpdateFriendPresenceNotification() {
     for (const auto& invite : snapshot->outgoing_lobby_invites) {
         if (!invite.invite_id || invite.incoming)
             continue;
-        const auto friend_row = std::find_if(racers.begin(), racers.end(), [&](const auto& racer) {
-            return racer.identity == invite.friend_identity;
-        });
+        const auto friend_row = std::find_if(
+            racers.begin(), racers.end(), [&](const auto& racer) { return racer.identity == invite.friend_identity; });
         if (friend_row == racers.end() || friend_row->blocked)
             continue;
         const InviteKey key{invite.invite_id, invite.friend_identity};
@@ -6350,8 +6372,7 @@ std::string TakeLobbyHostChange() {
     if (!hub)
         return {};
     std::unique_lock lock(hub->mutex, std::try_to_lock);
-    if (!lock || !hub->enabled || !hub->links.finished ||
-        hub->links.handover.phase() != links::Phase::Committed)
+    if (!lock || !hub->enabled || !hub->links.finished || hub->links.handover.phase() != links::Phase::Committed)
         return {};
     const auto& committed = hub->links.handover.proposal();
     if (!committed || (room == committed->before.room && serial == committed->serial))
@@ -6445,9 +6466,10 @@ void DrawRaceStatusNotice(bool menu) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 12.F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16.F, 12.F});
     ImGui::PushStyleColor(ImGuiCol_WindowBg, PaddockRgb(0x0A202D, 238));
-    if (ImGui::Begin("##race-status", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                     (menu ? 0 : ImGuiWindowFlags_NoInputs) | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoFocusOnAppearing)) {
+    if (ImGui::Begin("##race-status", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         (menu ? 0 : ImGuiWindowFlags_NoInputs) | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoFocusOnAppearing)) {
         PaddockText(PaddockReading(13.F, true), PaddockRgb(0x81E5CF), title, width - 32.F);
         PaddockText(PaddockReading(15.F, true), PaddockRgb(0xFFF6DA), detail, width - 32.F);
         if (menu && device_notice && PaddockButton("Controls", PaddockButtonKind::Settings)) {
@@ -7512,7 +7534,8 @@ void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtim
             PaddockGap(14.0F);
             DrawTaskCard(width, false, [&](float inner) {
                 DrawTaskHeading("Workspace", inner);
-                DrawTaskParagraph("Create and test tracks offline. Sign in with Discord to send a private mod request.", inner);
+                DrawTaskParagraph("Create and test tracks offline. Sign in with Discord to send a private mod request.",
+                                  inner);
                 ImGui::BeginDisabled(lab_locked);
                 const bool side = inner >= 420.F;
                 const float action = side ? (inner - 10.F) * .5F : inner;
@@ -7903,7 +7926,7 @@ void DrawModsLibrarySection(float width, const dkr::mods::ModLibraryView& mods, 
         const char* names[] = {"Tracks", "Characters", "Custom Magic Codes", "Vehicles"};
         for (std::size_t i = 0; i < counts.size(); ++i)
             g_installed_bar.labels.emplace_back(std::string(dkr::localisation::source(names[i])) + " (" +
-                                                 std::to_string(counts[i]) + ")");
+                                                std::to_string(counts[i]) + ")");
         g_installed_bar.category = g_mods_page.category;
         g_installed_bar.locked = locked;
     } else {
@@ -8094,7 +8117,8 @@ void DrawModsHacks(float available_width, bool game_running = false) {
         const auto* viewport = ImGui::GetMainViewport();
         ImGui::SetNextWindowSize({std::min(710.F, viewport->WorkSize.x - 32.F), 0.F});
         ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, {.5F, .5F});
-        if (BeginPaddockModalWindow(session_title, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        if (BeginPaddockModalWindow(session_title,
+                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {10.F, 12.F});
             const float inner = ImGui::GetContentRegionAvail().x;
             const bool enabled = dkr::session_content::next_enabled.load();
@@ -8659,14 +8683,15 @@ bool DrawSessionConfirmation(bool restart, bool in_game) {
         return false;
     const float width = SettingsDialogInner();
     DetailText(restart ? "Close the current session and restart the application."
-                       : "Exit DKR-R and return to the desktop?", width);
+                       : "Exit DKR-R and return to the desktop?",
+               width);
     if (in_game)
         DetailText("Unsaved progress may be lost.", width, kSetWarm);
     PaddockGap(12.F);
     const float action = std::max(1.F, std::min(196.F, (width - 12.F) * .5F));
     const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain, action) ||
                         (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                                                       ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+                                                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
     ImGui::SetItemDefaultFocus();
     ImGui::SameLine(0.F, std::max(0.F, width - 2.F * action));
     const bool confirm = SavesRaceButton(restart ? "RESTART DKR-R" : "EXIT DKR-R", action, SavesTone::Danger);
@@ -10134,8 +10159,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             ImGui::SetNextWindowPos(viewport->Pos);
             ImGui::SetNextWindowSize(viewport->Size);
             ImGui::PushStyleColor(ImGuiCol_WindowBg, PaddockRgb(0x071C29));
-            ImGui::Begin("##hud-check", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
-                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
+            ImGui::Begin("##hud-check", nullptr,
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+                             ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
             ImGui::SetCursorPos({viewport->Size.x * .5F - 100.F, viewport->Size.y * .5F});
             ImGui::TextDisabled("HUD layout check");
             ImGui::End();
@@ -10179,9 +10205,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             if (BeginSettingsDialog(prompt, prompt, 590.F)) {
                 const auto width = SettingsDialogInner();
                 const auto cfg = ultramodern::renderer::get_graphics_config();
-                const auto mode = cfg.wm_option == WindowMode::Fullscreen
-                                      ? (dkr::delivery::exclusive.load() ? "Exclusive Fullscreen" : "Fullscreen Borderless")
-                                      : (dkr::delivery::borderless.load() ? "Windowed Borderless" : "Windowed");
+                const auto mode =
+                    cfg.wm_option == WindowMode::Fullscreen
+                        ? (dkr::delivery::exclusive.load() ? "Exclusive Fullscreen" : "Fullscreen Borderless")
+                        : (dkr::delivery::borderless.load() ? "Windowed Borderless" : "Windowed");
                 const auto remaining = restore ? 0ULL : g_display_preview.deadline - now;
                 DetailText("The previous mode will return automatically unless you confirm.", width);
                 DetailText(std::string("Window mode  /  ") + mode, width);
@@ -10190,7 +10217,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 PaddockGap(18.F);
                 const float action = std::min(192.F, std::max(1.F, (width - 10.F) * .5F));
                 restore |= PaddockButton("Revert", PaddockButtonKind::Plain, action) ||
-                           ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                           ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                           ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
                 ImGui::SetItemDefaultFocus();
                 ImGui::SameLine(0.F, std::max(0.F, width - 2.F * action));
                 keep = PaddockButton("Keep changes", PaddockButtonKind::Primary, action);
@@ -10205,7 +10233,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                     dkr::delivery::borderless.store(!g_display_preview.decorated);
                     dkr::delivery::exclusive.store(g_display_preview.exclusive);
                     if (!dkr::runtime::launcher::apply_window_mode(window, config.wm_option == WindowMode::Fullscreen,
-                                                                  g_display_preview.exclusive)) {
+                                                                   g_display_preview.exclusive)) {
                         dkr::runtime::launcher::apply_window_mode(window, false, false);
                         config.wm_option = WindowMode::Windowed;
                         dkr::delivery::borderless.store(false);
@@ -10956,8 +10984,8 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
             }
         }
     }
-    if (g_sdk2_tools_key != SDL_SCANCODE_UNKNOWN && dkr::sdk2::available() && event->type == SDL_KEYDOWN && !event->key.repeat &&
-        event->key.keysym.scancode == g_sdk2_tools_key) {
+    if (g_sdk2_tools_key != SDL_SCANCODE_UNKNOWN && dkr::sdk2::available() && event->type == SDL_KEYDOWN &&
+        !event->key.repeat && event->key.keysym.scancode == g_sdk2_tools_key) {
         dkr::sdk2::tools_open = !dkr::sdk2::tools_open.load();
         return true;
     }

@@ -116,7 +116,8 @@ void DrawInstalledResults(float width, const std::string& count,
     const bool refresh = !g_installed_bar.labels.empty();
     if (refresh)
         total += 148.F;
-    const bool side = (!refresh && actions.empty()) || total + ControlGap + std::min(240.F, PaddockMeasure(type, count)) <= width;
+    const bool side =
+        (!refresh && actions.empty()) || total + ControlGap + std::min(240.F, PaddockMeasure(type, count)) <= width;
     PaddockTextAt(ImGui::GetWindowDrawList(), type, {at.x, at.y + (ControlHeight - type.line) * .5F},
                   side ? std::max(1.F, width - total - (total == 0 ? 0.F : ControlGap)) : width, count,
                   PaddockTextStyle{.colour = PaddockCol(0x9BB0BD)});
@@ -139,7 +140,8 @@ void DrawInstalledResults(float width, const std::string& count,
         }
         ImGui::SetCursorScreenPos({at.x + x, at.y + y});
         ImGui::BeginDisabled(g_installed_bar.locked);
-        g_installed_bar.refresh = PaddockButton("Refresh library##library", PaddockButtonKind::Link, 140.F, ControlHeight);
+        g_installed_bar.refresh =
+            PaddockButton("Refresh library##library", PaddockButtonKind::Link, 140.F, ControlHeight);
         ImGui::EndDisabled();
     }
     ImGui::SetCursorScreenPos(at);

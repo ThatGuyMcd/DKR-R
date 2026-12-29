@@ -41,8 +41,8 @@ void StoreField(const char* key, const char* label, float width, std::size_t max
     const bool changed =
         review && multiline ? DkrReviewInputText("##text", buffer.data(), buffer.size(), {layout.input_width, height})
         : multiline ? ImGui::InputTextMultiline("##text", buffer.data(), buffer.size(), {layout.input_width, height})
-        : search ? ImGui::InputTextWithHint("##text", label, buffer.data(), buffer.size())
-                 : ImGui::InputText("##text", buffer.data(), buffer.size());
+        : search    ? ImGui::InputTextWithHint("##text", label, buffer.data(), buffer.size())
+                    : ImGui::InputText("##text", buffer.data(), buffer.size());
     const bool controller = ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown) &&
                             !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
     StoreControlFocus();

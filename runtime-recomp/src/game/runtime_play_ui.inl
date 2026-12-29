@@ -896,8 +896,8 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     ImGui::EndChild();
     width = std::max(1.F, available_width);
     const float row_width = inline_summary ? std::clamp(width * .76F, 680.F, 940.F)
-                            : live        ? PlayLaunchRowWidth(width)
-                                          : std::min(width, std::max(680.F, PlayLaunchRowWidth(width)));
+                            : live         ? PlayLaunchRowWidth(width)
+                                           : std::min(width, std::max(680.F, PlayLaunchRowWidth(width)));
     DrawPlayLaunchSummary(width, launch_summary, row_width, inline_summary);
     {
         const bool can_start =

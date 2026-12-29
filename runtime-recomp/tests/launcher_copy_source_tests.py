@@ -131,8 +131,12 @@ class LauncherCopyTests(unittest.TestCase):
 
     def test_compact_graphics_controls(self):
         values = literals(source("runtime_graphics_ui.inl").raw)
-        for retired in ("Display, effects and scenery.", "Advanced graphics",
-                        "Restore original graphics", "RESTORE ORIGINAL GRAPHICS"):
+        for retired in (
+            "Display, effects and scenery.",
+            "Advanced graphics",
+            "Restore original graphics",
+            "RESTORE ORIGINAL GRAPHICS",
+        ):
             self.assertNotIn(retired, values)
         for tab in ("Display", "Performance", "HUD & Camera", "Scenery", "Advanced"):
             self.assertIn(tab, values)

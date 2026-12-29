@@ -45,9 +45,10 @@ void StorePolishModals() {
     if (StoreBeginManagerModal("Confirm Store action", 660.F, 430.F, g_mod_store.confirm_title.c_str())) {
         const float width = ImGui::GetContentRegionAvail().x;
         const auto& label = g_mod_store.confirm_label;
-        const char* back = label == "Cancel upload" ? "Keep uploading"
+        const char* back = label == "Cancel upload"       ? "Keep uploading"
                            : label.starts_with("Publish") ? "Keep draft"
-                           : label.ends_with("review") ? "Back" : "Cancel";
+                           : label.ends_with("review")    ? "Back"
+                                                          : "Cancel";
         StoreModalBody("Action summary", width, {label.c_str(), back});
         StoreNote(g_mod_store.confirm_message, ImGui::GetContentRegionAvail().x, false);
         for (const auto& [key, value] : g_mod_store.confirm_fields) {

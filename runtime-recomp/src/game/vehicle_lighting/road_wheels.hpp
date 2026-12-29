@@ -212,8 +212,8 @@ class Scope {
         Memory g(ram);
         const auto header = g.get(object + 0x40), racer = g.get(object + 0x64), points = g.get(object + 0x60);
         if (g.get(object + 0x48, 2) != 1 || !header || !racer || !points ||
-            !draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)) ||
-            g.get(header + 0x53, 1) != 0 || g.get(header + 0x71, 1) != 0 || g.get(points) != 4)
+            !draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)) || g.get(header + 0x53, 1) != 0 ||
+            g.get(header + 0x71, 1) != 0 || g.get(points) != 4)
             return;
         ram_ = ram.data();
         parent_ = object;

@@ -92,7 +92,8 @@ std::string next_id(State& s) {
 void retire_join(State&);
 using CandidateCheck = View::Catalogue::Check;
 bool candidate_pending(CandidateCheck check) {
-    return check == CandidateCheck::Pending || check == CandidateCheck::Reviewing || check == CandidateCheck::Confirming;
+    return check == CandidateCheck::Pending || check == CandidateCheck::Reviewing ||
+           check == CandidateCheck::Confirming;
 }
 void clear_candidate(State& s) {
     s.pending.erase(s.candidate_request);
@@ -155,12 +156,13 @@ bool read_catalogue(View::Catalogue& page, const Json& data) {
         !data["choices"].is_array() || data["choices"].size() > 16)
         return false;
     auto next = data["cursor"].get<std::string>();
-    if (!next.empty() && (next.size() != 64 || next == page.cursor ||
-                          next.find_first_not_of("0123456789abcdef") != std::string::npos))
+    if (!next.empty() &&
+        (next.size() != 64 || next == page.cursor || next.find_first_not_of("0123456789abcdef") != std::string::npos))
         return false;
     const auto valid = [](const std::string& id) {
-        return !id.empty() && id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") ==
-                                  std::string::npos;
+        return !id.empty() &&
+               id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") ==
+                   std::string::npos;
     };
     std::vector<View::Catalogue::Choice> choices;
     for (const auto& row : data["choices"]) {
@@ -180,8 +182,8 @@ bool read_catalogue(View::Catalogue& page, const Json& data) {
         for (const auto& i : row["items"]) {
             View::Catalogue::Entry entry{string(i, "id", 64), string(i, "version", 64), string(i, "kind", 16),
                                          string(i, "title", 160)};
-            if (entry.title.empty() || std::any_of(entry.title.begin(), entry.title.end(),
-                                                   [](unsigned char c) { return c < 32 || c == 127; }))
+            if (entry.title.empty() ||
+                std::any_of(entry.title.begin(), entry.title.end(), [](unsigned char c) { return c < 32 || c == 127; }))
                 entry.title = entry.id;
             if (!valid(entry.id) || !valid(entry.version) || (entry.kind != "course" && entry.kind != "character") ||
                 std::any_of(choice.items.begin(), choice.items.end(), [&](const auto& v) { return v.id == entry.id; }))
@@ -245,9 +247,8 @@ void finish_candidate(State& s, const std::string& id, const Json& result, Clock
     s.candidate_request.clear();
     const auto* choice = candidate_choice(s.ui, page.checked_key);
     auto data = result.find("data");
-    const bool valid = choice && now < s.candidate_deadline && candidate_room_current(s) &&
-                       result.contains("ok") && result["ok"] == true &&
-                       data != result.end() && data->is_object() &&
+    const bool valid = choice && now < s.candidate_deadline && candidate_room_current(s) && result.contains("ok") &&
+                       result["ok"] == true && data != result.end() && data->is_object() &&
                        data->size() == (page.check == CandidateCheck::Pending ? 4U : 5U) &&
                        string(*data, "room") == page.room && string(*data, "revision") == page.revision &&
                        string(*data, "choiceKey", 64) == page.checked_key && data->contains("downloadBytes") &&
@@ -1230,9 +1231,8 @@ bool request_catalogue(std::string room, std::string revision, bool more) {
     auto& s = state();
     std::lock_guard lock(s.mutex);
     auto& page = s.ui.catalogue;
-    if (!s.ui.connected || !s.ui.enabled || !s.ui.signed_in || s.ui.joining || page.loading ||
-        s.outbox.size() >= 64 || (room != "official-2" && room != "official-3") ||
-        (revision != "us.v77" && revision != "us.v80") ||
+    if (!s.ui.connected || !s.ui.enabled || !s.ui.signed_in || s.ui.joining || page.loading || s.outbox.size() >= 64 ||
+        (room != "official-2" && room != "official-3") || (revision != "us.v77" && revision != "us.v80") ||
         (more && (room != page.room || revision != page.revision || page.cursor.empty())))
         return false;
     clear_candidate(s);
@@ -1244,8 +1244,11 @@ bool request_catalogue(std::string room, std::string revision, bool more) {
     page.failed = false;
     page.choices.clear();
     s.catalogue_deadline = Clock::now() + std::chrono::seconds(8);
-    s.outbox.push_back({{"type", "official_catalogue"}, {"room", room}, {"revision", revision},
-                        {"catalogueVersion", 1}, {"cursor", page.cursor}});
+    s.outbox.push_back({{"type", "official_catalogue"},
+                        {"room", room},
+                        {"revision", revision},
+                        {"catalogueVersion", 1},
+                        {"cursor", page.cursor}});
     s.update();
     s.cv.notify_all();
     return true;
@@ -1260,15 +1263,16 @@ static bool queue_candidate(const View& offer, const std::string& choice_key, Ca
     const auto* choice = candidate_choice(s.ui, choice_key);
     const auto* displayed = candidate_choice(offer, choice_key);
     if (!choice || !displayed || *displayed != *choice || candidate_pending(page.check) || s.outbox.size() >= 64 ||
-        offer.account_generation != s.ui.account_generation || offer.connection_generation != s.ui.connection_generation ||
-        offer.catalogue.room != page.room || offer.catalogue.revision != page.revision)
+        offer.account_generation != s.ui.account_generation ||
+        offer.connection_generation != s.ui.connection_generation || offer.catalogue.room != page.room ||
+        offer.catalogue.revision != page.revision)
         return false;
     const bool confirm = step == CandidateCheck::Confirming;
     const auto now = Clock::now();
     if (step != CandidateCheck::Pending &&
         (page.check != (confirm ? CandidateCheck::Reviewed : CandidateCheck::Available) ||
-         offer.catalogue.check != page.check || page.checked_key != choice_key || offer.catalogue.checked_key != choice_key ||
-         !candidate_room_current(s) || now >= s.candidate_deadline))
+         offer.catalogue.check != page.check || page.checked_key != choice_key ||
+         offer.catalogue.checked_key != choice_key || !candidate_room_current(s) || now >= s.candidate_deadline))
         return false;
     if (confirm && (!s.review || s.review->token.empty() || !page.review_generation ||
                     offer.catalogue.review_generation != page.review_generation))
@@ -1276,8 +1280,8 @@ static bool queue_candidate(const View& offer, const std::string& choice_key, Ca
     Json items = Json::array();
     for (const auto& item : choice->items)
         items.push_back({{"id", item.id}, {"version", item.version}, {"kind", item.kind}});
-    Json message = {{"type", "official_candidate"}, {"room", page.room}, {"revision", page.revision},
-                    {"catalogueVersion", 1}, {"choiceKey", choice_key}, {"items", std::move(items)}};
+    Json message = {{"type", "official_candidate"}, {"room", page.room},       {"revision", page.revision},
+                    {"catalogueVersion", 1},        {"choiceKey", choice_key}, {"items", std::move(items)}};
     // v1 confirmations were informational. A room change needs the explicit
     // Apply to lobby prompt on both the review and the confirmation request.
     if (step != CandidateCheck::Pending)
@@ -1290,7 +1294,8 @@ static bool queue_candidate(const View& offer, const std::string& choice_key, Ca
     }
     if (message.dump().size() > 16000)
         return false;
-    const auto room = std::find_if(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const Room& r) { return r.id == page.room; });
+    const auto room =
+        std::find_if(s.ui.rooms.begin(), s.ui.rooms.end(), [&](const Room& r) { return r.id == page.room; });
     if (room == s.ui.rooms.end() || room->compatibility != s.compatible ||
         std::none_of(offer.rooms.begin(), offer.rooms.end(), [&](const Room& r) {
             return r.id == room->id && r.selection == room->selection && r.compatibility == room->compatibility;
@@ -1303,8 +1308,8 @@ static bool queue_candidate(const View& offer, const std::string& choice_key, Ca
         page.review_deadline = {};
         s.candidate_deadline = now + std::chrono::seconds(8);
         if (step == CandidateCheck::Reviewing)
-            s.review = State::Review{*choice, page.room, page.revision, {}, s.ui.connection_generation,
-                                     s.ui.account_generation};
+            s.review = State::Review{
+                *choice, page.room, page.revision, {}, s.ui.connection_generation, s.ui.account_generation};
     }
     page.check = step;
     page.checked_key = choice_key;

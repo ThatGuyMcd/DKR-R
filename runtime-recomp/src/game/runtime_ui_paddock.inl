@@ -1057,8 +1057,8 @@ inline bool PaddockCompactSwitch(const char* id, bool value) {
     const ImVec2 a{press.min.x, press.min.y + 4.F}, b{press.max.x, press.max.y - 4.F};
     draw->AddRectFilled(a, b, PaddockCol(value ? 0x096959 : 0x102D3D), 18.F);
     draw->AddRect(a, b, PaddockCol(press.hovered ? 0xFFF3D8 : value ? 0x48D9BD : 0x507185), 18.F);
-    draw->AddCircleFilled({value ? b.x - 18.F : a.x + 18.F, a.y + 18.F}, 9.F,
-                          PaddockCol(value ? 0x70EBCF : 0xA8BBC9), 24);
+    draw->AddCircleFilled({value ? b.x - 18.F : a.x + 18.F, a.y + 18.F}, 9.F, PaddockCol(value ? 0x70EBCF : 0xA8BBC9),
+                          24);
     const auto type = PaddockReading(15.F, true, 1.2F);
     const auto label = PaddockEllipsize(type, dkr::localisation::source(value ? "On" : "Off"), 39.F);
     const float center = value ? a.x + 25.F : b.x - 25.F;
@@ -1638,10 +1638,12 @@ inline ImRect DrawPaddockTooltip() {
     const float centre = (tip.min.x + tip.max.x - width) * 0.5F;
     const bool right = centre < low.x && tip.max.x + 12.F + width <= high.x;
     const bool left = centre + width > high.x && tip.min.x - 12.F - width >= low.x;
-    const float x = right ? tip.max.x + 12.F : left ? tip.min.x - 12.F - width :
-                    std::clamp(centre, low.x, std::max(low.x, high.x - width));
-    const float y = right || left ? (tip.min.y + tip.max.y - height) * 0.5F :
-                    below >= height ? tip.max.y + 8.F : tip.min.y - height - 8.F;
+    const float x = right  ? tip.max.x + 12.F
+                    : left ? tip.min.x - 12.F - width
+                           : std::clamp(centre, low.x, std::max(low.x, high.x - width));
+    const float y = right || left     ? (tip.min.y + tip.max.y - height) * 0.5F
+                    : below >= height ? tip.max.y + 8.F
+                                      : tip.min.y - height - 8.F;
     const ImVec2 a{x, std::clamp(y, low.y, std::max(low.y, high.y - height))}, b{x + width, a.y + height};
     auto* draw = ImGui::GetForegroundDrawList();
     draw->AddRectFilled({a.x, a.y + 4.F}, {b.x, b.y + 4.F}, PaddockRgb(0x020B15, 130), 10.F);

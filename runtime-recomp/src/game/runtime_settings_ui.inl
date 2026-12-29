@@ -187,8 +187,8 @@ bool SettingsDropdown(const char* id, std::string_view label, int* value, const 
         auto* list = ImGui::GetWindowDrawList();
         height = 48.F;
         PaddockFill(list, at, {at.x + width, at.y + height + 12.F}, PaddockRound(8.F), PaddockCol(0x0D2D3F));
-        PaddockDrawRun(list, type, {at.x + 12.F, at.y + (height + 12.F - type.line) * .5F},
-                       PaddockCol(kSetText), translated.data(), translated.data() + translated.size());
+        PaddockDrawRun(list, type, {at.x + 12.F, at.y + (height + 12.F - type.line) * .5F}, PaddockCol(kSetText),
+                       translated.data(), translated.data() + translated.size());
         ImGui::SetCursorScreenPos({at.x + label_width, at.y + 6.F});
         width -= label_width + 6.F;
     } else {
@@ -779,10 +779,10 @@ bool BeginSettingsDialog(const char* name, std::string_view heading, float max_w
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0F);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(fill));
     ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x35758A));
-    const bool visible = ImGui::BeginPopupModal(name, nullptr,
-                                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                                                    ImGuiWindowFlags_NoSavedSettings |
-                                                    ImGuiWindowFlags_AlwaysAutoResize);
+    const bool visible =
+        ImGui::BeginPopupModal(name, nullptr,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
     if (!visible)
