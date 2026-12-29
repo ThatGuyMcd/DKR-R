@@ -115,6 +115,7 @@ void request_reload();
 // Applied-cache bookkeeping belongs to that instance, not the saved settings.
 void renderer_started(bool modern_profile);
 void apply_pending(RT64::Application& application, bool modern_profile);
+bool opening_ready(RT64::Application& application, double now);
 std::string status();
 
 const char* format_name(Format format);

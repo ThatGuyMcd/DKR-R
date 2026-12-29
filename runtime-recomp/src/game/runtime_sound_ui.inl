@@ -31,6 +31,7 @@ constexpr std::array<SoundPreset, 4> kSoundPresets{{
 constexpr const char* kSoundCustomAbout = "Your own curve. Try any preset; pick Custom to get it back.";
 
 struct SoundPageState {
+    int section = 0;
     ImGuiContext* context = nullptr;
     int last_frame = -100;
     // The last Reset mix, so it can be undone until the mix is touched again
@@ -119,11 +120,11 @@ bool DrawSoundMuteButton(const char* id, ImVec2 at, bool muted, float level) {
     ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
     const PaddockPress press = PaddockBeginPress(id, {44.0F, 44.0F});
     ImGui::PopItemFlag();
-    if (press.hovered)
+    if (dkr::runtime::ui::tooltip_target())
         ImGui::SetTooltip("%s", muted ? "Unmute" : "Mute");
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const ImU32 fill = muted ? PaddockMix(PaddockRgb(0xFF6E5A, 36U), PaddockRgb(0xFF6E5A, 56U), press.hover)
-                             : PaddockMix(PaddockRgb(0xFFFFFF, 0U), PaddockRgb(0xFFFFFF, 20U), press.hover);
+                             : PaddockMix(PaddockRgb(0x075576), PaddockRgb(0x0D7494), press.hover);
     PaddockFill(draw, press.min, press.max, PaddockRound(10.0F), PaddockApply(fill));
     const ImU32 ink = muted ? PaddockCol(kSndMuteRed)
                             : PaddockApply(PaddockMix(PaddockRgb(0xA9C8D1), PaddockRgb(0xFFFFFF), press.hover));
@@ -144,10 +145,8 @@ void DrawSoundRowSurface(ImVec2 a, ImVec2 b, bool master, bool hovered, bool foc
     if (focused) {
         PaddockFill(draw, a, b, radii, PaddockCol(0xFFFFFF, 15U));
         draw->AddRect({a.x - 1.5F, a.y - 1.5F}, {b.x + 1.5F, b.y + 1.5F}, PaddockCol(kSndFocus), 13.5F, 0, 3.0F);
-    } else if (master) {
-        PaddockFill(draw, a, b, radii, PaddockCol(0x000000, hovered ? 36U : 51U));
-    } else if (hovered) {
-        PaddockFill(draw, a, b, radii, PaddockCol(0xFFFFFF, 9U));
+    } else if (master || hovered) {
+        PaddockFill(draw, a, b, radii, PaddockCol(hovered ? 0x18475B : 0x10384A));
     }
 }
 
@@ -181,10 +180,10 @@ SoundRowLayout LayoutSoundRow(ImVec2 at, float width, bool narrow, bool band, bo
         row.height = top + 44.0F + 44.0F + 6.0F;
         return row;
     }
-    row.height = master ? 62.0F : 52.0F;
+    row.height = band ? 52.F : 60.F;
     row.label_mid = at.y + row.height * 0.5F;
     // minmax(6.5em, 9.5em) and minmax(4em, 6em) at 16 px: the most there is room for.
-    row.label_width = band ? 96.0F : 152.0F;
+    row.label_width = band ? 96.F : std::clamp(width * .20F, 160.F, 191.F);
     row.slider_x = row.label_x + row.label_width + 14.0F;
     row.slider_width = std::max(row.value_right - 72.0F - 14.0F - row.slider_x, 40.0F);
     row.slider_y = at.y + (row.height - 44.0F) * 0.5F;
@@ -213,7 +212,8 @@ bool DrawSoundVolumeRow(std::size_t channel, const char* label, ImVec2 at, float
                              ImGui::IsMouseHoveringRect(at, row_max);
     const ImGuiID slider_id = ImGui::GetID("##level");
     const bool slider_focused = ImGui::GetFocusID() == slider_id && ImGui::GetIO().NavVisible;
-    DrawSoundRowSurface(at, row_max, master, row_hovered, slider_focused);
+    DrawSoundRowSurface(at, row_max, true, row_hovered, slider_focused);
+    ImGui::GetWindowDrawList()->AddRect(at, row_max, PaddockCol(0x235D71), 12.F);
 
     bool changed = false;
     if (DrawSoundMuteButton(
@@ -227,10 +227,8 @@ bool DrawSoundVolumeRow(std::size_t channel, const char* label, ImVec2 at, float
     DrawSoundRowLabel(row, label, master, dim);
 
     PaddockRangeLook look;
-    if (master) {
-        look.groove = 14.0F;
-        look.thumb = 30.0F;
-    }
+    look.groove = 8.F;
+    look.thumb = 21.F;
     if (muted) {
         look.fill = 0x5D7682;
         look.ring = 0x7D949D;
@@ -311,29 +309,9 @@ void DrawSoundBandRow(std::size_t band, const char* label, ImVec2 at, float widt
 
 // .snd-link: the card's quiet action (Reset mix / Undo reset).
 bool DrawSoundLinkButton(const char* label, bool disabled, const char* hint) {
-    const auto caption = dkr::localisation::label(label);
-    label = caption.c_str();
-    if (hint)
-        hint = dkr::localisation::source(hint).data();
-    const PaddockType type = PaddockReading(14.0F, true, 1.0F);
-    const char* end = PaddockLabelEnd(label);
-    const float width = std::ceil(PaddockMeasure(type, label, end) + 28.0F + 2.0F);
-    OlDisabled scope(disabled);
-    const PaddockPress press = PaddockBeginPress(label, {width, 44.0F});
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) && hint != nullptr) {
-        ImGui::SetTooltip("%s", hint);
-    }
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const PaddockRadii radii = PaddockRound(10.0F);
-    PaddockFill(draw, press.min, press.max, radii,
-                PaddockApply(PaddockMix(PaddockRgb(0xFFFFFF, 10U), PaddockRgb(0xFFFFFF, 23U), press.hover)));
-    PaddockStroke(draw, press.min, press.max, radii,
-                  PaddockApply(PaddockMix(PaddockRgb(0xFFFFFF, 41U), PaddockRgb(0xFFFFFF, 71U), press.hover)), 1.0F);
-    const ImU32 ink = PaddockApply(PaddockMix(PaddockRgb(0xD3E7EE), PaddockRgb(0xFFFFFF), press.hover));
-    PaddockDrawRun(draw, type, {press.min.x + 15.0F, std::round(press.min.y + (44.0F - type.line) * 0.5F)}, ink, label,
-                   end);
-    PaddockEndPress(press, 10.0F);
-    return press.pressed;
+    const auto type = PaddockReading(14.F, true, 1.F);
+    const float width = std::ceil(PaddockMeasure(type, dkr::localisation::source(label))) + 30.F;
+    return PageHeaderButton(label, width, 44.F, hint, disabled);
 }
 
 // An EQ preset: the MODS / HACKS painted sign without its chevron; the preset
@@ -410,56 +388,52 @@ template <typename Content> void DrawSoundCard(float width, Content&& content) {
     });
 }
 
-// Multiplayer race music, in the page header (.snd-multiplayer).
-void DrawSoundMultiplayerMusic(float width) {
-    bool value = dkr::runtime::enhancements::multiplayer_race_music_requested();
-    const PaddockType strong = PaddockReading(15.0F, true, 1.4F);
-    const PaddockType note_type = PaddockReading(14.0F, false, 1.45F);
-    constexpr std::string_view kLabel = "Multiplayer music";
-    constexpr std::string_view kDescription = "Keep music on with 3\xE2\x80\x93"
-                                              "8 players.";
-    const float text_width =
-        std::ceil(std::max(PaddockMeasure(strong, kLabel), PaddockMeasure(note_type, kDescription)));
-    const float text_height = strong.line + 3.0F + note_type.line;
-    const float item_width = std::min(24.0F + 12.0F + text_width, width);
-    const float height = std::max(44.0F, text_height);
-    const PaddockPress press = PaddockBeginPress("##snd-music34", {item_width, height});
-    if (press.pressed) {
-        value = !value;
-        dkr::runtime::enhancements::set_multiplayer_race_music_enabled(value);
+void DrawCompactMusicSetting(float width) {
+    const auto at = ImGui::GetCursorScreenPos();
+    const auto type = PaddockReading(16.F, true);
+    const bool enabled = dkr::runtime::enhancements::multiplayer_race_music_requested();
+    ImGui::SetCursorScreenPos({at.x, at.y + 10.F});
+    PaddockText(type, PaddockRgb(kSndText), "Multiplayer music", width - 94.F);
+    ImGui::SetCursorScreenPos({at.x + width - 82.F, at.y});
+    if (PaddockCompactSwitch("##snd-music34", enabled)) {
+        dkr::runtime::enhancements::set_multiplayer_race_music_enabled(!enabled);
         SaveSettings();
     }
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImVec2 box{press.min.x, std::round(press.min.y + (height - 24.0F) * 0.5F)};
-    PaddockCheckBox(draw, box, value);
-    const float text_x = press.min.x + 36.0F;
-    const float text_y = std::round(press.min.y + (height - text_height) * 0.5F);
-    PaddockDrawRun(draw, strong, {text_x, text_y}, PaddockCol(kSndText), kLabel.data(), kLabel.data() + kLabel.size());
-    PaddockDrawRun(draw, note_type, {text_x, text_y + strong.line + 3.0F}, PaddockCol(kSndMuted), kDescription.data(),
-                   kDescription.data() + kDescription.size());
-    PaddockEndPress(press, 6.0F, 1.0F, false);
-    if (press.focused)
-        PaddockCheckFocus(draw, box);
-    if (!press.hovered && !press.focused)
-        return;
-    // The tooltip opens under the setting (.snd-multiplayer-tip).
-    constexpr std::string_view kTip = "Play music in 3-4 player races.";
-    const PaddockType tip = PaddockReading(14.0F, false, 1.45F);
-    const float tip_width = std::min(300.0F, ImGui::GetIO().DisplaySize.x - 64.0F);
-    const float tip_height = PaddockTextHeight(tip, kTip, tip_width - 28.0F) + 24.0F;
-    const ImVec2 a{press.min.x, press.max.y};
-    const ImVec2 b{a.x + tip_width, a.y + tip_height};
-    ImDrawList* front = ImGui::GetForegroundDrawList();
-    for (int layer = 3; layer >= 1; --layer) {
-        const float spread = static_cast<float>(layer) * 4.0F;
-        PaddockFill(front, {a.x - spread * 0.5F, a.y + 8.0F - spread * 0.5F},
-                    {b.x + spread * 0.5F, b.y + 8.0F + spread}, PaddockRound(8.0F + spread), PaddockRgb(0x000000, 22U));
-    }
-    PaddockFill(front, a, b, PaddockRound(8.0F), PaddockRgb(0x071C29));
-    PaddockStroke(front, a, b, PaddockRound(8.0F), PaddockRgb(0xFFFFFF, 38U), 1.0F);
-    PaddockTextStyle style;
-    style.colour = PaddockRgb(kSndText);
-    PaddockTextAt(front, tip, {a.x + 14.0F, a.y + 12.0F}, tip_width - 28.0F, kTip, style);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", dkr::localisation::source(dkr::runtime::netplay::session().presentation_active()
+                                                              ? "Play music in races with 3 to 8 players."
+                                                              : "Play music in 3-4 player races.")
+                                    .data());
+}
+
+void DrawSoundtrackShortcut(float width, bool live) {
+    const auto codes = g_code_library.view();
+    const auto found = std::find_if(codes->items.begin(), codes->items.end(), [](const auto& item) {
+        return item.id == dkr::runtime::soundtrack::PackageId && item.selected;
+    });
+    const bool installed = found != codes->items.end();
+    DrawSoundCard(width, [&](float inner) {
+        DrawSoundCardHead("Custom Soundtracks",
+                          installed ? "Choose music for courses, hubs and boss races."
+                                    : "Find Custom Soundtracks in the Mod Library to change race music.",
+                          inner, 0.F, [] {});
+        PaddockGap(16.F);
+        ImGui::BeginDisabled(live || codes->busy);
+        if (OlButton(installed ? "Soundtrack settings" : "Browse Mod Library", OlTone::Go, std::min(inner, 320.F))) {
+            if (installed) {
+                g_mods_page.entry_section = g_mods_page.section = 0;
+                g_mods_page.category = 2;
+                g_code_details = found->digest;
+                g_code_details_request = true;
+                g_page_navigation_request = kPageModsHacks;
+            } else {
+                g_page_navigation_request = kPageModLibrary;
+            }
+        }
+        ImGui::EndDisabled();
+        if (live)
+            SettingsHelp("Return to the launcher to change soundtracks.", inner);
+    });
 }
 
 void DrawSoundMicrophone(float width, bool entered) {
@@ -566,7 +540,7 @@ void DrawSoundPage(float available_width, bool live = false) {
         dkr::runtime::enhancements::modern_options_visible(dkr::runtime::enhancements::presentation_profile());
     const bool owned_category_mix_deferred = dkr::runtime::netplay::experimental::owned_runtime_active();
     // Both menu surfaces use the same full-width responsive cards.
-    const float width = std::max(available_width, 1.0F);
+    float width = std::max(available_width, 1.0F);
     // Container query: narrow panels put each slider under its label.
     const bool narrow = width <= 600.0F;
     // A focus request for the page (a new page, LB / RB) lands on Master,
@@ -575,31 +549,40 @@ void DrawSoundPage(float available_width, bool live = false) {
         entered && GImGui->NavMoveScoringItems && (GImGui->NavMoveFlags & ImGuiNavMoveFlags_FocusApi) != 0;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
 
-    DrawPageHeading("SOUND");
-    PaddockGap(4.0F);
-    PaddockText(PaddockReading(14.0F, false, 1.5F), PaddockRgb(kSndMuted), "Adjust volume and sound.", width);
-    PaddockGap(16.0F);
-    if (modern) {
-        DrawSoundMultiplayerMusic(width);
-        PaddockGap(16.0F);
-    }
-
-    // ------------------------------------------------------------ volume
-    DrawSoundCard(width, [&](float inner) {
-        bool mix_changed = false;
-        const char* reset_label = state.undo_levels ? "Undo reset" : "Reset mix";
-        const bool reset_disabled = owned_category_mix_deferred || (!state.undo_levels && SoundMixIsOriginal());
-        const char* reset_hint = owned_category_mix_deferred
-                                     ? "Individual volumes aren't available in this online mode."
-                                 : reset_disabled    ? "The mix is already at 100%."
-                                 : state.undo_levels ? "Restore the previous mix."
-                                                     : "Reset individual volumes to 100%. Master stays unchanged.";
-        const float reset_width =
-            modern ? std::ceil(PaddockMeasure(PaddockReading(14.0F, true, 1.0F), reset_label) + 30.0F) : 0.0F;
-        DrawSoundCardHead("Volume", modern ? "" : "", inner, reset_width, [&] {
-            if (!DrawSoundLinkButton(reset_label, reset_disabled, reset_hint) || owned_category_mix_deferred)
+    const auto header = ImGui::GetCursorScreenPos();
+    DrawPageHeading("SOUND", false, std::min(width * .13F, 57.F));
+    const char* help = dkr::localisation::source("Adjust volume and sound.").data();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", help);
+    const float heading_end = ImGui::GetCursorScreenPos().y;
+    if (entered || (!modern && state.section == 1))
+        state.section = 0;
+    if (modern && state.section == 0) {
+        const auto button_width = [&](const char* title) {
+            return std::ceil(PaddockMeasure(PaddockReading(14.F, true, 1.F), dkr::localisation::source(title))) + 30.F;
+        };
+        const float needed = button_width("Reset mix") + button_width("Undo reset") + 64.F;
+        const bool side = width >= needed + 202.F;
+        ImGui::SetCursorScreenPos({side ? header.x + width - needed : header.x, side ? header.y + 5.F : heading_end});
+        ImGui::BeginGroup();
+        const auto reset = [&] {
+            const bool original = SoundMixIsOriginal();
+            const bool requested = DrawSoundLinkButton(
+                "Reset mix", original || owned_category_mix_deferred,
+                owned_category_mix_deferred ? "Individual volumes aren't available in this online mode."
+                : original                  ? "The mix is already at 100%."
+                                            : "Reset individual volumes to 100%. Master stays unchanged.");
+            if (width >= needed)
+                ImGui::SameLine(0.F, 10.F);
+            const bool undo = DrawSoundLinkButton("Undo reset", !state.undo_levels || owned_category_mix_deferred,
+                                                  "Restore the previous mix.");
+            if (width >= needed)
+                ImGui::SameLine(0.F, 10.F);
+            if (PageHeaderButton("?##sound-help", 44.F, 44.F, help))
+                OlNotify(help);
+            if ((!requested && !undo) || owned_category_mix_deferred)
                 return;
-            if (state.undo_levels) {
+            if (undo && state.undo_levels) {
                 for (std::size_t index = 0; index < 4U; ++index) {
                     SetSoundLevel(index + 1U, (*state.undo_levels)[index]);
                     SetSoundMuted(index + 1U, state.undo_muted[index]);
@@ -612,85 +595,113 @@ void DrawSoundPage(float available_width, bool live = false) {
                     levels[index] = SoundLevel(index + 1U);
                     state.undo_muted[index] = g_sound_muted[index + 1U];
                     SetSoundLevel(index + 1U, 1.0F);
+                    SetSoundMuted(index + 1U, false);
                 }
                 state.undo_levels = levels;
                 OlNotify("Mix back to 100%. Master is unchanged.");
             }
             SaveSettings();
-        });
-        PaddockGap(4.0F + 10.0F);
+        };
+        reset();
+        ImGui::EndGroup();
+        ImGui::SetCursorScreenPos({header.x, std::max(heading_end, ImGui::GetItemRectMax().y)});
+    }
+    FinishPageHeader(header, ImGui::GetCursorScreenPos().y);
+    constexpr std::array<const char*, 4> full{"Mixer", "Equaliser", "Microphone", "Soundtracks"};
+    constexpr std::array<const char*, 3> classic{"Mixer", "Microphone", "Soundtracks"};
+    const int previous = state.section;
+    if (modern) {
+        state.section = LauncherCategoryTabs("sound-sections", full, {}, state.section, width);
+    } else {
+        const int index = LauncherCategoryTabs("sound-sections", classic, {}, std::max(state.section - 1, 0), width);
+        state.section = index == 0 ? 0 : index + 1;
+    }
+    if (previous == 2 && state.section != 2)
+        g_voice_test.stop();
+    PaddockGap(state.section == 0 ? 27.F : 12.F);
+    PageScrollBody body("##sound-fields", state.section, width, state.section != 0);
+    if (state.section == 3) {
+        DrawSoundtrackShortcut(width, live);
+        body.finish();
+        ImGui::PopStyleVar();
+        return;
+    }
+    if (state.section == 2) {
+        DrawSoundMicrophone(width, entered || previous != state.section);
+        body.finish();
+        ImGui::PopStyleVar();
+        return;
+    }
+    if (state.section == 0) {
+        const auto mixer = [&](float inner) {
+            bool mix_changed = false;
+            const auto at = ImGui::GetCursorScreenPos();
+            PaddockHeading("Volume", 29.F, kSndText, narrow ? inner : inner - 270.F);
+            if (modern) {
+                if (!narrow)
+                    ImGui::SetCursorScreenPos({at.x + inner - 264.F, at.y - 4.F});
+                DrawCompactMusicSetting(std::min(264.F, inner));
+            }
+            ImGui::SetCursorScreenPos({at.x, std::max(ImGui::GetCursorScreenPos().y, at.y + 40.F) + 10.F});
+            const bool master_silent = g_sound_muted[0] || std::lround(SoundLevel(0U) * 100.0F) == 0;
+            if (focus_master)
+                ImGui::SetKeyboardFocusHere();
+            const ImVec2 master_at = ImGui::GetCursorScreenPos();
+            if (DrawSoundVolumeRow(0U, "Master", master_at, inner, narrow, false)) {
+                SaveSettings();
+            }
+            if (!modern) {
+                PaddockGap(10.0F);
+                PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSndMuted),
+                            "Switch to Modern to adjust the mix and equaliser.", inner);
+                return;
+            }
 
-        const bool master_silent = g_sound_muted[0] || std::lround(SoundLevel(0U) * 100.0F) == 0;
-        if (focus_master)
-            ImGui::SetKeyboardFocusHere();
-        const ImVec2 master_at = ImGui::GetCursorScreenPos();
-        if (DrawSoundVolumeRow(0U, "Master", {master_at.x - 4.0F, master_at.y}, inner + 8.0F, narrow, false)) {
-            SaveSettings();
-        }
-        if (!modern) {
-            PaddockGap(10.0F);
-            PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSndMuted),
-                        "Switch to Modern to adjust the mix and equaliser.", inner);
-            return;
-        }
-
-        // The mix: a unit_type label and hairline, with the "nothing plays"
-        // warning riding on it (.snd-mix-label).
-        PaddockGap(10.0F + 8.0F);
-        {
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            ImDrawList* draw = ImGui::GetWindowDrawList();
-            PaddockType tag = PaddockReading(11.0F, true, 1.0F);
-            tag.tracking = 11.0F * 0.14F;
-            const float mid = at.y + 10.0F;
-            const float tag_width = PaddockMeasure(tag, "MIX") - tag.tracking;
-            PaddockDrawRun(draw, tag, {at.x + 4.0F, std::round(mid - tag.line * 0.5F)}, PaddockCol(0x8FB3BD), "MIX",
-                           "MIX" + 3);
-            float line_end = at.x + inner - 4.0F;
+            PaddockGap(12.F);
             if (master_silent) {
-                const PaddockType note = PaddockReading(13.0F, true, 1.3F);
-                const std::string_view text = g_sound_muted[0] ? "Master is muted." : "Master volume is 0%.";
-                const float note_width = PaddockMeasure(note, text);
-                PaddockDrawRun(draw, note, {std::round(line_end - note_width), std::round(mid - note.line * 0.5F)},
-                               PaddockCol(0xFFD690), text.data(), text.data() + text.size());
-                line_end -= note_width + 12.0F;
+                SettingsHelp(g_sound_muted[0] ? "Master is muted." : "Master volume is 0%.", inner);
+                PaddockGap(8.F);
             }
-            draw->AddRectFilled({at.x + 4.0F + tag_width + 12.0F, std::round(mid)}, {line_end, std::round(mid) + 1.0F},
-                                PaddockCol(0xFFFFFF, 26U));
-            ImGui::Dummy({inner, 20.0F});
-        }
-        PaddockGap(10.0F - 2.0F);
-        if (owned_category_mix_deferred) {
-            SettingsHelp(
-                "Individual volumes aren't available in this online mode. Master volume and equaliser still work.",
-                inner);
-            PaddockGap(10.0F);
-        }
-        ImGui::BeginDisabled(owned_category_mix_deferred);
-        constexpr std::array<const char*, 4> kChannels{{"Music", "Sound effects", "Vehicles", "Nature & ambience"}};
-        for (std::size_t index = 0; index < kChannels.size(); ++index) {
-            if (index > 0U)
-                PaddockGap(2.0F);
-            if (DrawSoundVolumeRow(index + 1U, kChannels[index], ImGui::GetCursorScreenPos(), inner, narrow,
-                                   master_silent)) {
-                mix_changed = true;
+            if (owned_category_mix_deferred) {
+                SettingsHelp(
+                    "Individual volumes aren't available in this online mode. Master volume and equaliser still work.",
+                    inner);
+                PaddockGap(10.0F);
             }
+            ImGui::BeginDisabled(owned_category_mix_deferred);
+            constexpr std::array<const char*, 4> kChannels{{"Music", "Sound effects", "Vehicles", "Nature & ambience"}};
+            for (std::size_t index = 0; index < kChannels.size(); ++index) {
+                if (index > 0U)
+                    PaddockGap(12.F);
+                if (DrawSoundVolumeRow(index + 1U, kChannels[index], ImGui::GetCursorScreenPos(), inner, narrow,
+                                       master_silent)) {
+                    mix_changed = true;
+                }
+            }
+            if (mix_changed) {
+                state.undo_levels.reset();
+                SaveSettings();
+            }
+            ImGui::EndDisabled();
+        };
+        mixer(width);
+        PaddockGap(18.F);
+        if (!narrow)
+            PaddockGap(std::max(0.F, ImGui::GetContentRegionAvail().y - 64.F));
+        const auto foot = ImGui::GetCursorScreenPos();
+        const auto hint = "Mute an individual channel without losing its level.";
+        if (!narrow) {
+            ImGui::SetCursorScreenPos({foot.x, foot.y + 10.F});
+            PaddockText(PaddockReading(15.F), PaddockRgb(kSndMuted), hint, width - 218.F);
+            ImGui::SetCursorScreenPos({foot.x + width - 205.F, foot.y});
         }
-        if (mix_changed) {
-            state.undo_levels.reset();
-            SaveSettings();
-        }
-        ImGui::EndDisabled();
-    });
-    PaddockGap(16.F);
-    DrawSoundMicrophone(width, entered);
-    if (!modern) {
+        if (OlButton("Test microphone", OlTone::Plain, std::min(205.F, width)))
+            state.section = 2;
         ImGui::PopStyleVar();
         return;
     }
 
     // ------------------------------------------------------------ equalizer
-    PaddockGap(16.0F);
     DrawSoundCard(width, [&](float inner) {
         DrawSoundCardHead("Equaliser", "Choose a preset or adjust the bands.", inner, 0.0F, [] {});
         PaddockGap(4.0F + 10.0F);
@@ -764,5 +775,6 @@ void DrawSoundPage(float available_width, bool live = false) {
             DrawSoundBandRow(band, kBands[band], {at.x - 12.0F, at.y}, inner + 24.0F, narrow);
         }
     });
+    body.finish();
     ImGui::PopStyleVar();
 }

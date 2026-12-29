@@ -31,7 +31,6 @@ void prepare_track_lab_library(const Manifest& input, const std::filesystem::pat
     folder(destination / "tracks");
     std::set<std::string> found;
     unsigned index = 0, files = 0;
-    std::uint64_t staged_bytes = 0;
     for (const auto& payload : manifest.payloads) {
         if (stop.stop_requested())
             throw Error("Native course preparation cancelled.");
@@ -46,17 +45,15 @@ void prepare_track_lab_library(const Manifest& input, const std::filesystem::pat
         // Keep the payload name stable across jobs and unique when several
         // per-payload caches are retained together in the offline library.
         const auto directory = destination / "tracks" / (payload.digest + ".dkrmap");
+        // Native course containers store raw files. Check the actual space
+        // for this course, independently of already prepared courses.
+        if (std::filesystem::space(destination).available < payload.size + 64ULL * MiB)
+            throw Error("Not enough free space to prepare the next online course.");
         unpack_track_lab(bytes, directory, stop);
         for (const auto& entry : std::filesystem::recursive_directory_iterator(directory)) {
             if (++files > 32768)
                 throw Error("Native course preparation exceeds its file-count budget.");
             check_storage(entry.path(), entry.is_directory());
-            if (entry.is_regular_file()) {
-                const auto size = entry.file_size();
-                if (size > MaxStaged - staged_bytes)
-                    throw Error("Native course preparation exceeds its storage budget.");
-                staged_bytes += size;
-            }
         }
         dkr::runtime::custom_tracks::Track track;
         std::string error;

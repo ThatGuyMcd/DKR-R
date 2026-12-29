@@ -21,6 +21,7 @@ struct Toast {
     std::chrono::steady_clock::time_point started{};
     std::chrono::duration<float> duration{7.0F};
     std::chrono::duration<float> fade_duration{1.5F};
+    bool visible = false;
 };
 
 class Queue {
@@ -59,6 +60,20 @@ class Queue {
         return toasts_.size();
     }
 
+    // The renderer asks only for rows which fit. Waiting rows get their
+    // full lifetime when space opens, even when invitations occupy the corner.
+    const Toast* row(std::size_t index, std::chrono::steady_clock::time_point now) {
+        discard_expired(now);
+        if (index >= toasts_.size())
+            return nullptr;
+        auto& toast = toasts_[index];
+        if (!toast.visible) {
+            toast.started = now;
+            toast.visible = true;
+        }
+        return &toast;
+    }
+
     static float alpha(const Toast& toast, std::chrono::steady_clock::time_point now) {
         const auto elapsed = now - toast.started;
         if (elapsed <= toast.duration - toast.fade_duration)
@@ -71,7 +86,7 @@ class Queue {
     void discard_expired(std::chrono::steady_clock::time_point now) {
         while (!toasts_.empty() && now - toasts_.front().started >= toasts_.front().duration) {
             toasts_.pop_front();
-            if (!toasts_.empty())
+            if (!toasts_.empty() && !toasts_.front().visible)
                 toasts_.front().started = now;
         }
     }

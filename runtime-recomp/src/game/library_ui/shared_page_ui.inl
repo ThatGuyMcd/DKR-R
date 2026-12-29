@@ -67,7 +67,10 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
     else if (page == kPageAchievements)
         DrawAchievementsPage(width);
     else if (page == dkr::library_ui::LeaderboardsPage) {
+        // The speedrunning panels have their own spacing and section dividers.
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, 4.F});
         DrawLeaderboardsPage(width, entered, live);
+        ImGui::PopStyleVar();
     } else if (page == kPageOnlineMp)
         DrawOnlinePage(width, !live, live || play->rom_ready);
     else if (page == kPageModLibrary)
@@ -75,16 +78,6 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
     else if (page == kPageModsHacks) {
         DrawModsHacks(width, live);
         LibraryNavigationCheckRendered(live);
-        if (g_mods_page.section == 3) {
-            PaddockGap(16.F);
-            ImGui::BeginDisabled(!live || !dkr::sdk2::available());
-            if (PaddockImportButton("Custom Magic Code tools",
-                                    std::min(width, PaddockImportButtonWidth("Custom Magic Code tools")))) {
-                dkr::sdk2::tools_open = true;
-                g_overlay_visible = false;
-            }
-            ImGui::EndDisabled();
-        }
     } else if (page == kPageTextures)
         DrawTexturesPage(width, true);
     else if (page == kPageAbout)
@@ -96,6 +89,8 @@ void DrawSharedUiPage(float width, int page, bool live, const PlayPageContext* l
     LibrarySurfaceProbe(live, page, width, ImGui::GetCursorPosY() - top);
     g_launcher_rom = previous;
     const bool save_workspace = page == kPageSaveManager && (g_saves_page.scope == 0 || g_saves_page.scope == 2);
-    if (page != kPagePlay && !save_workspace)
+    // Only add end clearance to content that already scrolls. A full-height
+    // child (lobby, gallery or mixer) must not create a second scrollbar.
+    if (page != kPagePlay && !save_workspace && ImGui::GetContentRegionAvail().y < 0.F)
         ImGui::Dummy({0.F, 54.F});
 }

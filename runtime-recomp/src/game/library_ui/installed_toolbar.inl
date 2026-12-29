@@ -49,12 +49,35 @@ std::shared_ptr<const T> LibraryConsistencyView(std::shared_ptr<const T> current
     }
     return result;
 }
+struct InstalledCategoryBar {
+    int category = 0;
+    std::vector<std::string> labels;
+    bool refresh = false;
+    bool locked = true;
+};
+InstalledCategoryBar g_installed_bar;
+
 void DrawInstalledToolbar(float width, const std::function<void(float)>& search, int& status,
                           const std::vector<std::string>& states, int& sort, const std::vector<std::string>& sorts) {
     using namespace dkr::library_ui;
-    if (g_library_controls_check && ImGui::GetIO().DisplaySize.y <= 800.F)
-        ImGui::SetScrollY(std::max(0.F, ImGui::GetCursorPosY() - 16.F));
     const auto at = ImGui::GetCursorScreenPos();
+    if (!g_installed_bar.labels.empty()) {
+        const float category_width = std::clamp(width * .25F, 220.F, 305.F);
+        const float status_width = std::clamp(width * .14F, 122.F, 185.F);
+        const float sort_width = std::clamp(width * .17F, 146.F, 225.F);
+        const float find_width = width - category_width - status_width - sort_width - 30.F;
+        search(find_width);
+        ImGui::SetCursorScreenPos({at.x + find_width + 10.F, at.y});
+        PaddockSelect("category", "", &g_installed_bar.category, g_installed_bar.labels, category_width);
+        ImGui::SetCursorScreenPos({at.x + width - sort_width - status_width - 10.F, at.y});
+        PaddockSelect("status", "", &status, LocalisedUi::enum_items(states), status_width);
+        ImGui::SetCursorScreenPos({at.x + width - sort_width, at.y});
+        PaddockSelect("sort", "", &sort, LocalisedUi::enum_items(sorts), sort_width);
+        ImGui::SetCursorScreenPos(at);
+        ImGui::Dummy({width, 44.F});
+        PaddockGap(8.F);
+        return;
+    }
     const float caption = PaddockFieldLabelType().line + 6.F;
     const auto layout = installed_toolbar(width, caption);
     PaddockText(PaddockFieldLabelType(), PaddockRgb(0xABC0CC), "Search", layout.search_width);
@@ -79,7 +102,7 @@ void DrawInstalledResults(float width, const std::string& count,
                           const std::vector<InstalledResultAction>& actions = {}) {
     using namespace dkr::library_ui;
     const auto at = ImGui::GetCursorScreenPos();
-    const auto type = PaddockReading(12.F, false, 1.5F);
+    const auto type = PaddockReading(15.F, true, 1.4F);
     std::vector<float> widths;
     float total = 0;
     for (const auto& action : actions) {
@@ -90,9 +113,12 @@ void DrawInstalledResults(float width, const std::string& count,
         total += size;
         widths.push_back(size);
     }
-    const bool side = actions.empty() || total + ControlGap + std::min(240.F, PaddockMeasure(type, count)) <= width;
+    const bool refresh = !g_installed_bar.labels.empty();
+    if (refresh)
+        total += 148.F;
+    const bool side = (!refresh && actions.empty()) || total + ControlGap + std::min(240.F, PaddockMeasure(type, count)) <= width;
     PaddockTextAt(ImGui::GetWindowDrawList(), type, {at.x, at.y + (ControlHeight - type.line) * .5F},
-                  side ? std::max(1.F, width - total - (actions.empty() ? 0.F : ControlGap)) : width, count,
+                  side ? std::max(1.F, width - total - (total == 0 ? 0.F : ControlGap)) : width, count,
                   PaddockTextStyle{.colour = PaddockCol(0x9BB0BD)});
     float x = side ? width - total : 0, y = side ? 0 : ControlHeight + 8.F;
     for (std::size_t i = 0; i < actions.size(); ++i) {
@@ -106,7 +132,17 @@ void DrawInstalledResults(float width, const std::string& count,
             actions[i].activate();
         x += widths[i] + 8.F;
     }
+    if (refresh) {
+        if (x + 140.F > width + .01F) {
+            x = 0;
+            y += ControlHeight + 8.F;
+        }
+        ImGui::SetCursorScreenPos({at.x + x, at.y + y});
+        ImGui::BeginDisabled(g_installed_bar.locked);
+        g_installed_bar.refresh = PaddockButton("Refresh library##library", PaddockButtonKind::Link, 140.F, ControlHeight);
+        ImGui::EndDisabled();
+    }
     ImGui::SetCursorScreenPos(at);
     ImGui::Dummy({width, y + ControlHeight});
-    PaddockGap(16.F);
+    PaddockGap(10.F);
 }

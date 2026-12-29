@@ -4,15 +4,32 @@ void DrawColoredWrapped(const ImVec4& color, std::string_view text) {
     ImGui::PopStyleColor();
 }
 
-void DrawTechnicalDetails(std::string_view diagnostic, const char* label = "Details") {
+void DrawTechnicalDetails(std::string_view diagnostic, const char* label = "Details", float width = 0.F) {
     if (diagnostic.empty())
         return;
-    ImGui::PushID(diagnostic.data(), diagnostic.data() + diagnostic.size());
-    const auto caption = dkr::localisation::label(label);
-    if (ImGui::CollapsingHeader(caption.c_str())) {
+    bool open = false;
+    if (width > 0.F) {
+        // A window-wide collapsing header would escape an inset settings card.
+        // Use a stable key so live upload counters cannot close the disclosure.
+        ImGui::PushID(label);
+        const ImGuiID key = ImGui::GetID("##expanded");
+        auto* storage = ImGui::GetStateStorage();
+        open = storage->GetBool(key);
+        if (PaddockSectionTab(label, open, width, true, true)) {
+            open = !open;
+            storage->SetBool(key, open);
+        }
+        if (open)
+            PaddockGap(6.F);
+    } else {
+        ImGui::PushID(diagnostic.data(), diagnostic.data() + diagnostic.size());
+        const auto caption = dkr::localisation::label(label);
+        open = ImGui::CollapsingHeader(caption.c_str());
+    }
+    if (open) {
         const float height = std::clamp(ImGui::GetIO().DisplaySize.y * 0.22F, 70.0F, 180.0F);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0F, 10.0F});
-        ImGui::BeginChild("##technical-text", {0.0F, height}, true);
+        ImGui::BeginChild("##technical-text", {width, height}, true);
         ImGui::PopStyleVar();
         PaddockText(PaddockReading(14.0F, false, 1.5F), PaddockRgb(0xB0C9CC), diagnostic,
                     std::max(ImGui::GetContentRegionAvail().x, 1.0F));

@@ -36,7 +36,7 @@ void DrawOlDirectoryAccount(float inner) {
         if (account->signing_in) {
             if (OlButton("Cancel sign-in", OlTone::Plain, inner))
                 dkr::store::service().cancel_login();
-        } else if (OlButton("Sign in with Discord", OlTone::Go, inner)) {
+        } else if (OlButton("Sign in with Discord", OlTone::Join, inner, nullptr, 46.F)) {
             dkr::online::connect(true);
             dkr::store::service().login();
         }
@@ -103,7 +103,7 @@ float DirectoryVisibilityHeight(float width) {
     return OlParagraphHeight("Lobby visibility", 14.F, width, true, 1.4F) + 6.F + 44.F + 8.F +
            OlParagraphHeight(DirectoryVisibilityNote(), 15.F, width) + 10.F;
 }
-void DrawOlDirectoryVisibility(float width, bool disabled) {
+void DrawOlDirectoryVisibility(float width, bool disabled, bool compact = false) {
     const auto snapshot = dkr::online::view();
     int value = snapshot->public_desired ? 1 : 0;
     {
@@ -115,8 +115,10 @@ void DrawOlDirectoryVisibility(float width, bool disabled) {
                 dkr::online::visibility(value != 0);
         }
     }
-    PaddockGap(8.F);
-    OlParagraph(DirectoryVisibilityNote(), 15.F, kOlSoft, width);
+    if (!compact) {
+        PaddockGap(8.F);
+        OlParagraph(DirectoryVisibilityNote(), 15.F, kOlSoft, width);
+    }
     PaddockGap(10.F);
 }
 // The old and new simulations must never share a socket. Only launch a
@@ -196,10 +198,102 @@ static void OpenClassicLobby(unsigned lobby) {
 
 #include "community_events.inl"
 
+static void DrawOlCatalogueChoices(const dkr::online::View& snapshot, const dkr::online::Room& lobby, float inner) {
+    using Check = dkr::online::View::Catalogue::Check;
+    const auto& page = snapshot.catalogue;
+#ifdef __EMSCRIPTEN__
+    const bool review = false;
+#else
+    const bool review = snapshot.enabled && snapshot.connected && snapshot.signed_in && !snapshot.joining &&
+                        lobby.browse_catalogue && lobby.max_racers == 8 && page.room == lobby.id &&
+                        ((lobby.official == 2 && lobby.id == "official-2") ||
+                         (lobby.official == 3 && lobby.id == "official-3")) &&
+                        std::any_of(page.choices.begin(), page.choices.end(),
+                                    [](const auto& choice) { return !choice.choice_key.empty(); });
+#endif
+    const bool idle = lobby.phase == "waiting" && !lobby.locked && !lobby.classic_waiting && !lobby.classic_next &&
+                      !lobby.racers && !lobby.queued && !lobby.spectators;
+    const bool matching = lobby.revision.empty() || lobby.revision == page.revision;
+    const bool pending = review && (page.check == Check::Pending || page.check == Check::Reviewing ||
+                                    page.check == Check::Confirming);
+    OlParagraph(review ? "Check availability without installing mods or reserving a seat."
+                       : "Browsing does not install any mods.",
+                14.F, kOlSoft, inner);
+    if (review && !matching)
+        OlParagraph("Select the lobby's ROM revision to check these choices.", 14.F, kOlAmber, inner);
+    else if (review && !idle)
+        OlParagraph("You can check choices when the lobby is empty and waiting.", 14.F, kOlAmber, inner);
+    if (page.choices.empty())
+        OlParagraph("No matching choices on this page.", 14.F, kOlSoft, inner);
+    for (const auto& choice : page.choices) {
+        const bool can_check = review && idle && matching && !choice.choice_key.empty();
+        const bool selected = can_check && choice.choice_key == page.checked_key && page.check != Check::None;
+        std::string text;
+        for (const auto& entry : choice.items) {
+            if (!text.empty())
+                text += "  +  ";
+            text += entry.kind == "course" ? "Track  " : "Character  ";
+            text += entry.title;
+            if (can_check)
+                text += "  (Edition " + entry.version + ")";
+        }
+        text += "  |  " + std::to_string((choice.bytes + 1023) / 1024) + " KiB";
+        PaddockGap(can_check ? 12.F : 6.F);
+        OlParagraph(text, 14.F, selected ? kOlCream : kOlSoft, inner);
+        if (!can_check)
+            continue;
+        ImGui::PushID(choice.choice_key.c_str());
+        PaddockGap(6.F);
+        if (selected && pending) {
+            OlParagraph(page.check == Check::Confirming ? "Updating this lobby..." : "Checking these editions...",
+                        14.F, kOlAmber, inner);
+        } else if (selected && page.check == Check::Available) {
+            OlParagraph("Available for this lobby. The lobby setup is unchanged.", 14.F, kOlGoText, inner);
+            if (OlButton("Review choice", OlTone::Plain, inner) &&
+                !dkr::online::review_candidate(snapshot, choice.choice_key))
+                OlNotify("Check availability again before reviewing.");
+        } else if (selected && page.check == Check::Reviewed) {
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  page.review_deadline - dkr::online::Clock::now()).count();
+            OlParagraph(lobby.title + "  |  " + page.revision + "  |  " + std::to_string(choice.bytes) + " bytes",
+                        14.F, kOlCream, inner);
+            OlParagraph("Apply these editions to this empty public lobby. Everyone who joins will need them. "
+                        "You can review the download when you join.",
+                        14.F, kOlSoft, inner);
+            if (left > 0) {
+                OlParagraph("Review expires in " + std::to_string((left + 999) / 1000) + " s", 14.F, kOlAmber, inner);
+                if (OlButton("Apply to lobby", OlTone::Strong, inner) &&
+                    !dkr::online::confirm_candidate(snapshot, choice.choice_key))
+                    OlNotify("The review expired or changed. Check availability again.");
+            }
+        } else if (selected && page.check == Check::Confirmed) {
+            OlParagraph("Lobby updated. Choose Join to review the download and take a seat.", 14.F, kOlGoText, inner);
+        } else if (selected && page.check == Check::Failed) {
+            OlParagraph("Could not verify these editions. Refresh the choices and try again.", 14.F, kOlAmber, inner);
+            if (OlButton("Refresh choices", OlTone::Plain, inner))
+                dkr::online::request_catalogue(page.room, page.revision);
+        } else {
+            const OlDisabled disabled(pending);
+            if (OlButton("Check availability", OlTone::Plain, inner) && !pending &&
+                !dkr::online::request_candidate(snapshot, choice.choice_key))
+                OlNotify("The lobby or catalogue changed. Reopen the choices and try again.");
+        }
+        ImGui::PopID();
+    }
+    if (!page.cursor.empty()) {
+        PaddockGap(8.F);
+        const OlDisabled disabled(pending);
+        if (OlButton("Next choices") && !pending)
+            dkr::online::request_catalogue(lobby.id, page.revision, true);
+    }
+}
+
+#include "directory_picker.inl"
+
 void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     if (!dkr::runtime::classic::pending.empty())
         return;
-    const auto snapshot = dkr::online::view();
+    const auto snapshot = OlDirectoryPresentation();
     struct KartReview {
         std::string room, revision;
         std::uint64_t channel;
@@ -218,7 +312,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
     if (frame.active || !frame.launcher || !snapshot->connected || !snapshot->signed_in ||
         g_classic_generation != snapshot->connection_generation)
         g_classic_lobby = 0;
-    if (frame.launcher && !frame.active && !frame.busy && snapshot->connected && !snapshot->joining) {
+    if (!OlDirectoryPreview() && frame.launcher && !frame.active && !frame.busy && snapshot->connected && !snapshot->joining) {
         using Clock = dkr::online::Clock;
         static auto next = Clock::now() + std::chrono::seconds(8);
         if (Clock::now() >= next) {
@@ -267,9 +361,19 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     PaddockGap(10.F);
                     if (player.local)
                         ready = player.ready;
+                    const auto start = ImGui::GetCursorScreenPos();
+                    const float badge = OlPlatformWidth(player.platform);
+                    const bool beside = badge > 0.F && inner >= badge + 160.F;
                     OlParagraph(player.name + (player.local ? " (You)" : "") +
                                     (player.ready ? "  |  Ready" : "  |  Waiting"),
-                                16.F, player.ready ? kOlGoText : kOlSoft, inner);
+                                16.F, player.ready ? kOlGoText : kOlSoft, beside ? inner - badge : inner);
+                    if (beside) {
+                        DrawOlPlatforms(ImGui::GetWindowDrawList(), {start.x + inner - badge + 6.F, start.y + 3.F},
+                                        player.platform);
+                    } else if (badge > 0.F && inner >= 16.F) {
+                        DrawOlPlatforms(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), player.platform, inner);
+                        ImGui::Dummy({inner, 18.F});
+                    }
                 }
                 PaddockGap(16.F);
                 if (grid.placing) {
@@ -322,20 +426,26 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
         });
         return;
     }
-    DrawOlFeature(
-        width, "Public lobbies", "The first racer to join chooses Adventure or Tracks after character select.",
-        [&](float inner) {
-            PaddockGap(12.F);
+    const auto draw = [&](float inner) {
+            const bool wide = inner >= 775.F && frame.launcher && snapshot->signed_in;
+            auto& picker = g_ol_browser;
+            if (picker.generation != snapshot->account_generation) {
+                picker = {};
+                picker.generation = snapshot->account_generation;
+            }
             if (!snapshot->connected) {
                 OlParagraph(snapshot->status, 15.F, kOlSoft, inner);
+                if (wide)
+                    DrawOlDirectoryAccount(inner);
                 return;
             }
             if (!snapshot->error.empty()) {
                 OlParagraph(snapshot->error, 15.F, kOlError, inner);
                 PaddockGap(8.F);
             }
-            PaddockGap(12.F);
-            if (OlButton("Find lobby from website")) {
+            const auto find_link = [&] {
+                if (!OlButton("Find lobby from website"))
+                    return;
                 constexpr std::string_view prefix = "https://positron-portal.com/dkr-r/#lobby=";
                 const char* clipboard = ImGui::GetClipboardText();
                 const std::string_view link = clipboard != nullptr ? clipboard : "";
@@ -347,8 +457,12 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     g_directory_website_lobby = id;
                 else
                     OlNotify("Copy a public lobby link from the DKR-R website first.");
+            };
+            if (!wide) {
+                PaddockGap(12.F);
+                find_link();
+                PaddockGap(12.F);
             }
-            PaddockGap(12.F);
             if (!g_directory_website_lobby.empty()) {
                 if (OlButton("Show all public lobbies"))
                     g_directory_website_lobby.clear();
@@ -361,7 +475,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     return;
                 }
             }
-            if (snapshot->rooms.empty()) {
+            if (!wide && snapshot->rooms.empty()) {
                 OlParagraph("No public lobbies are available. Create a lobby and choose Public to host one.", 15.F,
                             kOlSoft, inner);
                 return;
@@ -371,7 +485,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             std::string revision;
             if (official && frame.rom_ready && !g_online_mod_selected_rom.empty()) {
                 const auto id =
-                    dkr::runtime::rom::revision_id(dkr::runtime::rom::inspect(g_online_mod_selected_rom).revision);
+                    dkr::runtime::rom::revision_id(g_online_mod_identity.revision);
                 if (id == "dkr.us.v77" || id == "dkr.us.v80")
                     revision = id.substr(4);
             }
@@ -392,7 +506,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                             found->id, revision, snapshot->connection_generation, snapshot->account_generation,
                             true,      false};
                     else
-                        dkr::online::request_join(found->id, {}, true, {}, revision);
+                        dkr::online::request_join(found->id, {}, true, {}, revision, {}, found->selection);
                     return;
                 } else {
                     OlParagraph("Spectator standby  |  Waiting for " +
@@ -438,9 +552,31 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     review.reset();
                 return;
             }
+            const auto tools = ImGui::GetCursorScreenPos();
+            if (wide) {
+                OlButton("Public", OlTone::Selected, 76.F);
+                ImGui::SameLine(0.F, 7.F);
+                if (OlButton("Friends", OlTone::Plain, 86.F)) {
+                    g_directory_friends_view = true;
+                    return;
+                }
+                ImGui::SameLine(0.F, 7.F);
+                static const std::vector<std::string> statuses{"Any status", "Waiting", "Racing", "Joinable"};
+                if (OlSelect("directory-phase", nullptr, &picker.filter, statuses, 137.F)) {
+                    picker.page = 0;
+                    picker.selected.clear();
+                }
+                ImGui::SetCursorScreenPos({tools.x + 321.F, tools.y});
+                if (OlButton("Refresh", OlTone::Plain, 82.F, "Refresh rooms"))
+                    dkr::online::refresh_official_rooms();
+                ImGui::SetCursorScreenPos({tools.x + inner - 363.F, tools.y});
+                if (OlButton("+  Host or join with code", OlTone::Plain, 214.F))
+                    g_online_page.section = OlSection::Play;
+                ImGui::SetCursorScreenPos({tools.x + inner - 141.F, tools.y});
+            }
+            const dkr::online::Room* best = nullptr;
             if (official && frame.launcher && !revision.empty() && !frame.active && !snapshot->joining &&
                 g_directory_website_lobby.empty()) {
-                const dkr::online::Room* best = nullptr;
                 for (const auto& row : entries) {
                     const auto& required = row.classic_waiting ? row.classic_revision : row.revision;
                     const bool available = row.classic_waiting ? row.classic_can_join
@@ -449,8 +585,12 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                         row.compatibility == dkr::online::compatibility())
                         best = &row;
                 }
-                if (best && OlButton(best->classic_waiting ? "Quick Race (Compatibility Mode)" : "Quick Race",
-                                     OlTone::Go, inner)) {
+            }
+            if (wide || best) {
+                const OlDisabled noQuick(!best);
+                if (OlButton(wide ? "Quick race" : best->classic_waiting ? "Quick Race (Compatibility Mode)" : "Quick Race",
+                             wide ? OlTone::Strong : OlTone::Go, wide ? 141.F : inner,
+                             best && best->classic_waiting ? "Compatibility Mode" : "No mods") && best) {
                     AnnounceQuickRace(revision, best->classic_waiting);
                     if (best->classic_waiting)
                         OpenClassicLobby(best->official);
@@ -458,12 +598,25 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                         dkr::online::request_join(best->id, {}, false, {}, revision);
                 }
             }
+            const auto pageWidth = inner;
+            const auto top = ImVec2{tools.x, tools.y + 55.F};
+            const float cardHeight = std::clamp(ImGui::GetContentRegionAvail().y - 92.F, 404.F, 570.F);
+            const float cardWidth = std::max(321.F, std::floor(.388F * pageWidth));
+            const dkr::online::Room* chosen = nullptr;
+            if (wide) {
+                ImGui::SetCursorScreenPos(top);
+                chosen = DrawOlPicker(pageWidth - cardWidth - 14.F, cardHeight, *snapshot, revision);
+                inner = cardWidth;
+                ImGui::SetCursorScreenPos({top.x + pageWidth - cardWidth, top.y});
+            }
             for (const auto& lobby : entries) {
+                if (wide && &lobby != chosen)
+                    continue;
                 if (!g_directory_website_lobby.empty() && lobby.id != g_directory_website_lobby)
                     continue;
                 const bool compatible = lobby.compatibility == dkr::online::compatibility();
                 const bool can_join =
-                    frame.launcher && frame.rom_ready && !frame.active && !snapshot->joining && compatible;
+                    frame.launcher && (frame.rom_ready || OlDirectoryPreview()) && !frame.active && !snapshot->joining && compatible;
                 OlRoom room;
                 room.id = "public-" + lobby.id;
                 room.title = lobby.title;
@@ -522,6 +675,10 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                         lobby.region + "  |  " + (lobby.revision.empty() ? "Any supported US ROM" : lobby.revision);
                     if (lobby.kart_pack)
                         room.note = "13 custom karts  |  641 KiB pack  |  Review before downloading";
+                    else if (lobby.selection)
+                        room.note = "Tracks and characters  |  Up to " +
+                                    std::to_string((lobby.selection->bytes + 1023) / 1024) +
+                                    " KiB  |  Review before downloading";
                     else if (lobby.official == 1)
                         room.note = "No mods  |  " + room.note;
                     if (!lobby.track.empty())
@@ -547,8 +704,39 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     room.action_disabled =
                         !can_join || mismatch || lobby.locked || (!lobby.can_join && !lobby.can_queue);
                 }
-                PaddockGap(16.F);
-                const auto pressed = DrawOlRoom(room, inner, can_choose_classic && can_join ? &classic : nullptr);
+                if (!wide)
+                    PaddockGap(16.F);
+                auto* choice = can_choose_classic && can_join ? &classic : nullptr;
+                const auto pressed = wide ? DrawOlSelected(lobby, room, inner, cardHeight, choice, classic_primary,
+                                                          !lobby.official && watch)
+                                          : DrawOlRoom(room, inner, choice);
+                if (lobby.browse_catalogue && can_join && !classic_primary && !lobby.locked && !revision.empty() &&
+                    pressed != OlRoomPress::Action && pressed != OlRoomPress::Secondary) {
+                    ImGui::PushID(lobby.id.c_str());
+                    const auto open_key = ImGui::GetID("catalogue-open");
+                    const auto& page = snapshot->catalogue;
+                    const bool open = storage->GetBool(open_key) && page.room == lobby.id && page.revision == revision;
+                    PaddockGap(8.F);
+                    if (OlButton(open ? "Hide tracks and characters" : "Browse tracks and characters")) {
+                        if (open || dkr::online::request_catalogue(lobby.id, revision))
+                            storage->SetBool(open_key, !open);
+                    }
+                    if (open) {
+                        PaddockGap(8.F);
+                        if (page.loading) {
+                            OlParagraph("Loading choices...", 14.F, kOlSoft, inner);
+                        } else if (page.failed) {
+                            OlParagraph("The catalogue is unavailable. You can still use the lobby.", 14.F, kOlSoft, inner);
+                            if (OlButton("Retry catalogue"))
+                                dkr::online::request_catalogue(lobby.id, revision);
+                        } else {
+                            DrawOlCatalogueChoices(*snapshot, lobby, inner);
+                        }
+                    }
+                    ImGui::PopID();
+                }
+                if (OlDirectoryPreview())
+                    continue;
                 if (can_choose_classic && can_join && classic != classic_primary)
                     storage->SetBool(classic_key, classic);
                 if (classic_primary && pressed == OlRoomPress::Action) {
@@ -568,9 +756,39 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                         ImGui::SetScrollHereY(0.5F);
                     } else {
                         dkr::online::request_join(lobby.id, {}, spectate, {},
-                                                  lobby.official ? revision : std::string{});
+                                                  lobby.official ? revision : std::string{}, {},
+                                                  classic_primary ? std::nullopt : lobby.selection);
                     }
                 }
             }
-        });
+            if (wide) {
+                const float y = std::max(top.y + cardHeight, ImGui::GetCursorScreenPos().y) + 13.F;
+                ImGui::GetWindowDrawList()->AddLine({top.x, y}, {top.x + pageWidth, y}, PaddockCol(0x265267));
+                OlRoomLine({top.x, y + 23.F}, pageWidth - 529.F,
+                           "Your controls · Player " + std::to_string(g_online_input_profile + 1) + " / " +
+                               OlRevisionLabel(revision), kOlSoft, 14.F, false);
+                ImGui::SetCursorScreenPos({top.x + pageWidth - 518.F, y + 11.F});
+                find_link();
+                ImGui::SetCursorScreenPos({top.x + pageWidth - 300.F, y + 11.F});
+                if (OlButton("Before you race", OlTone::Plain, 156.F))
+                    ImGui::OpenPopup("Before you race##directory");
+                ImGui::SameLine(0.F, 8.F);
+                if (OlButton("Connection", OlTone::Plain, 136.F))
+                    ImGui::OpenPopup("Connection##directory");
+                if (dkr::runtime::ui::begin_dialog_popup("Before you race##directory")) {
+                    DrawOlSidebarReadiness(425.F, frame);
+                    ImGui::EndPopup();
+                }
+                if (dkr::runtime::ui::begin_dialog_popup("Connection##directory")) {
+                    DrawOlGuideCard(392.F, frame);
+                    ImGui::EndPopup();
+                }
+            }
+    };
+    if (width >= 775.F && frame.launcher && snapshot->signed_in) {
+        draw(width);
+    } else {
+        DrawOlFeature(width, "Public lobbies",
+                      "The first racer to join chooses Adventure or Tracks after character select.", draw);
+    }
 }

@@ -24,7 +24,8 @@ using ProfileProgress = std::function<void(std::string_view)>;
 Bundle export_host(const std::filesystem::path& legacy_library,
                    const std::vector<std::filesystem::path>& track_lab_sources, std::string revision, bool custom_ai,
                    std::stop_token stop = {}, const std::filesystem::path& code_library = {},
-                   std::string_view host_version = "1.0.7", const std::vector<std::filesystem::path>& roms = {});
+                   std::string_view host_version = "1.0.7", const std::vector<std::filesystem::path>& roms = {},
+                   const PayloadSink& sink = {});
 void validate_profile(const Profile& profile);
 // Background-only probe of the packaged helper, before downloading/replaying mods.
 void verify_online_worker(const std::filesystem::path& worker, const std::filesystem::path& online_root,

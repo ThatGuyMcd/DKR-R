@@ -834,6 +834,10 @@
       "sha256": "8b1ca5f678cfbed80c6aeffd375691677fb52b52c6e39abbc1f85087d0f5b49e"
     },
     {
+      "path": "patches/rt64/staged/0024-opening-texture-fence.patch",
+      "sha256": "fd980c0aed11bf931c7dce6e2c2ac72331c72f83ebb18b9a3dfc37054b762b4c"
+    },
+    {
       "path": "patches/rt64/staged/0001-render-stability.patch",
       "sha256": "c9512ef3c2e5a7ce880fd9975553722f80c33478e151f42725a61c02924de1ba"
     },

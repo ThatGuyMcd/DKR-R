@@ -23,6 +23,12 @@ bool OlPlatformInline(dkr::platform_badge::Badge value, float body, float tags) 
     return value.valid() && body - tags >= OlPlatformWidth(value) + 46.F;
 }
 
+float OlPlatformRowWidth(dkr::platform_badge::Badge value, float body, float tags) {
+    if (!value.valid() || OlPlatformInline(value, body, tags))
+        return 0.F;
+    return std::min(body, OlPlatformWidth(value) - 6.F);
+}
+
 float DrawOlPlatforms(ImDrawList* draw, ImVec2 p, dkr::platform_badge::Badge value, float available = 0.F) {
     using namespace dkr::platform_badge;
     if (!value.valid())
@@ -42,12 +48,14 @@ float DrawOlPlatforms(ImDrawList* draw, ImVec2 p, dkr::platform_badge::Badge val
                       text);
     };
     const bool web = value.client == Client::Browser;
-    if (web && available > 0.F && available < width - 6.F) {
-        const std::string label = std::string("DKR-R WEB ") + os.text;
+    if (available > 0.F && available < width - 6.F) {
+        const bool balloon = value.client == Client::Balloon;
+        const std::string label = std::string(web ? "DKR-R WEB " : balloon ? "GB " : "DKR-R ") + os.text;
         draw->AddRectFilled(p, at(available, 18), PaddockCol(0x245387), 4);
         caption(0, available, label.c_str(), 11.F, PaddockCol(0xFFF6DA));
         if (ImGui::IsMouseHoveringRect(p, at(available, 18)))
-            ImGui::SetTooltip("DKR-R Web on %s (reported by client)", os.name);
+            ImGui::SetTooltip("%s on %s (reported by client)", web ? "DKR-R Web" : balloon ? "Golden Balloon" : "DKR-R",
+                              os.name);
         return available + 6.F;
     }
     draw->AddRectFilled(p, at(web ? 52.F : app, 18), ink, 4);

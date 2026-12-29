@@ -36,9 +36,8 @@ void DrawSidebarNavigationToggle(float width, int selected) {
     const ImVec2 a{at.x + width * .5F - 22.F, at.y + 29.F}, b{at.x + width * .5F + 22.F, at.y + 49.F};
     draw->AddRectFilled(a, b, PaddockCol(dpad ? 0x12B99B : 0x32576A), 10.F);
     draw->AddCircleFilled({dpad ? b.x - 10.F : a.x + 10.F, at.y + 39.F}, 7.F, PaddockCol(0xFFF3C9), 16);
-    if (hover)
-        ImGui::SetTooltip(
-            "Left stick: move between page elements. Right stick: scroll.\nD-pad: Up/Down changes sidebar pages.\nLB / RB: shoulders change pages; D-pad also navigates the page.");
+    if (hover || (focused && ImGui::GetIO().NavVisible))
+        ImGui::SetTooltip("Switch between shoulder buttons and D-pad navigation.");
     if (pressed || sidebar_toggle_requested.exchange(false)) {
         sidebar_input.store(dpad ? SidebarInput::Shoulders : SidebarInput::Dpad);
         SaveSettings();

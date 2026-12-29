@@ -29,7 +29,17 @@ struct Options {
     unsigned quality = 1;
     float depth = 1, density = 1, width = 1, distance = 1;
     bool vegetation = true, wheels = true, diagnostics = false;
+    unsigned tyre_rgb = 0xc82b36;
 };
+// Match the order in the Billboard++ manifest. The final selection is
+// composed from the three 8-bit controls at session start.
+inline constexpr std::array tyre_palette{0xc82b36U, 0x252635U, 0xe7eef8U, 0x2054dcU, 0x13c9e0U,
+                                         0x4fb92eU, 0xffcf1dU, 0xff7926U, 0xaf52dfU, 0xfa619fU};
+constexpr unsigned tyre_colour(unsigned choice, unsigned custom) {
+    if (choice == tyre_palette.size())
+        return custom & 0xffffffU;
+    return choice < tyre_palette.size() ? tyre_palette[choice] : tyre_palette.front();
+}
 struct Vertex {
     float x, y, z, u, v;
     std::uint32_t color;
@@ -92,14 +102,29 @@ inline Mesh extrude(const Rect& r, const Options& opt, unsigned lod) {
         for (float depth : {-z, z})
             for (float row : {top, bottom})
                 for (float x : {a, b})
-                    m.vertices.push_back({r.x + x, r.top - row, depth, std::clamp(x, float(left), float(right)) / r.w,
+                    m.vertices.push_back({r.x + x, r.top - row, depth, std::clamp(x, left - .25F, right + .25F) / r.w,
                                           std::clamp(row / r.h, 0.F, 1.F),
                                           grey((depth < 0 ? 212.F : 252.F) - (row == bottom ? 23.F : 0.F))});
         join(m, base, base + 1, base + 2, base + 3);
         join(m, base + 4, base + 5, base + 6, base + 7);
         for (const auto& edge : std::array<std::array<unsigned, 2>, 4>{{{0, 1}, {2, 3}, {0, 2}, {1, 3}}}) {
             unsigned i = base + edge[0], j = base + edge[1];
-            join(m, i, j, i + 4, j + 4);
+            // Give the return a narrow strip inside the opaque run. Sharing
+            // the front/back UVs made the entire side sample a single line.
+            auto va = m.vertices[i + 4], vb = m.vertices[j + 4];
+            if (edge[1] - edge[0] == 1) {
+                const float inset = (edge[0] ? -.25F : .25F) / r.h;
+                va.v += inset;
+                vb.v += inset;
+            } else {
+                const float inset = (edge[0] ? -.25F : .25F) / r.w;
+                va.u += inset;
+                vb.u += inset;
+            }
+            unsigned next = unsigned(m.vertices.size());
+            m.vertices.push_back(va);
+            m.vertices.push_back(vb);
+            join(m, i, j, next, next + 1);
         }
     }
     return m;
@@ -188,28 +213,40 @@ inline Mesh revolve(const Rect& r, Shape shape, const Options& opt, unsigned lod
                                                                 {.4F, .52F, 220},
                                                                 {.31F, .25F, 94},
                                                                 {.39F, 0, 215}}};
-        const unsigned n = resolution * 2;
+        const unsigned n = resolution * 2, stride = n + 1;
         const float radius = r.h * .5F;
         for (unsigned j = 0; j < section.size(); ++j) {
-            for (unsigned i = 0; i < n; ++i) {
-                const float a = tau * float(i) / n;
+            for (unsigned i = 0; i <= n; ++i) {
+                const float a = tau * float(i % n) / n;
                 const auto [x, t, c] = section[j];
-                float s = c * (.85F + .15F * std::cos(a));
+                float s = c * (.89F + .11F * std::cos(a));
                 if ((j == 6 || j == 7) && (i & 1))
-                    s *= .62F;
-                const auto red = std::min(255U, unsigned(s * 4.9F));
+                    s *= .81F;
+                // The road tyre sprite is cherry red with a gold hub.
+                // Carry a broad reflection around the rounded shoulders.
+                const float reflection = 103.F * std::pow(std::max(0.F, std::cos(a + .65F)), 7.F);
+                const auto paint = [&](unsigned shift) {
+                    return unsigned(std::min(255.F, float((opt.tyre_rgb >> shift) & 255U) * s / 42.F + reflection));
+                };
                 const auto tint = t < .6F ? (unsigned(s) << 16 | unsigned(.78F * s) << 8 | unsigned(.18F * s))
-                                          : (red << 16 | unsigned(1.15F * s) << 8 | unsigned(1.32F * s));
-                m.vertices.push_back(
-                    {x * radius * opt.width, t * radius * std::cos(a), t * radius * std::sin(a), 0, 0, tint});
-                if (j) {
-                    unsigned k = j * n + i, l = j * n + (i + 1) % n;
-                    join(m, k - n, l - n, k, l);
+                                          : (paint(16) << 16 | paint(8) << 8 | paint(0));
+                const float u = t ? float(i) / n : (std::min(i, n - 1) + .5F) / n;
+                m.vertices.push_back({x * radius * opt.width, t * radius * std::cos(a), t * radius * std::sin(a), u,
+                                      float(j) / (section.size() - 1), tint});
+                if (j && i) {
+                    unsigned k = j * stride + i - 1, p = k - stride;
+                    if (j > 1)
+                        m.indices.insert(m.indices.end(), {p, p + 1, k});
+                    if (t)
+                        m.indices.insert(m.indices.end(), {j == 1 ? p : p + 1, k + 1, k});
                 }
             }
         }
         return m;
     }
+    // Front and rear share the source projection. Both silhouettes need a
+    // vertex on their meridian, even at the coarsest quality.
+    const unsigned columns = resolution + (resolution & 1U);
     const unsigned rows = std::min<unsigned>(std::max(2U, unsigned(r.h)), lod ? 5 : 12);
     for (unsigned j = 0; j <= rows; ++j) {
         float t = float(j) / rows, left = 0, right = 1;
@@ -220,17 +257,17 @@ inline Mesh revolve(const Rect& r, Shape shape, const Options& opt, unsigned lod
         }
         const float mid = (left + right) * .5F;
         const float radius = std::max(.5F, (right - left) * r.w * .5F);
-        for (unsigned i = 0; i < resolution; ++i) {
-            float a = tau * i / resolution;
+        for (unsigned i = 0; i < columns; ++i) {
+            float a = tau * i / columns;
             float depth = (shape == Shape::Bush ? .74F : shape == Shape::Crown ? .88F : 1.F) * opt.depth;
             float lobe = 1.F + .07F * std::cos((shape == Shape::Conifer ? 7.F : 5.F) * a + 3 * t);
             float x = std::cos(a) * radius;
             m.vertices.push_back({r.x + mid * r.w + x * lobe, r.top - r.h * t, depth * radius * std::sin(a) * lobe,
-                                  std::clamp(mid + x / r.w, 0.F, 1.F), t,
+                                  std::clamp(mid, radius / r.w, 1.F - radius / r.w) + x / r.w, t,
                                   grey(226.F + 23.F * std::sin(a + .8F) - 11 * t)});
             if (j) {
-                unsigned k = j * resolution + i, l = j * resolution + (i + 1) % resolution;
-                join(m, k - resolution, l - resolution, k, l);
+                unsigned k = j * columns + i, l = j * columns + (i + 1) % columns;
+                join(m, k - columns, l - columns, k, l);
             }
         }
     }

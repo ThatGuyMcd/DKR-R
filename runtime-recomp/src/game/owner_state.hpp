@@ -16,7 +16,7 @@ struct Admission : contract::Proof {
     bool automatic = false, allow_running = false;
 };
 struct Owner {
-    std::string epoch, policy, authorization;
+    std::string epoch, policy;
     std::uint64_t privacy = 1, channel = 0;
     bool guarded = false, public_room = false;
     std::vector<Admission> admissions;

@@ -16,9 +16,9 @@ void DrawCrashReportingSettings(float width) {
             choose(true, dumps);
         DetailText(dkr::localisation::text("support.reporting.dump_privacy"), width, kSetMuted);
     }
-    if (!state.status.empty()) {
+    if (state.sending || !state.status.empty()) {
         const auto status = dkr::localisation::text(state.sending ? "support.reporting.sending" : state.status);
-        DetailText(status, width, kSetMuted, 0.F);
+        DetailText(status, width, state.sending ? 0x80EAD1 : kSetMuted, 0.F);
         if (state.queued)
             DetailText(dkr::localisation::format("support.reporting.count", {{"count", std::to_string(state.queued)}}),
                        width, kSetMuted, 0.F);

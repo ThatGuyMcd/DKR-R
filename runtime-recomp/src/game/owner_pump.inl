@@ -107,23 +107,16 @@
         const auto authorization = phase + ":" + std::to_string(lobby_locked_) + ":" + std::to_string(make_public) +
                                    ":" + invite_ + ":" + secure::encode_key(host_key_pair_.public_key) + ":" +
                                    std::to_string(room_view_.rules.maximum_players);
-        const auto policy =
-            authorization + ":" + std::to_string(roster) + ":" + std::to_string(online->account_generation);
+        // Readying or accepting another player changes the advertised
+        // roster, but must not revoke unrelated in-flight admissions.
+        const auto policy = authorization + ":" + std::to_string(online->account_generation);
         if (owner->policy != policy) {
-            const bool same_scope = owner->authorization == authorization;
-            owner->authorization = authorization;
             owner->policy = policy;
             ++owner->privacy;
             for (auto& pending : pending_joins_)
                 if (pending.active) {
                     auto* binding = directory::native::binding(*owner, pending.sender_id);
                     if (binding && binding->privacy != owner->privacy) {
-                        // Host-approved immutable content preparation belongs to
-                        // the authenticated native session, not a directory lease.
-                        if (pending.mods_approved && same_scope) {
-                            binding->privacy = owner->privacy;
-                            continue;
-                        }
                         send_with_key(pending.address, pending.key, protocol::MessageType::HelloAck,
                                       protocol::encode_hello_ack(
                                           {false, 0, "The host changed the lobby. Please request to join again."}));
@@ -181,11 +174,33 @@
             bool allowed =
                 owner->guarded && online->connected && online->signed_in &&
                 (phase == "waiting" || phase == "racing" && running_watch) && !lobby_locked_ &&
-                (!intent.value("public", true) || owner->public_room) && a.epoch == owner->epoch &&
-                !owner->blocked.contains(a.account) && owner->admissions.size() < 16 &&
+                (!intent.value("public", true) || owner->public_room) && a.epoch == owner->epoch && !a.id.empty() &&
+                !a.account.empty() && !owner->blocked.contains(a.account) &&
                 secure::decode_key(intent.value("key", std::string{}), a.client) &&
                 (a.watching ? party->enabled && party->allow_spectators && spectators + pending_spectators < 8
                             : racers + pending_racers < room_view_.rules.maximum_players);
+            // Directory retries must not mint a second capability, consume
+            // another friend invite or raise another host prompt. Never
+            // rebind a grant to a different authenticated device or role.
+            if (allowed) {
+                const auto existing =
+                    std::find_if(owner->admissions.begin(), owner->admissions.end(),
+                                 [&](const auto& prior) { return prior.id == a.id || prior.account == a.account; });
+                if (existing != owner->admissions.end()) {
+                    const bool retry = existing->id == a.id && existing->account == a.account &&
+                                       existing->epoch == a.epoch && existing->allow_running == a.allow_running &&
+                                       directory::contract::same_request(*existing, a);
+                    if (retry) {
+                        directory::respond(this, {{"type", "grant"},
+                                                  {"id", a.id},
+                                                  {"allowed", true},
+                                                  {"admission", secure::encode_key(existing->capability)}});
+                        continue;
+                    }
+                    allowed = false;
+                } else
+                    allowed = owner->admissions.size() < 16;
+            }
             const auto friend_token = intent.value("friendAdmission", std::string{});
             if (allowed && !friend_token.empty()) {
                 // A current friend capability preserves invited auto-admission.

@@ -6066,6 +6066,18 @@ void DirectSession::service_chat_locked(dkr::runtime::spectators::PartyLink& par
 #include "netplay/session_chat/network_voice.inl"
     auto messages = chat::channel(this);
     messages->configure(chat::build_context(roster));
+    std::array<chat::Id, chat::MaximumMembers> unavailable{};
+    std::size_t excluded = 0;
+    if (party.enabled) {
+        for (const auto& peer : party.party.snapshot().members)
+            if ((!peer.connected || blocked_senders_.contains(peer.id)) && excluded < unavailable.size())
+                unavailable[excluded++] = peer.id;
+    } else {
+        for (const auto& peer : peers_)
+            if (peer.active && blocked_senders_.contains(peer.sender_id) && excluded < unavailable.size())
+                unavailable[excluded++] = peer.sender_id;
+    }
+    messages->typing_scope(state_ == ConnectionState::Running, std::span(unavailable).first(excluded));
     // Backpressure in the existing control channel takes precedence over chat.
     if (transport_->buffered_bytes(TransportTrafficClass::Control) >= 16 * 1024)
         return;

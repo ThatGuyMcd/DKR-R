@@ -152,7 +152,7 @@ void DrawSdk2Console(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& s
             dkr::sdk2::notice(e.what());
         }
     }
-    if (ImGui::BeginPopupModal("Confirm console action", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (dkr::runtime::ui::begin_dialog_modal("Confirm console action", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         const unsigned action = unsigned(draft.numbers[id + "-pending"][0]);
         ImGui::TextWrapped("Run %s?", commands.at(action).at("label").get_ref<const std::string&>().c_str());
         if (ImGui::Button("Confirm", {140, 40})) {
@@ -175,7 +175,7 @@ void DrawSdk2Console(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& s
     ImGui::BeginDisabled(draft.recording || draft.macro.empty() || draft.macro_scene != panel.scene);
     if (ImGui::Button("Review macro playback", {230, 40}))
         ImGui::OpenPopup("Play recorded commands");
-    if (ImGui::BeginPopupModal("Play recorded commands", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (dkr::runtime::ui::begin_dialog_modal("Play recorded commands", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextWrapped(
             "Queue %u recorded commands for this scene? Every edit still uses the normal permission and lifetime checks.",
             unsigned(draft.macro.size()));

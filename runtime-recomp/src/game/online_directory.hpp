@@ -1,4 +1,5 @@
 #pragma once
+#include "official_content_offer.hpp"
 #include <json/json.hpp>
 #include <rtc/rtc.hpp>
 #include <atomic>
@@ -13,6 +14,7 @@
 #include <string>
 #include <vector>
 #include "netplay/secure_channel.hpp"
+#include "netplay/session_chat/platform.hpp"
 
 namespace dkr::online {
 using Json = nlohmann::json;
@@ -43,6 +45,8 @@ struct Room {
     unsigned classic_racers = 0, classic_occupied = 0, classic_queued = 0;
     std::string classic_phase, classic_revision;
     bool kart_pack = false;
+    bool browse_catalogue = false;
+    std::optional<OfficialContent> selection;
 };
 struct SocialMember {
     std::string sender, public_key, identity, friend_code, avatar;
@@ -51,6 +55,7 @@ struct OfficialGrid {
     struct Player {
         std::string name;
         bool ready = false, local = false;
+        dkr::platform_badge::Badge platform{};
     };
     std::string id;
     std::vector<Player> players;
@@ -64,7 +69,29 @@ struct View {
     bool running_spectators = false;
     bool count_available = false;
     std::string official_room;
+    std::optional<OfficialContent> joining_content;
     std::optional<OfficialGrid> official_grid;
+    struct Catalogue {
+        struct Entry {
+            std::string id, version, kind, title;
+            bool operator==(const Entry&) const = default;
+        };
+        struct Choice {
+            std::vector<Entry> items;
+            std::uint64_t bytes = 0;
+            std::string choice_key;
+            bool operator==(const Choice&) const = default;
+        };
+        // A successful check is informational. Only a listed OfficialContent can be joined.
+        enum class Check { None, Pending, Available, Failed, Reviewing, Reviewed, Confirming, Confirmed };
+        std::uint64_t review_generation = 0;
+        Clock::time_point review_deadline{};
+        Check check = Check::None;
+        std::string checked_key;
+        std::string room, revision, cursor;
+        std::vector<Choice> choices;
+        bool loading = false, failed = false;
+    } catalogue;
     Clock::time_point launch_deadline{};
     Clock::time_point ready_sent_until{};
     std::uint64_t online = 0, revision = 0;
@@ -82,9 +109,14 @@ void refresh_profile();
 void visibility(bool make_public);
 void hidden(bool value);
 void request_join(std::string room, std::string code, bool watch, std::string friend_admission = {},
-                  std::string official_revision = {}, std::optional<bool> keep_reviewed_karts = {});
+                  std::string official_revision = {}, std::optional<bool> keep_reviewed_karts = {},
+                  std::optional<OfficialContent> selection = {});
 void cancel_join();
 void refresh_official_rooms();
+bool request_catalogue(std::string room, std::string revision, bool more = false);
+bool request_candidate(const View& offer, const std::string& choice_key);
+bool review_candidate(const View& offer, const std::string& choice_key);
+bool confirm_candidate(const View& offer, const std::string& choice_key);
 bool take_classic_handoff(const View& offer, unsigned number);
 void official_ready(const std::string& grid, bool ready);
 bool official_ready_pending(const void* owner);

@@ -12,6 +12,9 @@ inline std::atomic<bool> skip_intro_pending{false};
 enum class Destination : int { StartMenu = 0, CharacterSelect = 1 };
 inline std::atomic<Destination> launch_destination{Destination::StartMenu};
 inline std::atomic<bool> character_select_pending{false};
+// The launcher cover is presentation-only. Guest init can run ahead of the
+// submitted frame, so consuming the title hook alone must not uncover a logo.
+inline std::atomic<bool> awaiting_destination{false};
 
 inline Destination parse_destination(std::string_view value) {
     if (!value.empty() && value.back() == '\r')
@@ -30,11 +33,20 @@ inline void prepare_launch(bool requested, bool online, bool direct_track_boot,
                            Destination destination = Destination::StartMenu) {
     character_select_pending.store(false, std::memory_order_release);
     launch_destination.store(destination, std::memory_order_release);
-    skip_intro_pending.store(requested && !online && !direct_track_boot, std::memory_order_release);
+    const bool skip = requested && !online && !direct_track_boot;
+    skip_intro_pending.store(skip, std::memory_order_release);
+    awaiting_destination.store(skip, std::memory_order_release);
 }
 
 inline bool skip_logos() {
     return skip_intro_pending.load(std::memory_order_acquire);
+}
+
+inline bool destination_frame(std::uint32_t game_mode, std::uint32_t menu) {
+    constexpr std::uint32_t menu_mode = 1, title = 0, characters = 3;
+    const bool selecting = launch_destination.load(std::memory_order_acquire) == Destination::CharacterSelect;
+    return awaiting_destination.load(std::memory_order_acquire) && !skip_logos() && game_mode == menu_mode &&
+           menu == (selecting ? characters : title);
 }
 
 inline bool consume_title_skip() {

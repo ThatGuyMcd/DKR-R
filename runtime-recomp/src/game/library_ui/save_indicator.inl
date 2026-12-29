@@ -26,7 +26,8 @@ PlaySavePreviewData PlayReadSavePreview(const std::filesystem::path& path) {
         return {{}, "Save preview unavailable. Check Save Manager."};
     return {std::move(image), {}};
 }
-void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::rom::Revision revision) {
+void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::rom::Revision revision,
+                         float compact_height = 0.F) {
     using namespace dkr::library_ui;
     namespace saves = dkr::runtime::saves;
     SaveScope scope = SaveScope::Vanilla;
@@ -57,6 +58,32 @@ void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::r
     const float cloud_width = PlayCloudSwitchWidth() + kPlayCloudGap + kPlayCloudIconWidth;
     const bool inline_cloud = width - heading_width >= 118.F + kPlayCloudGap + kPlayCloudIconWidth;
     const bool cloud_locked = live || lobby || launching;
+    const auto personal = personal_save_message(scope, regional);
+    const auto label = [&]() -> std::string {
+        if (!personal.empty())
+            return std::string(dkr::localisation::text(personal));
+        const auto save = dkr::localisation::source(save_label(scope));
+        if (scope == SaveScope::Unresolved)
+            return std::string(save);
+        return dkr::localisation::format(live ? "save.using" : "save.next", {{"save", save}});
+    }();
+    if (compact_height > 0.F) {
+        const auto origin = ImGui::GetCursorScreenPos();
+        if (!regional)
+            DrawPlayCloudSaves(width, cloud_locked, width >= 320.F);
+        const auto type = PaddockReading(15.F, true, 1.3F);
+        const float height = std::max(41.F, PaddockTextHeight(type, label, width - 28.F) + 16.F);
+        const ImVec2 start{origin.x, std::max(ImGui::GetCursorScreenPos().y + 6.F, origin.y + compact_height - height)};
+        const ImVec2 end{start.x + width, start.y + height};
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(start, end, PaddockCol(0x0B2934), 9.F);
+        draw->AddRect(start, end, PaddockCol(0x287877), 9.F);
+        ImGui::SetCursorScreenPos({start.x + 14.F, start.y + 10.F});
+        PaddockText(type, PaddockRgb(0x7DF0D9), label, width - 28.F);
+        ImGui::SetCursorScreenPos(start);
+        ImGui::Dummy({width, height});
+        return;
+    }
     if (regional) {
         PaddockText(heading_type, PaddockRgb(0xFFF6DA), heading_text, width);
     } else if (inline_cloud) {
@@ -84,8 +111,6 @@ void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::r
         draw->AddCircleFilled({at.x + 11.F + 20.F * i, at.y + 11.F}, 6.F, PaddockCol(active ? colours[i] : 0x304752),
                               14);
     }
-    const auto save_caption = dkr::localisation::source(save_label(scope));
-    const std::string label = dkr::localisation::format(live ? "save.using" : "save.next", {{"save", save_caption}});
     const auto type = PaddockReading(14.F, true, 1.4F);
     const float label_width = std::max(1.F, width - 72.F);
     const float label_height = PaddockTextHeight(type, label, label_width);

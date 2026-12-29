@@ -7,6 +7,54 @@
 
 namespace dkr::runtime::launcher {
 
+// Switch on the SDL window thread. SDL's desktop flag includes the exclusive
+// bit, so comparing only SDL_WINDOW_FULLSCREEN loses fullscreen-to-fullscreen changes.
+inline bool apply_window_mode(SDL_Window* window, bool full, bool exclusive) {
+    if (!window)
+        return false;
+    const Uint32 previous = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+    const Uint32 target = !full ? 0U : exclusive ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_FULLSCREEN_DESKTOP;
+    if (previous == target && (full || !(SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS)))
+        return true;
+    SDL_DisplayMode desktop{};
+    if (target == SDL_WINDOW_FULLSCREEN) {
+        const int monitor = SDL_GetWindowDisplayIndex(window);
+        if (monitor < 0 || SDL_GetDesktopDisplayMode(monitor, &desktop) != 0)
+            return false;
+    }
+    SDL_DisplayMode saved{};
+    const bool restore_mode = previous == SDL_WINDOW_FULLSCREEN && SDL_GetWindowDisplayMode(window, &saved) == 0;
+    if (previous && SDL_SetWindowFullscreen(window, 0) != 0)
+        return false;
+    // Do not leave a borderless window style underneath the fullscreen surface.
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS)
+        SDL_SetWindowBordered(window, SDL_TRUE);
+    if (SDL_SetWindowDisplayMode(window, target == SDL_WINDOW_FULLSCREEN ? &desktop : nullptr) == 0 &&
+        (!target || SDL_SetWindowFullscreen(window, target) == 0)) {
+        // A replacement surface can inherit the fullscreen client rectangle
+        // as its windowed bounds. Keep the restored title bar on this monitor.
+        if (!target && !(SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)) {
+            SDL_Rect area{};
+            int x, y, w, h;
+            SDL_GetWindowPosition(window, &x, &y);
+            SDL_GetWindowSize(window, &w, &h);
+            if (SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(window), &area) == 0 &&
+                (w >= area.w || h >= area.h || y < area.y + 32)) {
+                w = SDL_min(w, SDL_max(800, area.w - 48));
+                h = SDL_min(h, SDL_max(600, area.h - 96));
+                SDL_SetWindowSize(window, w, h);
+                SDL_SetWindowPosition(window, area.x + (area.w - w) / 2, area.y + (area.h - h) / 2);
+            }
+        }
+        return true;
+    }
+    std::fprintf(stderr, "[window] display mode change failed: %s\n", SDL_GetError());
+    SDL_SetWindowDisplayMode(window, restore_mode ? &saved : nullptr);
+    if (previous)
+        SDL_SetWindowFullscreen(window, previous);
+    return false;
+}
+
 inline bool linux_acceleration_requested() {
     const char* override = SDL_getenv("DKR_LINUX_ACCELERATED_LAUNCHER");
     return !override || std::strcmp(override, "0") != 0;
@@ -38,7 +86,7 @@ inline bool replace_surface_window(SDL_Window*& window, Uint32 api, const char* 
     if (flags & SDL_WINDOW_MAXIMIZED)
         SDL_MaximizeWindow(window);
     const auto fullscreen = flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP);
-    if (fullscreen && SDL_SetWindowFullscreen(window, fullscreen) != 0)
+    if (fullscreen && !apply_window_mode(window, true, fullscreen == SDL_WINDOW_FULLSCREEN))
         std::fprintf(stderr, "[boot][window] %s fullscreen restore failed: %s\n", reason, SDL_GetError());
     if (!(flags & SDL_WINDOW_HIDDEN))
         SDL_ShowWindow(window);

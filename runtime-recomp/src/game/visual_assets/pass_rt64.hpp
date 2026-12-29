@@ -1,6 +1,7 @@
 #pragma once
 #include "residency.hpp"
 #include "rotor_motion.hpp"
+#include "../live_fov/billboard.hpp"
 #include "../native_draw_scope_rt64.hpp"
 #include "../vehicle_lighting/lighting.hpp"
 #include "render/rt64_texture_cache.h"
@@ -96,6 +97,12 @@ class Pass {
                 out.x = std::lround(p.x * precision);
                 out.y = std::lround(p.y * precision);
                 out.z = std::lround(p.z * precision);
+                if (mesh.solid) {
+                    // Vehicle components are vertex-painted. Keep their UVs
+                    // without enabling sampling from the original sprite.
+                    out.s = std::lround(p.u * 32 * 31);
+                    out.t = std::lround(p.v * 32 * 31);
+                }
                 out.color.r = lit_channel(p.color >> 16, float(tint.x));
                 out.color.g = lit_channel(p.color >> 8, float(tint.y));
                 out.color.b = lit_channel(p.color, float(tint.z));
@@ -136,7 +143,7 @@ class Pass {
         return bool(assets);
     }
     bool draw(RT64::State& state, unsigned source, unsigned count, bool billboard, bool wheel, unsigned selected,
-              unsigned scratch, float u, float v, MaterialScope& material) {
+              unsigned scratch, float u, float v, MaterialScope& material, float sprite_scale) {
         const auto it = residency.batches.find(source);
         if (it == residency.batches.end())
             return false;
@@ -217,6 +224,9 @@ class Pass {
                 const bool flag = sculpted && r->source == "ASSET_SPRITE_OBJECTS_CHECKPOINTFLAG";
                 const bool string = sculpted && r->source == "ASSET_SPRITE_OBJECTS_BALLOONSTRING";
                 if (foliage(r->shape) || r->shape == Shape::Balloon || buoy || coin || flag || string) {
+                    // Vertex() restored this affine matrix after the native
+                    // append. The world-MVP path below already has the lens.
+                    runtime::presentation::project_billboard(matrix, sprite_scale);
                     // Keep the authored billboard basis (including camera roll).
                     // Use the same transformed anchor as the native append draw.
                     matrix[3] += positions[rsp.indices[0]];

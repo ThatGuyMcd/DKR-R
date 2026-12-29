@@ -1,0 +1,197 @@
+DKR-R v1.0.28
+The launcher overhaul, Track Lab for everyone and multiplayer fixes
+
+Thank you to everyone who has been playing DKR-R, testing builds, making mods and sending us clips of things going wrong. Some of the most useful reports were things we could only see with a particular character, camera, track or controller. This update is a big one!
+
+You can now build and drive your own tracks in the desktop launcher without a staff account. We’ve reworked the launcher from Play through to the results screen, fixed multiplayer battles and improved how online games handle sound, join requests and larger mod collections.
+
+These notes cover changes since v1.0.27. The Windows and Linux downloads include the desktop changes. The Web Launcher, public lobby catalogue, Track Lab review service and leaderboard video renderer have separate rollouts.
+
+Play and the launcher
+---------------------
+
+- Rebuilt the desktop and Web launcher layouts around a compact sidebar, with more room for the page you’re using. Restored the spinning DKR-R logo and coin and centred the sidebar controls.
+- Aligned the tab bars across Play, Online, Mod Library, Installed Mods, Graphics, Sound, Controls, Saves, Achievements, Speedrunning and About. Reworked the top-right actions with the same colourful, raised button treatment.
+- Kept page headings, tabs and secondary filters in place while the list below scrolls. Fixed whole pages moving when only the contents of a card should move.
+- Adjusted spacing and text wrapping for handheld and widescreen layouts, particularly at 1280×800 and 1920×1080. Long labels have more room beside buttons.
+- Play now shows the selected ROM, save state and whether you’re starting a stock or modded game. The main action changes when you’re in a lobby or already racing.
+- Separated Add a ROM from the selector above it. Tidied browsing, recent ROMs, removal and Undo. The launcher explains when a lobby locks ROM selection.
+- Fixed clipped and overlapping text on the Speedrunning and Leaderboards cards. Kept Start Run and the other card actions in view.
+- Reworked launch progress, cancellation, return-to-game and leave-lobby prompts. Gave connection, controller, texture, save and report notices their own space.
+- Matched dialogs, back buttons, help sheets, confirmations, focus highlights and tooltips across more pages. Fixed decoration covering Back and hints overlapping the sidebar.
+- Updated launcher text and translation resources across English, Dutch, French, German, Italian, Polish, Portuguese (Brazil and Portugal), Russian, Spanish and Ukrainian.
+
+Graphics and window modes
+-------------------------
+
+- Added Exclusive Fullscreen to Graphics on Windows and Linux. The game requests the current monitor’s desktop resolution and refresh rate. The operating system and compositor determine whether exclusive display access is available.
+- Windowed restores the normal title bar and resize borders. Windowed Borderless keeps the draggable top grip and resize edges. Fullscreen Borderless remains available.
+- Changing between the two fullscreen options now switches the actual display mode, even though both count as fullscreen. The launcher and game use the same window controls.
+- Remembered separate preferences for windowed and fullscreen styles. The fullscreen shortcut uses those preferences. Returning from a fullscreen-sized game surface brings the window controls back within reach.
+- The launcher’s 15-second display preview names the selected mode. Revert, Escape or a timeout restores the previous style. Unconfirmed choices are kept out of saved settings.
+- Regrouped display and timing, performance, HUD and camera, scenery, water and lava, and advanced options. Clarified which choices apply on the next launch.
+- Restore original graphics switches to Accurate while keeping your Modern settings. Undo restores the prior selection. Software renderer restrictions remain visible.
+
+Startup, texture packs and rendering
+------------------------------------
+
+- Fixed Skip Intro revealing a short flash of the intro. The loading cover now waits for the destination picture to be submitted before revealing the game.
+- Made active texture layers available before the first scene requests images. Opening draws determine which replacements need warming, including after a restart with the same packs.
+- The startup check now accounts for textures still decoding, queued for upload or being made available to the renderer. It gives the scene a chance to draw with those replacements before uncovering it.
+- Added a three-second safety limit to the texture wait. The game does not need to load every texture for every track at startup.
+- Reuse decoded images when the source bytes match. Reordering packs or swapping an archive with the same filename can no longer make that filename alone identify a cached image.
+- Reduced repeat work on menu textures. Streamed images keep their existing memory limits and eviction rules. Updated loading feedback to avoid brief, unnecessary interruptions.
+- Corrected how flat scenery sprites scale with field of view. Trees, balloons and similar objects follow the course camera’s lens without scaling the HUD or applying the change twice to projected 3D models.
+- Improved texture coordinates on the sides and tips of replacement models, rounded wheel silhouettes and wheel shading. Added support for wheel colour presets and custom RGB values in compatible visual mods.
+
+Multiplayer cameras, battles and minigames
+------------------------------------------
+
+- Extended the race fixes for My Racer Fullscreen to battles, banana collection and egg challenges in online sessions with two to eight connected players.
+- Fixed character shading, vehicle texture mapping and missing surface detail when drawing a single full-size view from a multiplayer game.
+- Restored the single-player placement of challenge portraits, counters and other HUD elements. Scores, weapons and animation still come from the match.
+- Corrected Smokey Castle’s local HUD and camera handling with imported racers. Prevented the private view from reading unrelated sprite or matrix data after the shared display list changed.
+- Fixed the HUD mapping for cameras following another racer. Four-seat challenges keep four active views. Additional players can follow a seated racer without requesting a fifth challenge HUD.
+- Kept the shared scene’s geometry, dividers and transitions separate from the full-size local redraw. Adventure and cutscene cameras retain their own seat mapping.
+- Restored skyboxes in local multiplayer and online split views. Each split draws the level’s sky, including custom tracks that supply one. Levels without a sky model keep their authored background.
+- Fixed custom karts switching to the stock model during Look Behind and loop-the-loops. The body, wheel positions and wheel lighting now follow the visible vehicle.
+- Rear views keep the correct car data for each racer when two cameras draw the same vehicles in a different order.
+- Fixed custom portraits in offline trophy results and on the podium. The game remembers the finished race’s character slots through the scene change, even when multiple custom racers share a base character.
+
+Online sound and stability
+--------------------------
+
+- Fixed game sound gradually falling seconds behind the picture during long online sessions, including matches with Race Voice turned off.
+- The mixer monitors the difference between confirmed game audio and the playback device’s clock. Small corrections bring them back together without changing race speed, inputs, rollback timing or voice playback.
+- Extra buffering added after an audio shortage now comes back down after uninterrupted playback. Brief timing fluctuations are filtered out. After a longer stall, stale sound fades out and fresh audio resumes.
+- Fixed an arena sound event with no valid sound state that could stop an online match. Valid sound events continue normally.
+
+Finding a game, friends and chat
+--------------------------------
+
+- Reworked the public room browser, Host and Quick Join, lobby settings, profile, friends and overlay screens. Room cards and action rows give seat counts, readiness, spectators and pending requests more space.
+- Quick Join lets you enter, correct and confirm a five-character code with a keyboard or controller. Editing the field no longer doubles as pressing Join.
+- Added friend actions to public lobby rosters for eligible players. Pending requests, existing friendships and blocks are respected, including linked device identities.
+- Updated platform and application badges to use the information supplied for each player. Unknown devices are left unlabelled. Older clients can still occupy a seat.
+- Added an “is typing…” indicator for compatible session chat. It sends typing activity only, never the draft message. The indicator clears on send, cancel or leaving the session and expires after four seconds without a refresh.
+- Typing respects mute and block settings. Older peers that do not negotiate the feature continue using ordinary chat.
+- Updated controller chat entry. Use the D-pad to move, A to type, B to back out, X to delete, Y for a space, LB for case, RB for symbols and Start to send a non-empty message.
+- Improved invitation, menu control, seat request, spectator follow and seat swap prompts. Kept warnings and friend requests clear of Ready and Leave. Adjusted voice settings, chat and keyboard focus so closing a prompt returns control to the lobby.
+- Updated Community Events with Upcoming and Organise views, attendance, comments, likes, RSVP and cancellation prompts.
+
+Player-hosted lobbies and mod syncing
+-------------------------------------
+
+- Accepting one racer or changing Ready no longer invalidates other pending join requests. Repeated requests from the same player reuse the current invitation while it is valid.
+- A spectator request remains separate from a racing request. A used invitation or a change to the lobby’s privacy cannot reuse the previous approval.
+- Removed the old 256 MiB combined transfer ceiling for hosted mod collections. The existing transfer counter supports up to 4 GiB minus one byte. Limits on individual files, unpacked data, available storage and supported content still apply.
+- Changed desktop hosting to prepare and verify files individually in a private cache. Multiple players downloading the same file can share the read, and the host can release it when nobody needs it.
+- Reduced repeated sorting and processing of large mod lists during transfer. The browser also stages files individually to avoid holding the entire collection in memory.
+- Joining checks installed files and verified cached copies first. Vehicle matching can look inside a multi-vehicle Library pack for the exact release the host is using.
+- If the Library has no matching release, you can review a separate offer to get the missing files directly from the host. Declining stops the transfer.
+- A network error, disk failure or failed file check cannot silently switch the download source. Improved messages identify missing files, incompatible vehicle packs and insufficient space.
+- Recheck the host’s selection and expected file sizes during transfer. A changed or incomplete file cannot be used in place of the agreed version.
+- Large custom course collections can keep additional verified music on disk and load it when changing course. This avoids keeping every song in memory for the full lobby.
+- Older clients can still use selections within their supported limits. Everyone should update before joining a larger modded session.
+
+Public lobbies and custom content
+---------------------------------
+
+- Public Lobby 1 stays stock. The new clients support a reviewed catalogue of custom tracks and characters in Public Lobbies 2 and 3 when the matching service is enabled.
+- Browse available editions for the room’s US ROM revision without reserving a seat or downloading the catalogue. A choice can be applied while the room is empty and waiting.
+- Check availability, review the selection and confirm it before changing the room. Joining players see the required download before accepting.
+- Only selected content and its required files are prepared. Verified local copies are reused and the offline mod selection stays separate.
+- A changed room, outdated review or different edition requires a fresh check. If the catalogue is unavailable, the normal room entry remains available.
+- Existing v1.0.27 clients keep their supported route into the service. The new catalogue needs matching client and coordinator support. This update does not enable mixed-ROM play.
+
+Mod Library and Installed Mods
+------------------------------
+
+- Reworked featured listings, category tabs, search, filters, artwork, details, installation controls and navigation through long results.
+- Kept card titles visible after toggling a mod. Fixed long names, clipped controls and older responses replacing a newer selection. Returning from details keeps the surrounding page visible.
+- Rearranged installed content, cover art, enable switches, category tools and import choices for tracks, characters, vehicles, Magic Codes, ROM patches and texture packs.
+- Removed the duplicate Texture Packs heading. Switching to Texture Packs now uses the same fade as the other tabs. Updated ZIP and RTZ import prompts, progress and completion messages.
+- Reworked Magic Code settings with grouped options, search and a Changed only filter. Added clearer review, reset, undo and discard prompts. Backing out with unsaved edits asks what to do.
+- Improved access to vehicle settings, custom trophy race tools, texture and mipmap information, export dialogs and the desktop SDK and camera tools.
+- Updated creator, account, activity and staff pages. Reviewers can see the relevant submission or listing before confirming a decision. Publishing, moderation and upload controls continue to require the appropriate permissions.
+
+Track Lab for everyone on desktop
+---------------------------------
+
+- Open the built-in Track Lab from Installed Mods on Windows or Linux. Create, edit, export and drive local tracks without a Mod Library staff role or an online account.
+- Local projects have their own workspace. Signed-in creators can still open their existing account projects and switch back to local work.
+- Fixed the 3D viewer ignoring joystick input until the centre cursor was active. The left stick pans, the right stick orbits and the triggers zoom. X changes the picking target independently.
+- Camera movement respects dialogs and editing tools so using the sticks for an active picker does not also move the view.
+- With the matching review service enabled, a linked player can send a private ZIP as a mod request, check its status, withdraw an eligible request or submit a revision when changes are requested.
+- New submissions do not go straight into the Mod Library. A moderator or admin must drive the submitted revision and check driving, AI and scoring, the files and credits, and the listing and requirements.
+- Creators cannot review their own submission. A separate admin publishes the approved archive. Changing the archive requires a new review.
+- Track Lab remains a desktop editor. The Web Launcher retains its existing support for importing and playing custom tracks.
+
+Controls, music and sound settings
+----------------------------------
+
+- Reorganised controller assignment, Paks, vibration, input backends, mapping and input tests. Updated player selection, device identification, controller details and prompts for disconnected devices.
+- Removed the unrelated Accelerate entry from Controls → Camera. Your existing acceleration binding is unchanged.
+- Adjusted analogue driving and controller feedback pages. Long lists scroll below the filters, and focus hints stay clear of the actions they describe.
+- Grouped the sound mixer, equaliser, microphone and soundtrack pages. Resetting individual levels keeps master volume intact, and Undo restores the previous mix.
+- Clarified multiplayer music settings for the current player count and reorganised the device chooser, refresh and microphone test controls.
+- Improved soundtrack browsing and the route back to the Mod Library for music used on courses, in hubs and in boss races.
+
+Saves and achievements
+----------------------
+
+- Reorganised Save Manager by slot, world, challenges, bosses, unlocks, time trials and save-wide settings.
+- Fixed the Adventure save picker overlapping the active slot on populated saves. Secondary selectors stay in the editor column and long forms scroll inside the page.
+- Updated import, cloud save, sync and confirmation prompts. Improved the save indicator on Play so you can see which save will be used before launching.
+- Split achievements into Gallery, Pinned, Notifications and Collection. Updated status filters, goal selection, badge details and unlock notices.
+- Fixed opening a badge pushing the list outside the page. Improved controller navigation so moving back through a long grid reaches the first row before returning to the tabs.
+
+Speedrunning, leaderboards and replays
+--------------------------------------
+
+- Reworked run setup, category search, first-time guidance, preferences and the route back to Play. The launcher explains when a session or ROM selection prevents starting a run.
+- Updated ranked submission prompts and the finish card. Review the recording, see personal-best and ghost results, and show or hide lap splits and comparisons with the previous best.
+- Reworked rankings, player run lists, record history, replay details and the controls for viewing times and watching recordings.
+- Moved Live Splits clear of other HUD elements. Improved the replay caption and spacing between playback controls, the input display and its close button.
+- Updated review screens for authorised staff, including playback, run details and the reason for a rejection. Existing verification and video requirements remain in effect.
+
+Web Launcher and platform details
+---------------------------------
+
+- Brought the compact navigation, cards, pinned tabs, dialog styling and controller prompts to the browser. Fixed overflowing guides, long lists, keyboard focus and notification placement at smaller window sizes.
+- Added browser controller access to chat, improved text entry and kept lobby actions reachable with voice controls, alerts or a pending request on screen.
+- Connected supported host menu choices, development-room consent, spectator follow, seat requests and swap decisions to the Web game. Controls are shown according to what the session supports.
+- Connected session notices for waiting, race stages, controller changes, launch progress, textures and goals. Improved account, invitation and profile handling.
+- Added multi-vehicle import and updated player history, local run linking and authorised leaderboard review in the browser.
+- Connected permitted Library requests, reports, reviews, listings, drafts, uploads and account tools. Actions check permissions and current records. The browser clears staff views on sign-out.
+- Browser fullscreen remains controlled by the browser. Desktop window modes, the built-in Track Lab editor and desktop-only SDK tools stay on desktop.
+- Fixed a Linux launcher handoff where diagnostic output could interfere with the X11 display connection when starting a child process.
+
+Help, updates and maintenance
+-----------------------------
+
+- Reorganised About DKR-R into Overview, Updates, Support and Credits. Updated the help and diagnostics pages, update prompts, crash reporting controls and their confirmation screens.
+- Refined prompts for account sign-in, player profiles, local and cloud saves, and community actions. Destructive actions and upload decisions have clearer confirmation steps.
+- Expanded regression coverage for startup, audio clock drift, display selection, arena HUD placement, sky and camera rendering, trophy portraits, wheel lighting, mod transfer, chat and the Track Lab camera.
+- Kept the race simulation, input timing and existing network identity unchanged for presentation fixes. The new lobby and chat options depend on the capabilities of the connected clients and services.
+
+Leaderboard videos
+------------------
+
+- Updated the separate video renderer to use the game’s waterfall motion correction. Boulder Canyon was the reference course for the jitter fix.
+- Lowered the controller display to leave space around T.T. and the direction and hazard warnings.
+- Expanded the closing card with the player’s name above the DKR-R logo, the track or run category, lap times where available and the total time.
+- The back catalogue is a separate refresh. Older videos may still use the previous format. Replacing a video does not change the recorded time, leaderboard position or moderation decision.
+
+Credits
+-------
+
+- GitHub contributors include ThatGuyMcd, swhitt, MattOl, alaughlin, Stasi and actuallyitsnathaniel.
+- MattOl created the Track Lab Blender plug-in and the built-in Track Lab editor. Syeo created Character Studio.
+- Mod Library creators include Esthesium, g00b, Lukas, MattOl, MrMartley64, Smol Bobcat, Sr.gu, Stasi, Syeo and ThatGuyMcd.
+- Thanks to ChRoNbOx for controller fixes, Stasi for Character Select, donkeyhigh for hosting and joining options, Delmaru for the achievement inspiration, Syeo for custom vehicles, jt87 for the early Mac fork and POOTERMAN for the DKR-R icon.
+- About DKR-R → Credits brings these names together with the technology, research and tools behind the project.
+
+Thanks again for all the support and for helping us get this update together!
+
+The DKR-R Team

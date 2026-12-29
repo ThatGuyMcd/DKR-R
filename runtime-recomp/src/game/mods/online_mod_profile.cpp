@@ -85,10 +85,10 @@ struct Job {
 } // namespace
 Bundle export_host(const std::filesystem::path& library, const std::vector<std::filesystem::path>& labs,
                    std::string revision, bool ai, std::stop_token stop, const std::filesystem::path& code_root,
-                   std::string_view version, const std::vector<std::filesystem::path>& roms) {
+                   std::string_view version, const std::vector<std::filesystem::path>& roms, const PayloadSink& sink) {
     if (labs.size() > MaxTracks)
         throw Error("Too many enabled Track Lab courses for an online session.");
-    auto bundle = export_legacy(library, std::move(revision), stop);
+    auto bundle = export_legacy(library, std::move(revision), stop, sink);
     bundle.manifest.custom_ai = ai;
     std::uint64_t total = transfer_size(bundle.manifest);
     for (const auto& input_path : labs) {
@@ -110,6 +110,7 @@ Bundle export_host(const std::filesystem::path& library, const std::vector<std::
         if (!bundle.payloads.emplace(payload, std::move(bytes)).second)
             throw Error("An enabled Track Lab course is duplicated.");
         total += bundle.payloads.at(payload)->size();
+        bundle.spill_last(sink);
     }
     if (!code_root.empty() && std::filesystem::exists(code_root / "library.json")) {
         code::Library codes(code_root, std::string(version));
@@ -137,6 +138,7 @@ Bundle export_host(const std::filesystem::path& library, const std::vector<std::
             if (!bundle.payloads.emplace(package->digest, bytes).second)
                 throw Error("An enabled code payload is duplicated.");
             total += bytes->size();
+            bundle.spill_last(sink);
         }
     }
     auto cars = vehicles::Library(library.parent_path() / "vehicles").freeze(stop);
@@ -152,6 +154,7 @@ Bundle export_host(const std::filesystem::path& library, const std::vector<std::
         if (!bundle.payloads.emplace(car->digest, std::make_shared<const Bytes>(car->source)).second)
             throw Error("A custom car payload is duplicated.");
         total += car->source.size();
+        bundle.spill_last(sink);
     }
     bundle.manifest = canonical(std::move(bundle.manifest));
     return bundle;

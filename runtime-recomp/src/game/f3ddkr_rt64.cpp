@@ -58,11 +58,13 @@
 #include "hle/rt64_rsp.h"
 #include "hle/rt64_state.h"
 #include "visual_assets/pass_rt64.hpp"
+#include "live_fov/billboard.hpp"
 #include <SDL.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -347,6 +349,10 @@ struct dkr::runtime::F3DDKRRT64Bridge::StateData {
     vehicles::RenderPass* cars = nullptr;
     std::optional<camera::RenderPass::ShadowMarker> camera_shadow;
     std::array<bool, 3> camera_matrices{};
+    presentation::WorldProjection frame_lens{};
+    std::array<presentation::WorldProjection, 3> matrix_lens{};
+    bool world_anchor = false;
+    float sprite_scale = 1.F;
     struct HudAlignmentScope {
         RT64::ExtendedAlignment previous_scissor{};
         RT64::ExtendedAlignment previous_rect_alignment{};
@@ -1554,6 +1560,20 @@ void dkr::runtime::F3DDKRRT64Bridge::process(RT64::Application& application, con
     *data_ = fresh;
 
     RT64::State* state = application.state.get();
+    // Unbound draws (including replacement camera passes) can lack motion
+    // metadata. Use this task's retained level, never the live UI setting.
+    if (enhancements::modern_presentation_enabled()) {
+        const auto& table = revision_addresses::current();
+        const auto* ram = state->RDRAM;
+        const auto header = ReadU32(ram, table.CurrentLevelHeader);
+        const auto layout = ReadU32(ram, table.ViewportLayout);
+        if (header >= 0x80000000U && header <= 0x807FFF60U && !(header & 3U) &&
+            dkr_world_projection_eligible(std::int32_t(ReadU32(ram, table.GameMode)), ReadU8(ram, header + 0x4CU),
+                                          layout, 1)) {
+            data_->frame_lens = {float(ReadU8(ram, header + 0x9CU)),
+                                 std::bit_cast<float>(ReadU32(ram, table.CurrentCameraFov)), std::uint8_t(layout)};
+        }
+    }
     if (enhancements::modern_presentation_enabled())
         data_->visuals.prepare(state->RDRAM, ReadU32(state->RDRAM, revision_addresses::current().CurrentMapId),
                                presentation::task_scene_generation(), presentation::task_presentation_time());
@@ -2623,6 +2643,7 @@ void dkr::runtime::F3DDKRRT64Bridge::Matrix(RT64::State* state, RT64::DisplayLis
         matrix_group.camera_root = presentation::matrix_interpolation(address).camera_root;
     }
     data.camera_matrices[index] = data.camera && data.camera->matrix(address, matrix_group);
+    data.matrix_lens[index] = matrix_group.world_projection;
     if (index == 2 && data.visuals.enabled()) {
         data.visuals.attachment_yaw = matrix_group.attachment_yaw;
         data.visuals.attachment_owner = matrix_group.attachment_owner;
@@ -2889,6 +2910,8 @@ void dkr::runtime::F3DDKRRT64Bridge::Vertex(RT64::State* state, RT64::DisplayLis
         return;
     }
     const auto original_matrix = rsp.modelMatrixStack[data.selected_matrix];
+    if (!append && destination == 0)
+        data.world_anchor = count == 1 && presentation::perspective_anchor(original_matrix);
     const bool online_widget = data.online_view && data.online_view->widget_active();
     const bool transformed_hud = online_widget || data.hud_widget_depth != 0;
     const auto hud_transform = online_widget           ? data.online_view->widget_transform()
@@ -2908,6 +2931,17 @@ void dkr::runtime::F3DDKRRT64Bridge::Vertex(RT64::State* state, RT64::DisplayLis
                                                      hud_transform, online_widget ? 2.5F : 1.5F);
         }
         auto adjusted_matrix = original_matrix;
+        data.sprite_scale = 1.F;
+        if (data.world_anchor && !transformed_hud && !data.hud_alignment_depth && !data.matrix_aspect_override_active &&
+            !data.interpolation_groups.contains_mode(kPresentationGroupAspectOriginalMode)) {
+            auto lens = data.matrix_lens[data.selected_matrix];
+            if (!lens.authored_fov)
+                lens = data.frame_lens;
+            if (data.camera_matrices[data.selected_matrix])
+                lens.effective_fov = data.camera->drawing_fov_radians() * (180.F / std::numbers::pi_v<float>);
+            data.sprite_scale = presentation::billboard_scale(lens);
+            presentation::project_billboard(adjusted_matrix, data.sprite_scale);
+        }
         adjusted_matrix[3] += anchor;
         rsp.modelMatrixStack[data.selected_matrix] = adjusted_matrix;
         rsp.modelViewProjChanged = true;
@@ -3065,8 +3099,8 @@ void dkr::runtime::F3DDKRRT64Bridge::Triangle(RT64::State* state, RT64::DisplayL
         !data.interpolation_groups.has_rejected_scope() && (!data.cars || !data.cars->suppress(source)) &&
         data.visuals.draw(*state, source, count, data.billboard,
                           data.interpolation_groups.active_group().mode == kPresentationGroupVehiclePartMode,
-                          data.selected_matrix, kScratchVertexAddress, triangles[0].s[0], triangles[0].t[0],
-                          material)) {
+                          data.selected_matrix, kScratchVertexAddress, triangles[0].s[0], triangles[0].t[0], material,
+                          data.sprite_scale)) {
         data.vertex_cursor = 0;
         return;
     }
@@ -3423,6 +3457,7 @@ void dkr::runtime::F3DDKRRT64Bridge::MoveWord(RT64::State* state, RT64::DisplayL
         PresentationGroup(state, display_list);
     } else if (type == kMoveWordBillboard) {
         data.billboard = ((*display_list)->w1 & 1U) != 0;
+        data.sprite_scale = 1.F;
     } else if (type == kMoveWordMVPMatrix) {
         data.selected_matrix = std::min(((*display_list)->w1 >> 6U) & 0x3U, 2U);
         data.interpolation_groups.select_matrix(data.selected_matrix);

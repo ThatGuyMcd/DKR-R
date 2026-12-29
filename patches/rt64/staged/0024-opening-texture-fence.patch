@@ -1,0 +1,16 @@
+diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
+--- a/src/render/rt64_texture_cache.cpp
++++ b/src/render/rt64_texture_cache.cpp
+@@ -1037,6 +1037,7 @@
+             // Check the top of the queue or wait if it's empty.
++            warm::OpeningBatch openingBatch;
+             {
+                 std::unique_lock queueLock(uploadQueueMutex);
+                 uploadQueueChanged.wait(queueLock, [this]() {
+                     return !uploadThreadRunning || !uploadQueue.empty() || !resolvedPathQueue.empty() || !streamResultQueue.empty();
+                 });
+@@ -1044,3 +1045,4 @@
++                openingBatch.begin(this);
+                 if (!uploadQueue.empty()) {
+                     queueCopy = uploadQueue;
+                 }

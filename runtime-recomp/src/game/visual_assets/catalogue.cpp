@@ -163,6 +163,9 @@ void profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, 
     };
     o.vegetation = opt("vegetation", 0, 1, 1) > 0;
     o.wheels = opt("wheels", 0, 1, 1) > 0;
+    const auto custom = (unsigned(opt("tyre_red", 0, 255, 200)) << 16) |
+                        (unsigned(opt("tyre_green", 0, 255, 43)) << 8) | unsigned(opt("tyre_blue", 0, 255, 54));
+    o.tyre_rgb = tyre_colour(unsigned(opt("wheel_colour", 0, int(tyre_palette.size()), 0)), custom);
     o.quality = unsigned(opt("quality", 0, 2, 1));
     o.diagnostics = opt("diagnostics", 0, 1, 0) > 0;
     o.depth = float(opt("depth", 25, 150, 100) * .01);

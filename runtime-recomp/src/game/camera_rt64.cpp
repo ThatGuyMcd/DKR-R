@@ -5,6 +5,9 @@
 #include "camera_rt64.hpp"
 #include "revision_addresses.hpp"
 #include "camera_symbols.hpp"
+#include "vehicle_binding.hpp"
+#include "vehicle_camera_scope.hpp"
+#include "vehicle_world.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -291,9 +294,18 @@ void RenderPass::before_command(std::uint32_t physical) {
     const auto revision =
         active_ ? active_->revision
                 : (dkr::runtime::active_payload() ? dkr::runtime::active_payload()->revision : rom::Revision::UsV77);
+    const auto cars = dkr::mods::vehicles::render_resources();
+    const unsigned holder = cars && !cars->library.packages.empty()
+                                ? vehicles::symbols(revision == rom::Revision::UsV80).object_display_list
+                                : 0;
+    vehicles::CameraCars camera_cars(retained_, range->begin, range->end, holder);
     bool okay = revision == rom::Revision::UsV77
                     ? dkr_camera_v77_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_)
                     : dkr_camera_v80_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_);
+    if (!camera_cars.balanced()) {
+        okay = false;
+        draw_.failure = "Unbalanced private camera vehicle draw.";
+    }
     if (okay)
         try {
             capture_shadows(*range);

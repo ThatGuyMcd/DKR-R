@@ -54,6 +54,8 @@ struct SyncSettings {
     std::function<void(const Manifest&, const std::filesystem::path&, const std::set<std::string>&, std::stop_token,
                        const LibraryProgress&)>
         library;
+    bool player_hosted = false;
+    std::string official_manifest, official_resources, official_room, official_revision;
 };
 enum class SyncPhase { Idle, HostPreparing, HostReady, ReadingOffer, Review, Downloading, Preparing, Verified, Failed };
 struct PeerProgress {
@@ -76,6 +78,7 @@ struct SyncView {
     std::string offer;
     std::uint64_t library_bytes = 0;
     bool library_fetch = false;
+    std::shared_ptr<const std::set<std::string>> host_files;
 };
 using RuntimePreparation =
     std::function<std::shared_ptr<const RuntimeResources>(std::shared_ptr<const Profile>, std::stop_token)>;
@@ -91,6 +94,7 @@ class ModSync {
     bool promote_cached_host(SyncSettings settings, std::string& error);
     bool cached_host_active() const;
     void consent(bool accept, bool keep_offline = true, std::string approved_code_offer = {});
+    void consent_host_files(std::string_view offer, bool accept);
     void cancel();
     SyncView snapshot() const;
 

@@ -36,6 +36,9 @@ class RenderPass final {
     void before_command(std::uint32_t physical);
     bool replaced_command(std::uint32_t physical) const;
     bool matrix(std::uint32_t physical, presentation::MatrixInterpolation&) const;
+    float drawing_fov_radians() const {
+        return drawing_ ? drawing_->pose.vertical_fov : 0.F;
+    }
     bool enabled() const {
         return !ranges_.empty();
     }

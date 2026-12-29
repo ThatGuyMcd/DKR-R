@@ -155,7 +155,7 @@ void StoreManagerPump() {
         dkr::store::service().refresh();
     }
 }
-bool StoreBeginManagerModal(const char* name, float width, float height) {
+bool StoreBeginManagerModal(const char* name, float width, float height, const char* caption) {
     const auto* viewport = ImGui::GetMainViewport();
     const ImVec2 size{std::min(width, std::max(1.F, viewport->WorkSize.x - 24.F)),
                       std::min(height, std::max(1.F, viewport->WorkSize.y - 24.F))};
@@ -170,7 +170,7 @@ bool StoreBeginManagerModal(const char* name, float width, float height) {
                                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize |
                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
                                        ImGuiWindowFlags_NoScrollWithMouse,
-                                   true);
+                                   true, caption);
 }
 bool StoreModalBack() {
     return ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&

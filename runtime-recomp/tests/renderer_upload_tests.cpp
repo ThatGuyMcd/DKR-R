@@ -19,6 +19,69 @@
 int main() {
     using namespace dkr::runtime;
     using namespace upload_policy;
+    {
+        struct MockCache {
+            std::mutex uploadQueueMutex, streamDescStackMutex;
+            std::queue<int> uploadQueue, resolvedPathQueue, streamResultQueue, streamDescStack;
+            int streamDescStackActiveCount = 0;
+        } cache, unrelated;
+        texture_warm::Opening gate;
+        if (!gate.ready(cache, 0))
+            return 101;
+        gate.reset(&cache);
+        if (!gate.ready(unrelated, 0) || gate.ready(cache, 0) || gate.ready(cache, .1))
+            return 102;
+        ++gate.submitted;
+        for (auto* queue : {&cache.uploadQueue, &cache.resolvedPathQueue, &cache.streamResultQueue,
+                            &cache.streamDescStack}) {
+            if (gate.ready(cache, .2))
+                return 103;
+            queue->push(1);
+            if (gate.ready(cache, .3))
+                return 104;
+            queue->pop();
+        }
+        cache.streamDescStackActiveCount = 1;
+        if (gate.ready(cache, .4) || gate.ready(cache, .5))
+            return 105;
+        cache.streamDescStackActiveCount = 0;
+        {
+            texture_warm::OpeningBatch batch;
+            batch.begin(&cache); // queues empty but the replacement is still being uploaded
+            if (gate.ready(cache, .6) || gate.ready(cache, .7))
+                return 106;
+        }
+        if (gate.ready(cache, .8) || gate.ready(cache, .807) || gate.ready(cache, .814))
+            return 107;
+        ++gate.submitted;
+        if (!gate.ready(cache, .833) || texture_warm::opening_cache.load())
+            return 109;
+        gate.reset(&cache);
+        ++gate.submitted;
+        if (gate.ready(cache, 1))
+            return 110;
+        cache.uploadQueue.push(1);
+        if (gate.ready(cache, 1.03))
+            return 111;
+        cache.uploadQueue.pop();
+        if (gate.ready(cache, 1.04) || gate.ready(cache, 1.08) || !gate.ready(cache, 1.11))
+            return 112;
+        gate.reset(&cache);
+        if (gate.ready(cache, 10) || !gate.ready(cache, 13))
+            return 108;
+        std::atomic<bool> request{true};
+        gate.arm_if_requested(request, &cache, true);
+        if (request || gate.ready(cache, 14))
+            return 113;
+        ++gate.submitted;
+        gate.arm_if_requested(request, &cache, true);
+        if (gate.submitted != 1 || gate.ready(cache, 14.01))
+            return 114;
+        request = true;
+        gate.arm_if_requested(request, &cache, false);
+        if (request || !gate.ready(cache, 14.02))
+            return 115;
+    }
     namespace pacing = dkr::runtime::software_pacing;
     static_assert(pacing::local_title(false, false) && !pacing::local_title(true, false) &&
                   !pacing::local_title(false, true) && !pacing::local_title(true, true));
@@ -244,6 +307,9 @@ int main() {
                   synced(Sync::Auto, false));
     static_assert(window_choice(true, true) == 1 && window_choice(false, true) == 2 &&
                   window_choice(false, false) == 0);
+    static_assert(window_choice(true, false, true) == 3 && window_choice(true, true, true) == 3);
+    static_assert(window_choice(false, false, true) == 0 && window_choice(false, true, true) == 2);
+    static_assert(!fullscreen_choice(0) && fullscreen_choice(1) && !fullscreen_choice(2) && fullscreen_choice(3));
     static_assert(hit(640, 15, 1280, 800) == Hit::Move && hit(640, 51, 1280, 800) == Hit::Client);
     static_assert(hit(1279, 799, 1280, 800) == Hit::SE && hit(0, 0, 1280, 800) == Hit::NW);
     static_assert(clear_slots(60, 30, true, false, false) == 2 && clear_slots(90, 30, true, false, false) == 3);

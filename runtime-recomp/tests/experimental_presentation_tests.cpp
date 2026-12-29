@@ -19,6 +19,22 @@ using namespace dkr::runtime::netplay::experimental;
 namespace {
 void dedicated_host_view() {
     namespace op = dkr::runtime::online_presentation;
+    for (unsigned players = 2; players <= 8; ++players) {
+        const auto layout = std::min(4U, players) - 1;
+        for (unsigned port = 0; port < 8; ++port) {
+            const auto banked = players > 4 ? players : 0U;
+            assert(op::playable_view(0, port, layout, banked) == (port < players));
+            for (int type : {64, 65, 66})
+                assert(op::playable_view(type, port, layout, banked) == (port <= layout));
+            for (int type : {-1, 6, 7, 67})
+                assert(!op::playable_view(type, port, layout, banked));
+        }
+    }
+    for (unsigned i = 0; i < 59; ++i) {
+        assert(!op::restore_challenge_anchor(0, i));
+        assert(op::restore_challenge_anchor(64, i) == (i == 32 || (i >= 50 && i <= 55)));
+    }
+    assert(op::restore_challenge_anchor(65, 7) && op::restore_challenge_anchor(66, 51));
     const auto saved = op::local_port.load();
     for (const auto players : {4U, 8U}) {
         for (unsigned port = 0; port < players; ++port) {

@@ -23,6 +23,7 @@ inline std::atomic<unsigned> navigation_buttons{0};
 inline std::atomic<unsigned> navigation_press_edges{0};
 // Polled before ImGui can deduplicate physical inputs against routed UI keys.
 inline std::array<std::atomic<float>, 4> navigation_axes{};
+inline std::array<std::atomic<float>, 2> navigation_triggers{};
 inline std::atomic<int> navigation_connected{-1};
 inline void record_navigation_axis(unsigned index, float value) {
     navigation_axes[index].store(value, std::memory_order_relaxed);
@@ -70,7 +71,22 @@ struct NavigationRepeat {
         return direction;
     }
 };
+// Keep the offline action's ImGui identity stable when a controller toggles session mods.
+inline constexpr const char* play_action_label(bool live, bool lobby, bool session_mods) {
+    if (live)
+        return "RETURN TO THE RACE";
+    if (lobby)
+        return "LEAVE LOBBY & PLAY OFFLINE";
+    return session_mods ? "Start Modded Game###play-casual" : "Start Game###play-casual";
+}
 enum class SaveScope { Unresolved, Vanilla, Modded, Online };
+inline constexpr std::string_view personal_save_message(SaveScope scope, bool regional) {
+    if (!regional && scope == SaveScope::Vanilla)
+        return "play.using_vanilla";
+    if (!regional && scope == SaveScope::Modded)
+        return "play.using_modded";
+    return {};
+}
 inline SaveScope running_save_scope(const std::filesystem::path& root, const std::filesystem::path& path, bool online) {
     if (path.empty())
         return SaveScope::Unresolved;

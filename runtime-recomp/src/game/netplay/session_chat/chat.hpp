@@ -61,6 +61,9 @@ Id peer_id(std::string_view);
 class Channel final {
   public:
     void configure(Context, Clock::time_point now = Clock::now());
+    void typing_scope(bool race, std::span<const Id> unavailable = {});
+    void editing(bool active, Clock::time_point now = Clock::now());
+    std::vector<Member> typists(Clock::time_point now = Clock::now()) const;
     bool send(std::string text, std::string& error, Clock::time_point now = Clock::now());
     bool retry(Id request, std::string& error, Clock::time_point now = Clock::now());
     bool receive(Id source, std::span<const std::uint8_t>, Clock::time_point now = Clock::now());
@@ -101,6 +104,24 @@ class Channel final {
     Replay delivered_;
     std::map<Id, Bucket> authors_, ingress_;
     Bucket room_rate_;
+    struct Signal {
+        Id received = 0, published = 0;
+        bool ready = false;
+        unsigned offers = 0;
+        Clock::time_point until{}, next_offer{}, next_send{}, next_update{};
+        Bucket limit;
+    };
+    struct Presence {
+        bool available = false, race = false, ack = false, sent = false;
+        Id epoch = 0, sequence = 0, revision = 0;
+        Clock::time_point local_until{}, next_send{};
+        std::map<Id, Signal> peers;
+        std::vector<Id> excluded;
+    } typing_;
+    bool eligible(Id peer) const;
+    void poll_typing(std::vector<Packet>&, Clock::time_point);
+    bool receive_typing(Id, std::span<const std::uint8_t>, Clock::time_point);
+    void clear_typist(Id);
 };
 std::shared_ptr<Channel> channel(const void* session);
 void reset(const void* session);

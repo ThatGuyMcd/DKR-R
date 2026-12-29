@@ -1,4 +1,5 @@
 #include "vehicle_world.hpp"
+#include "vehicle_camera_scope.hpp"
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
 #include "netplay/session_links/menu_control.hpp"
@@ -440,7 +441,7 @@ std::uint32_t World::render_begin(std::span<std::uint8_t> ram, std::uint32_t obj
     if (!in_tracks_ || !g.get(s.tracks_mode) || g.get(object + 0x48, 2) != 1)
         return 0;
     const auto racer = g.get(object + 0x64);
-    if (!racer || g.get(racer + 0x1d6, 1) != 0)
+    if (!racer || !draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)))
         return 0;
     const auto player = slot(ram, object, racer), selected = choice(player);
     if (!selected)
@@ -526,7 +527,7 @@ void World::advance_wheels(std::span<std::uint8_t> ram, std::uint32_t object, fl
     if (!in_tracks_ || !g.get(s.tracks_mode) || g.get(object + 0x48, 2) != 1)
         return;
     const auto racer = g.get(object + 0x64);
-    if (!racer || g.get(racer + 0x1d6, 1) != 0)
+    if (!racer || !draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)))
         return;
     auto player = slot(ram, object, racer);
     // update_player_racer saves the human port in gCurrentPlayerIndex, then
@@ -870,6 +871,8 @@ extern "C" void dkr_native_road_wheel_scope(std::uint8_t* ram, std::size_t bytes
         return;
     const std::span<std::uint8_t> memory{ram, bytes};
     try {
+        if (dkr::runtime::vehicles::CameraCars::handle(memory, call->event, call->object))
+            return;
         if (call->event == 200) {
             const wheels::Memory g(memory);
             const bool custom = wheels::custom_header(g.get(call->object + 0x2c, 2));
@@ -899,6 +902,7 @@ extern "C" void dkr_native_road_wheel_scope(std::uint8_t* ram, std::size_t bytes
             scope.wheel_end(memory, call->object);
         }
     } catch (const std::exception& error) {
+        dkr::runtime::vehicles::CameraCars::reject();
         scope.reset();
         static std::atomic<unsigned> failures{0};
         if (failures.fetch_add(1, std::memory_order_relaxed) < 8)

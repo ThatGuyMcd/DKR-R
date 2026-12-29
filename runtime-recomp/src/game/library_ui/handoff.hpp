@@ -6,6 +6,7 @@
 
 namespace dkr::library_ui {
 inline std::atomic<bool> runtime_intro_visible{false};
+inline std::atomic<bool> warm_opening{false};
 inline bool initial_sync(bool online, bool expects_owned, bool owned, bool admitting, std::uint64_t epoch) {
     return online && expects_owned && (!owned || admitting || epoch == 0);
 }
@@ -17,19 +18,23 @@ class RuntimeIntro {
     bool active_ = false, online_ = false, ready_ = false;
     bool shown_ = false;
     double ready_at_ = 0;
+    double waiting_since_ = -1;
     double seconds_ = 0;
 
   public:
-    void begin(bool online, double seconds = 0) {
+    void begin(bool online, double seconds = 0, bool warm = false) {
+        warm_opening.store(warm && !online);
         active_ = true;
         shown_ = true;
         online_ = online;
         ready_ = false;
         ready_at_ = 0;
+        waiting_since_ = -1;
         seconds_ = seconds;
         runtime_intro_visible = true;
     }
     void clear(bool reset = true) {
+        warm_opening.store(false);
         active_ = false;
         ready_ = false;
         if (reset)
@@ -44,6 +49,13 @@ class RuntimeIntro {
     }
     bool online() const {
         return online_;
+    }
+    bool wait_expired(double now) {
+        if (!active_ || online_ || ready_)
+            return false;
+        if (waiting_since_ < 0)
+            waiting_since_ = now;
+        return now - waiting_since_ >= 10.0;
     }
     double advance(float delta) {
         seconds_ += std::clamp(delta, 0.F, .1F);

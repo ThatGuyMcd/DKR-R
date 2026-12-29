@@ -3,7 +3,10 @@
   "name": "Français (French)",
   "review": "Draft; native-speaker review pending",
   "messages": {
-    "play.start_game": "LANCER UNE PARTIE LIBRE",
+    "play.start_game": "LANCER LA PARTIE",
+    "play.start_modded_game": "JOUER AVEC DES MODS",
+    "play.using_vanilla": "Sauvegarde originale utilisée",
+    "play.using_modded": "Sauvegarde avec mods utilisée",
     "play.speedrunning_leaderboards": "SPEEDRUNNING ET CLASSEMENTS",
     "play.skip_launcher": "Passer le lanceur",
     "play.skip_launcher_help": "Lance automatiquement le jeu sélectionné. Désactivez cette option dans Jouer depuis le menu en jeu.",

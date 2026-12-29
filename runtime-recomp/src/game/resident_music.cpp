@@ -1,6 +1,7 @@
 #include <resident_music_admission.hpp>
 #include "resident_music.hpp"
 #include "mods/legacy_mod_format.hpp"
+#include "mods/online_mod_bundle.hpp"
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -14,6 +15,9 @@ thread_local unsigned silent_preparation_depth = 0;
 std::atomic<std::size_t> retained{0};
 struct Recording {
     Bytes encoded;
+    std::filesystem::path backing;
+    std::string digest;
+    std::size_t length = 0;
     PCM verified;
     std::size_t charge = 0;
     ~Recording() {
@@ -64,7 +68,16 @@ std::shared_ptr<const PCM> acquire(const std::shared_ptr<const Recording>& r, bo
     auto pcm = std::make_shared<PCM>();
     std::string error;
     pcm->samples.reserve(std::size_t(r->descriptor.frames) * 2);
-    if (!dkr::runtime::custom_music::decode_bytes(r->encoded.data(), r->encoded.size(), r->codec, *pcm, error, nullptr,
+    // Executed only during an authorized course transition, never by the mixer.
+    Bytes loaded;
+    if (!r->backing.empty()) {
+        check_storage(r->backing, false);
+        loaded = read_file(r->backing, r->length);
+        if (loaded.size() != r->length || sha256(loaded) != r->digest)
+            throw Error("The selected course music changed after lobby verification.");
+    }
+    const auto& input = r->backing.empty() ? r->encoded : loaded;
+    if (!dkr::runtime::custom_music::decode_bytes(input.data(), input.size(), r->codec, *pcm, error, nullptr,
                                                   MaxDecoded))
         throw Error("Selected course music cannot be decoded: " + error);
     if (pcm->frames != r->descriptor.frames || pcm->sample_rate != r->descriptor.sample_rate ||
@@ -101,7 +114,7 @@ PreparationScope::~PreparationScope() {
 }
 
 Prepared prepare(Bytes encoded, const dkr::runtime::custom_tracks::MusicInfo& info, std::stop_token stop,
-                 std::size_t retain_budget) {
+                 std::size_t retain_budget, bool spill) {
     if (!info.frames || info.frames > MaxDecoded / 4 || info.sample_rate < 8000 || info.sample_rate > 192000 ||
         info.frames > std::uint64_t(info.sample_rate) * 15 * 60)
         throw Error("A recording exceeds the supported 15-minute or 64 MiB per-song limit.");
@@ -170,7 +183,14 @@ Prepared prepare(Bytes encoded, const dkr::runtime::custom_tracks::MusicInfo& in
             }
         }
     }
-    return {std::move(metadata), owner->proof, owner->charge};
+    if (spill && !owner->encoded.empty()) {
+        check_storage(info.file, false);
+        owner->backing = info.file;
+        owner->digest = key.first;
+        owner->length = owner->encoded.size();
+        Bytes{}.swap(owner->encoded);
+    }
+    return {std::move(metadata), owner->proof, owner->charge, !owner->backing.empty()};
 }
 State::State(std::shared_ptr<const MusicLibrary> source, bool revision80)
     : sources_(std::move(source)), revision80_(revision80), active_(activate(UINT32_MAX, false)),

@@ -55,7 +55,12 @@ int main() {
                 assert(ctx->r4 == 0x1234 && ctx->r2 == base);
                 dkr_skip_intro_logos(rdram, ctx);
                 assert(MEM_W(0, timer) == (online ? 0x41800000 : 0));
+                assert(startup::awaiting_destination.load() == !online);
+                assert(!startup::destination_frame(1, 0)); // title ID before retail title setup
                 dkr_skip_intro_title(rdram, ctx);
+                assert(!startup::destination_frame(1, 1)); // queued logo task
+                assert(!startup::destination_frame(0, 0));
+                assert(startup::destination_frame(1, 0) == (!online && destination == startup::Destination::StartMenu));
                 MEM_W(0, music_lock) = 1;
                 dkr_skip_intro_audio(rdram, ctx);
                 assert(MEM_W(0, music_lock) == 1); // no later title/music interference
@@ -66,6 +71,8 @@ int main() {
                 assert(MEM_W(0, base) == table_before); // never rewrite the retail table
                 dkr_skip_intro_character_select(rdram, ctx);
                 const bool selected = !online && destination == startup::Destination::CharacterSelect;
+                assert(startup::destination_frame(1, 3) == selected);
+                assert(!startup::destination_frame(2, 3));
                 const auto delay = static_cast<std::int32_t>(revision_addresses::current().MenuDelay);
                 assert(MEM_W(0, delay) == (selected ? 31 : 0));
                 if (selected) {

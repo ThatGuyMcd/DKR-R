@@ -56,7 +56,7 @@ template <typename Content> float DetailCard(float width, ImVec2 padding, Conten
 bool DetailSectionSign(const char* label, bool& open, float width) {
     PaddockGap(22.0F);
     const ImVec2 at = ImGui::GetCursorScreenPos();
-    if (PaddockSectionTab(label, open, width))
+    if (PaddockSectionTab(label, open, width, false, true))
         open = !open;
     const float bottom = at.y + PaddockSectionTabHeight() + 16.0F;
     ImGui::GetWindowDrawList()->AddRectFilled({at.x, bottom}, {at.x + width, bottom + 2.0F}, PaddockCol(0x24495B));
@@ -72,7 +72,7 @@ void DrawTexturePackLibrary(float width) {
     using namespace dkr::runtime;
     using namespace dkr::runtime::texture_browser;
     texture_packs::request_background_refresh();
-    DetailText("Enable multiple packs. Lower priority numbers win when textures overlap.", width, kSetMuted);
+    DrawToolIntro("Enable multiple packs. Lower priority numbers win when textures overlap.", width);
 
     // Search (.field): a field that opens the on-screen keyboard.
     PaddockText(PaddockReading(16.0F, false, 1.5F), PaddockRgb(kSetText), "Search", width);
@@ -358,14 +358,10 @@ void DrawTexturesPage(float width, bool embedded = false) {
     ++g_settings_regular_labels;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
     if (!embedded)
-        DrawPageHeading("TEXTURES");
+        DrawPageHeading("TEXTURE PACKS");
     else
-        PaddockHeading("Textures", 30.F, 0xFFCD67, width);
-    PaddockGap(13.0F);
-    DetailText("Personalise the look of DKR-R with texture packs.", width, kSetMuted, 0.0F);
-    PaddockGap(22.F);
-    PaddockHeading("Texture packs", 22.F, kSetWarm, width);
-    PaddockGap(16.F);
+        PaddockHeading("Texture packs", 30.F, 0xFFCD67, width);
+    PaddockGap(8.F);
     {
         if (modern) {
             DrawTexturePackLibrary(width);
@@ -553,8 +549,25 @@ void DrawSupportActionRow(float width) {
 
 void DrawAboutSupport(float width) {
     PollSupportSystemSummary();
-    AboutSectionTitle("Support summary", width);
-    DetailText("System information and tools for reporting problems.", width, kSetMuted);
+    static bool storage = false;
+    const float half = std::max(1.F, (width - 8.F) * .5F);
+    const auto widest = [](bool compact) {
+        return std::max(PaddockSectionTabWidth("System information", compact),
+                        PaddockSectionTabWidth("Storage & reports", compact));
+    };
+    const bool compact = widest(false) > half;
+    const bool stack = compact && widest(true) > half;
+    const float tab_width = stack ? width : half;
+    if (PaddockSectionTab("System information", !storage, tab_width, compact))
+        storage = false;
+    if (!stack)
+        ImGui::SameLine(0.F, 8.F);
+    if (PaddockSectionTab("Storage & reports", storage, tab_width, compact))
+        storage = true;
+    PaddockGap(12.F);
+    AboutSectionTitle(storage ? "Storage & reports   2 / 2" : "Support summary   1 / 2", width);
+    DetailText("System information and tools for reporting problems.", width, kSetMuted, 0.0F);
+    PaddockGap(8.F);
     DetailCard(width, {20.0F, 18.0F}, [&](float inner) {
         // The facts (.launcher-detail-facts): a muted label, then its value.
         const GraphicsConfig config = ultramodern::renderer::get_graphics_config();
@@ -578,8 +591,9 @@ void DrawAboutSupport(float width) {
             facts.push_back({"CPU", g_support_summary->cpu});
             facts.push_back({"Memory", g_support_summary->memory});
             facts.push_back({"GPU", g_support_summary->gpu});
-            facts.push_back({"Storage", "boot " + g_support_summary->boot_drive + "; DKR-R " +
-                                            g_support_summary->application_drive});
+            if (storage)
+                facts = {{"Storage", "boot " + g_support_summary->boot_drive + "; DKR-R " +
+                                         g_support_summary->application_drive}};
         } else {
             facts.push_back({"System", "Collecting system details..."});
         }
@@ -599,6 +613,8 @@ void DrawAboutSupport(float width) {
             ImGui::SetCursorScreenPos({at.x, bottom});
             ImGui::Dummy({inner, 0.0F});
         }
+        if (!storage)
+            return;
         PaddockGap(20.0F);
         DrawCrashReportingSettings(inner);
         bool logging = dkr::runtime::support::diagnostic_logging_enabled();
@@ -625,6 +641,107 @@ void DrawAboutSupport(float width) {
 
 #include "runtime_updates_ui.inl"
 
+// The About overview mirrors the two-column action grid on the Web Launcher.
+// Retain the existing updater, release notes, support tools and credits.
+static bool AboutAction(const char* label, float width) {
+    const auto text = dkr::localisation::source(label);
+    const auto type = PaddockReading(16.F, true, 1.3F);
+    const float available = std::max(1.F, width - 54.F);
+    const float height = std::max(76.F, PaddockTextHeight(type, text, available) + 22.F);
+    const PaddockPress p = PaddockBeginPress(label, {width, height});
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const auto radius = PaddockRound(10.F);
+    PaddockFill(draw, p.min, p.max, radius, PaddockMix(PaddockRgb(0x0D2D3F), PaddockRgb(0x164961), p.hover));
+    PaddockStroke(draw, p.min, p.max, radius, PaddockCol(p.focused ? 0xFFBF55 : kSetBorder), 1.F);
+    const float mid = (p.min.y + p.max.y) * .5F, right = p.max.x - 20.F;
+    const float top = std::max(p.min.y + 8.F, mid - PaddockTextHeight(type, text, available) * .5F);
+    PaddockTextStyle style;
+    style.colour = PaddockCol(kSetText);
+    PaddockTextAt(draw, type, {p.min.x + 14.F, top}, available, text, style);
+    const ImVec2 arrow[] = {{right - 4.F, mid - 6.F}, {right + 2.F, mid}, {right - 4.F, mid + 6.F}};
+    draw->AddPolyline(arrow, 3, PaddockCol(kSetText), ImDrawFlags_None, 2.F);
+    PaddockEndPress(p, 10.F, .99F);
+    return p.pressed;
+}
+
+static void AboutOverview(float width, bool help) {
+    constexpr std::array<const char*, 9> labels{
+        "Release information", "View release notes", "Quick start", "Online guide", "Official GitHub page",
+        "Troubleshooting", "Custom mods guide", "Graphics guide", "Section help"};
+    constexpr std::array<const char*, 9> body{
+        "A native recompile of Diddy Kong Racing with modern graphics, online play and mods.",
+        "",
+        "Choose Add a ROM on Play, select your supported ROM and choose Start game. Startup lets you choose where the game opens.",
+        "Open DKR-R Online and sign in with Discord. Choose an open lobby or Host / Quick Join. Review any required mods before joining. Choose Ready to race when you are ready.",
+        "",
+        "Check that your ROM is supported. If a problem began after installing mods, try starting with Session mods off. Open Support for system details, logs and reporting tools.",
+        "Install a mod in Mod Library or import a local package in Installed Mods. Review and enable the items you want, then turn on Session mods on Play before starting.",
+        "Choose your presentation style in Graphics. Modern provides additional resolution and frame-rate options. Use Performance presets to adjust the load on your device.",
+        "Overview contains the getting-started guides. Check Updates for new builds, Support for diagnostic tools and Credits for contributors."};
+    static int guide = 0;
+    int requested = help ? 8 : -1;
+    const std::string version = "DKR-R " + std::string(DKR_RELEASE_VERSION);
+    PaddockGap(10.F);
+    SettingsCardTitle(version, width);
+    PaddockGap(16.F);
+    SettingsColumns items(width, width < 640.F, 12.F);
+    for (int i = 0; i < 8; ++i) {
+        items.Begin();
+        if (AboutAction(labels[i], items.column))
+            requested = i;
+        items.End();
+    }
+    items.Finish();
+    PaddockGap(std::max(16.F, ImGui::GetContentRegionAvail().y - 60.F));
+    const ImVec2 rule = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddRectFilled(rule, {rule.x + width, rule.y + 1.F}, PaddockCol(kSetBorder));
+    PaddockGap(10.F);
+    if (width >= 520.F) {
+        const auto at = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos({at.x, at.y + 10.F});
+        DetailText("Use Help for details about this section.", width - 185.F, kSetMuted, 0.F);
+        ImGui::SetCursorScreenPos({at.x + width - 170.F, at.y});
+    }
+    if (SettingsButton(labels[8], std::min(width, 170.F)))
+        requested = 8;
+    constexpr const char* popup = "##about-guide";
+    if (requested == 1)
+        g_patch_notes_requested = true;
+    else if (requested == 4)
+        SDL_OpenURL("https://github.com/ThatGuyMcd/DKR-R");
+    else if (requested >= 0) {
+        guide = requested;
+        ImGui::OpenPopup(popup);
+    }
+    const auto display = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowSize({std::clamp(display.x - 32.F, 180.F, 610.F), std::clamp(display.y - 32.F, 140.F, guide ? 290.F : 402.F)});
+    ImGui::SetNextWindowPos({display.x * .5F, display.y * .5F}, ImGuiCond_Always, {.5F, .5F});
+    if (dkr::runtime::ui::begin_dialog_modal(popup, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+            ImGuiWindowFlags_NoSavedSettings)) {
+        g_paddock_modal_frame = ImGui::GetFrameCount();
+        const float inner = ImGui::GetContentRegionAvail().x;
+        SettingsCardTitle(labels[guide], inner);
+        PaddockGap(10.F);
+        ImGui::BeginChild("##about-reading", {0.F, std::max(30.F, ImGui::GetContentRegionAvail().y - 60.F)});
+        if (!guide)
+            DetailHeading(version, ImGui::GetContentRegionAvail().x, kSetWarm);
+        DetailText(body[guide], ImGui::GetContentRegionAvail().x);
+        if (!guide) {
+            const float text_width = ImGui::GetContentRegionAvail().x;
+            DetailHeading("CREATED BY THATGUYMCD", text_width, kSetWarm);
+            DetailText("Official downloads are available on GitHub.", text_width);
+            DetailText("Requires your own legally obtained, supported Diddy Kong Racing ROM.", text_width, kSetMuted);
+        }
+        ImGui::EndChild();
+        PaddockGap(10.F);
+        if (SettingsButton("Close", inner) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
+
 void DrawAboutPage(float width, bool support) {
     struct Credit {
         const char* name;
@@ -643,85 +760,111 @@ void DrawAboutPage(float width, bool support) {
          "https://github.com/elliotttate/wave-race-64-recomp"},
     }};
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
-    DrawPageHeading("ABOUT DKR-R");
-    PaddockGap(13.0F);
-    DetailText("Diddy Kong Racing - Recompiled", width, kSetMuted, 0.0F);
-    PaddockGap(24.0F);
-    DetailCard(width, {22.0F, 22.0F}, [&](float inner) {
-        DetailText("A native recompile of Diddy Kong Racing with modern graphics, online play and mods.", inner);
-        DetailText("", inner);
-        DetailHeading("CREATED BY THATGUYMCD", inner, kSetWarm);
-        DetailText("Official downloads are available on GitHub.", inner);
-        DetailText("", inner, kSetMuted, 3.0F);
-        PaddockGap(16.0F);
-        DetailActionPair(
-            inner, inner <= 520.0F,
-            [&](float cell) {
-                if (DetailRaceButton("VISIT GITHUB PAGE", cell))
-                    SDL_OpenURL("https://github.com/ThatGuyMcd/DKR-R");
-            },
-            [&](float cell) {
-                if (DetailRaceButton("VIEW RELEASE NOTES", cell, 0xE82E21))
-                    g_patch_notes_requested = true;
-            });
-        PaddockGap(16.0F);
-    });
-
-    AboutSectionTitle("Release information", width);
-    DetailText(std::string("DKR-R ") + DKR_RELEASE_VERSION, width);
-    DetailText("", width);
-    DetailText("Requires your own legally obtained, supported Diddy Kong Racing ROM.", width, kSetMuted, 0.0F);
-
-    DrawUpdatesCard(width);
+    const auto title = ImGui::GetCursorScreenPos();
+    DrawPageHeading("ABOUT DKR-R", false, std::min(57.F, width * .095F));
+    const auto title_end = ImGui::GetCursorScreenPos();
+    bool help = false;
+    if (width >= 640.F) {
+        ImGui::SetCursorScreenPos({title.x + width - 188.F, title.y + 18.F});
+        DetailText("DKR-R " + std::string(DKR_RELEASE_VERSION), 130.F, kSetText, 0.F);
+        ImGui::SetCursorScreenPos({title.x + width - 44.F, title.y + 6.F});
+        help = PageHeaderButton("?##about-help", 44.F);
+        ImGui::SetCursorScreenPos(title_end);
+    }
+    FinishPageHeader(title, title_end.y);
+    constexpr std::array<const char*, 4> sections{"Overview", "Updates", "Support", "Credits"};
+    constexpr std::array<const char*, 3> basic{"Overview", "Updates", "Credits"};
+    static int section = 0;
+    if (PinnedLayoutStep() >= 0)
+        section = 3;
+    if (!support && section == 2)
+        section = 0;
+    if (help)
+        section = 0;
     if (support)
+        section = LauncherCategoryTabs("about-sections", sections, {}, section, width);
+    else {
+        const int tab = LauncherCategoryTabs("about-sections", basic, {}, section == 3 ? 2 : section, width);
+        section = tab == 2 ? 3 : tab;
+    }
+    PaddockGap(10.F);
+    PageScrollBody body("##about-content", section, width);
+    if (section == 0) {
+        AboutOverview(width, help);
+    } else if (section == 1) {
+        DrawUpdatesCard(width);
+    } else if (section == 2 && support) {
         DrawAboutSupport(width);
-    AboutSectionTitle("Credits", width);
-    DetailCard(width, {20.0F, 18.0F}, [&](float inner) {
-        DetailHeading("POOTERMAN - DKR-R ICON", inner, kSetWarm);
-        DetailText("DKR-R\xE2\x80\x99s application icon was created by POOTERMAN.", inner);
-        if (DetailRaceButton("VISIT POOTERMAN ON DEVIANTART", inner))
-            SDL_OpenURL("https://www.deviantart.com/pooterman");
-        PaddockGap(26.0F);
-        DetailHeading("CORE TECHNOLOGY AND RESEARCH", inner, kSetWarm);
-        // .about-technology: the name, then a 190 px button (stacked when narrow).
-        const bool stacked = inner <= 520.0F;
-        for (const Credit& credit : kTechnology) {
-            ImGui::PushID(credit.repository);
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            const PaddockType type = PaddockReading(16.0F, false, 1.5F);
-            if (stacked) {
-                PaddockText(type, PaddockRgb(kSetText), credit.name, inner);
-                PaddockGap(8.0F);
-                if (DetailRaceButton("VISIT GITHUB", inner))
-                    SDL_OpenURL(credit.repository);
-            } else {
-                // Keep long acknowledgements clear of the fixed-width action.
-                const float label_width = inner - 206.0F;
-                const float label_height = PaddockTextHeight(type, credit.name, label_width);
-                const float row_height = std::max(44.0F, label_height);
-                ImGui::SetCursorScreenPos({at.x, at.y + (row_height - label_height) * 0.5F});
-                PaddockText(type, PaddockRgb(kSetText), credit.name, label_width);
-                ImGui::SetCursorScreenPos({at.x + inner - 190.0F, at.y + (row_height - 44.0F) * 0.5F});
-                if (DetailRaceButton("VISIT GITHUB", 190.0F))
-                    SDL_OpenURL(credit.repository);
-                ImGui::SetCursorScreenPos({at.x, at.y + row_height});
+    } else {
+        AboutSectionTitle("Credits", width);
+        DetailCard(width, {20.0F, 18.0F}, [&](float inner) {
+            DetailHeading("GITHUB CONTRIBUTORS", inner, kSetWarm);
+            DetailText("ThatGuyMcd, swhitt, MattOl, alaughlin, Stasi and actuallyitsnathaniel", inner);
+            PaddockGap(12.F);
+            DetailHeading("MODDING TOOLS", inner, kSetWarm);
+            DetailText("MattOl created the Track Lab Blender plug-in and the built-in Track Lab editor.", inner);
+            DetailText("Syeo created Character Studio.", inner);
+            PaddockGap(12.F);
+            DetailHeading("MOD LIBRARY CREATORS", inner, kSetWarm);
+            DetailText("Esthesium, g00b, Lukas, MattOl, MrMartley64, Smol Bobcat, Sr.gu, Stasi, Syeo and ThatGuyMcd",
+                       inner);
+            PaddockGap(12.F);
+            DetailHeading("SPECIAL THANKS", inner, kSetWarm);
+            DetailText("ChRoNbOx for the controller fixes, Stasi for Character Select and donkeyhigh for the hosting "
+                       "and joining options.",
+                       inner);
+            DetailText(
+                "Delmaru for the achievement inspiration, Syeo for custom vehicles and jt87 for the early Mac fork.",
+                inner);
+            PaddockGap(12.F);
+            DetailHeading("POOTERMAN - DKR-R ICON", inner, kSetWarm);
+            DetailText("DKR-R\xE2\x80\x99s application icon was created by POOTERMAN.", inner);
+            if (DetailRaceButton("VISIT POOTERMAN ON DEVIANTART", inner))
+                SDL_OpenURL("https://www.deviantart.com/pooterman");
+            PaddockGap(26.0F);
+            DetailHeading("CORE TECHNOLOGY AND RESEARCH", inner, kSetWarm);
+            // .about-technology: the name, then a 190 px button (stacked when narrow).
+            const bool stacked = inner <= 520.0F;
+            for (const Credit& credit : kTechnology) {
+                ImGui::PushID(credit.repository);
+                const ImVec2 at = ImGui::GetCursorScreenPos();
+                const PaddockType type = PaddockReading(16.0F, false, 1.5F);
+                if (stacked) {
+                    PaddockText(type, PaddockRgb(kSetText), credit.name, inner);
+                    PaddockGap(8.0F);
+                    if (DetailRaceButton("VISIT GITHUB", inner))
+                        SDL_OpenURL(credit.repository);
+                } else {
+                    // Keep long acknowledgements clear of the fixed-width action.
+                    const float label_width = inner - 206.0F;
+                    const float label_height = PaddockTextHeight(type, credit.name, label_width);
+                    const float row_height = std::max(44.0F, label_height);
+                    ImGui::SetCursorScreenPos({at.x, at.y + (row_height - label_height) * 0.5F});
+                    PaddockText(type, PaddockRgb(kSetText), credit.name, label_width);
+                    ImGui::SetCursorScreenPos({at.x + inner - 190.0F, at.y + (row_height - 44.0F) * 0.5F});
+                    if (DetailRaceButton("VISIT GITHUB", 190.0F))
+                        SDL_OpenURL(credit.repository);
+                    ImGui::SetCursorScreenPos({at.x, at.y + row_height});
+                }
+                PaddockGap(12.0F);
+                ImGui::PopID();
             }
+            DetailText("Thanks to all developers and contributors.", inner, kSetMuted, 0.0F);
             PaddockGap(12.0F);
-            ImGui::PopID();
-        }
-        DetailText("Thanks to all developers and contributors.", inner, kSetMuted, 0.0F);
-        PaddockGap(12.0F);
-        DetailText("Thanks to elliotttate and the Wave Race contributors for the enhanced-water rendering reference.",
-                   inner, kSetMuted, 0.0F);
-        PaddockGap(26.0F);
-        DetailHeading("DKR-R HDR TEXTURE PACK PROJECT", inner, kSetWarm);
-        DetailText("A community project re-imagining Diddy Kong Racing in crisp HD while remaining faithful to the "
-                   "original art direction. Project lead: sr.gu. Thank you to every artist, tester and contributor "
-                   "involved.",
-                   inner);
-        if (DetailRaceButton("JOIN THE DKR-R HDR DISCORD", inner))
-            SDL_OpenURL("https://discord.gg/AMWfXdBjNP");
-    });
+            DetailText(
+                "Thanks to elliotttate and the Wave Race contributors for the enhanced-water rendering reference.",
+                inner, kSetMuted, 0.0F);
+            PaddockGap(26.0F);
+            DetailHeading("DKR-R HDR TEXTURE PACK PROJECT", inner, kSetWarm);
+            DetailText("A community project re-imagining Diddy Kong Racing in crisp HD while remaining faithful to the "
+                       "original art direction. Project lead: sr.gu. Thank you to every artist, tester and contributor "
+                       "involved.",
+                       inner);
+            if (DetailRaceButton("JOIN THE DKR-R HDR DISCORD", inner))
+                SDL_OpenURL("https://discord.gg/AMWfXdBjNP");
+        });
+    }
+    body.finish();
     ImGui::PopStyleVar();
     DrawAboutPatchNotes();
 }

@@ -1,4 +1,5 @@
 #include "vehicle_lighting/road_wheels.hpp"
+#include "vehicle_camera_scope.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>
@@ -70,9 +71,11 @@ struct Fixture {
 void near(float a, float b) {
     assert(std::abs(a - b) < 1e-5F);
 }
-void stock_mount() {
+void stock_mount(unsigned vehicle = 0) {
     for (unsigned i = 0; i < 4; ++i) {
         Fixture f;
+        f.put(R + 0x1d6, vehicle, 1);
+        f.put(R + 0x1d7, 0, 1);
         w::StockMount mount;
         constexpr unsigned rest = 0x8000f100;
         f.put(Model + 4, rest);
@@ -131,8 +134,10 @@ void physical_light() {
     near(roll.y, 1);
     near(roll.z, 0);
 }
-void scoped_commands() {
+void scoped_commands(unsigned vehicle = 0) {
     Fixture f;
+    f.put(R + 0x1d6, vehicle, 1);
+    f.put(R + 0x1d7, 0, 1);
     w::Scope scope;
     const auto before = f.ram;
     f.begin(scope);
@@ -179,6 +184,11 @@ void exclusions_and_worlds() {
     excluded([](Fixture&) {}, true, true);
     excluded([](Fixture& f) { f.put(R + 0x1d6, 1, 1); }); // Hovercraft.
     excluded([](Fixture& f) { f.put(R + 0x1d6, 2, 1); }); // Plane.
+    for (unsigned previous : {1U, 2U})
+        excluded([previous](Fixture& f) {
+            f.put(R + 0x1d6, 4, 1);
+            f.put(R + 0x1d7, previous, 1);
+        });
     excluded([](Fixture& f) { f.put(P + 0x48, 56, 2); }); // Title prop.
     excluded([](Fixture& f) { f.put(H + 0x71, 1, 1); });
     excluded([](Fixture& f) { f.put(A, 3); }); // Cargo.
@@ -280,11 +290,83 @@ void raw_orientation_packet() {
     assert(f.g.get(next) == 0xb0ca001a); // The parent sample is sent only once.
     scope.wheel_end(f.ram, Fixture::wheel(0));
 }
+void camera_karts_per_view() {
+    using namespace dkr::runtime::vehicles;
+    Fixture f;
+    constexpr unsigned start = Commands - 0x80000000U, packet = 21 * 8, next = 0x80018000;
+    f.put(Holder, Commands);
+    // The same eight objects occur in two camera lists, in a different
+    // order and with different packet data. Never pick from the other view.
+    for (unsigned view = 0; view < 2; ++view) {
+        for (unsigned slot = 0; slot < 8; ++slot) {
+            const unsigned i = view ? 7 - slot : slot;
+            const unsigned racer = P + i * 0x100;
+            f.put(racer + 0x48, 1, 2);
+            f.put(racer + 0x3a, i, 1);
+            for (unsigned kind : {0, 7, 8, 13, 9, 14, 10, 15, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 12, 1})
+                f.g.marker(Holder, kind, kind == 1 ? racer : kind == 0 ? 0x07000002U : 1000 * view + 100 * i + kind);
+        }
+    }
+    const auto retained = f.ram;
+    for (unsigned view : {0U, 1U, 0U}) {
+        const auto base = start + view * 8 * packet;
+        CameraCars cars(retained, base, base + 8 * packet, Holder);
+        f.put(Holder, next);
+        for (unsigned slot = 0; slot < 8; ++slot) {
+            const unsigned i = (5 * slot + 3) % 8, racer = P + i * 0x100;
+            const auto command = next + slot * (packet + 8);
+            assert(CameraCars::handle(f.ram, 200, racer));
+            assert(f.g.get(racer + 0x3a, 1) == std::min(i, 4U));
+            assert(f.g.get(command + 12) == 1000 * view + 100 * i + 7);
+            assert(f.g.get(command + packet - 4) == racer);
+            assert(CameraCars::handle(f.ram, 201, racer) && cars.balanced());
+            assert(f.g.get(racer + 0x3a, 1) == i);
+        }
+        assert(!CameraCars::handle(f.ram, 200, P + 8 * 0x100));
+    }
+}
+
+void camera_karts() {
+    using namespace dkr::runtime::vehicles;
+    static_assert(draws_car(0, 2) && draws_car(4, 0));
+    static_assert(!draws_car(1, 0) && !draws_car(2, 0) && !draws_car(3, 0) && !draws_car(4, 1));
+    Fixture f;
+    constexpr unsigned first = 0x10000, next = 0x80018000;
+    f.put(Holder, Commands);
+    f.put(P + 0x3a, 5, 1);
+    f.put(A + 4, Fixture::wheel(0));
+    for (unsigned kind : {0, 7, 8, 13, 9, 14, 10, 15, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 12, 1})
+        f.g.marker(Holder, kind, kind == 1 ? P : kind == 0 ? 0x07000002U : 100U + kind);
+    const auto original = f.ram;
+    f.put(Holder, next);
+    {
+        CameraCars car(original, first, first + 21 * 8, Holder);
+        assert(!CameraCars::handle(f.ram, 200, P + 128));
+        assert(CameraCars::handle(f.ram, 200, P));
+        assert(f.g.get(P + 0x3a, 1) == 4 && f.g.get(next + 4) == 0x07040502U);
+        assert(f.g.get(next + 20 * 8 + 4) == P);
+        for (auto id : {Fixture::wheel(0), Sprite}) {
+            assert(CameraCars::handle(f.ram, 202, id));
+            assert(CameraCars::handle(f.ram, 203, id));
+        }
+        assert(f.g.get(next + 21 * 8) == 0xb0ca0003U);
+        assert(f.g.get(next + 23 * 8) == 0xb0ca0005U);
+        assert(CameraCars::handle(f.ram, 201, P) && car.balanced());
+        assert(f.g.get(next + 25 * 8) == 0xb0ca0002U && f.g.get(P + 0x3a, 1) == 5);
+    }
+    assert(!CameraCars::handle(f.ram, 200, P));
+    CameraCars truncated(original, first, first + 20 * 8, Holder);
+    assert(!CameraCars::handle(f.ram, 200, P));
+}
 } // namespace
 int main() {
+    camera_karts_per_view();
+    camera_karts();
     stock_mount();
+    stock_mount(4);
     physical_light();
     scoped_commands();
+    scoped_commands(4);
     exclusions_and_worlds();
     character_only_catalogue();
     raw_orientation_packet();

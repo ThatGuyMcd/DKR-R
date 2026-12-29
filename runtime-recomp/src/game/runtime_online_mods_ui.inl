@@ -53,7 +53,7 @@ OnlineModRuntimePreparation(std::vector<std::filesystem::path> roms,
 
 dkr::mods::online::SyncSettings OnlineModSettings() {
     auto settings = g_online_mod_settings;
-    settings.library = dkr::mods::online::fetch_library;
+    settings.library = dkr::mods::online::fetch_library<false>;
     settings.offline_legacy_root = g_config_directory / "mods" / "legacy";
     settings.offline_tracks_root = dkr::runtime::custom_tracks::directory();
     settings.offline_code_root = g_config_directory / "mods" / "custom-magic-codes";
@@ -234,6 +234,18 @@ void PumpOnlineMods() {
     }
     if (joining && !g_online_mod_watching) {
         auto settings = OnlineModSettings();
+        const auto directory = dkr::online::view();
+        settings.player_hosted = directory && directory->signed_in && directory->official_room.empty() &&
+                                 !directory->official_grid && !network.invite.empty() && !g_stability_retry_watch;
+        if (directory && directory->joining_content) {
+            const auto& selection = *directory->joining_content;
+            settings.library = dkr::mods::online::fetch_library<true>;
+            settings.official_manifest = selection.manifest;
+            settings.official_resources = selection.resources;
+            settings.official_room = selection.room;
+            settings.official_revision = selection.revision;
+            settings.player_hosted = false;
+        }
         g_reviewed_kart_offer.clear();
         g_online_mod_notice.clear();
         g_online_keep_downloads = true;
@@ -258,7 +270,7 @@ void DrawOnlineModModal() {
     const bool review = view.phase == SyncPhase::Review;
     // Reuse only the one decision attached to this authenticated public join.
     // All other offers, including changes and code mods, keep the normal review.
-    if (review && g_online_mod_watching && view.manifest && view.manifest->code.empty() &&
+    if (review && !view.host_files && g_online_mod_watching && view.manifest && view.manifest->code.empty() &&
         view.manifest->content.size() == 13 && !view.offer.empty()) {
         if (auto keep = dkr::online::take_kart_consent(&dkr::runtime::netplay::session(), view.offer)) {
             g_reviewed_kart_offer = view.offer;
@@ -347,7 +359,28 @@ void DrawOnlineModModal() {
                         static_cast<unsigned long long>(d.retries));
         }
     }
-    if (review && view.manifest) {
+    if (review && view.manifest && view.host_files) {
+        ImGui::TextWrapped("Download these missing files directly from the lobby host?");
+        std::uint64_t bytes = 0;
+        for (const auto& payload : view.manifest->payloads)
+            if (view.host_files->contains(payload.digest))
+                bytes += payload.size;
+        BeginPaddedChild("Missing files", {ImGui::GetContentRegionAvail().x, 160.0F}, true);
+        for (const auto& mod : view.manifest->content)
+            if (view.host_files->contains(mod.payload))
+                ImGui::TextWrapped("%s", mod.name.c_str());
+        for (const auto& code : view.manifest->code)
+            if (view.host_files->contains(code.payload))
+                ImGui::TextWrapped("Executable Magic Code · %s (%s)", code.name.c_str(), code.version.c_str());
+        ImGui::EndChild();
+        ImGui::TextWrapped("%.1f MiB from the host. Only accept files from someone you trust. "
+                           "Each file must match the reviewed version. This download stays in the online cache.",
+                           double(bytes) / dkr::mods::MiB);
+        if (ImGui::Button("DOWNLOAD FROM HOST", {ImGui::GetContentRegionAvail().x, 42}))
+            g_online_mod_sync->consent_host_files(view.offer, true);
+        if (ImGui::Button("CANCEL", {ImGui::GetContentRegionAvail().x, 42}))
+            g_online_mod_sync->consent_host_files(view.offer, false);
+    } else if (review && view.manifest) {
         if (g_online_code_offer != view.offer) {
             g_online_code_offer = view.offer;
             g_online_approve_code = false;
@@ -370,7 +403,8 @@ void DrawOnlineModModal() {
         ImGui::EndChild();
         ImGui::Text("Required files: %.1f MiB (installed files are reused)", double(view.total) / dkr::mods::MiB);
         ImGui::TextWrapped(
-            "Missing files come from the Mod Library. Private mods must already be installed. Offline copies start disabled.");
+            "We'll check the Mod Library first. Player-hosted lobbies can offer missing files separately. "
+            "Offline copies start disabled.");
         ImGui::Checkbox("Keep downloaded mods for offline play", &g_online_keep_downloads);
         if (!view.manifest->code.empty()) {
             ImGui::TextWrapped(

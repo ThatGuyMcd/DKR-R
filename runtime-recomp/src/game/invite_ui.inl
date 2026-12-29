@@ -303,7 +303,7 @@ std::string InviteMenuShortcut() {
         label += " / " + controller;
     return label + ": respond";
 }
-void DrawInviteUi() {
+void DrawInviteUi(float& occupied, bool example) {
     const auto now = std::chrono::steady_clock::now();
     if (const auto focus = invite_flow::take_focus())
         RequestLobbyInvitation(focus, {});
@@ -316,7 +316,7 @@ void DrawInviteUi() {
     if (prompt || error) {
         ImGui::SetNextWindowSize({std::min(580.F, std::max(260.F, ImGui::GetIO().DisplaySize.x - 36.F)), 0},
                                  ImGuiCond_Appearing);
-        if (BeginPaddedModal(popup, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize)) {
             bool held = false;
             for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; ++key)
                 held |= ImGui::IsKeyDown(ImGuiKey(key));
@@ -324,33 +324,39 @@ void DrawInviteUi() {
                 held |= ImGui::IsMouseDown(button);
             if (!held)
                 g_invite_intent.armed = true;
-            ImGui::TextUnformatted(error ? "COULDN'T JOIN LOBBY" : "LOBBY INVITATION");
-            ImGui::Dummy({0, 8});
-            if (error)
-                ImGui::TextWrapped("%s", g_invite_intent.error.c_str());
-            else {
-                const auto session = dkr::runtime::netplay::session().presentation_view();
-                ImGui::TextWrapped("Leave your current %s and join %s?", invite_flow::game_running() ? "game" : "lobby",
-                                   g_invite_intent.invitation->friend_display_name.c_str());
-                if (session.host && dkr::runtime::netplay::session().presentation_active())
-                    ImGui::TextWrapped("You are hosting. This will close your lobby for everyone.");
-                else if (invite_flow::game_running() && dkr::runtime::netplay::session().presentation_active() &&
-                         !dkr::runtime::spectators::party_watching(&dkr::runtime::netplay::session()))
-                    ImGui::TextWrapped(
-                        "Leaving your racing place will end the current match under its normal departure rules.");
-                else if (invite_flow::game_running() && !dkr::runtime::netplay::session().presentation_active())
-                    ImGui::TextWrapped(
-                        "This stops the game for all local players. Progress since the last save may be lost.");
-                ImGui::Dummy({0, 8});
-                int role = g_invite_intent.watch ? 1 : 0;
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-                if (ImGui::Combo("##invite-role", &role, "Racer\0Watch Race\0"))
-                    g_invite_intent.watch = role != 0;
+            {
+                const ControlFontScope reading;
+                if (error)
+                    PaddockHeading("Couldn't join lobby", 21.F, 0xFFF0C2, ImGui::GetContentRegionAvail().x, 1.2F);
+                if (error)
+                    ImGui::TextWrapped("%s", g_invite_intent.error.c_str());
+                else {
+                    const auto session = dkr::runtime::netplay::session().presentation_view();
+                    ImGui::TextWrapped("Leave your current %s and join %s?",
+                                       invite_flow::game_running() ? "game" : "lobby",
+                                       g_invite_intent.invitation->friend_display_name.c_str());
+                    if (session.host && dkr::runtime::netplay::session().presentation_active())
+                        ImGui::TextWrapped("You are hosting. This will close your lobby for everyone.");
+                    else if (invite_flow::game_running() && dkr::runtime::netplay::session().presentation_active() &&
+                             !dkr::runtime::spectators::party_watching(&dkr::runtime::netplay::session()))
+                        ImGui::TextWrapped(
+                            "Leaving your racing place will end the current match under its normal departure rules.");
+                    else if (invite_flow::game_running() && !dkr::runtime::netplay::session().presentation_active())
+                        ImGui::TextWrapped(
+                            "This stops the game for all local players. Progress since the last save may be lost.");
+                    ImGui::Dummy({0, 8});
+                    int role = g_invite_intent.watch ? 1 : 0;
+                    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+                    if (ImGui::Combo("##invite-role", &role, "Racer\0Watch Race\0"))
+                        g_invite_intent.watch = role != 0;
+                }
             }
             ImGui::Dummy({0, 12});
             const auto width = ImGui::GetContentRegionAvail().x;
             ImGui::BeginDisabled(!g_invite_intent.armed);
-            const bool clicked_back = ImGui::Button(error ? "Close" : "Keep playing", {width, 42});
+            const float action_width = !error && width >= 380.F ? (width - 12.F) * .5F : width;
+            const bool clicked_back =
+                PaddockButton(error ? "Close" : "Keep playing", PaddockButtonKind::Plain, action_width);
             const bool back = g_invite_intent.armed && (clicked_back || invite_flow::take_cancel());
             ImGui::SetItemDefaultFocus();
             if (back) {
@@ -358,8 +364,11 @@ void DrawInviteUi() {
                 ImGui::CloseCurrentPopup();
             }
             if (!error && g_invite_intent.step == InviteStep::Prompt) {
-                ImGui::Dummy({0, 8});
-                if (ImGui::Button("Leave and join", {width, 42})) {
+                if (action_width < width)
+                    ImGui::SameLine(0.F, 12.F);
+                else
+                    PaddockGap(8.F);
+                if (PaddockButton("Leave and join", PaddockButtonKind::Confirm, action_width)) {
                     std::string failure;
                     const auto current = FindLobbyInvitation(g_invite_intent.invitation->invite_id,
                                                              g_invite_intent.invitation->friend_identity, failure);
@@ -405,57 +414,74 @@ void DrawInviteUi() {
         }
         ImGui::End();
     }
-    if (g_invite_notices.empty())
+    if (!example && g_invite_notices.empty())
         return;
-    const auto notice = g_invite_notices.front();
-    std::string failure;
-    const auto invitation = FindLobbyInvitation(notice.id, notice.owner, failure);
-    if (!invitation) {
-        HideInviteNotice(notice.id);
-        return;
-    }
+    // Actions can remove notices. Keep a stable list for this one frame.
+    const auto notices = example ? std::deque<InviteNotice>{{0, {}, now}} : g_invite_notices;
     const auto screen = ImGui::GetIO().DisplaySize;
-    const float width = std::min(460.F, std::max(270.F, screen.x - 36.F));
     const int position = std::clamp(g_friend_online_notification_position, 0, 3);
-    ImVec2 at{18, 18 + OverlayStackOffset(position, true, true)}, pivot{0, 0};
-    if (position == 1 || position == 3) {
-        at.x = screen.x - 18;
-        pivot.x = 1;
-    }
-    if (position >= 2) {
-        at.y = screen.y - 18 - OverlayStackOffset(position, true, true);
-        pivot.y = 1;
-    }
-    ImGui::SetNextWindowPos(at, ImGuiCond_Always, pivot);
-    ImGui::SetNextWindowSize({width, 0});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {18, 14});
-    ImGui::SetNextWindowBgAlpha(.94F);
-    if (ImGui::Begin("##actionable-invite", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav |
-                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
-        ImGui::TextColored(kWarm, "LOBBY INVITE");
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width - 36);
-        ImGui::TextWrapped("%s invited you to their lobby.", invitation->friend_display_name.c_str());
-        ImGui::TextWrapped("%s", InviteMenuShortcut().c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::Dummy({0, 8});
-        const float button = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2) / 3;
-        ImGui::BeginDisabled(g_invite_intent.step != InviteStep::None);
-        if (ImGui::Button("Accept", {button, 40}))
-            RequestLobbyInvitation(notice.id, notice.owner);
-        ImGui::SameLine();
-        if (ImGui::Button("Decline", {button, 40}))
-            DeclineLobbyInvitation(notice.id, notice.owner);
-        ImGui::SameLine();
-        if (ImGui::Button("Later", {button, 40}))
+    for (const auto& notice : notices) {
+        const float offset = OverlayStackOffset(position, true, true) + occupied;
+        if (occupied > 0.F && offset + 240.F > screen.y)
+            break;
+        std::string failure;
+        auto invitation = example ? std::optional<LobbyInvitation>{std::in_place}
+                                  : FindLobbyInvitation(notice.id, notice.owner, failure);
+        if (example)
+            invitation->friend_display_name = "LimeRush";
+        if (!invitation) {
             HideInviteNotice(notice.id);
-        ImGui::EndDisabled();
-        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup) && !g_invite_notices.empty())
-            g_invite_notices.front().started = now;
-        else if (now - notice.started > std::chrono::seconds(10) && g_invite_intent.step == InviteStep::None)
-            HideInviteNotice(notice.id);
+            continue;
+        }
+        const float width = std::min(std::max(1.F, screen.x - 36.F), std::clamp(screen.x * .30F, 330.F, 430.F));
+        ImVec2 at{18, 18 + offset}, pivot{0, 0};
+        if (position == 1 || position == 3) {
+            at.x = screen.x - 18;
+            pivot.x = 1;
+        }
+        if (position >= 2) {
+            at.y = screen.y - 18 - offset;
+            pivot.y = 1;
+        }
+        ImGui::SetNextWindowPos(at, ImGuiCond_Always, pivot);
+        ImGui::SetNextWindowSize({width, 0});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {17.F, 12.F});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.F);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, PaddockRgb(0x0A202D, 244));
+        ImGui::PushStyleColor(ImGuiCol_Border, kAccent);
+        ImGui::SetNextWindowBgAlpha(.94F);
+        const auto panel_id = "##actionable-invite-" + std::to_string(notice.id);
+        if (ImGui::Begin(panel_id.c_str(), nullptr,
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                             (g_overlay_visible ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoNav) |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+            PaddockText(PaddockSign(18.F, 1.16F), PaddockRgb(0xFFD075), "LOBBY INVITE", width - 34.F);
+            PaddockText(PaddockReading(16.F, true, 1.2F), PaddockRgb(0xEFFBFF),
+                        invitation->friend_display_name + " invited you to their lobby.", width - 34.F);
+            PaddockText(PaddockReading(14.F, false, 1.2F), PaddockRgb(0xB9D2DF), InviteMenuShortcut(), width - 34.F);
+            ImGui::Dummy({0, 8});
+            const float button = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2) / 3;
+            ImGui::BeginDisabled(example || g_invite_intent.step != InviteStep::None);
+            if (PaddockButton("Accept", PaddockButtonKind::Confirm, button, 40.F))
+                RequestLobbyInvitation(notice.id, notice.owner);
+            ImGui::SameLine();
+            if (PaddockButton("Decline", PaddockButtonKind::Destructive, button, 40.F))
+                DeclineLobbyInvitation(notice.id, notice.owner);
+            ImGui::SameLine();
+            if (PaddockButton("Later", PaddockButtonKind::Plain, button, 40.F))
+                HideInviteNotice(notice.id);
+            ImGui::EndDisabled();
+            if (!example && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup)) {
+                for (auto& active : g_invite_notices)
+                    if (active.id == notice.id)
+                        active.started = now;
+            } else if (now - notice.started > std::chrono::seconds(10) && g_invite_intent.step == InviteStep::None)
+                HideInviteNotice(notice.id);
+        }
+        occupied += std::max(ImGui::GetWindowHeight(), ImGui::GetCursorPosY() + 14.F) + 10.F;
+        ImGui::End();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(3);
     }
-    ImGui::End();
-    ImGui::PopStyleVar(2);
 }

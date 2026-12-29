@@ -212,15 +212,26 @@ void Sdk2ApplyWorkspace(const Sdk2Json& value, const dkr::sdk2::Panel& panel, co
                    : "Workspace loaded. Old-session macros were dropped; watches must resolve uniquely in this scene.");
 }
 void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& snapshot, Sdk2PanelDraft& draft) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
     ImGui::SetNextWindowSize(
-        {std::max(300.F, ImGui::GetIO().DisplaySize.x - 80), std::max(240.F, ImGui::GetIO().DisplaySize.y - 80)},
+        {std::clamp(ImGui::GetIO().DisplaySize.x - 80.F, 300.F, 1040.F),
+         std::clamp(ImGui::GetIO().DisplaySize.y - 80.F, 240.F, 720.F)},
         ImGuiCond_Appearing);
-    if (!ImGui::BeginPopupModal("Tools workspace", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar))
+    if (!dkr::runtime::ui::begin_dialog_modal("Tools workspace", nullptr,
+                                              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar))
         return;
-    ImGui::TextWrapped(
-        "Local favourites, watch definitions and tool presets. Imports never run commands automatically.");
-    ImGui::BeginChild("workspace-page", {0, std::max(40.F, ImGui::GetContentRegionAvail().y - 58)}, false);
-    ImGui::TextUnformatted("WATCHES");
+    static int page = 0;
+    if (ImGui::IsWindowAppearing())
+        page = 0;
+    constexpr const char* sections[] = {"Watches", "Favourites", "Presets"};
+    for (int i = 0; i < 3; ++i) {
+        if (i && ImGui::GetContentRegionAvail().x >= 160.F)
+            ImGui::SameLine();
+        if (PaddockButton(sections[i], page == i ? PaddockButtonKind::Selected : PaddockButtonKind::Settings, 148.F))
+            page = i;
+    }
+    ImGui::BeginChild(sections[page], {0, std::max(40.F, ImGui::GetContentRegionAvail().y - 60)}, false);
+    if (page == 0) {
     for (unsigned i = 0; i < draft.watches.size();) {
         ImGui::PushID(int(i));
         auto& watch = draft.watches[i];
@@ -257,8 +268,8 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
     }
     if (draft.watches.empty())
         ImGui::TextDisabled("Select a property in an inspector and choose Pin this field to Watches.");
-    ImGui::Separator();
-    ImGui::TextUnformatted("FAVOURITES");
+    } else if (page == 1) {
+    ImGui::TextWrapped("Choose which actions appear in your favourites.");
     const auto actions = Sdk2Registered(panel);
     for (const auto& [action, field] : actions) {
         ImGui::PushID(int(action));
@@ -272,8 +283,8 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
         }
         ImGui::PopID();
     }
-    ImGui::Separator();
-    ImGui::TextUnformatted("EXPORT / REVIEW WORKSPACE");
+    } else {
+    ImGui::TextWrapped("Export or review a local workspace. Importing never runs commands automatically.");
     auto [entry, inserted] = draft.text.try_emplace("workspace-file", std::array<char, 257>{});
     auto& path = entry->second;
     if (inserted) {
@@ -340,9 +351,10 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
         if (ImGui::Button("Discard preview", {180, 38}))
             draft.preferences_preview.reset();
     }
+    }
     ImGui::EndChild();
     ImGui::Separator();
-    if (ImGui::Button("Back", {160, 40}) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight))
+    if (PaddockButton("Done", PaddockButtonKind::Confirm) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }

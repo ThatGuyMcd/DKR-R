@@ -9,6 +9,7 @@ namespace dkr::track_lab {
 // The launcher owns authorisation, the account lifetime and the game handoff.
 bool editing();
 bool canvas_input();
+bool camera_input();
 bool owns_editor(const std::string& account, std::uint64_t session);
 void enter(const std::filesystem::path& data, const std::string& account, std::uint64_t session, bool tutorial);
 void leave();

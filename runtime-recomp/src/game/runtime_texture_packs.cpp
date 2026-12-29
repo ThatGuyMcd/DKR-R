@@ -13,6 +13,7 @@
 #include "runtime_rice_texture_import.hpp"
 #include "texture_pack_priority_policy.hpp"
 #include "texture_replacement_preparation.hpp"
+#include "library_ui/handoff.hpp"
 
 #include "common/rt64_filesystem.h"
 #include "common/rt64_filesystem_zip.h"
@@ -1628,6 +1629,7 @@ ReplacementSelection SelectReplacementsLocked(bool modern) {
 
 void renderer_started(bool modern_profile) {
     std::scoped_lock lock(g_mutex);
+    texture_warm::opening.reset();
     g_menu_residency = {};
     g_edit_deadline = {};
     // The new application needs the complete pack set before its first
@@ -1646,8 +1648,21 @@ void renderer_started(bool modern_profile) {
 void apply_pending(RT64::Application& application, bool modern_profile) {
     modern_profile = PackRenderingAllowed(modern_profile);
     const auto selected = (g_generation.load(std::memory_order_acquire) << 1) | std::uint64_t(modern_profile);
-    if (g_resident_selection.load(std::memory_order_acquire) == selected)
+    // A restart can reuse the installed pack list, while the opening scene
+    // still needs to request images. Do not reload the packs to arm the cover.
+    const auto arm_resident_locked = [&] {
+        texture_warm::opening.arm_if_requested(dkr::library_ui::warm_opening,
+                                               application.textureCache ? &*application.textureCache : nullptr,
+                                               !g_applied_ids.empty());
+    };
+    if (g_resident_selection.load(std::memory_order_acquire) == selected) {
+        if (dkr::library_ui::warm_opening.load(std::memory_order_acquire)) {
+            std::scoped_lock lock(g_mutex);
+            if (g_generation == g_applied_generation && modern_profile == g_applied_modern)
+                arm_resident_locked();
+        }
         return;
+    }
     if (g_import_apply_hold.load(std::memory_order_acquire) > 0)
         return;
 
@@ -1656,8 +1671,10 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
     std::vector<PendingDeletion> completed_deletions;
     {
         std::scoped_lock lock(g_mutex);
-        if (g_generation == g_applied_generation && modern_profile == g_applied_modern)
+        if (g_generation == g_applied_generation && modern_profile == g_applied_modern) {
+            arm_resident_locked();
             return;
+        }
         const bool may_defer = g_applied_generation != 0 && modern_profile == g_applied_modern;
         if (may_defer && !g_force_replacement_reload && g_pending_deletions.empty() &&
             std::chrono::steady_clock::now() < g_edit_deadline)
@@ -1676,6 +1693,7 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
             g_applied_generation = selection.generation;
             g_resident_selection.store((selection.generation << 1) | std::uint64_t(modern_profile),
                                        std::memory_order_release);
+            arm_resident_locked();
             return;
         }
 
@@ -1702,6 +1720,9 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
         g_force_replacement_reload = false;
     }
     const bool cache_available = application.textureCache != nullptr;
+    texture_warm::opening.arm_if_requested(dkr::library_ui::warm_opening,
+                                           cache_available ? &*application.textureCache : nullptr,
+                                           !selection.ids.empty() && prepared);
     bool success;
     {
         const startup_performance::ScopedPhase phase("texture-pack-publish");
@@ -1769,6 +1790,10 @@ void apply_pending(RT64::Application& application, bool modern_profile) {
 std::string status() {
     std::scoped_lock lock(g_mutex);
     return g_status;
+}
+
+bool opening_ready(RT64::Application& application, double now) {
+    return !application.textureCache || texture_warm::opening.ready(*application.textureCache, now);
 }
 
 } // namespace dkr::runtime::texture_packs

@@ -43,7 +43,7 @@ PaddockType PaddockReading(float, bool, float) {
 std::string PaddockEllipsize(PaddockType, const std::string& text, float) {
     return text;
 }
-bool BeginPaddedModal(const char* name, ImGuiWindowFlags flags) {
+bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags) {
     return ImGui::BeginPopupModal(name, nullptr, flags);
 }
 bool BeginPaddedChild(const char* id, ImVec2 size, bool border, ImGuiWindowFlags flags, ImVec2 padding) {
@@ -234,8 +234,10 @@ void PinnedContentScrollCase(bool live, dkr::library_ui::SidebarInput mode) {
             ImGui::EndChild();
             if (initial)
                 ImGui::SetKeyboardFocusHere();
-            ImGui::Button("Start Casual Gameplay", {live ? 420.F : 200.F, 48});
+            ImGui::Button(play_action_label(live, false, false), {live ? 420.F : 200.F, 48});
             start = ImGui::GetItemID();
+            if (!live)
+                assert(start == ImGui::GetID(play_action_label(false, false, true)));
             LibraryNavigationPinnedAction(start);
             if (!live) {
                 ImGui::SameLine();

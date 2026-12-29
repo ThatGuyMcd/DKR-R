@@ -29,7 +29,7 @@ void DrawOlAccountSettings(float width, const OnlineFrame& frame) {
         const float half = side ? std::floor((inner - 24.F) * .5F) : inner;
         const auto at = ImGui::GetCursorScreenPos();
         ImGui::BeginGroup();
-        OlHeading("ACCOUNT SETTINGS", 22.F, kOlCream, half);
+        OlHeading("ACCOUNT SETTINGS", 24.F, kOlCream, half);
         PaddockGap(10.F);
         OlParagraph(
             "Installed mods and your Discord account are kept when deleting a library account. Confirmation is required.",

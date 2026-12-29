@@ -40,16 +40,12 @@ void DrawCloudStatusGlyph(ImDrawList* draw, ImVec2 centre, dkr::cloud_saves::Syn
 }
 
 void CloudControlTooltip(std::string_view action, std::string_view detail = {}) {
-    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || action.empty())
+    if (!dkr::runtime::ui::tooltip_target() || action.empty())
         return;
-    const dkr::runtime::ui::ScopedDialogStyle style({12.F, 8.F}, 10.F);
-    ImGui::BeginTooltip();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 275.F);
-    ImGui::TextUnformatted(action.data(), action.data() + action.size());
+    std::string message(action);
     if (!detail.empty() && detail != action)
-        ImGui::TextUnformatted(detail.data(), detail.data() + detail.size());
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
+        message.append("\n").append(detail);
+    dkr::runtime::ui::show_tooltip(message);
 }
 
 constexpr float kPlayCloudControlHeight = 36.F;
@@ -60,7 +56,7 @@ float PlayCloudSwitchWidth() {
     return std::ceil(PaddockMeasure(PaddockReading(13.F, true, 1.3F), dkr::localisation::source("Cloud Saves"))) + 68.F;
 }
 
-void DrawPlayCloudSaves(float width, bool locked) {
+void DrawPlayCloudSaves(float width, bool locked, bool compact = false) {
     using dkr::cloud_saves::SyncStatus;
     auto& service = dkr::store::service();
     const auto view = service.view();
@@ -76,17 +72,27 @@ void DrawPlayCloudSaves(float width, bool locked) {
         std::min(width - (inline_icon ? kPlayCloudIconWidth + kPlayCloudGap : 0.F), PlayCloudSwitchWidth());
 
     ImGui::BeginDisabled(blocked);
-    const auto toggle = PaddockBeginPress("##play-cloud-opt-in", {switch_width, kPlayCloudControlHeight});
     auto* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(toggle.min, toggle.max, PaddockCol(toggle.hovered ? 0x153C4C : 0x0A2938), 8.F);
-    draw->AddRect(toggle.min, toggle.max, PaddockCol(0x375F71), 8.F);
-    const ImVec2 track{toggle.min.x + 10.F, toggle.min.y + 9.F};
-    draw->AddRectFilled(track, {track.x + 34.F, track.y + 18.F}, PaddockCol(enabled ? 0x12B99B : 0x32576A), 9.F);
-    draw->AddCircleFilled({track.x + (enabled ? 25.F : 9.F), track.y + 9.F}, 6.5F, PaddockCol(0xFFF3C9), 16);
-    const auto label = PaddockEllipsize(type, caption, switch_width - 61.F);
-    PaddockDrawRun(draw, type, {toggle.min.x + 52.F, toggle.min.y + (kPlayCloudControlHeight - type.line) * 0.5F},
-                   PaddockCol(0xFFF6DA), label.data(), label.data() + label.size());
-    PaddockEndPress(toggle, 8.F);
+    const auto origin = ImGui::GetCursorScreenPos();
+    bool pressed = false;
+    if (compact) {
+        ImGui::SetCursorScreenPos({origin.x, origin.y + 10.F});
+        PaddockText(PaddockReading(16.F, true), PaddockRgb(0xFFF6DA), caption, width - 145.F);
+        ImGui::SetCursorScreenPos({origin.x + width - 82.F, origin.y});
+        pressed = PaddockCompactSwitch("##play-cloud-opt-in", enabled);
+    } else {
+        const auto toggle = PaddockBeginPress("##play-cloud-opt-in", {switch_width, kPlayCloudControlHeight});
+        draw->AddRectFilled(toggle.min, toggle.max, PaddockCol(toggle.hovered ? 0x153C4C : 0x0A2938), 8.F);
+        draw->AddRect(toggle.min, toggle.max, PaddockCol(0x375F71), 8.F);
+        const ImVec2 track{toggle.min.x + 10.F, toggle.min.y + 9.F};
+        draw->AddRectFilled(track, {track.x + 34.F, track.y + 18.F}, PaddockCol(enabled ? 0x12B99B : 0x32576A), 9.F);
+        draw->AddCircleFilled({track.x + (enabled ? 25.F : 9.F), track.y + 9.F}, 6.5F, PaddockCol(0xFFF3C9), 16);
+        const auto label = PaddockEllipsize(type, caption, switch_width - 61.F);
+        PaddockDrawRun(draw, type, {toggle.min.x + 52.F, toggle.min.y + (kPlayCloudControlHeight - type.line) * 0.5F},
+                       PaddockCol(0xFFF6DA), label.data(), label.data() + label.size());
+        PaddockEndPress(toggle, 8.F);
+        pressed = toggle.pressed;
+    }
     ImGui::EndDisabled();
     const char* toggle_hint = view->signing_in  ? "Waiting for Discord sign-in."
                               : locked          ? "Return to the launcher to change Cloud Saves."
@@ -94,20 +100,22 @@ void DrawPlayCloudSaves(float width, bool locked) {
                               : enabled         ? "Pause Cloud Saves on this device."
                                                 : "Enable Cloud Saves on this device.";
     CloudControlTooltip(dkr::localisation::source(toggle_hint));
-    if (toggle.pressed) {
+    if (pressed) {
         if (account.empty())
             service.login();
         else
             ToggleCloudSaves(account, !enabled);
     }
 
-    if (inline_icon)
+    if (compact)
+        ImGui::SetCursorScreenPos({origin.x + width - 94.F - kPlayCloudIconWidth, origin.y + 4.F});
+    else if (inline_icon)
         ImGui::SameLine(0.F, kPlayCloudGap);
     ImGui::BeginDisabled(blocked || !enabled);
     const auto sync =
         PaddockBeginPress("##play-cloud-sync", {std::min(width, kPlayCloudIconWidth), kPlayCloudControlHeight});
     draw->AddRectFilled(sync.min, sync.max, PaddockCol(sync.hovered ? 0x153C4C : 0x0A2938), 8.F);
-    draw->AddRect(sync.min, sync.max, PaddockCol(0x375F71), 8.F);
+    draw->AddRect(sync.min, sync.max, PaddockCol(status == SyncStatus::Syncing ? 0x61E4CF : 0x375F71), 8.F);
     DrawCloudStatusGlyph(draw, {(sync.min.x + sync.max.x) * 0.5F, (sync.min.y + sync.max.y) * 0.5F}, status, enabled);
     PaddockEndPress(sync, 8.F);
     ImGui::EndDisabled();
@@ -121,4 +129,6 @@ void DrawPlayCloudSaves(float width, bool locked) {
                         account.empty() ? std::string_view{} : dkr::localisation::source(view->cloud_saves_status));
     if (sync.pressed)
         RunCloudSaveSync(account);
+    if (compact)
+        ImGui::SetCursorScreenPos({origin.x, origin.y + 44.F});
 }

@@ -3,7 +3,10 @@
   "name": "Polski (Polish)",
   "review": "Draft; native-speaker review pending",
   "messages": {
-    "play.start_game": "ZACZNIJ SWOBODNĄ GRĘ",
+    "play.start_game": "ROZPOCZNIJ GRĘ",
+    "play.start_modded_game": "GRAJ Z MODAMI",
+    "play.using_vanilla": "W użyciu zapis bez modów",
+    "play.using_modded": "W użyciu zapis z modami",
     "play.speedrunning_leaderboards": "SPEEDRUNY I RANKINGI",
     "play.skip_launcher": "Pomiń launcher",
     "play.skip_launcher_help": "Automatycznie uruchamiaj wybraną grę. Wyłącz tę opcję w sekcji Graj w nakładce gry.",

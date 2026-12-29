@@ -45,7 +45,7 @@ bool CupAction(const char* id, const std::string& label, float width, bool prima
     }
     draw->PopClipRect();
     PaddockEndPress(press, 8, 1);
-    if (press.hovered && shown != label) {
+    if (dkr::runtime::ui::tooltip_target() && shown != label) {
         const auto item = GImGui->LastItemData;
         ImGui::SetTooltip("%s", label.c_str());
         GImGui->LastItemData = item;
@@ -259,7 +259,7 @@ void DrawCupImportReview(const dkr::mods::code::LibraryItem& item) {
     ImGui::EndChild();
     PaddockGap(10);
     ImGui::BeginDisabled(!requirements.empty() || !error.empty() || incoming->cups.empty());
-    if (PaddockButton("Add cups", PaddockButtonKind::Primary)) {
+    if (PaddockButton("Add cups", PaddockButtonKind::Confirm)) {
         if (merged != e.cups) {
             e.cups = std::move(merged);
             e.selected = 0;
@@ -418,7 +418,7 @@ void DrawCupFilePicker() {
     if (BeginPaddockModalWindow("Export cup file?", ImGuiWindowFlags_NoSavedSettings)) {
         PaddockModalText("Export to " + CupPathText(e.file_folder / std::filesystem::u8path(e.filename.data())) + "?");
         PaddockModalText("An existing file with this name will be replaced.");
-        if (PaddockButton("Export", PaddockButtonKind::Primary)) {
+        if (PaddockButton("Export file", PaddockButtonKind::Destructive)) {
             CupFileSubmit();
             ImGui::CloseCurrentPopup();
         }
@@ -496,7 +496,7 @@ void DrawCupOptions(const dkr::mods::code::LibraryItem& item) {
         if (BeginPaddockModalWindow("Delete this cup?", ImGuiWindowFlags_NoSavedSettings)) {
             PaddockModalText("Delete " + e.cups[e.selected].name + "?");
             PaddockGap(12);
-            if (PaddockButton("Delete cup", PaddockButtonKind::Stop)) {
+            if (PaddockButton("Delete cup", PaddockButtonKind::Destructive)) {
                 e.round_keys.erase(e.cups[e.selected].id);
                 e.cups.erase(e.cups.begin() + e.selected);
                 CupChoose(0);
@@ -910,7 +910,8 @@ void DrawCustomCupEditor(const dkr::mods::code::LibraryItem& item, bool locked) 
                        PaddockCol(item.enabled ? 0x16BCA4 : 0xB8CBD2), state.data(), state.data() + state.size());
         draw->PopClipRect();
     }
-    const float tab = (width - 16) / 3;
+    const bool options_tab = width >= 650.F;
+    const float tab = options_tab ? (width - 24.F) / 4.F : (width - 16.F) / 3.F;
     ImGui::BeginDisabled(view->busy || moving);
     for (int page = 0; page < 3; ++page) {
         if (page)
@@ -919,13 +920,21 @@ void DrawCustomCupEditor(const dkr::mods::code::LibraryItem& item, bool locked) 
         if (CupAction(names[page], names[page], tab, false, compact ? 36.0F : 44.0F, e.page == page))
             e.page = page;
     }
+    if (options_tab) {
+        ImGui::SameLine(0, 8);
+        ImGui::BeginDisabled(locked);
+        if (CupAction("cup-options", "Cup options", tab, false, compact ? 36.F : 44.F))
+            e.options_requested = true;
+        ImGui::EndDisabled();
+    }
     ImGui::EndDisabled();
     PaddockGap(compact ? 6 : 10);
     ImGui::BeginDisabled(locked || view->busy || moving);
     const float previous = CupActionWidth("LB <"), next = CupActionWidth("> RB"),
                 options = CupActionWidth("Cup options");
+    const float buttons = previous + next + 16.F + (options_tab ? 0.F : options + 8.F);
     const float order_width = CupSelectWidth({"Lineup order", "Shuffled order"});
-    const float order = width >= previous + next + options + order_width + 180 + 32 ? order_width : 0;
+    const float order = width >= buttons + order_width + 188.F ? order_width : 0;
     if (CupAction("previous-cup", "LB <", previous))
         CupChoose((e.selected + unsigned(e.cups.size()) - 1) % unsigned(e.cups.size()));
     ImGui::SameLine(0, 8);
@@ -934,29 +943,32 @@ void DrawCustomCupEditor(const dkr::mods::code::LibraryItem& item, bool locked) 
         names.push_back(c.name);
     int selected = int(e.selected);
     if (PaddockSelect("current-cup", "", &selected, names,
-                      std::max(1.0F, width - previous - next - options - order - 8 * (order > 0 ? 4 : 3))))
+                      std::max(1.0F, width - buttons - order - (order > 0 ? 8.F : 0.F))))
         CupChoose(unsigned(selected));
     ImGui::SameLine(0, 8);
     if (CupAction("next-cup", "> RB", next))
         CupChoose((e.selected + 1) % unsigned(e.cups.size()));
-    ImGui::SameLine(0, 8);
     if (order > 0) {
+        ImGui::SameLine(0, 8);
         int shuffled = e.cups[e.selected].shuffle ? 1 : 0;
         if (PaddockSelect("cup-order", "", &shuffled, {"Lineup order", "Shuffled order"}, order)) {
             e.cups[e.selected].shuffle = shuffled == 1;
             e.dirty = true;
         }
-        ImGui::SameLine(0, 8);
     }
-    if (CupAction("cup-options", "Cup options", options))
-        e.options_requested = true;
+    if (!options_tab) {
+        ImGui::SameLine(0, 8);
+        if (CupAction("cup-options", "Cup options", options))
+            e.options_requested = true;
+    }
     ImGui::EndDisabled();
     PaddockGap(compact ? 6 : 12);
     auto& cup = e.cups[e.selected];
     const float sub = ImGui::GetCursorPosY();
     if (e.page == 1) {
         const float add_width = CupActionWidth("X / Add track");
-        const auto heading = "Race lineup / " + std::to_string(cup.rounds.size()) + " rounds";
+        const auto heading =
+            "Race lineup / " + std::to_string(cup.rounds.size()) + (cup.rounds.size() == 1 ? " round" : " rounds");
         const float heading_width = std::max(1.0F, width - add_width - 12);
         const float heading_height = PaddockTextHeight(PaddockSign(22), heading, heading_width, true);
         const float sub_left = ImGui::GetCursorPosX();
@@ -987,7 +999,8 @@ void DrawCustomCupEditor(const dkr::mods::code::LibraryItem& item, bool locked) 
             ImGui::BeginDisabled(i == e.cups.size() && e.cups.size() >= 32);
             const auto label = i == e.cups.size() ? "+ New cup" : e.cups[i].name;
             const auto detail = i == e.cups.size() ? "Create a race lineup"
-                                                   : std::to_string(e.cups[i].rounds.size()) + " rounds / " +
+                                                   : std::to_string(e.cups[i].rounds.size()) +
+                                                         (e.cups[i].rounds.size() == 1 ? " round / " : " rounds / ") +
                                                          (e.cups[i].shuffle ? "shuffled" : "lineup order");
             if (CupAction("cup", label, card, false, 86, i == e.selected, detail)) {
                 if (i == e.cups.size()) {
@@ -1059,7 +1072,7 @@ void DrawCustomCupEditor(const dkr::mods::code::LibraryItem& item, bool locked) 
         ImGui::SetCursorScreenPos({footer_origin.x + width - back_width, footer_origin.y});
         ImGui::BeginDisabled(e.save_pending);
         if (CupAction("back", "Back", back_width) ||
-            (top && !moving && (CupKey(ImGuiKey_GamepadFaceRight) || CupKey(ImGuiKey_Escape))))
+            (!e.save_pending && top && !moving && (CupKey(ImGuiKey_GamepadFaceRight) || CupKey(ImGuiKey_Escape))))
             e.close_requested = true;
         ImGui::EndDisabled();
         const auto type = PaddockReading(14, false, 1.3F);

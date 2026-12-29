@@ -84,7 +84,7 @@ void cache_bundle(const Bundle& bundle, const std::filesystem::path& directory, 
 }
 PayloadFile::PayloadFile(const std::filesystem::path& partial, const Payload& expected)
     : path_(private_storage_path(partial)), expected_(expected) {
-    if (!valid_digest(expected.digest) || !expected.size || expected.size > MaxTransferBytes)
+    if (!valid_digest(expected.digest) || !expected.size || expected.size > MaxStaged)
         throw Error("Invalid online payload file budget.");
     check_storage(path_.parent_path(), true);
     if (std::filesystem::exists(path_))

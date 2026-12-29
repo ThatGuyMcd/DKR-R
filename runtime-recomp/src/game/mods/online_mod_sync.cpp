@@ -5,6 +5,7 @@
 #include "../cache_repair.hpp"
 #include "online_library_sync.hpp"
 #include "online_mod_sync.hpp"
+#include "official_catalogue.hpp"
 #include "online_mod_cache.hpp"
 #include "online_mod_runtime.hpp"
 #include <algorithm>
@@ -96,7 +97,7 @@ bool ModSync::start(SyncPhase phase) {
 }
 void ModSync::consent(bool accept, bool keep_offline, std::string code_offer) {
     std::lock_guard lock(mutex_);
-    if (state_.phase != SyncPhase::Review)
+    if (state_.phase != SyncPhase::Review || state_.host_files)
         return;
     if (accept && state_.manifest && !state_.manifest->code.empty() &&
         (state_.offer.empty() || code_offer != state_.offer)) {
@@ -106,6 +107,14 @@ void ModSync::consent(bool accept, bool keep_offline, std::string code_offer) {
     decision_ = accept;
     keep_offline_ = keep_offline;
     state_.error.clear();
+    changed_.notify_all();
+}
+void ModSync::consent_host_files(std::string_view offer, bool accept) {
+    std::lock_guard lock(mutex_);
+    if (state_.phase != SyncPhase::Review || !state_.host_files || offer.empty() ||
+        state_.offer != offer || decision_.has_value())
+        return;
+    decision_ = accept;
     changed_.notify_all();
 }
 void ModSync::cancel() {
@@ -137,9 +146,42 @@ bool ModSync::prepare_host(SyncSettings settings, std::filesystem::path legacy, 
                 settings.online_root = private_storage_path(settings.online_root);
                 folders(settings);
                 progress("Freezing the host's selected mods");
-                auto bundle = std::make_shared<const Bundle>(
-                    export_host(legacy, labs, revision, ai, stop, settings.offline_code_root, settings.host_version,
-                                settings.imported_roms));
+                // Freeze one file at a time in the same private cache used by
+                // preparation. Never pin an entire lobby's archives in RAM.
+                const auto cache = settings.online_root / "payloads";
+                const auto stage = [&](const Payload& item, const Bytes& data) {
+                    require_running(stop);
+                    if (dkr::lobby_stability::verify_or_repair_download(settings.online_root, "payloads", item, stop))
+                        return;
+                    if (data.size() != item.size || sha256(data) != item.digest)
+                        throw Error("Host mod bundle failed payload verification.");
+                    if (std::filesystem::space(cache).available < item.size + 1280ULL * MiB)
+                        throw Error("Insufficient free space to cache the next hosted mod.");
+                    try {
+                        write_new_file(cache / item.digest, data);
+                    } catch (...) {
+                        if (!cached_payload(cache, item))
+                            throw;
+                    }
+                };
+                auto frozen = export_host(legacy, labs, revision, ai, stop, settings.offline_code_root,
+                                          settings.host_version, settings.imported_roms, stage);
+                // One host worker serves all peers. Share concurrent reads
+                // without retaining an archive after the last sender leaves it.
+                frozen.reload = [cache, active = std::map<std::string, std::weak_ptr<const Bytes>>{}]
+                                (const Payload& item) mutable -> std::shared_ptr<const Bytes> {
+                    auto& slot = active[item.digest];
+                    if (auto existing = slot.lock())
+                        return existing;
+                    const auto file = cache / item.digest;
+                    check_storage(file, false);
+                    auto data = std::make_shared<const Bytes>(read_file(file, static_cast<std::size_t>(item.size)));
+                    if (data->size() != item.size || sha256(*data) != item.digest)
+                        throw Error("A hosted mod changed in the private cache. Restart the lobby.");
+                    slot = data;
+                    return data;
+                };
+                auto bundle = std::make_shared<const Bundle>(std::move(frozen));
                 const auto exported = Clock::now();
                 SyncView ready;
                 ready.phase = SyncPhase::HostReady;
@@ -147,14 +189,6 @@ bool ModSync::prepare_host(SyncSettings settings, std::filesystem::path legacy, 
                 ready.offer = identity(bundle->manifest);
                 ready.total = transfer_size(bundle->manifest);
                 if (has_mods(bundle->manifest)) {
-                    try {
-                        cache_bundle(*bundle, settings.online_root / "payloads", stop);
-                    } catch (const Error&) {
-                        for (const auto& payload : bundle->manifest.payloads)
-                            dkr::lobby_stability::verify_or_repair_download(settings.online_root, "payloads", payload,
-                                                                            stop);
-                        cache_bundle(*bundle, settings.online_root / "payloads", stop);
-                    }
                     ready.profile = prepare_profile(
                         bundle->manifest, settings.online_root / "payloads", settings.imported_roms,
                         settings.online_root, settings.worker, stop, [&](auto stage) { progress(stage); }, legacy,
@@ -411,7 +445,9 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
     dkr::lobby_stability::PhaseBudget deadlines;
     dkr::online_stability::TransferWindow transfer;
     Download download;
+    std::uint32_t offer_bytes = 0;
     std::set<std::string> verified;
+    std::shared_ptr<const std::set<std::string>> host_files;
     ChunkInbox inbox;
     std::unique_ptr<PayloadFile> file;
     std::shared_ptr<const Profile> profile;
@@ -435,7 +471,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                       download.digest(),
                       {},
                       static_cast<std::uint32_t>(download.received_bytes()),
-                      static_cast<std::uint32_t>(transfer_size(download.manifest())),
+                      offer_bytes,
                       {static_cast<std::uint8_t>(phase)}};
         for (const auto c : stage.substr(0, 240))
             value.bytes.push_back(c >= 32 && c <= 126 ? c : ' ');
@@ -451,7 +487,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
     };
     const auto stage_heartbeat = [&](ProgressPhase phase) {
         const auto digest = download.digest();
-        const auto total = static_cast<std::uint32_t>(transfer_size(download.manifest()));
+        const auto total = offer_bytes;
         return std::jthread([&, digest, total, phase](std::stop_token heartbeat_stop) {
             while (!heartbeat_stop.stop_requested() && !stop.stop_requested()) {
                 const auto current = snapshot();
@@ -478,11 +514,15 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             throw Error(network.failure_reason.empty() ? "The host connection ended during mod admission."
                                                        : network.failure_reason);
         if (network.offer) {
+            if (!settings.official_manifest.empty() && network.offer->digest != settings.official_manifest)
+                throw Error("The official selection changed. Refresh the lobby before joining.");
             download.offer(network.offer->digest, network.offer->bytes);
             saw_offer = true;
             dkr::lobby_stability::manifest(this, download.digest());
         }
         if (network.lobby) {
+            if (!settings.official_manifest.empty() && !saw_offer)
+                throw Error("The official room did not supply its selected content.");
             if (saw_offer && (!prepared || download.phase() != TransferPhase::Verified))
                 throw Error("Lobby admission preceded complete local mod preparation.");
             // Keep immutable resources pinned for the match/rematch. The
@@ -496,7 +536,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             if (saw_offer) {
                 ready.manifest = std::make_shared<const Manifest>(download.manifest());
                 ready.offer = download.digest();
-                ready.received = ready.total = transfer_size(download.manifest());
+                ready.received = ready.total = offer_bytes;
             }
             ready.stage = "Host mods verified for this session";
             publish(ready);
@@ -537,7 +577,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             throw Error("This mod admission phase exceeded its time budget. Retry to reuse verified files.");
         dkr::lobby_stability::counters(
             this, download.received_bytes(),
-            saw_offer && phase != TransferPhase::Manifest ? transfer_size(download.manifest()) : 0, wire_bytes,
+            offer_bytes, wire_bytes,
             cached_bytes, retries);
         SyncPacket packet;
         unsigned drained = 0;
@@ -547,7 +587,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 throw Error("Mod response belongs to a different host selection.");
             if (message.operation == Operation::Progress) {
                 if (download.phase() != TransferPhase::Payloads ||
-                    message.total != transfer_size(download.manifest()) || message.bytes.empty() ||
+                    message.total != offer_bytes || message.bytes.empty() ||
                     message.bytes[0] != static_cast<std::uint8_t>(ProgressPhase::Downloading))
                     continue;
                 const std::string label(message.bytes.begin() + 1, message.bytes.end());
@@ -588,11 +628,17 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                         gaps.progress(Clock::now());
                     }
                     if (advanced && download.phase() == TransferPhase::Consent) {
+                        if (!settings.official_manifest.empty())
+                            validate_official_content(settings.official_room, settings.official_revision,
+                                                      settings.official_manifest, download.manifest());
                         SyncView review;
                         review.phase = SyncPhase::Review;
                         review.manifest = std::make_shared<const Manifest>(download.manifest());
                         review.offer = download.digest();
-                        review.total = transfer_size(download.manifest());
+                        // The digest cannot change during admission. Avoid
+                        // re-sorting thousands of rows for each bulk packet.
+                        offer_bytes = static_cast<std::uint32_t>(transfer_size(download.manifest()));
+                        review.total = offer_bytes;
                         review.stage = "Review the host's required mods";
                         publish(std::move(review));
                     }
@@ -637,31 +683,49 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 {
                     std::lock_guard lock(mutex_);
                     state_.phase = SyncPhase::Downloading;
-                    state_.library_fetch = bool(settings.library);
-                    keep_requested = keep_offline_;
+                    state_.library_fetch = settings.library && !host_files;
+                    keep_requested = keep_offline_ && !host_files;
                 }
                 // Even an installed-library scan can outlast a provisional
                 // route's idle timeout on slow storage. Consent is still local;
                 // these authenticated status packets grant no asset access.
                 auto heartbeat = stage_heartbeat(ProgressPhase::Review);
-                if (std::any_of(download.manifest().payloads.begin(), download.manifest().payloads.end(),
+                if (!host_files && std::any_of(download.manifest().payloads.begin(), download.manifest().payloads.end(),
                                 [](const auto& p) { return p.kind == PayloadKind::Xdelta; })) {
                     progress("Checking the packaged mod importer before downloading");
                     verify_online_worker(settings.worker, settings.online_root, stop);
                 }
-                progress("Checking installed patches to avoid unnecessary downloads");
-                verified = cache_installed_payloads(download.manifest(), settings.online_root / "payloads",
+                if (!host_files) {
+                    progress("Checking installed patches to avoid unnecessary downloads");
+                    verified = cache_installed_payloads(download.manifest(), settings.online_root / "payloads",
                                                     settings.offline_legacy_root, stop, settings.offline_tracks_root,
                                                     settings.offline_code_root, settings.host_version);
-                if (settings.library &&
+                }
+                if (!host_files && settings.library &&
                     library::needs_download(download.manifest(), settings.online_root, verified, stop)) {
                     progress("Fetching missing verified releases from the Mod Library");
-                    settings.library(download.manifest(), settings.online_root / "payloads", verified, stop,
+                    try {
+                        settings.library(download.manifest(), settings.online_root / "payloads", verified, stop,
                                      [&](std::uint64_t resolved, std::uint64_t transferred) {
                                          std::lock_guard lock(mutex_);
                                          state_.received = resolved;
                                          state_.library_bytes = transferred;
                                      });
+                    } catch (const library::Unlisted& missing) {
+                        if (!settings.player_hosted || missing.digests.empty())
+                            throw;
+                        require_running(stop);
+                        host_files = std::make_shared<const std::set<std::string>>(missing.digests);
+                        // Stay in the transport's original consent phase. Keep
+                        // checking the peer and its frozen offer during review.
+                        std::lock_guard lock(mutex_);
+                        decision_.reset();
+                        state_.phase = SyncPhase::Review;
+                        state_.host_files = host_files;
+                        state_.library_fetch = false;
+                        state_.stage = "Some required files aren't in the Mod Library";
+                        continue;
+                    }
                     require_running(stop);
                 }
                 heartbeat.request_stop();
@@ -670,7 +734,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 payload_began = Clock::now();
                 progress("Checking the lobby's exact files in the separate online cache");
                 std::lock_guard lock(mutex_);
-                if (settings.library)
+                if (settings.library && !host_files)
                     state_.received = state_.total;
             }
         }
@@ -693,7 +757,7 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 download.cached(found->digest, found->size);
                 continue;
             }
-            if (settings.library)
+            if (settings.library && (!host_files || !host_files->contains(found->digest)))
                 throw Error("Library file failed validation. Retry sync or install the exact release locally.");
             dkr::lobby_stability::verify_or_repair_download(settings.online_root, "partials", *found, stop);
             file = std::make_unique<PayloadFile>(settings.online_root / "partials" / found->digest, *found);
@@ -793,6 +857,8 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
                 static_cast<long long>(
                     std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - preparation_began).count()));
             require_running(stop);
+            if (!settings.official_manifest.empty() && runtime->fingerprint() != settings.official_resources)
+                throw Error("Local content does not match the official room.");
             if (!link_.verify_local(download.digest(), runtime->fingerprint(), error))
                 throw Error(error);
             heartbeat.request_stop();

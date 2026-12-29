@@ -6,7 +6,8 @@ bool g_achievement_reset_scroll = false;
 bool g_achievement_import = false, g_achievement_cloud_reset = false;
 std::uint64_t g_reset_account_generation = 0, g_reset_collection_epoch = 0;
 std::uint64_t g_achievement_import_generation = 0, g_achievement_import_epoch = 0;
-bool g_achievement_settings = false, g_achievement_reset = false, g_achievement_recognise = false;
+int g_achievement_section = 0;
+bool g_achievement_reset = false, g_achievement_recognise = false;
 ach::CollectionRef g_achievement_reset_target, g_achievement_restore_target;
 std::string g_achievement_focus_row;
 ach::Toast g_achievement_toast;
@@ -109,7 +110,8 @@ void DrawPinnedAchievement() {
     const auto& entry = state->entries[std::size_t(found - definitions.begin())];
     const auto* viewport = ImGui::GetMainViewport();
     const float width = std::min(330.F, viewport->WorkSize.x - 32.F);
-    ImGui::SetNextWindowPos({viewport->WorkPos.x + 16.F, viewport->WorkPos.y + 16.F});
+    ImGui::SetNextWindowPos({viewport->WorkPos.x + 20.F, viewport->WorkPos.y + viewport->WorkSize.y * .5F},
+                            ImGuiCond_Always, {0.F, .5F});
     ImGui::SetNextWindowSize({width, 0});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 12.F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {14.F, 12.F});
@@ -117,7 +119,8 @@ void DrawPinnedAchievement() {
     ImGui::Begin("Pinned achievement##dkr", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
-    PaddockText(PaddockReading(15.F, true), PaddockRgb(0xFFCB66), found->title, width - 28.F);
+    PaddockText(PaddockReading(13.F, true), PaddockRgb(0x81E5CF), "Pinned goal", width - 28.F);
+    PaddockText(PaddockReading(15.F, true), PaddockRgb(0xFFF6DA), found->title, width - 28.F);
     if (found->target > 1 && found->kind != ach::Kind::TimeTrial && found->kind != ach::Kind::Developer) {
         const auto progress = std::to_string(entry.progress) + " / " + std::to_string(found->target);
         PaddockText(PaddockReading(14.F), PaddockRgb(0xFFF6DA), progress, width - 28.F);
@@ -127,10 +130,10 @@ void DrawPinnedAchievement() {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(2);
 }
-void DrawAchievementToast() {
+void DrawAchievementToast(bool example = false) {
     const auto state = ach::view();
     const auto& p = state->preferences;
-    if (!p.notifications) {
+    if (!p.notifications && !example) {
         g_achievement_toast = {};
         ach::Toast discard;
         while (ach::next_toast(discard)) {
@@ -140,9 +143,9 @@ void DrawAchievementToast() {
     // Launcher and in-game overlays use separate ImGui contexts. A shared
     // monotonic clock keeps a toast's lifetime correct across that handoff.
     const auto time = double(SDL_GetTicks64()) * .001;
-    if (!g_achievement_toast.id.empty() && time - g_achievement_toast_started >= p.duration)
+    if (!example && !g_achievement_toast.id.empty() && time - g_achievement_toast_started >= p.duration)
         g_achievement_toast = {};
-    if (g_achievement_toast.id.empty()) {
+    if (!example && g_achievement_toast.id.empty()) {
         if (!ach::next_toast(g_achievement_toast))
             return;
         g_achievement_toast_started = time;
@@ -156,33 +159,33 @@ void DrawAchievementToast() {
     const auto title = PaddockReading(17.F * scale, true, 1.25F);
     const auto label = PaddockReading(13.F * scale, false, 1.1F);
     const float text_width = std::max(50.F, width - 88.F * scale);
-    const auto title_size =
-        title.font->CalcTextSizeA(title.size, FLT_MAX, text_width, g_achievement_toast.title.c_str());
+    const char* caption = example ? "First balloon" : g_achievement_toast.title.c_str();
+    const auto title_size = title.font->CalcTextSizeA(title.size, FLT_MAX, text_width, caption);
     const float height = std::max(80.F * scale, title_size.y + label.size + padding * 2 + 5.F);
     float x = p.position == 0 ? origin.x + (extent.x - width) * .5F : origin.x + extent.x - width - 20.F;
     float y = p.position == 2 ? origin.y + 20.F : origin.y + extent.y - height - 20.F;
-    const float elapsed = float(time - g_achievement_toast_started);
+    const float elapsed = example ? 1.F : float(time - g_achievement_toast_started);
     if (!p.reduced_motion)
         y += (p.position == 2 ? -1.F : 1.F) * (1.F - PaddockEase(std::min(elapsed / .22F, 1.F))) * 16.F;
     ImGui::SetNextWindowPos({x, y});
     ImGui::SetNextWindowSize({width, height});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, height * .5F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.F * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {padding, padding});
     ImGui::PushStyleColor(ImGuiCol_WindowBg, PaddockRgb(0x0A202D, 244));
-    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x2C6577));
+    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0xFFC653));
     ImGui::Begin("Achievement unlocked##dkr-toast", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus);
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
     DrawAchievementBadge({x + padding, y + (height - 50.F * scale) * .5F}, 50.F * scale, "!", true);
     auto* draw = ImGui::GetWindowDrawList();
     const ImVec2 text{x + padding + 64.F * scale, y + padding};
     draw->AddText(label.font, label.size, text, PaddockRgb(0xFFCB66), "ACHIEVEMENT UNLOCKED");
     draw->AddText(title.font, title.size, {text.x, text.y + label.size + 6.F}, PaddockRgb(0xFFF6DA),
-                  g_achievement_toast.title.c_str(), nullptr, text_width);
+                  caption, nullptr, text_width);
     ImGui::End();
     ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleVar(3);
 }
 void AchievementFileDialog(bool importing, ach::CollectionRef selection) {
     StartDialogJob([importing, selection]() -> std::function<void()> {
@@ -203,22 +206,12 @@ void AchievementFileDialog(bool importing, ach::CollectionRef selection) {
         };
     });
 }
-void DrawAchievementPreferences(float width, const ach::View& state) {
-    if (SettingsButton("Back to achievements")) {
-        g_achievement_settings = false;
-        return;
-    }
-    PaddockGap(14.F);
-    constexpr float gap = 12.F;
-    const bool side_by_side = width >= 640.F;
-    const float column = side_by_side ? (width - gap) * .5F : width;
-    const auto top = ImGui::GetCursorScreenPos();
-    const auto paint = [](ImDrawList* draw, ImVec2 min, ImVec2 max) {
-        PaddockPanel(draw, min, max, {PaddockRound(10.F), PaddockRgb(0x0C293A), PaddockRgb(kSetBorder), 1.F});
-    };
-
-    PaddockBox notifications(column, {14.F, 14.F});
-    float inner = notifications.Inner();
+void DrawAchievementPanel(ImDrawList* draw, ImVec2 min, ImVec2 max) {
+    PaddockPanel(draw, min, max, {PaddockRound(10.F), PaddockRgb(0x0C293A), PaddockRgb(kSetBorder), 1.F});
+}
+void DrawAchievementNotifications(float width, const ach::View& state) {
+    PaddockBox notifications(width, {14.F, 14.F});
+    const float inner = notifications.Inner();
     DetailHeading("Notifications", inner);
     auto p = state.preferences;
     bool changed = false;
@@ -247,12 +240,11 @@ void DrawAchievementPreferences(float width, const ach::View& state) {
     PaddockGap(8.F);
     if (SettingsButton("Preview notification"))
         ach::preview();
-    const float left_height = notifications.End(paint);
-
-    ImGui::SetCursorScreenPos(side_by_side ? ImVec2{top.x + column + gap, top.y}
-                                           : ImVec2{top.x, top.y + left_height + gap});
-    PaddockBox collection(column, {14.F, 14.F});
-    inner = collection.Inner();
+    notifications.End(DrawAchievementPanel);
+}
+void DrawAchievementCollection(float width, const ach::View& state) {
+    PaddockBox collection(width, {14.F, 14.F});
+    const float inner = collection.Inner();
     DetailHeading("Your collection", inner);
     DetailText("Achievements stay separate from your game saves. Starting another adventure will not erase them.",
                inner);
@@ -287,9 +279,7 @@ void DrawAchievementPreferences(float width, const ach::View& state) {
             g_achievement_import = true;
         }
     }
-    collection.End(paint);
-    ImGui::SetCursorScreenPos({top.x, std::max(top.y + left_height, ImGui::GetItemRectMax().y)});
-    ImGui::Dummy({width, 0.F});
+    collection.End(DrawAchievementPanel);
     PaddockGap(18);
     DetailText(
         "Challenge objectives inspired by Delmaru's Diddy Kong Racing achievement set. Local DKR-R implementation, wording and badge designs. Not connected to RetroAchievements.",
@@ -327,28 +317,39 @@ bool DrawAchievementGalleryCard(const ach::Definition& badge, const ach::Entry& 
     DrawAchievementBadge({press.min.x + pad, press.min.y + 8.F}, 36.F, AchievementBadge(badge), entry.unlocked);
     const auto title = PaddockReading(16.F, true, 1.17F);
     const auto meta = PaddockReading(13.F, false, 1.24F);
+    const bool row = width >= 600.F;
     const float category_width = std::min(PaddockMeasure(meta, badge.category), width - 64.F);
-    PaddockTextAt(draw, meta, {press.max.x - pad - category_width, press.min.y + 14.F}, category_width + 0.5F,
-                  badge.category, {PaddockRgb(kSetMuted)});
-    PaddockTextAt(draw, title, {press.min.x + pad, press.min.y + 50.F}, width - 2.F * pad, badge.title,
-                  {PaddockRgb(kSetText)});
+    if (row) {
+        PaddockTextAt(draw, title, {press.min.x + 60.F, press.min.y + 9.F}, width - 243.F, badge.title,
+                      {PaddockRgb(kSetText)});
+        PaddockTextAt(draw, meta, {press.min.x + 60.F, press.max.y - 26.F}, width - 243.F, badge.category,
+                      {PaddockRgb(kSetMuted)});
+    } else {
+        PaddockTextAt(draw, meta, {press.max.x - pad - category_width, press.min.y + 14.F}, category_width + 0.5F,
+                      badge.category, {PaddockRgb(kSetMuted)});
+        PaddockTextAt(draw, title, {press.min.x + pad, press.min.y + 50.F}, width - 2.F * pad, badge.title,
+                      {PaddockRgb(kSetText)});
+    }
     const bool progress = AchievementHasProgress(badge) && !entry.unlocked;
     const std::string status =
         entry.unlocked ? (entry.restored ? "Recognised" : "Unlocked")
         : pinned       ? "Pinned"
         : progress ? std::to_string(std::clamp(entry.progress, 0, badge.target)) + " / " + std::to_string(badge.target)
                    : "Locked";
-    PaddockTextAt(draw, meta, {press.min.x + 12.F, press.max.y - (progress ? 34.F : 25.F)}, width - 24.F, status,
+    const auto anchor = row ? ImVec2{press.max.x - 162.F, press.min.y + 18.F}
+                            : ImVec2{press.min.x + 12.F, press.max.y - (progress ? 34.F : 25.F)};
+    PaddockTextAt(draw, meta, anchor, row ? 150.F : width - 24.F, status,
                   {PaddockRgb(entry.unlocked ? 0x42D6BC
                               : pinned       ? kSetWarm
                                              : kSetMuted)});
     if (progress) {
         const float y = press.max.y - 12.F;
         const float fraction = std::clamp(float(entry.progress) / float(badge.target), 0.F, 1.F);
-        PaddockFill(draw, {press.min.x + 12.F, y}, {press.max.x - 12.F, y + 4.F}, PaddockRound(2.F),
+        const float left = row ? press.max.x - 162.F : press.min.x + 12.F;
+        PaddockFill(draw, {left, y}, {press.max.x - 12.F, y + 4.F}, PaddockRound(2.F),
                     PaddockCol(0x071B28));
         if (fraction > 0.F)
-            PaddockFill(draw, {press.min.x + 12.F, y}, {press.min.x + 12.F + (width - 24.F) * fraction, y + 4.F},
+            PaddockFill(draw, {left, y}, {left + (press.max.x - 12.F - left) * fraction, y + 4.F},
                         PaddockRound(2.F), PaddockCol(kSetWarm));
     }
     ImGui::PopID();
@@ -406,7 +407,7 @@ void DrawAchievementDetail(const ach::View& state, const std::vector<ach::Defini
             ach::pin(state.pinned == found->id ? "" : found->id);
         if (!entry.unlocked && found->restorable && entry.progress >= found->target)
             DetailText(
-                "This milestone is already present in your save. Settings lets you recognise existing progress explicitly.",
+                "This milestone is already in your save. Open Collection and choose Recognise existing progress.",
                 width, kSetMuted);
         if (found->kind == ach::Kind::Driver)
             DetailText("New balloons only. Leaving Adventure or closing the game restarts this challenge.", width,
@@ -448,6 +449,11 @@ void DrawAchievementGallery(float width, const ach::View& state, const std::vect
         const auto search = lower(g_achievement_search.data());
         for (unsigned i = 0; i < definitions.size(); ++i) {
             const auto& badge = definitions[i];
+            if (g_achievement_section == 1) {
+                if (badge.id == state.pinned)
+                    entries.push_back(i);
+                continue;
+            }
             const auto& entry = state.entries[i];
             if ((g_achievement_filter == 1 && entry.unlocked) || (g_achievement_filter == 2 && !entry.unlocked) ||
                 (!g_achievement_category.empty() && badge.category != g_achievement_category))
@@ -471,17 +477,19 @@ void DrawAchievementGallery(float width, const ach::View& state, const std::vect
         }
         constexpr float gap = 9.F;
         const float available = ImGui::GetContentRegionAvail().x - 4.F;
-        const std::size_t columns = available >= 660.F ? 3U : available >= 420.F ? 2U : 1U;
+        const std::size_t columns = available >= 1220.F && entries.size() > 1 ? 2U : 1U;
         const float card_width = std::floor((available - gap * float(columns - 1U)) / float(columns));
         const auto at = ImGui::GetCursorScreenPos();
         const auto title = PaddockReading(16.F, true, 1.17F);
         float y = at.y;
         for (std::size_t row = 0; row < entries.size(); row += columns) {
             const auto end = std::min(row + columns, entries.size());
-            float card_height = 109.F;
+            float card_height = card_width >= 600.F ? 62.F : 109.F;
             for (std::size_t index = row; index < end; ++index) {
                 const auto& badge = definitions[entries[index]];
-                card_height = std::max(card_height, 87.F + PaddockTextHeight(title, badge.title, card_width - 22.F));
+                card_height = std::max(card_height, card_width >= 600.F
+                    ? 42.F + PaddockTextHeight(title, badge.title, card_width - 243.F)
+                    : 87.F + PaddockTextHeight(title, badge.title, card_width - 22.F));
             }
             for (std::size_t index = row; index < end; ++index) {
                 const unsigned id = entries[index];
@@ -496,7 +504,9 @@ void DrawAchievementGallery(float width, const ach::View& state, const std::vect
             y += card_height + gap;
         }
         if (entries.empty())
-            DetailText("No achievements match those filters.", available, kSetMuted);
+            DetailText(g_achievement_section == 1 ? "Open a locked achievement in Gallery and choose Pin goal."
+                                                 : "No achievements match those filters.",
+                       available, kSetMuted);
     }
     ImGui::EndChild();
     PaddockGap(6.F);
@@ -514,13 +524,40 @@ void DrawAchievementsPage(float width) {
     DrawPageHeading("ACHIEVEMENTS");
     const auto below = ImGui::GetCursorScreenPos();
     const float back_width = SettingsButtonWidth("Back to Play");
-    if (width >= 440.F)
-        ImGui::SetCursorScreenPos({header.x + width - back_width, header.y + 11.F});
-    if (PaddockTextLink("Back to Play"))
+    if (width >= ImGui::GetItemRectSize().x + back_width + 16.F)
+        ImGui::SetCursorScreenPos({header.x + width - back_width, header.y + 7.F});
+    if (PageHeaderButton("Back to Play", back_width))
         g_page_navigation_request = kPagePlay;
-    ImGui::SetCursorScreenPos({header.x, std::max(below.y, ImGui::GetItemRectMax().y) + 10.F});
-    if (g_achievement_settings) {
-        DrawAchievementPreferences(width, *state);
+    FinishPageHeader(header, std::max(below.y, ImGui::GetItemRectMax().y));
+    constexpr const char* sections[]{"GALLERY", "PINNED", "NOTIFICATIONS", "COLLECTION"};
+    const int previous = g_achievement_section;
+    if (!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false))
+            g_achievement_section = (g_achievement_section + 3) % 4;
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false))
+            g_achievement_section = (g_achievement_section + 1) % 4;
+    }
+    g_achievement_section = LauncherCategoryTabs("achievements", sections, {}, g_achievement_section, width);
+    g_achievement_reset_scroll |= previous != g_achievement_section;
+    PaddockGap(10.F);
+    if (g_achievement_section >= 2) {
+        const float height = std::max(112.F, PanelFooterBounds(ImGui::GetCurrentWindow()).Max.y -
+                                                 ImGui::GetCursorScreenPos().y - 8.F);
+        if (ImGui::BeginChild("##badge-options", {width, height}, false,
+                              ImGuiWindowFlags_NavFlattened | ImGuiWindowFlags_NoBackground)) {
+            LibraryNavigationScrollWindow(ImGui::GetCurrentWindow());
+            const float inner = ImGui::GetContentRegionAvail().x - 4.F;
+            if (g_achievement_section == 2)
+                DrawAchievementNotifications(inner, *state);
+            else
+                DrawAchievementCollection(inner, *state);
+            PaddockGap(12.F);
+            if (SettingsButton("Back to achievements"))
+                g_achievement_section = 0;
+        }
+        ImGui::EndChild();
+    } else if (g_achievement_section == 1) {
+        DrawAchievementGallery(width, *state, definitions);
     } else {
         {
             PaddockBox collection(width, {12.F, 10.F});
@@ -551,31 +588,11 @@ void DrawAchievementsPage(float width) {
         else if (state->status != "Saved on this device")
             DetailText(state->status, width, kSetMuted);
         PaddockGap(10.F);
-        const int previous_filter = g_achievement_filter;
-        if (!ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
-            if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false))
-                g_achievement_filter = (g_achievement_filter + 2) % 3;
-            if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false))
-                g_achievement_filter = (g_achievement_filter + 1) % 3;
-        }
-        const auto tabs = ImGui::GetCursorScreenPos();
-        const float settings_width = SettingsButtonWidth("Settings");
-        const bool inline_settings = width >= 440.F;
-        const int filter = SettingsSectionSigns({"ALL", "LOCKED", "UNLOCKED"}, g_achievement_filter,
-                                                width - (inline_settings ? settings_width + 9.F : 0.F), true);
-        if (filter >= 0)
-            g_achievement_filter = filter;
-        g_achievement_reset_scroll |= previous_filter != g_achievement_filter;
-        const float after_tabs = ImGui::GetCursorScreenPos().y;
-        if (inline_settings)
-            ImGui::SetCursorScreenPos({tabs.x + width - settings_width, tabs.y});
-        if (SettingsButton("Settings", settings_width))
-            g_achievement_settings = true;
-        ImGui::SetCursorScreenPos({tabs.x, std::max(after_tabs, ImGui::GetItemRectMax().y) + 9.F});
-        const bool wide = width >= 620.F;
+        const bool wide = width >= 720.F;
         constexpr float gap = 9.F;
-        const float field = wide ? std::clamp(width * .25F, 210.F, 240.F) : (width - gap) * .5F;
-        const float search_width = wide ? width - 2.F * (field + gap) : width;
+        const float field = wide ? std::clamp(width * .23F, 170.F, 240.F) : (width - gap) * .5F;
+        const float status_width = wide ? 148.F : std::min(148.F, field);
+        const float search_width = width - status_width - gap - (wide ? 2.F * (field + gap) : 0.F);
         const auto toolbar = ImGui::GetCursorScreenPos();
         SettingsLabel("Search achievements", search_width);
         const auto search = PaddockSearch("achievements", g_achievement_search.data(), g_achievement_search.size(),
@@ -589,8 +606,14 @@ void DrawAchievementsPage(float width) {
                                           g_achievement_reset_scroll = true;
                                       });
         }
-        const float search_bottom = ImGui::GetItemRectMax().y;
-        const float category_x = wide ? toolbar.x + search_width + gap : toolbar.x;
+        const float input_bottom = ImGui::GetItemRectMax().y;
+        ImGui::SetCursorScreenPos({toolbar.x + search_width + gap, toolbar.y});
+        ImGui::BeginGroup();
+        g_achievement_reset_scroll |= SettingsDropdown("##achievement-status", "Status", &g_achievement_filter,
+                                                       {"All", "Locked", "Unlocked"}, status_width, false, {}, 44.F);
+        ImGui::EndGroup();
+        const float search_bottom = std::max(input_bottom, ImGui::GetItemRectMax().y);
+        const float category_x = wide ? toolbar.x + search_width + status_width + 2.F * gap : toolbar.x;
         const float filters_y = wide ? toolbar.y : search_bottom + gap;
         std::vector<SettingsChoice> categories{{"All categories", {}, false}};
         int selected = 0;
@@ -636,15 +659,22 @@ void DrawAchievementsPage(float width) {
         g_achievement_recognise = false;
     }
     const float confirmation_width = std::max(140.F, std::min(520.F, ImGui::GetMainViewport()->WorkSize.x - 80.F));
+    const auto cancel_confirmation = [](DumpActionRow& actions) {
+        const bool cancel = actions.Button("Cancel") ||
+                            (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                                           ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+        ImGui::SetItemDefaultFocus();
+        if (cancel)
+            ImGui::CloseCurrentPopup();
+        return cancel;
+    };
     if (BeginPaddockModalWindow("Reset synced achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
         DetailText("Clear all badges and progress for this Discord profile on every device? Offline devices will "
                    "clear their old progress when they reconnect. This requires a connection and cannot be undone. "
                    "Game saves and signed-out achievements stay on this device.",
                    confirmation_width);
         DumpActionRow actions(confirmation_width);
-        if (actions.Button("Cancel"))
-            ImGui::CloseCurrentPopup();
-        if (actions.Button("Reset on all devices")) {
+        if (!cancel_confirmation(actions) && actions.Button("Reset on all devices")) {
             ach::request_reset(g_reset_account_generation, g_reset_collection_epoch);
             ImGui::CloseCurrentPopup();
         }
@@ -655,24 +685,20 @@ void DrawAchievementsPage(float width) {
                    "badges. Each badge or progress increase can be imported once. The signed-out copy stays here.",
                    confirmation_width);
         DumpActionRow actions(confirmation_width);
-        if (actions.Button("Merge my progress")) {
+        if (!cancel_confirmation(actions) && actions.Button("Merge my progress")) {
             ach::import_device(g_achievement_import_generation, g_achievement_import_epoch);
             ImGui::CloseCurrentPopup();
         }
-        if (actions.Button("Cancel"))
-            ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     if (BeginPaddockModalWindow("Reset achievements##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
         DetailText("Reset this achievement collection? Your game saves will not change. A backup is kept.",
                    confirmation_width);
         DumpActionRow actions(confirmation_width);
-        if (actions.Button("Reset collection")) {
+        if (!cancel_confirmation(actions) && actions.Button("Reset collection")) {
             ach::reset_collection(g_achievement_reset_target);
             ImGui::CloseCurrentPopup();
         }
-        if (actions.Button("Cancel"))
-            ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     if (BeginPaddockModalWindow("Recognise progress##confirm", ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -680,12 +706,10 @@ void DrawAchievementsPage(float width) {
             "Recognise milestones shown by the current adventure? Time trials and session challenges still need to be played. Recognised entries are labelled, not presented as new gameplay unlocks.",
             confirmation_width);
         DumpActionRow actions(confirmation_width);
-        if (actions.Button("Recognise progress")) {
+        if (!cancel_confirmation(actions) && actions.Button("Recognise progress")) {
             ach::restore_progress(g_achievement_restore_target);
             ImGui::CloseCurrentPopup();
         }
-        if (actions.Button("Cancel"))
-            ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
 }

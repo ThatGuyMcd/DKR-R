@@ -123,8 +123,8 @@
     {
       "id": "COPY-018",
       "file": "runtime_graphics_ui.inl",
-      "previous": "Adjust the game display and visual detail.",
-      "approved": "Display, effects and scenery.",
+      "previous": "Display, effects and scenery.",
+      "approved": "Display",
       "verification": "literal"
     },
     {
@@ -256,8 +256,8 @@
     {
       "id": "COPY-037",
       "file": "runtime_graphics_ui.inl",
-      "previous": "Renderer & performance",
-      "approved": "Advanced graphics",
+      "previous": "Advanced graphics",
+      "approved": "Advanced",
       "verification": "literal"
     },
     {
@@ -767,15 +767,15 @@
     {
       "id": "COPY-110",
       "file": "runtime_graphics_ui.inl",
-      "previous": "Restore graphics defaults",
-      "approved": "Restore original graphics",
+      "previous": "Restore original graphics",
+      "approved": "Presets##graphics",
       "verification": "literal"
     },
     {
       "id": "COPY-111",
       "file": "runtime_graphics_ui.inl",
-      "previous": "RESTORE GRAPHICS DEFAULTS",
-      "approved": "RESTORE ORIGINAL GRAPHICS",
+      "previous": "RESTORE ORIGINAL GRAPHICS",
+      "approved": "Restore original##graphics",
       "verification": "literal"
     },
     {

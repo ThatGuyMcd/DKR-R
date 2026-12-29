@@ -105,7 +105,7 @@ std::uint32_t character_stat(const CharacterRoster& roster, std::span<std::uint8
 }
 void dispatch_character_ai_event(CharacterRoster& roster, CharacterAiState& state, std::span<std::uint8_t> memory,
                                  const recomp_context& ctx, unsigned event, std::span<const std::uint8_t> unlocked,
-                                 OriginalPiHandler random) {
+                                 OriginalPiHandler random, std::optional<CharacterRoster>* results) {
     CharacterMenuFields fields;
     fields.fill(0x80000000U);
     CharacterMenuMemory g(memory, fields);
@@ -139,6 +139,13 @@ void dispatch_character_ai_event(CharacterRoster& roster, CharacterAiState& stat
     if (!humans || humans > 8 || racers < humans || racers > 8)
         throw Error("AI setup topology is out of range.");
     roster.scene_humans(humans);
+    // The trophy menu sets up its own scene before drawing the previous
+    // race's results. Keep participant slots, never sort by donor or place.
+    if (results && mode != 1) {
+        results->reset();
+        if (type == 0 && racers == humans)
+            results->emplace(roster);
+    }
     state = {};
     // Retail changes the local race type to hub (5) for time trials. Only
     // ordinary races and the three challenge types admit computer choices.
@@ -164,6 +171,8 @@ void dispatch_character_ai_event(CharacterRoster& roster, CharacterAiState& stat
         g.write(settings + 0x59 + 24 * i, ids[i], 1);
     state.humans = humans;
     state.racers = racers;
+    if (results && type == 0)
+        results->emplace(roster);
 }
 void dispatch_character_event(CharacterRoster& roster, std::span<std::uint8_t> guest, recomp_context& ctx,
                               unsigned event, std::uint32_t roster_address,

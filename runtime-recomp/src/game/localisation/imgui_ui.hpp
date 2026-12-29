@@ -3,6 +3,7 @@
 #include "../dialog_style.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "../tooltip.hpp"
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -68,12 +69,12 @@ template <class T, class... Args> void UiTextColored(const ImVec4& colour, T&& f
     }
 }
 template <class T, class... Args> void UiSetTooltip(T&& format, Args&&... args) {
-    const dkr::runtime::ui::ScopedDialogStyle style({12.0F, 8.0F}, 10.0F);
     if constexpr (sizeof...(Args) > 0) {
-        SetTooltip(LocalisedUi::format_copy(std::forward<T>(format)).data(), std::forward<Args>(args)...);
+        ImGuiTextBuffer text;
+        text.appendf(LocalisedUi::format_copy(std::forward<T>(format)).data(), std::forward<Args>(args)...);
+        dkr::runtime::ui::show_tooltip(text.c_str());
     } else {
-        const auto shown = LocalisedUi::copy(std::forward<T>(format));
-        SetTooltip("%.*s", int(shown.size()), shown.data());
+        dkr::runtime::ui::show_tooltip(LocalisedUi::copy(std::forward<T>(format)));
     }
 }
 template <class T> void UiTextUnformatted(T&& text, const char* end = nullptr) {

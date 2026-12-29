@@ -127,7 +127,21 @@ void bridge_checks() {
             const auto before = memory;
             const auto saved = c;
             const auto prior_draws = draws;
-            dispatch_character_ai_event(roster, ai, memory, c, 1, Stock, random_last);
+            std::optional<CharacterRoster> results;
+            dispatch_character_ai_event(roster, ai, memory, c, 1, Stock, random_last, &results);
+            if (mode == 0 && type == 0) {
+                check(results.has_value(), "Race should retain the result roster.");
+                auto menu = roster;
+                auto menu_state = ai;
+                dispatch_character_ai_event(menu, menu_state, memory, c, 0, Stock, random_last, &results);
+                g.write(Stack + 0x138, 1);
+                dispatch_character_ai_event(menu, menu_state, memory, c, 1, Stock, random_last, &results);
+                g.write(Stack + 0x138, mode);
+                for (unsigned slot = 0; slot < 8; ++slot)
+                    check(results && results->active(slot) == roster.active(slot),
+                          "Trophy portrait lost on menu setup.");
+            } else
+                check(!results, "Non-race scene captured race results.");
             check(!std::memcmp(&c, &saved, sizeof c), "AI bridge changed intercepted CPU context.");
             const bool admitted = mode != 1 && (type == 0 || (type >= 64 && type <= 66));
             check(draws - prior_draws == (admitted ? 7 : 0), "Excluded scene consumed AI RNG.");
@@ -173,8 +187,12 @@ void bridge_checks() {
             dispatch_character_ai_event(roster, ai, memory, c, 0, Stock, random_last);
             check(roster.active(7).empty(), "AI identity survived next scene.");
         }
-    check(character_presentation_slot(0xffff, 7) == 7 && character_presentation_slot(4, 7) == 8 &&
-              character_presentation_slot(0xffff, 255) == 8 && character_presentation_slot(2, 7) == 2,
+    for (unsigned slot = 0; slot < 8; ++slot) {
+        check(character_presentation_slot(slot, 7 - slot) == slot, "Human portrait used race order.");
+        check(character_presentation_slot(0xffff, slot) == slot, "AI portrait lost its participant slot.");
+    }
+    check(character_presentation_slot(8, 7) == 8 && character_presentation_slot(0xffff, 8) == 8 &&
+              character_presentation_slot(0xffff, 255) == 8 && character_presentation_slot(0xfffe, 1) == 8,
           "AI presentation sentinel mapping is unsafe.");
 }
 } // namespace

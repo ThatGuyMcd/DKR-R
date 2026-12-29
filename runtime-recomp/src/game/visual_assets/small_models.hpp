@@ -22,30 +22,32 @@ struct Lathe {
     Mesh& m;
     unsigned sides;
     bool vertical = false;
-    unsigned last = 0, count = 0;
+    unsigned last = 0, count = 0, ring = 0;
 
     void row(float radius, float axis, unsigned colour, bool shiny = false) {
         const unsigned start = unsigned(m.vertices.size()), n = radius == 0 ? 1U : sides;
-        for (unsigned i = 0; i < n; ++i) {
-            const float a = turn * i / sides, x = std::cos(a), y = std::sin(a);
+        for (unsigned i = 0; i < sides + (n != 1); ++i) {
+            const float a = turn * (i % sides) / sides, x = std::cos(a), y = std::sin(a);
             const float light = n == 1 ? 1 : .87F + .16F * (vertical ? y : -y) - .13F * x;
             const float shine = shiny && n > 1 ? std::pow(std::max(0.F, .8F * y - .6F * x), 12.F) * 128 : 0;
-            m.vertices.push_back({radius * x, vertical ? axis : radius * y, vertical ? radius * y : axis, 0, 0,
+            const float u = (i + (n == 1 ? .5F : 0.F)) / sides;
+            m.vertices.push_back({radius * x, vertical ? axis : radius * y, vertical ? radius * y : axis, u, ring / 7.F,
                                   tint(colour, light, shine)});
         }
         if (count) {
             for (unsigned i = 0; i < sides; ++i) {
-                const unsigned j = (i + 1) % sides;
+                const unsigned j = i + 1;
                 if (count == 1)
-                    m.indices.insert(m.indices.end(), {last, start + j, start + i});
+                    m.indices.insert(m.indices.end(), {last + i, start + j, start + i});
                 else if (n == 1)
-                    m.indices.insert(m.indices.end(), {last + i, last + j, start});
+                    m.indices.insert(m.indices.end(), {last + i, last + j, start + i});
                 else
                     join(m, last + i, last + j, start + i, start + j);
             }
         }
         last = start;
         count = n;
+        ++ring;
     }
 };
 } // namespace detail
@@ -66,20 +68,20 @@ inline std::vector<Mesh> make_rotor(Shape shape, unsigned lod, const Options& op
         duct.row(.80F, -.23F, 0x354055);
         duct.row(.98F, -.23F, 0x365179);
         if (!lod)
-            duct.row(1, -.13F, 0xc6d7ec);
+            duct.row(1, -.13F, 0xc6d7ec, true);
         if (!lod) {
             duct.row(1, .01F, 0x375784);
         }
         duct.row(1, .15F, 0xd2e6ff);
         if (!lod)
-            duct.row(.95F, .23F, 0xf2fcff);
+            duct.row(.95F, .23F, 0xf2fcff, true);
         duct.row(.80F, .23F, 0x9daec6);
         duct.row(.80F, -.23F, 0x354055);
     }
     Lathe hub{m, lod || fan ? 5U : 7U};
     hub.row(0, -.17F, 0x2e3143);
     hub.row(.225F, -.13F, 0x672233);
-    hub.row(.225F, .10F, 0xed343a);
+    hub.row(.225F, .10F, 0xed343a, true);
     if (!lod)
         hub.row(.155F, fan ? .21F : .31F, 0xff684a);
     const float tip = fan ? .24F : .38F;
@@ -94,34 +96,42 @@ inline std::vector<Mesh> make_rotor(Shape shape, unsigned lod, const Options& op
         const float a = turn * b / 3, c = std::cos(a), s = std::sin(a);
         const unsigned first = unsigned(m.vertices.size());
         auto section = [&](float reach, float sweep, float half, float pitch, unsigned rgb) {
-            for (auto side : {0U, 1U, 2U, 3U}) {
+            for (unsigned column = 0; column <= 4; ++column) {
+                const unsigned side = column % 4;
                 const float u = side == 0 ? -half : side == 2 ? half : 0.F;
                 const float x = u + sweep, y = reach * (fan ? (lod ? .71F : .755F) : 1);
                 const float z = pitch * u + (side == 1 ? .052F : side == 3 ? -.052F : 0);
                 const unsigned color = tint(rgb, side == 1 ? 1.F : side == 2 ? .54F : .76F, side == 1 ? 24 : 0);
-                m.vertices.push_back({x * c - y * s, x * s + y * c, z, 0, 0, color});
+                m.vertices.push_back({x * c - y * s, x * s + y * c, z, column * .25F, reach, color});
             }
-            unsigned k = unsigned(m.vertices.size()) - 4;
+            unsigned k = unsigned(m.vertices.size()) - 5;
             if (k != first)
                 for (unsigned i = 0; i < 4; ++i)
-                    join(m, k - 4 + i, k - 4 + (i + 1) % 4, k + i, k + (i + 1) % 4);
+                    join(m, k - 5 + i, k - 4 + i, k + i, k + i + 1);
         };
         section(.14F, 0, .077F, .76F, fan ? 0x9c1026 : 0x415276);
         if (!lod)
             section(.61F, .06F, fan ? .189F : .133F, .39F, fan ? 0xf42828 : 0xd9ecff);
         section(.83F, .12F, fan ? .135F : .10F, .22F, fan ? 0xff5932 : 0xf7faff);
-        unsigned k = unsigned(m.vertices.size()) - 4;
+        unsigned k = unsigned(m.vertices.size()) - 5;
         if (!fan) {
             // A hard paint boundary, with no extra coplanar faces.
-            for (unsigned j = 0; j < 4; ++j) {
+            for (unsigned j = 0; j < 5; ++j) {
                 auto v = m.vertices[k + j];
                 v.color = j == 1 ? 0x84ff41 : 0x14912d;
                 m.vertices.push_back(v);
             }
             section(.988F, .12F, .051F, .15F, 0x48ea17);
-            k += 8;
+            k += 10;
         }
-        join(m, k, k + 1, k + 3, k + 2);
+        const unsigned cap = unsigned(m.vertices.size());
+        for (unsigned j = 0; j < 4; ++j) {
+            auto tip = m.vertices[k + j];
+            tip.u = j == 1 || j == 2 ? 1.F : 0.F;
+            tip.v = j >= 2 ? 1.F : 0.F;
+            m.vertices.push_back(tip);
+        }
+        join(m, cap, cap + 1, cap + 3, cap + 2);
     }
     for (auto& part : parts)
         for (auto& v : part.vertices) {
@@ -175,10 +185,18 @@ inline Mesh make_balloon(std::span<const Rect> tiles, unsigned part, unsigned lo
             }
         }
         if ((part == 0 && row == 0) || (part == 1 && row == 4)) {
+            // A separate polar cap uses the end texels without pinching
+            // every triangle into the same horizontal UV line.
             const unsigned center = unsigned(m.vertices.size());
-            m.vertices.push_back({mid, source.top - y, 0, (mid - tile.x) / tile.w, row ? 1.F : 0.F, 0xffffff});
+            const float cap_v = row ? 1.F - .5F / tile.h : .5F / tile.h;
+            m.vertices.push_back({mid, source.top - y, 0, (mid - tile.x) / tile.w, cap_v, 0xffffff});
+            for (unsigned i = 0; i < n; ++i) {
+                auto p = m.vertices[start + i];
+                p.v = cap_v + .5F * (p.z / width) / tile.h;
+                m.vertices.push_back(p);
+            }
             for (unsigned i = 0; i < n; ++i)
-                m.indices.insert(m.indices.end(), {center, start + i, start + (i + 1) % n});
+                m.indices.insert(m.indices.end(), {center, center + 1 + i, center + 1 + (i + 1) % n});
         }
         prior = start;
     }

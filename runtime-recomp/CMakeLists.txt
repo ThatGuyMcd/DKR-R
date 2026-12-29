@@ -1127,6 +1127,14 @@ if(DKR_RUNTIME_BUILD_RT64)
     )
     dkr_stage_patch(
         rt64
+        "${CMAKE_BINARY_DIR}/generated/rt64-animation-residency"
+        rt64-opening-texture-fence
+        "${DKRPORT_ROOT}/patches/rt64/staged/0024-opening-texture-fence.patch"
+        src/render/rt64_texture_cache.cpp
+        KEEP_INCLUDE_DIRECTORIES
+    )
+    dkr_stage_patch(
+        rt64
         "${rt64_chain}"
         rt64-raster-compile-wakeups
         "${DKRPORT_ROOT}/patches/rt64/staged/0011-raster-compile-wakeups.patch"
@@ -3930,6 +3938,7 @@ if(BUILD_TESTING)
     target_include_directories(DKROnlineProfileTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKROnlineProfile COMMAND DKROnlineProfileTests)
     set_tests_properties(DKROnlineProfile PROPERTIES TIMEOUT 30)
+    dkr_add_look_behind_check()
     include(cmake/OnlineStability.cmake)
     dkr_add_online_stability()
     include(cmake/ModStoreCommunity.cmake)
