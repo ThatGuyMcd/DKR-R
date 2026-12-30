@@ -25,6 +25,8 @@ struct Lathe {
     unsigned last = 0, count = 0, ring = 0;
 
     void row(float radius, float axis, unsigned colour, bool shiny = false) {
+        if (sides == 0)
+            return;
         const unsigned start = unsigned(m.vertices.size()), n = radius == 0 ? 1U : sides;
         for (unsigned i = 0; i < sides + (n != 1); ++i) {
             const float a = turn * (i % sides) / sides, x = std::cos(a), y = std::sin(a);
