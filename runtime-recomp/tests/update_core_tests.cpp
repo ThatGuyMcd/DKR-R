@@ -185,6 +185,28 @@ int main(int argc, char** argv) {
     put(stage / "assets/updates/install.json", next);
     Artifact a;
     a.files = {file("DKR-R.exe", "new-exe"), file("new.dll", "new-dll"), file("assets/updates/install.json", next)};
+    // A failed backup has no complete restore tree. Retrying recovery must
+    // never ask for the missing files or overwrite an untouched installation.
+    auto transaction = install / ".dkr-update-transaction";
+    Json partial = {{"schema", 1}, {"state", "preparing"}, {"files", Json::array()}};
+    partial["files"].push_back(
+        {{"path", "DKR-R.exe"}, {"old", true}, {"new", false}, {"old_hash", hash_file(install / "DKR-R.exe")}});
+    put(transaction / "journal.json", partial.dump());
+    recover_files(install);
+    recover_files(install);
+    assert(transaction_state(install) == "recovered");
+    archive_transaction(install);
+    auto same = a;
+    same.files[0] = file("DKR-R.exe", "old-exe");
+    put(stage / "DKR-R.exe", "old-exe");
+    install_files(install, stage, same);
+    assert(!std::filesystem::exists(transaction / "backup/DKR-R.exe"));
+    assert(!std::filesystem::exists(stage / "DKR-R.exe"));
+    recover_files(install);
+    archive_transaction(install);
+    put(stage / "DKR-R.exe", "new-exe");
+    put(stage / "new.dll", "new-dll");
+    put(stage / "assets/updates/install.json", next);
     install_files(install, stage, a);
     assert(read_text(install / "DKR-R.exe") == "new-exe");
     assert(!std::filesystem::exists(install / "old.dll"));
