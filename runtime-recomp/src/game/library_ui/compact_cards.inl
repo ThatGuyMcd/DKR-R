@@ -2,7 +2,7 @@
 // actions use the existing Library owners.
 bool g_compact_card_capture = false;
 std::string StoreGridTitle(const std::string& title, float width) {
-    const auto type = PaddockSign(20.F, 1.25F);
+    const auto type = PaddockReading(18.F, true, 1.25F);
     const auto lines = PaddockWrap(type, title, width);
     if (lines.size() <= 2)
         return title;
@@ -26,46 +26,41 @@ void StoreGridCard(const StoreJson& row, float width, float title_height) {
     {
         StorePanel card(width);
         const auto inner = card.inner();
-        StoreCardCover(row, inner, std::clamp(inner * .53F, 100.F, 132.F), true);
+        StoreCardCover(row, inner, std::clamp(inner * .50F, 92.F, 145.F), true);
         const auto title = StoreText(row, "title", 200), shown = StoreGridTitle(title, inner);
         const auto at = ImGui::GetCursorScreenPos();
         const auto press = PaddockBeginPress("##title", {inner, title_height});
         PaddockTextStyle style;
         style.colour = PaddockCol(press.hover > .1F ? 0xFFCD67 : 0xFFF6DA);
-        PaddockTextAt(ImGui::GetWindowDrawList(), PaddockSign(20.F, 1.25F), at, inner, shown, style);
+        PaddockTextAt(ImGui::GetWindowDrawList(), PaddockReading(18.F, true, 1.25F), at, inner, shown, style);
         PaddockEndPress(press, 4.F);
         if (shown != title && (ImGui::IsItemHovered() || ImGui::IsItemFocused()))
             ImGui::SetTooltip("%s", title.c_str());
         if (press.pressed)
             StoreOpenMod(row, true);
-        PaddockGap(6.F);
-        StoreGridMetadata(dkr::localisation::format("library.by", {{"author", StoreText(row, "author", 100)}}), inner);
-        PaddockGap(5.F);
-        StoreGridMetadata(dkr::localisation::format("library.counts",
-                                                    {{"downloads", dkr::store::community::count(row, "downloadCount")},
+        PaddockGap(3.F);
+        StoreGridMetadata(StoreText(row, "author", 100) + "  ·  " + StoreText(row, "version", 80), inner);
+        StoreGridMetadata(StoreRating(row) + "  ·  " +
+                              dkr::localisation::format(
+                                  "library.counts", {{"downloads", dkr::store::community::count(row, "downloadCount")},
                                                      {"comments", dkr::store::community::count(row, "commentCount")}}),
                           inner);
         PaddockGap(8.F);
-        const auto tags = ImGui::GetCursorScreenPos();
-        StoreTags(row, inner);
-        ImGui::SetCursorScreenPos(
-            {tags.x, std::max(ImGui::GetCursorScreenPos().y, tags.y + PaddockBadgeSize("x").y + 8.F)});
-        ImGui::Separator();
-        PaddockGap(9.F);
-        if (inner >= 240.F) {
-            const auto footer = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos({footer.x, footer.y + 12.F});
-            StoreGridMetadata(StoreRating(row), inner - 140.F);
-            ImGui::SetCursorScreenPos({footer.x + inner - 130.F, footer.y});
-            StoreDownloadButton(row, StoreCurrentRelease(row), 130.F, true);
-            const float footer_height = std::max(44.F, ImGui::GetCursorScreenPos().y - footer.y);
-            ImGui::SetCursorScreenPos(footer);
-            ImGui::Dummy({inner, footer_height});
-        } else {
-            StoreGridMetadata(StoreRating(row), inner);
-            PaddockGap(7.F);
-            StoreDownloadButton(row, StoreCurrentRelease(row), inner, true);
-        }
+        const float gap = 8.F;
+        const bool side = inner >= 218.F;
+        const float half = side ? std::floor((inner - gap) * .5F) : inner;
+        const auto footer = ImGui::GetCursorScreenPos();
+        StoreDownloadButton(row, StoreCurrentRelease(row), half, true);
+        const float after_install = ImGui::GetCursorScreenPos().y;
+        if (side)
+            ImGui::SetCursorScreenPos({footer.x + half + gap, footer.y});
+        else
+            PaddockGap(gap);
+        if (StoreButton("Details##listing", half))
+            StoreOpenMod(row, true);
+        const auto bottom = std::max(after_install, ImGui::GetCursorScreenPos().y);
+        ImGui::SetCursorScreenPos(footer);
+        ImGui::Dummy({inner, bottom - footer.y});
     }
     ImGui::PopStyleVar();
 }

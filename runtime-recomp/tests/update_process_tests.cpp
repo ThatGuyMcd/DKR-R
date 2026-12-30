@@ -35,6 +35,10 @@ int main(int argc, char** argv) {
                    ? 42
                    : 2;
     }
+#ifndef _WIN32
+    if (argc == 2 && std::string_view(argv[1]) == "--child-stderr")
+        return write(STDERR_FILENO, "test", 4) == 4 ? 0 : 1;
+#endif
     if (argc == 2 && std::string_view(argv[1]) == "--child-failure") {
 #ifdef _WIN32
         ExitProcess(0xC0000005);
@@ -95,6 +99,15 @@ int main(int argc, char** argv) {
                     {"--child-log-handle", std::to_string(reinterpret_cast<std::uintptr_t>(handle)), identity}, root);
     assert(log_child.wait(10000) == 0);
 #else
+    const int saved = dup(STDERR_FILENO);
+    assert(saved >= 0);
+    assert(dup2(fileno(stream), STDERR_FILENO) == STDERR_FILENO);
+    assert(dkr::online_performance::protect_log(stderr));
+    Child diagnostic(application_executable(), {"--child-stderr"}, root);
+    const int status = diagnostic.wait(10000);
+    assert(dup2(saved, STDERR_FILENO) == STDERR_FILENO);
+    close(saved);
+    assert(status == 0 && lseek(fileno(stream), 0, SEEK_END) == 0);
     assert((fcntl(fileno(stream), F_GETFD) & FD_CLOEXEC) != 0);
 #endif
     std::fclose(stream);

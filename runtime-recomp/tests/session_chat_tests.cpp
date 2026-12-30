@@ -58,6 +58,64 @@ struct Room {
 } // namespace
 int main() {
     {
+        std::array<Channel, 5> peers;
+        auto now = Clock::time_point{} + 100s;
+        for (Id id = 1; id <= 4; ++id)
+            peers[id].configure({9, id, 1, true, true, {{1, "Host"}, {2, "Pilot"}, {3, "Viewer"}, {4, "Legacy"}}}, now);
+        Bytes edit;
+        unsigned edits = 0;
+        auto pump = [&](int ticks, bool race = false) {
+            for (int n = 0; n < ticks; ++n) {
+                now += 50ms;
+                for (Id i = 1; i < 4; ++i)
+                    peers[i].typing_scope(race);
+                for (Id i = 1; i <= 4; ++i)
+                    for (const auto& p : peers[i].outgoing(now)) {
+                        if (p.bytes.at(6) == 0x74) {
+                            if (p.target == 4)
+                                check(p.bytes.at(8) == 1, "no typing state sent to legacy peer");
+                            if (p.bytes.at(8) == 3) {
+                                check(p.bytes.size() == 35 && p.target == 1, "typing contains a fixed flag only");
+                                edit = p.bytes;
+                                ++edits;
+                            }
+                        }
+                        peers[p.target].receive(i, p.bytes, now);
+                    }
+            }
+        };
+        pump(50);
+        for (int k = 0; k < 25; ++k) {
+            peers[2].editing(true, now);
+            pump(1);
+        }
+        const auto who = peers[3].typists(now);
+        check(who.size() == 1 && who.front().name == "Pilot" && who.front().id == 2, "typing uses the roster");
+        check(edits == 1 && peers[2].typists(now).empty() && peers[4].typists(now).empty(),
+              "no keystroke stream or echo");
+        check(!peers[1].receive(2, edit, now) && !peers[1].receive(9, edit, now), "reject stale or unseated presenter");
+        check(peers[3].typists(now + 5s).empty(), "typing expires after loss");
+        peers[2].editing(false, now);
+        pump(8);
+        check(peers[3].typists(now).empty(), "cancel clears typing");
+        peers[1].editing(true, now);
+        pump(9);
+        check(!peers[3].typists(now).empty(), "host typing");
+        pump(1, true);
+        check(peers[3].typists(now).empty(), "clear on race change");
+        pump(46, true);
+        peers[2].editing(true, now);
+        pump(9, true);
+        check(!peers[3].typists(now).empty(), "negotiated race typing");
+        std::string err;
+        check(peers[2].send("Go!", err, now), "chat send");
+        pump(10, true);
+        check(peers[3].typists(now).empty(), "sent message clears typing");
+        peers[3].typing_scope(true, std::array<Id, 1>{2});
+        check(peers[3].typists(now).empty(), "ignore blocked seat");
+    }
+
+    {
         View v;
         const auto now = Clock::time_point{} + 20s;
         std::set<Id> muted;

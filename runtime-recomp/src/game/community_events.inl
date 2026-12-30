@@ -8,6 +8,7 @@ struct Notice {
 };
 struct Board {
     bool open = false, creating = false, more = false;
+    bool attendance = false;
     int offset = 0;
     std::string owner, error, thread, cancel, app;
     std::array<char, 321> title{};
@@ -161,13 +162,26 @@ void poll() {
     }
 }
 void create() {
+    PaddockHeading("Organise an event", 23.F, 0xFFF0C2, ImGui::GetContentRegionAvail().x);
     ImGui::TextWrapped("Use local time. Everyone signed in can see this event.");
-    ImGui::InputText("Event name", board.title.data(), board.title.size());
-    ImGui::InputText("YYYY-MM-DD HH:MM", board.start.data(), board.start.size());
-    ImGui::InputTextMultiline("Details", board.details.data(), board.details.size(), {0, 96});
-    ImGui::InputText("Image or video URL", board.media.data(), board.media.size());
-    ImGui::InputText("Related link", board.link.data(), board.link.size());
-    if (ImGui::Button("Post event")) {
+    const auto field = [](const char* label, const char* hint, auto& value) {
+        ImGui::TextUnformatted(label);
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(-1.F);
+        ImGui::InputTextWithHint("##value", hint, value.data(), value.size());
+        ImGui::PopID();
+    };
+    field("Event name", "Name", board.title);
+    field("Start date and time", "YYYY-MM-DD HH:MM", board.start);
+    ImGui::TextUnformatted("Details");
+    ImGui::InputTextMultiline("##details", board.details.data(), board.details.size(), {-1.F, 82.F});
+    field("Image or video URL", "Optional", board.media);
+    field("Related link", "Optional", board.link);
+    if (PaddockButton("Cancel", PaddockButtonKind::Plain))
+        board.creating = false;
+    if (ImGui::GetContentRegionAvail().x > 320.F)
+        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 160.F);
+    if (PaddockButton("POST EVENT", PaddockButtonKind::Confirm, 160.F) && board.creating) {
         std::tm local{};
         local.tm_isdst = -1;
         std::istringstream stream(board.start.data());
@@ -218,34 +232,100 @@ void show(Json& row) {
     ImGui::SameLine();
     toggle("going", "attending", "rsvp", "Going", "RSVP");
     ImGui::SameLine();
-    if (ImGui::Button(("Comments (" + std::to_string(row.value("comments", 0)) + ")").c_str()))
+    if (ImGui::Button("Attendance")) {
+        board.attendance = true;
         send({{"action", "thread"}, {"event", id}});
-    if (row.value("manageable", 0)) {
+    }
+    if (ImGui::GetContentRegionAvail().x > 500.F)
         ImGui::SameLine();
-        if (board.cancel != id) {
-            if (ImGui::Button("Cancel event"))
-                board.cancel = id;
-        } else {
-            if (ImGui::Button("Confirm cancellation"))
-                send({{"action", "cancel"}, {"event", id}});
+    if (ImGui::Button(("Comments (" + std::to_string(row.value("comments", 0)) + ")").c_str())) {
+        board.attendance = false;
+        send({{"action", "thread"}, {"event", id}});
+    }
+    if (row.value("manageable", 0)) {
+        if (ImGui::GetContentRegionAvail().x > 660.F)
             ImGui::SameLine();
-            if (ImGui::Button("Keep"))
+        if (ImGui::Button("Cancel event")) {
+            board.cancel = id;
+            ImGui::OpenPopup("Cancel event?");
+        }
+        if (ImGui::IsPopupOpen("Cancel event?")) {
+            const auto* vp = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+            ImGui::SetNextWindowSize({std::min(640.F, vp->WorkSize.x - 32.F), 0.F});
+            if (BeginPaddockModalWindow("Cancel event?", ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("%s", row.value("title", "").c_str());
+                ImGui::TextWrapped("%s", date);
+                PaddockGap(18.F);
+                const bool keep = PaddockButton("Keep") || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                if (ImGui::IsWindowAppearing())
+                    ImGui::SetItemDefaultFocus();
+                if (ImGui::GetContentRegionAvail().x > 320.F)
+                    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 160.F);
+                const bool cancel = PaddockButton("Cancel event", PaddockButtonKind::Destructive, 160.F);
+                if (cancel && !keep && board.cancel == id && !pending())
+                    send({{"action", "cancel"}, {"event", id}});
+                if (cancel || keep || board.cancel != id) {
+                    board.cancel.clear();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            } else if (!ImGui::IsPopupOpen("Cancel event?"))
                 board.cancel.clear();
         }
     }
     if (board.thread == id) {
-        for (const auto& person : board.guests)
-            ImGui::TextWrapped("Going · %s", person.value("name", "").c_str());
-        ImGui::InputText("Comment", board.comment.data(), board.comment.size());
-        if (ImGui::Button("Post comment") && board.comment[0])
-            send({{"action", "comment"}, {"event", id}, {"body", board.comment.data()}});
-        ImGui::SameLine();
-        if (ImGui::Button("Hide"))
-            board.thread.clear();
-        for (const auto& c : board.comments) {
-            ImGui::TextWrapped("%s · %s", c.value("name", "").c_str(), c.value("body", "").c_str());
-            if (c.value("removable", 0) && ImGui::SmallButton(("Remove##" + c.value("id", "")).c_str()))
-                send({{"action", "remove"}, {"event", id}, {"comment", c.at("id")}});
+        const auto popup = board.attendance ? "Event attendance" : "Event comments";
+        if (!ImGui::IsPopupOpen(popup))
+            ImGui::OpenPopup(popup);
+        const auto* vp = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+        ImGui::SetNextWindowSize({std::min(680.F, vp->WorkSize.x - 32.F), std::min(540.F, vp->WorkSize.y - 32.F)});
+        if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::TextWrapped("%s", row.value("title", "").c_str());
+            if (!board.error.empty())
+                ImGui::TextWrapped("%s", board.error.c_str());
+            ImGui::BeginChild("##event-thread", {0.F, board.attendance ? -64.F : -114.F}, false);
+            if (board.attendance) {
+                toggle("liked", "likes", "like", "Unlike", "Like");
+                ImGui::SameLine();
+                toggle("going", "attending", "rsvp", "Going", "RSVP");
+                if (board.guests.empty())
+                    ImGui::TextWrapped("No guests listed yet.");
+                for (const auto& person : board.guests)
+                    ImGui::TextWrapped("Going · %s", person.value("name", "").c_str());
+            } else {
+                if (board.comments.empty())
+                    ImGui::TextWrapped("No comments yet.");
+                for (const auto& c : board.comments) {
+                    ImGui::TextWrapped("%s · %s", c.value("name", "").c_str(), c.value("body", "").c_str());
+                    if (c.value("removable", 0) && ImGui::SmallButton(("Remove##" + c.value("id", "")).c_str()))
+                        send({{"action", "remove"}, {"event", id}, {"comment", c.at("id")}});
+                    ImGui::Separator();
+                }
+            }
+            ImGui::EndChild();
+            if (!board.attendance) {
+                ImGui::SetNextItemWidth(-1.F);
+                ImGui::InputTextWithHint("##comment", "Write a comment", board.comment.data(), board.comment.size());
+            }
+            const bool back = PaddockButton("Back") ||
+                              (!ImGui::IsAnyItemActive() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                                             ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+            ImGui::SameLine();
+            if (back) {
+                board.thread.clear();
+                board.comment = {};
+                ImGui::CloseCurrentPopup();
+            } else if (board.attendance) {
+                if (PaddockButton("Comments")) {
+                    board.attendance = false;
+                    ImGui::CloseCurrentPopup();
+                }
+            } else if (PaddockButton("Post comment", PaddockButtonKind::Confirm) && board.comment[0]) {
+                send({{"action", "comment"}, {"event", id}, {"body", board.comment.data()}});
+            }
+            ImGui::EndPopup();
         }
     }
     ImGui::PopID();
@@ -296,19 +376,29 @@ void DrawCommunityEvents() {
     if (board.open) {
         ImGui::SetNextWindowSize({std::min(760.F, size.x * .95F), size.y * .78F}, ImGuiCond_Appearing);
         ImGui::SetNextWindowPos({size.x * .5F, size.y * .5F}, ImGuiCond_Appearing, {.5F, .5F});
-        if (ImGui::Begin("Community events", &board.open, ImGuiWindowFlags_NoCollapse)) {
+        if (dkr::runtime::ui::begin_dialog_window("Community events", &board.open,
+                                                  ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollWithMouse |
+                                                      ImGuiWindowFlags_NoScrollbar)) {
+            if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::GetIO().WantTextInput &&
+                (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
+                board.open = false;
             if (!board.error.empty())
                 ImGui::TextWrapped("%s", board.error.c_str());
             const bool waiting = pending();
             ImGui::BeginDisabled(waiting || board.owner.empty());
-            if (ImGui::Button("Upcoming")) {
+            if (PaddockSectionTab("Upcoming", !board.creating)) {
                 board.creating = false;
                 board.offset = 0;
                 send({{"action", "list"}});
             }
-            ImGui::SameLine();
-            if (ImGui::Button("Organise"))
+            ImGui::SameLine(0.F, 8.F);
+            if (PaddockSectionTab("Organise", board.creating))
                 board.creating = true;
+            if (waiting) {
+                ImGui::SameLine();
+                ImGui::TextUnformatted("Updating…");
+            }
+            ImGui::BeginChild(board.creating ? "##organise-event" : "##upcoming-events", {0.F, 0.F});
             if (board.creating)
                 create();
             else {
@@ -325,9 +415,8 @@ void DrawCommunityEvents() {
                     send({{"action", "list"}});
                 }
             }
+            ImGui::EndChild();
             ImGui::EndDisabled();
-            if (waiting)
-                ImGui::TextUnformatted("Updating…");
         }
         ImGui::End();
     }

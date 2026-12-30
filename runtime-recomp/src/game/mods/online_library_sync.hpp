@@ -68,6 +68,15 @@ inline bool needs_download(const Manifest& manifest, const std::filesystem::path
 
 inline constexpr char FailureTitle[] =
     "Mod Library sync failed. Retry, install the listed mods locally or ask the host to disable them.";
+inline constexpr char NoMatch[] = "No matching Library release.";
+inline constexpr char NoCar[] = "No verified copy in the available vehicle packs. Check the host's pack version.";
+
+// Only catalogue misses qualify for another source. Connection, storage and
+// integrity failures must never implicitly authorize direct transfers.
+struct Unlisted final : Error {
+    std::set<std::string> digests;
+    Unlisted(const std::string& text, std::set<std::string> ids) : Error(text), digests(std::move(ids)) {}
+};
 
 // A disconnect is sent to the host. Keep the potentially long, local list
 // of missing packages and disk errors in the launcher's failure notice.
@@ -94,6 +103,12 @@ inline void check_results(const Manifest& manifest, const std::vector<std::strin
         append(mod);
     for (const auto& code : manifest.code)
         append(code);
-    throw Error(message);
+    std::set<std::string> absent;
+    for (const auto& [digest, reason] : failed) {
+        if (reason != NoMatch && reason != NoCar)
+            throw Error(message);
+        absent.emplace(digest);
+    }
+    throw Unlisted(message, std::move(absent));
 }
 } // namespace dkr::mods::online::library

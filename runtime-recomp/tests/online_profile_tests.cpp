@@ -1,4 +1,5 @@
 #include "online_profile/profile_policy.hpp"
+#include "online_profile/lobby_contact.hpp"
 #include "online_profile/display_name_save.hpp"
 #include "online_profile/linux_device_store.hpp"
 #include "online_profile/profile_retry.hpp"
@@ -23,6 +24,31 @@ void check(bool condition) {
 int main() try {
     check(avatar_fixture::run());
     using namespace dkr::profile;
+    {
+        struct LocalContact {
+            std::string identity;
+            bool blocked;
+        };
+        struct Contact {
+            std::string state;
+            std::vector<std::string> identities;
+        };
+        struct Account {
+            std::string friends_owner;
+            std::vector<Contact> synced_friends;
+        };
+        const std::vector<LocalContact> local{{"blocked", true}, {"friend", false}};
+        Account cloud{"owner", {{"blocked", {"alias", "friend"}}, {"outgoing", {"invited"}}}};
+        check(!lobby_contact_visible("", local, &cloud));
+        check(!lobby_contact_visible("blocked", local, &cloud));
+        check(!lobby_contact_visible("alias", local, &cloud));
+        check(!lobby_contact_visible("friend", local, &cloud));
+        check(lobby_contact_visible("invited", local, &cloud));
+        check(lobby_contact_visible("another", local, &cloud));
+        cloud.friends_owner.clear();
+        check(lobby_contact_visible("friend", local, &cloud));
+        check(!lobby_contact_visible("blocked", local, &cloud));
+    }
     const auto time = ProfileRefresh::Clock::time_point{};
     ProfileRefresh refresh;
     check(!refresh.due("", "key-a", time));

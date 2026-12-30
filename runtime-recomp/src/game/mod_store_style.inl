@@ -105,11 +105,16 @@ int StoreTabLine(const std::vector<std::string>& labels, int selected, float wid
         for (const auto& label : labels)
             normal_width += PaddockSectionTabWidth(label.c_str());
     const bool compact = prefer_single_row && normal_width > width;
+    const float gap = compact ? 4.F : 8.F;
+    float spare = width + gap;
+    for (const auto& label : labels)
+        spare -= PaddockSectionTabWidth(label.c_str(), compact) + gap;
+    const float extra = labels.empty() ? 0.F : std::max(0.F, std::floor(spare / float(labels.size())));
     ImGui::PushID(id);
     const auto start = ImGui::GetCursorScreenPos();
     float x = 0, y = 0, row_height = 0;
     for (int i = 0; i < int(labels.size()); ++i) {
-        const float size = std::min(width, PaddockSectionTabWidth(labels[i].c_str(), compact));
+        const float size = std::min(width, PaddockSectionTabWidth(labels[i].c_str(), compact) + extra);
         if (x > 0 && x + size > width) {
             x = 0;
             y += row_height + 8;
@@ -122,7 +127,7 @@ int StoreTabLine(const std::vector<std::string>& labels, int selected, float wid
         StoreControlFocus();
         row_height = std::max(row_height, ImGui::GetItemRectSize().y);
         ImGui::PopID();
-        x += size + (compact ? 4.F : 8.F);
+        x += size + gap;
     }
     ImGui::SetCursorScreenPos({start.x, start.y + y + row_height + 16});
     ImGui::PopID();

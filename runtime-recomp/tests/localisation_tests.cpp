@@ -88,6 +88,10 @@ int main() {
     assert(ui::printf_source("Play") == "Play");
     assert(ui::plural("library.rating", 22, {{"average", "4.5"}}).find("22 отзыва") != std::string::npos);
     assert(ui::select("en"));
+    assert(ui::text("play.start_game") == "Start Game");
+    assert(ui::text("play.start_modded_game") == "Start Modded Game");
+    assert(ui::text("play.using_vanilla") == "Using Vanilla Save File");
+    assert(ui::text("play.using_modded") == "Using Modded Save File");
     ui::debug_pseudo(true);
     const auto pseudo_copy = ui::source("Play");
     assert(pseudo_copy != "Play" && pseudo_copy.size() > 4);
@@ -102,5 +106,8 @@ int main() {
     for (const auto& language : ui::languages()) {
         assert(ui::select(language.code));
         assert(!ui::text("common.language").empty());
+        assert(ui::source("Start Game") == ui::text("play.start_game"));
+        assert(ui::source("Start Modded Game") == ui::text("play.start_modded_game"));
+        assert(ui::text("play.using_vanilla") != ui::text("play.using_modded"));
     }
 }

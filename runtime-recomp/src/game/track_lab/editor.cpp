@@ -1,4 +1,6 @@
 #include "editor.hpp"
+#include "camera_input.hpp"
+#include "../library_ui/surface_policy.hpp"
 #include <json/json.hpp>
 #include "workshop.hpp"
 #include "arena.hpp"
@@ -15,6 +17,7 @@
 #include "imgui/imgui.h"
 #include "stb/stb_image.h"
 #include "imgui/imgui_internal.h"
+#include "../tooltip.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -72,9 +75,6 @@ std::string stamp() {
 }
 bool key(ImGuiKey k) {
     return ui::IsKeyPressed(k, false);
-}
-float axis(ImGuiKey a, ImGuiKey b) {
-    return ui::GetKeyData(b)->AnalogValue - ui::GetKeyData(a)->AnalogValue;
 }
 ImFont* signFont{};
 ImFont* logoFont{};
@@ -489,7 +489,11 @@ struct Editor {
                                  : "Safe fixes applied. Review the remaining issues or choose Undo.";
     }
     void fixPanel() {
-        heading("Auto fix");
+        heading("Review fixes");
+        if (button("Run checks again")) {
+            inspectNow();
+            tourTask = true;
+        }
         if (fixes.candidate && fixes.revision == revision) {
             info("These changes can be undone together.", mint);
             for (const auto& line : fixes.changes)
@@ -504,14 +508,14 @@ struct Editor {
             }
             if (focusPanel == 2)
                 ui::SetKeyboardFocusHere();
-            if (action("Fix safe issues"))
+            if (action("Apply safe fixes"))
                 applyFixes();
         } else if (!issues.empty()) {
             info("These need your judgement. Use the tools on the left to inspect them.", gold);
         } else {
             info("No repairs needed.", mint);
         }
-        if (!undo.past.empty() && undo.past.back().name == "Fix safe issues" && button("Undo fixes"))
+        if (!undo.past.empty() && undo.past.back().name == "Fix safe issues" && button("Undo fix"))
             history(false);
         ui::Separator();
     }
@@ -782,9 +786,11 @@ struct Editor {
         if (dialog) {
             ui::OpenPopup("Track Lab tools");
         }
-        ui::SetNextWindowSize({std::min(630.f, size.x * .86f),
-                               dialog == 9 ? std::min(620.f, size.y * .88f) : std::min(520.f, size.y * .8f)},
-                              ImGuiCond_Appearing);
+        ui::SetNextWindowPos(ui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
+        ui::SetNextWindowSize(
+            {std::min(dialog == 6 ? 680.f : 630.f, size.x * .90f),
+             dialog == 9 || dialog == 6 ? std::min(620.f, size.y * .88f) : std::min(520.f, size.y * .8f)},
+            ImGuiCond_Appearing);
         if (!ui::BeginPopupModal("Track Lab tools", nullptr, ImGuiWindowFlags_NoSavedSettings))
             return;
         auto close = [&]() {
@@ -860,9 +866,9 @@ struct Editor {
             info(
                 "On Route press R3, then A for Mode & vehicles. Use the D-pad to reach each vehicle. Press A to tick it. Pick one default and choose Apply settings. B cancels.");
             info(
-                "Press the left stick for tools or the right stick for the inspector. D-pad navigates tools. A chooses. X switches between panels and driving the view. LB and RB switch workspaces.");
+                "Click the left stick for tools or the right stick for the inspector. D-pad navigates tools. A chooses. LB and RB switch workspaces.");
             info(
-                "In the view, use the left stick to pan, right stick to orbit and triggers to zoom. A picks, places or paints. Y frames the selection. B returns to panels.");
+                "Move the left stick to pan and the right stick to orbit. Use the triggers to zoom. Press X for the centre cursor, then A to pick, place or paint. Y frames the selection. B returns to panels.");
             info(
                 "View undoes. Menu saves. Use the D-pad on sliders for precise values. You can also choose every camera control from the panels.");
             info(
@@ -924,10 +930,11 @@ struct Editor {
             } else
                 info("Enter 6 or 8 digits to continue.", gold);
         } else if (dialog == 6) {
-            heading("Enter text");
+            heading("Track Lab text entry");
+            info(target == 0 ? "Project name" : target == 1 ? "Author" : "Description");
             info(typing.empty() ? "Choose letters below." : typing, gold);
             const char* letters =
-                uppercase ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.," : "abcdefghijklmnopqrstuvwxyz0123456789-_.,";
+                uppercase ? "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM_.," : "1234567890qwertyuiopasdfghjkl-zxcvbnm_.,";
             float sizeKey = (ui::GetContentRegionAvail().x - 9 * ui::GetStyle().ItemSpacing.x) / 10;
             for (int i = 0; i < 40; i++) {
                 if (i % 10)
@@ -951,7 +958,7 @@ struct Editor {
             ui::SameLine();
             if (button("Clear", false, 0))
                 typing.clear();
-            if (action("Apply text")) {
+            if (action("Done")) {
                 record("Edit text");
                 (target == 0 ? p.name : target == 1 ? p.author : p.description) = typing;
                 close();
@@ -1467,7 +1474,7 @@ struct Editor {
             history(false);
     }
     void paintTools() {
-        heading("Paint tools");
+        heading("Paint and textures");
         if (button("Vertex paint", !modeTile && !uvActive)) {
             uvActive = uvPicking = modeTile = false;
         }
@@ -1493,7 +1500,19 @@ struct Editor {
             }
             return;
         }
-        if (button("Import image"))
+        if (button("Custom colour")) {
+            modeTile = false;
+            mixOpen = true;
+            focusPanel = 2;
+        }
+        if (button("Section sides")) {
+            advanced = true;
+            move(2);
+            focusPanel = 2;
+            message = "Mark the faces in the section, then choose Section sides.";
+            return;
+        }
+        if (button("Import texture"))
             browse(1);
         if (button("Attach HD PNG"))
             browse(3);
@@ -1520,7 +1539,7 @@ struct Editor {
                 message = "Updated this tile everywhere except faces with their own setting.";
             info("Inherit uses the course default. Sections can override this tile.");
         }
-        if (button("New blank tile") && p.tiles.size() < 255) {
+        if (button("Create texture") && p.tiles.size() < 255) {
             record("New tile");
             p.tiles.emplace_back();
             p.tiles.back().pixels.fill(0xff393022);
@@ -1920,7 +1939,7 @@ struct Editor {
                 tourTask = true;
             }
             if (fixes.candidate)
-                info("Review Auto fix on the right. Press R3 to jump there.", mint);
+                info("Review fixes on the right. Press R3 to jump there.", mint);
             else if (issues.empty())
                 info("No issues found in these checks. Try a drive.", mint);
             for (size_t i = 0; i < issues.size(); i++) {
@@ -2268,7 +2287,7 @@ struct Editor {
     }
     void middle(SDL_Renderer* renderer) {
         if (stage == 0) {
-            heading("Choose a starting point");
+            heading(guide ? "Guided first lap" : "Choose a starting point");
             info(descriptions[preset], gold);
             if (sampleId != preset) {
                 sample = starter(preset, "preview");
@@ -2382,19 +2401,13 @@ struct Editor {
             else
                 pendingClose = true;
         }
-        if (aim && !(stage == 3 && (modeTile || (uvActive && !uvPicking)))) {
-            float step = std::min(ui::GetIO().DeltaTime, .05f) * 570;
-            float ox = axis(ImGuiKey_GamepadRStickLeft, ImGuiKey_GamepadRStickRight) * step;
-            float oy = axis(ImGuiKey_GamepadRStickUp, ImGuiKey_GamepadRStickDown) * step;
-            float dx = axis(ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight) * step;
-            float dy = axis(ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown) * step;
-            float wheel = axis(ImGuiKey_GamepadL2, ImGuiKey_GamepadR2) * step * .014f;
-            if (ox || oy)
-                view.orbit(ox, oy);
-            if (dx || dy)
-                view.pan(dx, dy);
-            if (wheel)
-                view.zoom(wheel);
+        if (camera_input() && !ui::GetIO().AppFocusLost && !draggingPoint && !gesture && !ui::IsMouseDown(0) &&
+            !ui::IsMouseDown(1) && !ui::IsMouseDown(2) &&
+            dkr::library_ui::navigation_connected.load(std::memory_order_relaxed) == 1) {
+            const auto& sticks = dkr::library_ui::navigation_axes;
+            const auto& triggers = dkr::library_ui::navigation_triggers;
+            drive_camera(view, {sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]},
+                         ui::GetIO().DeltaTime);
         }
     }
     bool avail_history() const {
@@ -2444,7 +2457,7 @@ struct Editor {
             ui::TextColored(gold, "TRACK LAB");
         ui::SameLine();
         ui::AlignTextToFramePadding();
-        ui::TextColored(mint, ui::GetWindowWidth() > 1100 ? "Admin preview" : "ADMIN");
+        ui::TextColored(mint, ui::GetWindowWidth() > 1100 ? "Track creator" : "CREATE");
         if (ui::GetContentRegionAvail().x > 935) {
             ui::SameLine();
             ui::Text("  %.26s", p.name.c_str());
@@ -2560,16 +2573,17 @@ struct Editor {
             save(true);
         if (!message.empty()) {
             ui::TextColored(gold, "%s", message.c_str());
-            if (ui::IsItemHovered())
-                ui::SetTooltip("%s", message.c_str());
+            if (dkr::runtime::ui::tooltip_target())
+                dkr::runtime::ui::show_tooltip(message);
         }
         ui::TextColored(
             mint, "%s",
             (aim && stage == 3 && uvActive && !uvPicking)
                 ? "UV    D-pad Move    A Select    B Panels    View Undo    Menu Save"
             : (aim && stage == 3 && modeTile) ? "TILE   D-pad Move    A Draw / sample    B Panels"
-            : aim
-                ? "VIEW   A Pick / apply    B Panels    LS Pan    RS Orbit    LT RT Zoom    Y Frame"
+            : aim ? "VIEW   A Pick / apply    B Panels    LS Pan    RS Orbit    LT RT Zoom    Y Frame"
+            : camera_input()
+                ? "LS Pan   RS Orbit   LT RT Zoom   X Cursor   A Choose   Y Frame   LB RB Stage   B Back"
                 : "A Choose   B Back   X View   Y Frame   LB RB Stage   L3 Tools   R3 Inspector   View Undo   Menu Save");
         modal();
         ui::EndChild();
@@ -2589,6 +2603,10 @@ bool editing() {
 }
 bool canvas_input() {
     return editing() && studio->aim && !studio->dialog;
+}
+bool camera_input() {
+    return editing() &&
+           camera_stage(studio->stage, studio->dialog != 0, studio->modeTile, studio->uvActive, studio->uvPicking);
 }
 bool owns_editor(const std::string& account, std::uint64_t session) {
     return editing() && account == studio->account && session == studio->session;

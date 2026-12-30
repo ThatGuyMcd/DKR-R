@@ -253,6 +253,8 @@ void Channel::configure(Context next, Clock::time_point now) {
         began_ = now;
     }
     const bool policy = next.allow != context_.allow;
+    if (changed || policy || (roster && next.local == next.host))
+        typing_ = {};
     context_ = std::move(next);
     if (context_.active && context_.local == context_.host) {
         known_ = true;
@@ -269,6 +271,8 @@ void Channel::configure(Context next, Clock::time_point now) {
     std::erase_if(immediate_,
                   [&](const auto& row) { return context_.local == context_.host && !member(std::get<0>(row.first)); });
     if (roster) {
+        std::erase_if(typing_.peers,
+                      [&](const auto& entry) { return entry.first != context_.host && !member(entry.first); });
         std::erase_if(requests_, [&](const auto& row) { return !member(row.first); });
         std::erase_if(authors_, [&](const auto& row) { return !member(row.first); });
         std::erase_if(ingress_, [&](const auto& row) { return !member(row.first); });
@@ -326,6 +330,7 @@ bool Channel::accept(Id source, Id request, const std::string& text, std::string
 }
 bool Channel::send(std::string text, std::string& error, Clock::time_point now) {
     std::lock_guard lock(mutex_);
+    clear_typist(context_.local);
     error.clear();
     const auto first = text.find_first_not_of(" \t\r\n"), last = text.find_last_not_of(" \t\r\n");
     text = first == text.npos ? std::string{} : text.substr(first, last - first + 1);
@@ -391,8 +396,11 @@ bool Channel::retry(Id request, std::string& error, Clock::time_point now) {
 bool Channel::receive(Id source, std::span<const std::uint8_t> bytes, Clock::time_point now) {
     std::lock_guard lock(mutex_);
     if (!context_.active || !source || source == context_.local ||
-        (context_.local == context_.host ? !member(source) : source != context_.host) ||
-        !ingress_[source].take(48, 24, now))
+        (context_.local == context_.host ? !member(source) : source != context_.host))
+        return false;
+    if (bytes.size() > magic.size() && bytes[magic.size()] == 0x74)
+        return receive_typing(source, bytes, now);
+    if (!ingress_[source].take(48, 24, now))
         return false;
     Wire w;
     if (!decode(bytes, w) || w.room != context_.room)
@@ -405,6 +413,7 @@ bool Channel::receive(Id source, std::span<const std::uint8_t> bytes, Clock::tim
         known_ = true;
         enabled_ = w.enabled;
         if (!enabled_) {
+            typing_ = {};
             for (const auto& [key, p] : pending_)
                 if (p.wire.kind == Kind::Submit)
                     fail(p.wire.request);
@@ -413,6 +422,7 @@ bool Channel::receive(Id source, std::span<const std::uint8_t> bytes, Clock::tim
         return true;
     }
     if (w.kind == Kind::Submit && host) {
+        clear_typist(source);
         for (const auto& m : history_)
             if (m.author == source && m.request == w.request && m.id) {
                 if (authors_[source].take(3, 1, now))
@@ -455,6 +465,7 @@ bool Channel::receive(Id source, std::span<const std::uint8_t> bytes, Clock::tim
         immediate(source, std::move(ack));
         if (!delivered_.accept(w.id))
             return true;
+        clear_typist(w.author);
         Message m{w.id, w.request, w.author, w.seconds, w.name, w.text, Delivery::Sent, now};
         bool replaced = false;
         if (w.author == context_.local) {
@@ -511,8 +522,12 @@ std::vector<Packet> Channel::outgoing(Clock::time_point now) {
             ++p.attempts;
             p.next = now + std::chrono::milliseconds(1000);
         }
+    if (result.size() < 2 && typing_.available)
+        poll_typing(result, now);
     return result;
 }
+#include "typing.inl"
+
 View Channel::view(Clock::time_point now, std::size_t maximum) const {
     std::lock_guard lock(mutex_);
     View v{context_.room,

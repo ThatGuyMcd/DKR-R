@@ -32,7 +32,8 @@ bool DrawRomBrowserEntry(const dkr::library_ui::RomBrowser::Entry& entry, bool f
     draw->AddText({min.x + 8.F, min.y + (max.y - min.y - ImGui::GetTextLineHeight()) * .5F},
                   ImGui::GetColorU32(ImGuiCol_Text), label.c_str());
     draw->PopClipRect();
-    if (ImGui::IsItemHovered() && ImGui::CalcTextSize(label.c_str()).x > max.x - min.x - 16.F)
+    if ((ImGui::IsItemHovered() || ImGui::IsItemFocused()) &&
+        ImGui::CalcTextSize(label.c_str()).x > max.x - min.x - 16.F)
         ImGui::SetTooltip("%s", name.c_str());
     return picked;
 }
@@ -48,8 +49,8 @@ template <typename SelectRom> bool DrawRomBrowser(RomBrowserState& browser, bool
     ImGui::SetNextWindowSize({std::min(800.F, viewport->Size.x * .94F), std::min(660.F, viewport->Size.y * .92F)},
                              ImGuiCond_Appearing);
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
-    if (!BeginPaddedModal(popup,
-                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize |
+                                            ImGuiWindowFlags_NoMove))
         return false;
 
     auto& folders = browser.folders;

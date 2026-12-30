@@ -10,6 +10,23 @@
 
 int main() {
     using namespace dkr::library_ui;
+    const auto frame = menu_panel_layout(1280, 800);
+    assert(frame.margin == 15 && frame.height == 770 && frame.sidebar_width == 218);
+    assert(frame.content_x == 247 && frame.content_width == 1018 && frame.inner_width == 972);
+    assert(frame.padding == 23 && frame.top_padding == 19);
+    const auto rail = sidebar_placement(frame.height, 13, 124, 46, 9, 10, 0, 8);
+    assert(rail.navigation + frame.margin == 139);
+    assert(rail.navigation + 8 * 46 + 7 * 9 + NavigationToggleHeight + 28 <= rail.actions);
+    assert(rail.actions + 2 * 46 + 2 * 9 + 13 == frame.height);
+    for (int width : {640, 800, 960, 1024, 1152, 1280, 1366, 1600, 1920, 2560, 3840}) {
+        for (int height : {480, 540, 720, 768, 800, 900, 1080, 1440, 2160}) {
+            const auto panel = menu_panel_layout(float(width), float(height));
+            assert(panel.sidebar_width + panel.margin < panel.content_x);
+            assert(panel.content_x + panel.content_width + panel.margin == width);
+            assert(panel.inner_width + panel.padding * 2 == panel.content_width);
+            assert(panel.inner_width >= 320 && panel.height + panel.margin * 2 == height);
+        }
+    }
     LocalReplay finish;
     finish.file = "last.dkrreplay";
     finish.race_key = "ancient-lake:car:9:80";
@@ -53,15 +70,32 @@ int main() {
     assert(!initial_sync(false, true, false, false, 0) && !initial_sync(true, false, false, false, 0));
     assert(handoff_blend(-1) == 0 && handoff_blend(0) == 0 && handoff_blend(.175) == .5F && handoff_blend(1) == 1);
     RuntimeIntro intro;
+    intro.begin(true, 0, true);
+    assert(!warm_opening.load());
+    intro.begin(false, 0, true);
+    assert(warm_opening.load());
+    intro.clear();
+    assert(!warm_opening.load());
     assert(!intro.active() && intro.opacity(1, false) == 0);
     intro.begin(true);
     assert(intro.online() && intro.opacity(10, false) == 1);
+    assert(!intro.wait_expired(10) && !intro.wait_expired(200));
     assert(intro.opacity(200, false) == 1); // A slow peer never reveals a black frame on a timer.
     assert(intro.opacity(201, true) == 1 && intro.opacity(201.175, true) > .49F);
     assert(intro.opacity(202, true) == 0 && !intro.active());
     assert(!intro.may_begin()); // Later party scene waits can temporarily report epoch zero.
     intro.clear();
     assert(intro.may_begin());
+    intro.begin(false);
+    assert(!intro.wait_expired(1) && !intro.wait_expired(10.99) && intro.wait_expired(11));
+    for (int hz : {30, 60}) {
+        intro.begin(false);
+        for (int i = 0; i < hz * 2; ++i) {
+            const double time = 30 + double(i) / hz;
+            assert(!intro.wait_expired(time) && intro.opacity(time, false) == 1.F);
+        }
+        assert(intro.opacity(32, true) == 1.F && intro.opacity(32.4, true) == 0.F);
+    }
     intro.begin(false);
     assert(!intro.online() && intro.opacity(1, true) == 1);
     intro.clear();
@@ -225,10 +259,8 @@ int main() {
         assert(position.navigation >= after_brand);
         assert(position.navigation + nav_height + NavigationToggleHeight + section + 2.F * spacing <=
                position.actions + .01F);
-        // At constrained heights the switch reserves space before centring.
-        const float desired = (height - nav_height) * .5F;
         const float latest = position.actions - nav_height - NavigationToggleHeight - section - 2.F * spacing;
-        assert(std::abs(position.navigation - std::clamp(desired, after_brand, latest)) < .01F);
+        assert(std::abs((position.navigation - after_brand) - (latest - position.navigation)) <= 1.F);
         assert(std::abs(position.actions + 2.F * button + gap + 2.F * spacing - (height - padding)) < .01F);
     }
     NavigationRepeat navigation;
@@ -248,6 +280,19 @@ int main() {
     assert(running_save_scope(root, root / "saves/modded/dkr.us.v77.bin", false) == SaveScope::Modded);
     assert(running_save_scope(root, root / "saves/mods/abc/dkr.us.v77.bin", false) == SaveScope::Modded);
     assert(running_save_scope(root, root / "saves/online/host/dkr.us.v77.bin", true) == SaveScope::Online);
+    for (bool mods : {false, true}) {
+        assert(std::string_view(play_action_label(false, true, mods)) == "LEAVE LOBBY & PLAY OFFLINE");
+        for (bool lobby : {false, true})
+            assert(std::string_view(play_action_label(true, lobby, mods)) == "RETURN TO THE RACE");
+    }
+    assert(std::string_view(play_action_label(false, false, false)) == "Start Game###play-casual");
+    assert(std::string_view(play_action_label(false, false, true)) == "Start Modded Game###play-casual");
+    assert(personal_save_message(SaveScope::Modded, false) == "play.using_modded");
+    assert(personal_save_message(SaveScope::Vanilla, false) == "play.using_vanilla");
+    assert(personal_save_message(SaveScope::Online, false).empty());
+    assert(personal_save_message(SaveScope::Unresolved, false).empty());
+    assert(personal_save_message(SaveScope::Vanilla, true).empty());
+    assert(personal_save_message(SaveScope::Modded, true).empty());
     FeaturedRotation hero;
     hero.sync({"track", "racer", "vehicle"});
     hero.tick(0, 1, false);

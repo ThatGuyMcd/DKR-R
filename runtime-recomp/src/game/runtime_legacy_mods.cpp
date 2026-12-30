@@ -9,6 +9,7 @@
 #include "resident_music.hpp"
 #include "custom_records.hpp"
 #include "runtime_legacy_mods.hpp"
+#include "online_presentation/local_pass.hpp"
 #include "achievements.hpp"
 #include "time_trial/session.hpp"
 #include "vehicle_binding.hpp"
@@ -84,6 +85,12 @@ struct CharacterState {
     // exclusive; re-entrancy must not deadlock the native sidecar lock.
     std::recursive_mutex mutex;
     mods::CharacterRoster roster;
+    // Offline result presentation only. Simulation and spawn/voice lookup
+    // must continue to use the active scene roster.
+    std::optional<mods::CharacterRoster> results;
+    const mods::CharacterRoster& result_roster() const {
+        return results ? *results : roster;
+    }
     mods::CharacterAiState ai;
     std::unique_ptr<mods::CharacterMenuAdapter> selector;
     mods::CharacterStage stage;
@@ -649,6 +656,8 @@ extern "C" void dkr_legacy_character_event(std::uint8_t* rdram, recomp_context* 
     try {
         std::lock_guard lock(state->mutex);
         const auto original = ctx->r4;
+        if (event == 1 || event == 2)
+            state->results.reset();
         if (event == 0 && state->stage.redirect_spawn({rdram, legacy::guest_memory_size()}, *ctx))
             return;
         dkr::mods::dispatch_character_event(state->roster, {rdram, legacy::guest_memory_size()}, *ctx, event,
@@ -713,7 +722,8 @@ extern "C" void dkr_legacy_character_ai_event(std::uint8_t* rdram, recomp_contex
         }
         std::lock_guard lock(state->mutex);
         dkr::mods::dispatch_character_ai_event(state->roster, state->ai, {rdram, legacy::guest_memory_size()}, *ctx,
-                                               event, std::span<const std::uint8_t>(pool.data(), count), random);
+                                               event, std::span<const std::uint8_t>(pool.data(), count), random,
+                                               legacy::frozen_courses() ? nullptr : &state->results);
         if (event == 1)
             for (unsigned i = 0; i < 8; ++i)
                 legacy::prepare_presentation(*state, rdram, *ctx, i, true);
@@ -1238,11 +1248,12 @@ extern "C" std::uint32_t dkr_legacy_character_portrait_lookup(std::uint8_t* rdra
         std::lock_guard lock(state->mutex);
         const auto racer = (racer_base - base) / 0x18;
         legacy::prepare_presentation(*state, rdram, *ctx, racer, false);
-        const auto cell = state->presentation.portrait(state->roster, state->selector->entries(), racer);
+        const auto cell = state->presentation.portrait(state->result_roster(), state->selector->entries(), racer);
         if (cell && !state->portrait_logged[racer]) {
             const auto& entries = state->selector->entries();
-            const auto found = std::find_if(entries.begin(), entries.end(),
-                                            [&](const auto& c) { return c.id == state->roster.active(racer); });
+            const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& c) {
+                return c.id == state->result_roster().active(racer);
+            });
             if (found != entries.end())
                 std::fprintf(
                     stderr, "[legacy][portrait] P%u %s: %s, private texture %u\n", racer + 1, found->name.c_str(),
@@ -1345,8 +1356,14 @@ extern "C" void dkr_legacy_character_hud_bind(std::uint8_t* rdram, recomp_contex
         dkr::mods::CharacterMenuMemory guest({rdram, legacy::guest_memory_size()}, fields);
         // Explicit Adventure slots remain human; AI uses its participant
         // index, never the shared signed -1 player sentinel.
-        const auto player =
-            racer < 4 ? racer : dkr::mods::character_presentation_slot(guest.read(racer, 2), guest.read(racer + 2, 1));
+        // The personal camera swaps the local human with P1 while drawing.
+        // A hub's explicit slot and an AI's participant index are already canonical.
+        auto player = racer;
+        if (racer >= 4) {
+            const auto owner = guest.read(racer, 2);
+            player = dkr::mods::character_presentation_slot(
+                owner < 8 ? online_presentation::simulated_player(owner) : owner, guest.read(racer + 2, 1));
+        }
         std::lock_guard lock(state->mutex);
         legacy::prepare_presentation(*state, rdram, *ctx, player, false);
         state->presentation.bind_hud(std::uint32_t(ctx->r29), hud, state->roster, state->selector->entries(), player);
@@ -1408,7 +1425,7 @@ extern "C" unsigned dkr_legacy_character_cinematic_id(std::uint8_t* rdram, recom
     try {
         std::lock_guard lock(state->mutex);
         legacy::prepare_presentation(*state, rdram, *ctx, racer, false);
-        return state->presentation.cinematic_id(state->roster, state->selector->entries(), racer, native_id);
+        return state->presentation.cinematic_id(state->result_roster(), state->selector->entries(), racer, native_id);
     } catch (const std::exception& e) {
         legacy::fail(e.what());
     }

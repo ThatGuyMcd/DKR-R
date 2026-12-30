@@ -61,9 +61,10 @@ template <class T> float UiPaddockSectionTabWidth(T&& label, bool compact = fals
     const auto shown = dkr::localisation::label(std::string_view(label));
     return PaddockSectionTabWidth(shown.c_str(), compact);
 }
-template <class T> bool UiPaddockSectionTab(T&& label, bool open, float width = 0.F, bool compact = false) {
+template <class T>
+bool UiPaddockSectionTab(T&& label, bool open, float width = 0.F, bool compact = false, bool disclosure = false) {
     const auto shown = dkr::localisation::label(std::string_view(label));
-    return PaddockSectionTab(shown.c_str(), open, width, compact);
+    return PaddockSectionTab(shown.c_str(), open, width, compact, disclosure);
 }
 template <class T>
 bool UiPaddockCheckbox(const char* id, T&& label, bool* value, float width,

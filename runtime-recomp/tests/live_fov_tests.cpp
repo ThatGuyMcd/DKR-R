@@ -1,4 +1,5 @@
 #include "live_fov/live_fov.hpp"
+#include "live_fov/billboard.hpp"
 #include "live_fov/guest_call.hpp"
 #include <cstring>
 #include <iostream>
@@ -79,6 +80,38 @@ void guest_context_checks() {
 }
 } // namespace
 int main() try {
+    using namespace dkr::runtime::presentation;
+    using Matrix = std::array<std::array<float, 4>, 4>;
+    const Matrix offsets{{{.8F, -.6F, 0, 0}, {.6F, .8F, 0, 0}, {0, 0, 1, 0}, {15, -3, 60, 1}}};
+    check(!perspective_anchor(offsets));
+    auto world = offsets;
+    world[2][3] = -1;
+    check(perspective_anchor(world));
+    auto projected = world;
+    project_billboard(projected, .5F);
+    check(projected == world);
+    for (float authored : {55.F, 60.F, 70.F}) {
+        for (int delta : {0, 20, -20, 10, 0}) {
+            const float effective = std::clamp(authored + delta, 40.F, 89.F);
+            for (std::uint8_t layout = 0; layout < 4; ++layout) {
+                const float gain = billboard_scale({authored, effective, layout});
+                auto m = offsets;
+                project_billboard(m, gain);
+                if (!delta)
+                    check(m == offsets);
+                check(m[2] == offsets[2] && m[3] == offsets[3]);
+                for (const float aspect : {4.F / 3, 16.F / 9, 21.F / 9}) {
+                    const auto lens = [=](float degrees) {
+                        return 1 / (std::tan(degrees * std::numbers::pi / 360) * aspect);
+                    };
+                    check(std::abs(m[0][0] / lens(effective) - offsets[0][0] / lens(authored)) < 1e-5);
+                    check(std::abs(m[1][0] / lens(effective) - offsets[1][0] / lens(authored)) < 1e-5);
+                    check(std::abs(m[0][1] / lens(effective) - offsets[0][1] / lens(authored)) < 1e-5);
+                }
+            }
+        }
+    }
+    check(billboard_scale({}) == 1 && billboard_scale({60, NAN, 0}) == 1 && billboard_scale({60, 80, 4}) == 1);
     guest_context_checks();
     Race race;
     check(!race.tick());

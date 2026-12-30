@@ -30,13 +30,27 @@ struct Release {
     std::string id, digest;
     std::uint64_t size;
 };
-inline std::vector<Release> candidates(const Json& catalogue, const Payload& wanted, std::string_view title) {
+inline std::vector<Release> candidates(const Json& catalogue, const Payload& wanted, std::string_view title,
+                                       bool public_selection) {
     std::vector<Release> wrapped;
     const auto name = key(title);
     for (const auto& item : catalogue) {
         if (!item.contains("releases") || !item["releases"].is_array())
             continue;
+        // Public discovery qualifies the current course or character edition.
+        // Historical ZIPs must not consume the three archive conversion slots.
+        std::string current;
+        if (public_selection) {
+            const auto category = item.value("category", "");
+            if ((category != "tracks" && category != "characters") || item.value("archived", false))
+                continue;
+            current = item.value("currentReleaseId", "");
+            if (current.empty())
+                continue;
+        }
         for (const auto& release : item["releases"]) {
+            if (public_selection && release.value("id", "") != current)
+                continue;
             if (!release.contains("size") || !release["size"].is_number_unsigned())
                 continue;
             Release candidate{release.value("id", ""), release.value("sha256", ""),
@@ -77,11 +91,16 @@ struct Scratch {
         std::filesystem::remove_all(dir, ignored);
     }
 };
+struct OtherEdition final : Error {
+    OtherEdition() : Error(NoMatch) {}
+};
 inline void materialize(const Release& release, const Payload& expected, Bytes bytes,
                         const std::filesystem::path& directory, std::stop_token stop) {
     check_cancelled(stop);
     Scratch temp(directory);
     if (release.digest != expected.digest) {
+        if (bytes.size() != release.size || sha256(bytes) != release.digest)
+            throw Error("Library archive failed its release integrity check.");
         const auto archive = temp.dir / "source.zip";
         write_new_file(archive, bytes);
         bytes.clear();
@@ -98,8 +117,11 @@ inline void materialize(const Release& release, const Payload& expected, Bytes b
         }
     }
     check_cancelled(stop);
-    if (bytes.size() != expected.size || sha256(bytes) != expected.digest)
+    if (bytes.size() != expected.size || sha256(bytes) != expected.digest) {
+        if (release.digest != expected.digest)
+            throw OtherEdition();
         throw Error("The Library release does not match this lobby.");
+    }
     PayloadFile verified(temp.dir / "verified", expected);
     View remaining(bytes);
     while (!remaining.empty()) {
@@ -152,6 +174,7 @@ void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, cons
         archives.insert(archives.begin(), preferred);
     std::set<std::string> tried;
     std::uint64_t remaining = 64 * MiB;
+    bool incomplete = false;
     for (const auto* source : archives) {
         check_cancelled(stop);
         if (wanted.empty() || tried.size() >= 12)
@@ -170,7 +193,7 @@ void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, cons
                 const auto data = receive(release);
                 check_cancelled(stop);
                 if (data.size() != release.size || sha256(data) != release.digest)
-                    continue;
+                    throw Error("Vehicle archive failed its release integrity check.");
                 write_new_file(archive, data);
             }
             for (auto& member : vehicles::read_inputs(archive)) {
@@ -192,11 +215,13 @@ void resolve_vehicle_packs(const Json& catalogue, const Manifest& manifest, cons
             }
         } catch (const std::exception&) {
             check_cancelled(stop);
+            incomplete = true;
             // A malformed or unavailable release cannot credit other members.
         }
     }
     for (const auto& [digest, i] : wanted)
-        errors[i] = "No verified copy in the available vehicle packs. Check the host's pack version.";
+        if (errors[i] == NoMatch)
+            errors[i] = incomplete ? "Vehicle Library verification was incomplete. Retry the download." : NoCar;
 }
 inline std::string title_for(const Manifest& manifest, const Payload& p) {
     for (const auto& item : manifest.content)
@@ -208,8 +233,9 @@ inline std::string title_for(const Manifest& manifest, const Payload& p) {
     return p.digest.substr(0, 12);
 }
 } // namespace library
-inline void fetch_library(const Manifest& manifest, const std::filesystem::path& directory,
-                          const std::set<std::string>& local, std::stop_token stop, const LibraryProgress& progress) {
+inline void fetch_library_impl(const Manifest& manifest, const std::filesystem::path& directory,
+                               const std::set<std::string>& local, std::stop_token stop,
+                               const LibraryProgress& progress, bool public_selection) {
     library::check_cancelled(stop);
     std::atomic<std::size_t> index{0};
     std::vector<std::string> errors(manifest.payloads.size());
@@ -244,8 +270,8 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
                 continue;
             try {
                 const auto name = library::title_for(manifest, p);
-                errors[i] = "No matching Library release.";
-                for (const auto& r : library::candidates(catalogue, p, name)) {
+                errors[i] = library::NoMatch;
+                for (const auto& r : library::candidates(catalogue, p, name, public_selection)) {
                     if (stop.stop_requested())
                         return;
                     try {
@@ -270,6 +296,10 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
                         }
                         errors[i].clear();
                         break;
+                    } catch (const library::OtherEdition&) {
+                        // A verified wrapper for another edition is not a
+                        // match. Never demote an earlier integrity failure.
+                        continue;
                     } catch (const std::exception& e) {
                         if (stop.stop_requested())
                             return;
@@ -311,5 +341,10 @@ inline void fetch_library(const Manifest& manifest, const std::filesystem::path&
         missing, workers, static_cast<unsigned long long>(transferred), ms(listed - started),
         ms(Clock::now() - listed));
     library::check_results(manifest, errors, stop);
+}
+template <bool PublicSelection>
+inline void fetch_library(const Manifest& manifest, const std::filesystem::path& directory,
+                          const std::set<std::string>& local, std::stop_token stop, const LibraryProgress& progress) {
+    fetch_library_impl(manifest, directory, local, stop, progress, PublicSelection);
 }
 } // namespace dkr::mods::online

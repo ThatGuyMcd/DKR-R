@@ -26,7 +26,119 @@ bool ModdedSaveDraftLayoutCheck();
 void PlayLaunchCaptureCheck();
 void SaveDraftCaptureCheck();
 
+constexpr int kCompactCheckPages[] = {kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageOnlineMp,
+                                      kPageGraphics,
+                                      kPageControls,
+                                      kPageSaveManager,
+                                      kPageAchievements,
+                                      kPageAbout,
+                                      kPageSound,
+                                      0,
+                                      kPageControls,
+                                      kPageControls,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageGraphics,
+                                      kPageSound,
+                                      kPageSound,
+                                      kPageSound,
+                                      kPageControls,
+                                      kPageControls,
+                                      kPageControls,
+                                      0,
+                                      kPageModsHacks,
+                                      kPageModLibrary,
+                                      kPageOnlineMp,
+                                      0,
+                                      kPageControls,
+                                      kPageControls};
+int CompactLayoutStep() {
+    if (g_launcher_layout_root.empty() || g_launcher_layout_step >= int(std::size(kCompactCheckPages)))
+        return -1;
+    const auto* mode = std::getenv("DKR_OWNED_CHECK_COMPACT");
+    return mode && std::string_view(mode) == "1" ? g_launcher_layout_step : -1;
+}
+
+constexpr int kPinnedCheckPages[] = {kPageGraphics,   kPageGraphics,   kPageControls,  kPageControls,
+                                     kPageModsHacks,  kPageModsHacks,  kPageAbout,     kPageAbout,
+                                     kPageModLibrary, kPageModLibrary, kPageControls,  kPageControls,
+                                     kPageModsHacks,  kPageModsHacks,  kPageModsHacks, kPageModsHacks};
+int PinnedLayoutStep() {
+    if (g_launcher_layout_root.empty() || g_launcher_layout_step >= int(std::size(kPinnedCheckPages)))
+        return -1;
+    const auto* mode = std::getenv("DKR_OWNED_CHECK_PINNED");
+    return mode && std::string_view(mode) == "1" ? g_launcher_layout_step : -1;
+}
+
+int LibraryLayoutStep() {
+    if (g_launcher_layout_root.empty() || g_launcher_layout_step >= 12)
+        return -1;
+    const auto* mode = std::getenv("DKR_OWNED_CHECK_LIBRARY");
+    return mode && std::string_view(mode) == "1" ? g_launcher_layout_step : -1;
+}
+
 void LibrarySelectCheckView(int step, int& page) {
+    if (LibraryLayoutStep() >= 0) {
+        if (step < 2 || step >= 10) {
+            page = kPageModLibrary;
+            g_mod_store.page = 0;
+            g_mod_store.detail = step >= 10;
+            if (g_mod_store.detail) {
+                const auto snapshot = dkr::store::service().view();
+                const auto& rows = StoreItems(*snapshot);
+                if (rows.is_array() && !rows.empty())
+                    g_mod_store.selected = StoreText(rows.front(), "id", 160);
+                g_mod_store.detail_tab = 0;
+            }
+        } else {
+            page = kPageModsHacks;
+            g_mods_page.section = g_mods_page.entry_section = 0;
+            g_mods_page.category = (step - 2) / 2;
+        }
+        return;
+    }
+    if (PinnedLayoutStep() >= 0) {
+        page = kPinnedCheckPages[step];
+        if (page == kPageGraphics)
+            g_graphics_page.section = 4;
+        if (page == kPageControls) {
+            g_controls_section = step >= 10 ? 1 : 0;
+            g_controls_page.mapping_open = step >= 10;
+            g_controls_page.device_detail = step == 9;
+        }
+        if (page == kPageModsHacks) {
+            const int section = step >= 14 ? kModsSectionTrackLab : step >= 12 ? kModsSectionHelp : kModsSectionMagic;
+            g_mods_page.section = g_mods_page.entry_section = section;
+        }
+        if (page == kPageModLibrary)
+            g_mod_store.page = 0;
+        return;
+    }
+    if (CompactLayoutStep() >= 0) {
+        page = kCompactCheckPages[step];
+        if (page == kPageControls) {
+            g_controls_section = step == 29   ? 0
+                                 : step == 30 ? 2
+                                 : step == 11 ? 4
+                                 : step == 12 ? 5
+                                 : step >= 21 ? step - 20
+                                              : 0;
+            g_controls_page.device_detail = step == 29;
+            g_controls_page.axis_detail = step == 30;
+        }
+        if (page == kPageModsHacks)
+            g_mods_page.section = g_mods_page.entry_section = 0;
+        if (page == kPageGraphics)
+            g_graphics_page.section = step >= 13 ? step - 12 : 0;
+        if (page == kPageSound)
+            g_sound_page.section = step >= 18 ? step - 17 : 0;
+        return;
+    }
     if (g_leaderboard_layout_check) {
         if (step == 1 && !g_leaderboard_navigation_requested) {
             g_page_navigation_request = dkr::library_ui::LeaderboardsPage;
@@ -56,7 +168,7 @@ void LibrarySelectCheckView(int step, int& page) {
     }
     page = kLauncherLayoutPages[std::size_t(step)];
     if (page == kPageControls)
-        g_controls_section = step >= 23 && step <= 26 ? step - 22 : 0;
+        g_controls_section = step == 26 ? 5 : step >= 23 && step <= 25 ? step - 22 : 0;
     g_compact_card_capture = step == 22;
     g_surface_scroll_bottom = step == 39 || step == 40;
     if (step >= 27 && step <= 29)
@@ -147,7 +259,9 @@ void LauncherLayoutCheckCapture(SDL_Renderer* renderer, int current_page) {
     if (!saved)
         return;
     const int page =
-        g_leaderboard_layout_check ? current_page : kLauncherLayoutPages[std::size_t(g_launcher_layout_step)];
+        g_leaderboard_layout_check || CompactLayoutStep() >= 0 || PinnedLayoutStep() >= 0 || LibraryLayoutStep() >= 0
+            ? current_page
+            : kLauncherLayoutPages[std::size_t(g_launcher_layout_step)];
     std::fprintf(stderr, "[launcher-layout][isolated-check] step=%d page=%d width=%d height=%d captured\n",
                  g_launcher_layout_step, page, width, height);
     std::fprintf(stderr, "[localisation][isolated-check] step=%d language=%s atlas=%dx%d texture=%p\n",
@@ -159,9 +273,12 @@ void LauncherLayoutCheckCapture(SDL_Renderer* renderer, int current_page) {
         SaveDraftCaptureCheck();
     else
         PlayLaunchCaptureCheck();
+    const bool checked_compact = CompactLayoutStep() == int(std::size(kCompactCheckPages)) - 1 ||
+                                 PinnedLayoutStep() == int(std::size(kPinnedCheckPages)) - 1 ||
+                                 LibraryLayoutStep() == 11;
     ++g_launcher_layout_step;
     g_launcher_layout_at = PaddockClock();
-    if ((PlayLaunchLayoutCheck() && g_launcher_layout_step == 6) ||
+    if (checked_compact || (PlayLaunchLayoutCheck() && g_launcher_layout_step == 6) ||
         (g_leaderboard_layout_check && g_launcher_layout_step == 9)) {
         SDL_Event quit{};
         quit.type = SDL_QUIT;

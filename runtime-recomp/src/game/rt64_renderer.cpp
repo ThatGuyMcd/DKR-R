@@ -10,6 +10,8 @@
 #include "online_stability/battle_view.hpp"
 #include "vehicle_binding.hpp"
 #include "rt64_renderer.hpp"
+#include "startup_flow.hpp"
+#include "texture_warm_cache.hpp"
 #include "raster_shader_warmup.hpp"
 #include "software_renderer.hpp"
 #include "vulkan_snapshot.hpp"
@@ -817,12 +819,16 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
         *application_->core.VI_H_START_REG = 0;
     }
 #endif
+    // Windows and Linux use SDL on the window thread for both launcher and game.
+    // RT64's boolean switch would replace exclusive mode with a borderless surface.
+#if !defined(_WIN32) && (!defined(__linux__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__))
     const bool fullscreen = config.wm_option == ultramodern::renderer::WindowMode::Fullscreen;
 #if defined(__APPLE__)
     dkr_set_window_fullscreen(SDL_GetWindowID(static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window())),
                               fullscreen);
 #else
     application_->setFullScreen(fullscreen);
+#endif
 #endif
     std::fprintf(stderr,
                  "[boot][rt64] initialized api=%u profile=%s refresh-mode=%u "
@@ -858,6 +864,7 @@ bool dkr::runtime::RT64Renderer::update_config(const ultramodern::renderer::Grap
     if (application_ == nullptr || old_config == new_config) {
         return false;
     }
+#if !defined(_WIN32) && (!defined(__linux__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__))
     if (old_config.wm_option != new_config.wm_option) {
         const bool fullscreen = new_config.wm_option == ultramodern::renderer::WindowMode::Fullscreen;
 #if defined(__APPLE__)
@@ -867,6 +874,7 @@ bool dkr::runtime::RT64Renderer::update_config(const ultramodern::renderer::Grap
         application_->setFullScreen(fullscreen);
 #endif
     }
+#endif
     bool resolution_or_aspect_changed = old_config.res_option != new_config.res_option ||
                                         old_config.ar_option != new_config.ar_option ||
                                         old_config.ds_option != new_config.ds_option;
@@ -951,7 +959,25 @@ void dkr::runtime::RT64Renderer::send_dl(const OSTask* task, std::uint8_t* rdram
         if (theatre_frames_)
             return;
     }
+    // Read the immutable submission before decode can relinquish it. A title
+    // cinematic submitted en route to Character Select is not the destination.
+    bool destination = false;
+    if (startup::awaiting_destination.load(std::memory_order_acquire)) {
+        const auto word = [rdram_snapshot](std::uint32_t address) {
+            std::uint32_t value;
+            std::memcpy(&value, rdram_snapshot + (address & 0x007FFFFCU), sizeof(value));
+            return value;
+        };
+        const auto& addresses = revision_addresses::current();
+        destination = startup::destination_frame(word(addresses.GameMode), word(addresses.CurrentMenuId));
+    }
     render_dl_locked(task, rdram_snapshot);
+    if (texture_warm::opening_cache.load(std::memory_order_relaxed) && !graphics_health::failed())
+        ++texture_warm::opening.submitted;
+    if (destination && !graphics_health::failed()) {
+        startup_performance::mark("skip-intro-destination-submitted");
+        startup::awaiting_destination.store(false, std::memory_order_release);
+    }
 }
 
 void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8_t* rdram_snapshot,
@@ -1384,16 +1410,14 @@ void dkr::runtime::RT64Renderer::update_screen() {
                      metrics.presented_fps, metrics.simulation_hz, metrics.graphics_hz, metrics.vi_hz,
                      g_effective_refresh_target, get_resolution_scale());
     }
+    // Publish the selected layers before the first guest task can request an
+    // image. Subsequent edits still use the same presentation boundary.
+    texture_packs::apply_pending(*application_, enhancements::modern_presentation_enabled());
     if (present_count_ == 1 && !owned_mode_) {
         dkr::runtime::startup_performance::mark("first-vi-received");
         std::fprintf(stderr, "[boot] VI initialized; starting recompiled DKR entrypoint\n");
         recomp::start_game(kGameId);
     }
-    // Replacement changes are consumed on RT64's presentation thread. This
-    // keeps pack hot-swaps transactional with texture streaming and prevents
-    // the settings UI from mutating renderer-owned caches concurrently.
-    dkr::runtime::texture_packs::apply_pending(*application_,
-                                               dkr::runtime::enhancements::modern_presentation_enabled());
     if (theatre_frames_ && theatre_frames_->last() && time_trial::watching()) {
         present_theatre_frame(std::chrono::steady_clock::now());
         return;

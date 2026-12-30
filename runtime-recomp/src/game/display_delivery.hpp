@@ -9,13 +9,18 @@ inline std::atomic<Sync> preference{Sync::Auto};
 inline std::atomic<Sync> selected{Sync::Auto};
 inline std::atomic<int> effective{-1};
 inline std::atomic<bool> borderless{false};
+inline std::atomic<bool> exclusive{false};
+inline std::atomic<bool> window_change_pending{false};
 inline std::atomic<bool> grip{false};
 inline std::atomic<bool> unsupported{false};
 constexpr bool synced(Sync mode, bool exporting) {
     return exporting || mode != Sync::Off;
 }
-constexpr int window_choice(bool fullscreen, bool frameless) {
-    return fullscreen ? 1 : (frameless ? 2 : 0);
+constexpr int window_choice(bool fullscreen, bool frameless, bool exclusive_fullscreen = false) {
+    return fullscreen ? (exclusive_fullscreen ? 3 : 1) : (frameless ? 2 : 0);
+}
+constexpr bool fullscreen_choice(int choice) {
+    return choice == 1 || choice == 3;
 }
 // Deadline slack is only useful when a picture can still finish before the
 // source interval ends. Never borrow from the next tick or ignore backpressure.

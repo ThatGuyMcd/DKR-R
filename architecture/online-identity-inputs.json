@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "72339ae925e49729b8b15dc7cbcbef49c11275c7ae143c9e1af2d59c9d231a32",
-      "reason": "US offline Character Select presentation hooks and matrix symbols only. The owned payload, race simulation and peer protocol are unchanged."
+      "sha256": "afa99d6027707ea685050c2a3ecf61fc0d09e9dfde06ff9501db8a7cc7f7741b",
+      "reason": "The owned sound handler skips only null states that previously aborted the match before its next checkpoint. No change to valid sounds, race logic, input or wire format."
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -128,12 +128,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/mods/online_mod_manifest.hpp": {
-      "sha256": "498504cef0186e3b752b86c579f46236be0e0d50b17ad56da59d5312f951a4b6",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "3de252650178894dc77b5decfd5072f8a2cab0d88b81fbca8c5632920edd02b2",
+      "reason": "Use the existing unsigned 32-bit progress total for larger optional bundles. The manifest format, per-file limits, digest checks, wire packets and simulation are unchanged. Prior clients can join every previously supported selection and reject oversized offers before admission."
     },
     "runtime-recomp/src/game/mods/online_mod_transfer.cpp": {
-      "sha256": "89c7f05471c7c582199ede72ff2d59d13442fa8bead5a2f8b55493beec1caaab",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "b80fb8723956508e3fd737764bbc5e28ef4860d787d4494bd4a85d09df900a16",
+      "reason": "The v1.0.28 changes to per-file transfer and the arena presentation probe were line-wrapped by clang-format. Formatting does not change the payload limits, simulated state, packet layout or peer identities."
     },
     "runtime-recomp/src/game/mods/online_mod_transfer.hpp": {
       "sha256": "30e964da7884e53e3561d3361f604d50658d1b174258f1be6fe28c9e51c6c85b",
@@ -600,8 +600,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "eb2bfe4d337b1a82b10e6ff1f2211b2a5a68a58edc1b980676b676d0c90c7ebe",
-      "reason": "Reuse the unpublished camera image for render entry, preserving ready views, canonical state, timing, checkpoint bytes and all inputs. Formatting also changed. The network contract is unchanged."
+      "sha256": "a3a61d1b14e8496837a6f09ea3bbd60a60d1557f7a7d66742e68d3de20f20d06",
+      "reason": "The v1.0.28 changes to per-file transfer and the arena presentation probe were line-wrapped by clang-format. Formatting does not change the payload limits, simulated state, packet layout or peer identities."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
       "sha256": "fd0c769ce2d1bc1d7c14a0e3b291ade4eb97ca8e898034f021e0c6bafba1c8c8",
@@ -624,8 +624,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "20a81230dc21b183c8d4c07219c4b1158258cbadce6dd7f3456bbafe6515c6e7",
-      "reason": "Both owners approved expanded JOINTVENTURE for v77 and v80. Prevent overflow on return from JOINTVENTURE races by suppressing secondary racer models in the hidden hub pass only. Restore before local rendering. Log all eight ports. Wait for all eight human finishes in ordinary Adventure races on both revisions under the approved expanded finish rule."
+      "sha256": "e26c6f5281df8d88d73e3b69195330b415d5f932e0e2ec0422551c0fbdcfc5f1",
+      "reason": "Fullscreen HUD anchors and extra sky draws affect only private presentation copies. Canonical multiplayer updates, roster, input, checkpoints and wire format remain unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -764,8 +764,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "d113fc8d52e0032a32e85ace53236594cba21ab1a1fbf3e2a550a68949df467a",
-      "reason": "Refresh the source check for a space removed before WorldSlot's Member parameter in runtime_legacy_mods.cpp. Generator output and peer simulation are unchanged."
+      "sha256": "2baa6064953281cc086fcf77f08425db99e2f3aecd1c9d0673e493048a93e8d8",
+      "reason": "Only the reviewed host portrait lookup source pin changed. The local camera resolves the original player slot for HUD portraits. Generator output, guest reads, inputs and packets are unchanged."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

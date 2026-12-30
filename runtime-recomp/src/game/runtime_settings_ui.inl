@@ -44,6 +44,11 @@ float SettingsHelp(std::string_view text, float width, unsigned colour = kSetMut
 
 using SettingsChoice = dkr::localisation::Choice;
 constexpr float kSettingsDropdownHeight = 52.0F;
+// Display fields share a compact row when there is room for both labels.
+// Long translations and small windows retain a stacked, wrapping label.
+static bool g_inline_display_choices = false;
+// The display page reserves a help row below the grid so help never covers a neighbouring control.
+static std::string g_display_field_hint;
 
 // The open list (.picker): a dark panel under its field, with a check on
 // the current choice. Returns the picked index, or -1.
@@ -172,7 +177,23 @@ int DrawSettingsPicker(const char* popup, ImVec2 anchor_min, ImVec2 anchor_max, 
 bool SettingsDropdown(const char* id, std::string_view label, int* value, const std::vector<SettingsChoice>& choices,
                       float width, bool disabled = false, std::string_view help = {},
                       float height = kSettingsDropdownHeight) {
-    SettingsLabel(label, width);
+    const auto translated = dkr::localisation::source(label);
+    const float label_width = std::floor(width * .38F);
+    const bool inline_row = g_inline_display_choices && width >= 350.F && !label.empty() &&
+                            PaddockMeasure(SetLabelType(), translated) <= label_width - 20.F;
+    if (inline_row) {
+        const auto at = ImGui::GetCursorScreenPos();
+        const auto type = SetLabelType();
+        auto* list = ImGui::GetWindowDrawList();
+        height = 48.F;
+        PaddockFill(list, at, {at.x + width, at.y + height + 12.F}, PaddockRound(8.F), PaddockCol(0x0D2D3F));
+        PaddockDrawRun(list, type, {at.x + 12.F, at.y + (height + 12.F - type.line) * .5F}, PaddockCol(kSetText),
+                       translated.data(), translated.data() + translated.size());
+        ImGui::SetCursorScreenPos({at.x + label_width, at.y + 6.F});
+        width -= label_width + 6.F;
+    } else {
+        SettingsLabel(label, width);
+    }
     *value = std::clamp(*value, 0, std::max(static_cast<int>(choices.size()) - 1, 0));
     ImGui::PushID(id);
     const char* popup = "##choices";
@@ -209,12 +230,24 @@ bool SettingsDropdown(const char* id, std::string_view label, int* value, const 
     PaddockEndPress(press, 8.0F, 0.98F);
     const int picked = DrawSettingsPicker(popup, press.min, press.max, *value, choices);
     ImGui::PopID();
+    if (inline_row) {
+        PaddockGap(6.F);
+        if (!open && (press.hovered || press.focused || ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))) {
+            if (!choices.empty())
+                g_display_field_hint = choices[static_cast<std::size_t>(*value)].display_label();
+            if (!help.empty()) {
+                if (!g_display_field_hint.empty())
+                    g_display_field_hint += "  /  ";
+                g_display_field_hint += dkr::localisation::source(help);
+            }
+        }
+    }
     bool changed = false;
     if (picked >= 0 && picked != *value) {
         *value = picked;
         changed = true;
     }
-    if (!help.empty()) {
+    if (!inline_row && !help.empty()) {
         PaddockGap(8.0F);
         SettingsHelp(help, width);
     }
@@ -507,13 +540,15 @@ struct SettingsColumns {
     float column = 0.0F;
     float gap = 18.0F;
     bool single = false;
+    int columns = 2;
     float row_top = 0.0F;
     float row_bottom = 0.0F;
     int index = 0;
 
-    SettingsColumns(float total, bool one_column, float column_gap = 18.0F)
+    SettingsColumns(float total, bool one_column, float column_gap = 18.0F, int maximum_columns = 2)
         : origin(ImGui::GetCursorScreenPos()), width(total), gap(column_gap), single(one_column) {
-        column = single ? total : std::floor((total - gap) * 0.5F);
+        columns = single ? 1 : std::clamp(int((total + gap) / (286.F + gap)), 2, maximum_columns);
+        column = single ? total : std::floor((total - gap * (columns - 1)) / columns);
         row_top = origin.y;
         row_bottom = origin.y;
     }
@@ -525,12 +560,12 @@ struct SettingsColumns {
                 ImGui::SetCursorScreenPos({origin.x, row_bottom + gap});
                 row_top = row_bottom + gap;
             }
-        } else if (index % 2 == 0) {
+        } else if (index % columns == 0) {
             if (index > 0)
                 row_top = row_bottom + gap;
             ImGui::SetCursorScreenPos({origin.x, row_top});
         } else {
-            ImGui::SetCursorScreenPos({origin.x + column + gap, row_top});
+            ImGui::SetCursorScreenPos({origin.x + (index % columns) * (column + gap), row_top});
         }
         ImGui::BeginGroup();
     }
@@ -538,7 +573,7 @@ struct SettingsColumns {
     void End() {
         ImGui::EndGroup();
         const float bottom = ImGui::GetItemRectMax().y;
-        row_bottom = single || index % 2 == 0 ? bottom : std::max(row_bottom, bottom);
+        row_bottom = index % columns == 0 ? bottom : std::max(row_bottom, bottom);
         ++index;
     }
 
@@ -701,11 +736,15 @@ int SettingsSectionSigns(const std::vector<const char*>& labels, int current, fl
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float tab_height = PaddockSectionTabHeight(compact);
     const float gap = compact ? 6.0F : 10.0F;
+    float spare = width + gap;
+    for (const auto& label : labels)
+        spare -= PaddockSectionTabWidth(label, compact) + gap;
+    const float extra = labels.empty() ? 0.F : std::max(0.F, std::floor(spare / float(labels.size())));
     float x = at.x;
     float y = at.y;
     int picked = -1;
     for (std::size_t index = 0; index < labels.size(); ++index) {
-        const float tab = std::min(width, PaddockSectionTabWidth(labels[index], compact));
+        const float tab = std::min(width, PaddockSectionTabWidth(labels[index], compact) + extra);
         if (x > at.x && x + tab > at.x + width) {
             x = at.x;
             y += tab_height + gap;
@@ -727,30 +766,31 @@ int SettingsSectionSigns(const std::vector<const char*>& labels, int current, fl
 
 // The study's <dialog>: a dark panel with its heading over an amber rule,
 // paragraphs, then the actions on the right. Open with ImGui::OpenPopup(name).
-bool BeginSettingsDialog(const char* name, std::string_view heading, float max_width = 620.0F, unsigned fill = 0x06336E,
+bool BeginSettingsDialog(const char* name, std::string_view heading, float max_width = 620.0F, unsigned fill = 0x0C3046,
                          unsigned heading_fill) {
     heading = dkr::localisation::source(heading);
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    const float width = std::min(max_width, display.x - 32.0F);
+    const float width = std::max(1.F, std::min(max_width, display.x - 32.0F));
+    ImGui::SetNextWindowSizeConstraints({width, 0.F}, {width, std::max(1.F, display.y - 32.F)});
     ImGui::SetNextWindowSize({width, 0.0F}, ImGuiCond_Always);
     ImGui::SetNextWindowPos({display.x * 0.5F, display.y * 0.5F}, ImGuiCond_Always, {0.5F, 0.5F});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {26.0F, 26.0F});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0F);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(fill));
-    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(kSetBorder));
-    const bool visible = ImGui::BeginPopupModal(name, nullptr,
-                                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                                                    ImGuiWindowFlags_NoSavedSettings |
-                                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
+    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x35758A));
+    const bool visible =
+        ImGui::BeginPopupModal(name, nullptr,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PopStyleColor(2);
     ImGui::PopStyleVar(3);
     if (!visible)
         return false;
     g_paddock_modal_frame = ImGui::GetFrameCount();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
-    const float inner = width - 52.0F;
-    const auto title_type = PaddockSign(heading_fill ? 27.0F : 19.0F, 1.2F, 0.0F);
+    const float inner = std::max(1.F, ImGui::GetContentRegionAvail().x);
+    const auto title_type = PaddockSign(heading_fill ? 27.0F : 24.0F, 1.2F, 0.0F);
     if (heading_fill) {
         const auto at = ImGui::GetCursorScreenPos();
         const auto bounds = ImGui::GetWindowPos();
@@ -759,16 +799,24 @@ bool BeginSettingsDialog(const char* name, std::string_view heading, float max_w
                                                   {bounds.x + width - 2.0F, at.y + title_height + 13.0F},
                                                   PaddockCol(heading_fill), 14.0F, ImDrawFlags_RoundCornersTop);
     }
-    PaddockText(title_type, PaddockRgb(kSetText), heading, inner);
+    const auto title_at = ImGui::GetCursorScreenPos();
+    PaddockText(title_type, PaddockRgb(0xFFF0C2), heading, inner);
+    const float flag = std::ceil(PaddockMeasure(title_type, heading)) + 12.F;
+    if (!heading_fill && flag + 42.F < inner) {
+        auto* draw = ImGui::GetWindowDrawList();
+        const float y = std::floor(title_at.y + title_type.line * .5F) - 6.F;
+        PaddockChecker(draw, {title_at.x + flag, y}, 7, 6.F, 0xFFBF50, fill);
+        PaddockChecker(draw, {title_at.x + flag, y + 6.F}, 7, 6.F, fill, 0xFFBF50);
+    }
     PaddockGap(13.0F);
     const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::GetWindowDrawList()->AddRectFilled(at, {at.x + inner, at.y + 1.0F}, PaddockCol(kSetWarm));
-    PaddockGap(1.0F + 22.0F);
+    ImGui::GetWindowDrawList()->AddRectFilled(at, {at.x + inner, at.y + 1.0F}, PaddockCol(0x35758A));
+    PaddockGap(16.0F);
     return true;
 }
 
 inline float SettingsDialogInner() {
-    return ImGui::GetWindowWidth() - 52.0F;
+    return std::max(1.F, ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x);
 }
 
 void EndSettingsDialog() {

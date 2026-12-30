@@ -74,8 +74,14 @@ void DrawSdk2Debug() {
         const auto colour = IM_COL32((rgba >> 24) & 255, (rgba >> 16) & 255, (rgba >> 8) & 255, rgba & 255);
         draw->AddLine({line.x1 * display.x, line.y1 * display.y}, {line.x2 * display.x, line.y2 * display.y}, colour,
                       1.5F);
-        if (!line.label.empty())
-            draw->AddText({line.x1 * display.x, line.y1 * display.y}, colour, line.label.c_str());
+        if (!line.label.empty()) {
+            const ImVec2 size = ImGui::CalcTextSize(line.label.c_str());
+            const float x = std::clamp(line.x1 * display.x, 8.F, std::max(8.F, display.x - size.x - 8.F));
+            const float y = std::clamp(line.y1 * display.y, 5.F, std::max(5.F, display.y - size.y - 5.F));
+            draw->AddRectFilled({x - 7.F, y - 4.F}, {x + size.x + 7.F, y + size.y + 4.F}, IM_COL32(6, 30, 45, 224),
+                                6.F);
+            draw->AddText({x, y}, colour, line.label.c_str());
+        }
     }
 }
 void DrawSdk2Tools() {
@@ -83,7 +89,8 @@ void DrawSdk2Tools() {
     bool open = true;
     const auto display = ImGui::GetIO().DisplaySize;
     ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.5F, 0.5F});
-    ImGui::SetNextWindowSize({std::max(320.F, display.x - 48.F), std::max(240.F, display.y - 48.F)},
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
+    ImGui::SetNextWindowSize({std::clamp(display.x - 48.F, 320.F, 1200.F), std::clamp(display.y - 48.F, 240.F, 840.F)},
                              ImGuiCond_Appearing);
     if (!dkr::runtime::ui::begin_dialog_window("CUSTOM MAGIC CODE TOOLS", &open,
                                                ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar)) {
@@ -175,7 +182,8 @@ void DrawSdk2Tools() {
                     else
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
                 }
-                if (ImGui::BeginPopupModal("Confirm action", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                if (dkr::runtime::ui::begin_dialog_modal("Confirm action", nullptr,
+                                                         ImGuiWindowFlags_AlwaysAutoResize)) {
                     ImGui::TextWrapped("%s?", label.c_str());
                     if (ImGui::Button("Confirm", {160, 40})) {
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
@@ -355,16 +363,27 @@ void DrawSdk2Tools() {
                                 dkr::sdk2::grant(peer, enabled);
                             ImGui::PopID();
                         }
+                    if (!snapshot->host)
+                        ImGui::TextDisabled("Read-only. Only the host can approve tool requests.");
+                    if (snapshot->host && !snapshot->requests.empty())
+                        dkr::runtime::ui::editor_heading("Client requests");
                     for (const auto& request : snapshot->requests) {
+                        if (!snapshot->host)
+                            break;
                         ImGui::PushID(int(request.peer * 65536 + request.id));
                         ImGui::TextWrapped("P%u: %s action %u (#%u)", request.peer + 1, request.package.c_str(),
                                            request.command.words[2], request.id);
-                        if (ImGui::Button("Approve", {140, 38}))
-                            dkr::sdk2::decide(request.peer, request.id, true);
-                        if (ImGui::GetContentRegionAvail().x >= 288)
-                            ImGui::SameLine();
-                        if (ImGui::Button("Decline", {140, 38}))
+                        const float available = ImGui::GetContentRegionAvail().x;
+                        ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(133, 52, 22, 255));
+                        if (ImGui::Button("Decline", {140, 42}))
                             dkr::sdk2::decide(request.peer, request.id, false);
+                        ImGui::PopStyleColor();
+                        if (available >= 300.F)
+                            ImGui::SameLine(ImGui::GetCursorPosX() + available - 140.F);
+                        ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(8, 115, 97, 255));
+                        if (ImGui::Button("Approve", {140, 42}))
+                            dkr::sdk2::decide(request.peer, request.id, true);
+                        ImGui::PopStyleColor();
                         ImGui::PopID();
                     }
                     if (snapshot->requests.empty())
@@ -549,15 +568,36 @@ void DrawSdk2Tools() {
         if (ImGui::Button("Shortcut settings", {200, 38}))
             ImGui::OpenPopup("Tools shortcut settings");
         DrawSdk2Workspace(panel, *snapshot, draft);
-        if (ImGui::BeginPopupModal("Tools shortcut settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (dkr::runtime::ui::begin_dialog_modal("Tools shortcut settings", nullptr,
+                                                 ImGuiWindowFlags_AlwaysAutoResize)) {
             const std::string shortcut =
                 g_sdk2_key_capture ? "Press a key (Esc cancels)"
-                                   : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(g_sdk2_tools_key));
-            if (ImGui::Button(shortcut.c_str(), {280, 40}))
+                : g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN
+                    ? "Choose key"
+                    : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(g_sdk2_tools_key));
+            if (PaddockButton(shortcut.c_str(), PaddockButtonKind::Settings, 270.F))
                 g_sdk2_key_capture = true;
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!g_sdk2_tools_chord || g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN);
+            if (PaddockButton("Clear binding", PaddockButtonKind::Plain)) {
+                g_sdk2_key_capture = false;
+                g_sdk2_tools_key = SDL_SCANCODE_UNKNOWN;
+                SaveSettings();
+            }
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN);
             if (ImGui::Checkbox("Back/Select + Y controller shortcut", &g_sdk2_tools_chord))
                 SaveSettings();
-            if (ImGui::Button("Close", {160, 38})) {
+            ImGui::EndDisabled();
+            if (PaddockButton("Restore defaults", PaddockButtonKind::Plain)) {
+                g_sdk2_key_capture = false;
+                g_sdk2_tools_key = SDL_SCANCODE_F2;
+                g_sdk2_tools_chord = true;
+                SaveSettings();
+            }
+            ImGui::SameLine();
+            if (PaddockButton("Done", PaddockButtonKind::Confirm) ||
+                ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
                 g_sdk2_key_capture = false;
                 ImGui::CloseCurrentPopup();
             }

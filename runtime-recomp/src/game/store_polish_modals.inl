@@ -42,11 +42,22 @@ void StorePolishModals() {
             width);
         ImGui::EndPopup();
     }
-    if (StoreBeginManagerModal("Confirm Store action", 680.F, 380.F)) {
+    if (StoreBeginManagerModal("Confirm Store action", 660.F, 430.F, g_mod_store.confirm_title.c_str())) {
         const float width = ImGui::GetContentRegionAvail().x;
-        StoreModalBody("Action summary", width, {g_mod_store.confirm_label.c_str(), "Cancel"});
-        StoreHeading(g_mod_store.confirm_title, ImGui::GetContentRegionAvail().x, 21);
+        const auto& label = g_mod_store.confirm_label;
+        const char* back = label == "Cancel upload"       ? "Keep uploading"
+                           : label.starts_with("Publish") ? "Keep draft"
+                           : label.ends_with("review")    ? "Back"
+                                                          : "Cancel";
+        StoreModalBody("Action summary", width, {label.c_str(), back});
         StoreNote(g_mod_store.confirm_message, ImGui::GetContentRegionAvail().x, false);
+        for (const auto& [key, value] : g_mod_store.confirm_fields) {
+            if (value.empty())
+                continue;
+            PaddockGap(8.F);
+            StoreHeading(key, ImGui::GetContentRegionAvail().x, 16);
+            StoreNote(value, ImGui::GetContentRegionAvail().x, false);
+        }
         ImGui::EndChild();
         StoreFooter(
             g_mod_store.confirm_label.empty() ? "Confirm" : g_mod_store.confirm_label,
@@ -58,7 +69,7 @@ void StorePolishModals() {
                 if (action)
                     action();
             },
-            width);
+            width, back);
         ImGui::EndPopup();
     }
     if (StoreBeginManagerModal("Use older mod release?", 700.F, 380.F)) {

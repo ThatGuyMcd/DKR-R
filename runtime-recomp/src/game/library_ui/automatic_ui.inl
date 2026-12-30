@@ -59,7 +59,9 @@ bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool 
     ImGui::SetCursorPos({(size.x - layout.logo) * .5F, layout.top});
     BrandBlock(layout.logo, layout.logo, false);
     const ImVec2 panel{at.x + (size.x - layout.panel) * .5F, at.y + layout.top + layout.logo + layout.gap};
-    draw->AddRectFilled(panel, {panel.x + layout.panel, panel.y + caption}, IM_COL32(42, 44, 48, 173), 9.F * scale);
+    const ImVec2 panel_end{panel.x + layout.panel, panel.y + caption};
+    draw->AddRectFilled(panel, panel_end, IM_COL32(10, 32, 45, 238), 14.F * scale);
+    draw->AddRect(panel, panel_end, IM_COL32(53, 117, 138, 255), 14.F * scale);
     float y = panel.y + 20.F * scale;
     const auto line = [&](const auto& type, std::string_view text, float height) {
         const auto extent = measure(type, text);

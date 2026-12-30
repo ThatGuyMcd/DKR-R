@@ -9,7 +9,7 @@ void Service::refresh_track_lab_access(bool force) {
             (!force && Clock::now() < p.lab_next_refresh))
             return;
         id = text(p.state.user, "id", 160);
-        if (!laboratory::administrator(p.state.user, id))
+        if (!laboratory::contributor(p.state.user, id))
             return;
         generation = p.account;
         p.lab_refresh_pending = true;

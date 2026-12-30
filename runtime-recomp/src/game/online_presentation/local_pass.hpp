@@ -4,6 +4,7 @@
 // simulation, then redraws one full-screen view of this player's racer from a
 // snapshot and restores every byte before the tick continues. Nothing here is
 // read by the simulation; a leak would show up as a cross-peer hash mismatch.
+#include "netplay/minigame_seats.hpp"
 #include <atomic>
 
 namespace dkr::runtime::online_presentation {
@@ -20,6 +21,30 @@ inline std::atomic<bool> presentation_tick{false};
 // ordinary simulation and intermediate replays must never consult this.
 inline std::atomic<bool> maximum_racer_detail{false};
 inline constexpr unsigned kNoPass = ~0U;
+// Only a private redraw may add sky geometry to an online split. The normal
+// sky draw moves a guest object, which must stay identical on every peer.
+inline thread_local bool drawing_split_sky = false;
+// HUD_CHALLENGE_PORTRAIT through HUD_BATTLE_BANANA_COUNT_2 are
+// repositioned *after* the normal multiplayer presets in hud_init_element.
+constexpr bool restore_challenge_anchor(int type, unsigned element) {
+    if (!netplay::minigames::is_minigame(type))
+        return false;
+    if (element == 32 || (element >= 50 && element <= 55))
+        return true;
+    return type == 65 && ((element >= 7 && element <= 9) || element == 18 || element == 27 || element == 28);
+}
+constexpr bool playable_view(int type, unsigned port, unsigned layout, unsigned banked_players) {
+    if (layout < 1 || layout > 3 || port >= 8)
+        return false;
+    // Arena observers already resolve to a seated camera. Never index the
+    // extra race-camera bank (or a fifth HUD) on a four-seat challenge.
+    if (netplay::minigames::is_minigame(type))
+        return port <= layout;
+    if (type == 0)
+        return banked_players ? port < banked_players : port <= layout;
+    // Adventure uses its own seat mapping, including cutscene cameras.
+    return (type == 3 || type == 5 || type == 8) && port <= layout;
+}
 inline std::atomic<unsigned> drawing_port{kNoPass};
 // A routing-only host validates the canonical frame but has no camera.
 // A displayed racer or spectator retains the renderer's live port selection.

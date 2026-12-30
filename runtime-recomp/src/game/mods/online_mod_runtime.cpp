@@ -255,24 +255,26 @@ std::shared_ptr<const RuntimeResources> RuntimeResources::prepare(std::shared_pt
                             "\" changed after package verification. Re-import that track.");
             auto found = decoded.find(song.info.sha256);
             if (found == decoded.end()) {
-                if (input.size() > 128 * MiB - music_encoded_bytes)
-                    throw Error("Encoded custom music exceeds the 128 MiB session limit.");
+                // Keep the residency budget, but let additional verified songs
+                // use the profile's private file at the course boundary.
+                const bool spill = input.size() > 128 * MiB - music_encoded_bytes;
                 const auto encoded_size = input.size();
                 resident_music::Prepared prepared;
                 const auto prior = previous.find(song.info.sha256);
                 const auto remaining = resident_music::MaxRetainedPcm - music_retained_bytes;
-                if (prior != previous.end() && prior->second.codec == song.info.codec &&
-                    prior->second.prepared.retained_bytes <= remaining) {
+                if (!spill && prior != previous.end() && !prior->second.prepared.disk_backed &&
+                    prior->second.codec == song.info.codec && prior->second.prepared.retained_bytes <= remaining) {
                     prepared = std::move(prior->second.prepared);
                     ++reused_recordings;
                 } else {
                     try {
-                        prepared = resident_music::prepare(std::move(input), song.info, stop, remaining);
+                        prepared = resident_music::prepare(std::move(input), song.info, stop, remaining, spill);
                     } catch (const std::exception& e) {
                         throw Error("Music for \"" + track->name + "\" cannot be prepared: " + e.what());
                     }
                 }
-                music_encoded_bytes += encoded_size;
+                if (!prepared.disk_backed && !prepared.retained_bytes)
+                    music_encoded_bytes += encoded_size;
                 music_retained_bytes += prepared.retained_bytes;
                 music_identity += "\n" + song.info.sha256 + ":" + prepared.pcm_sha256;
                 found = decoded.emplace(song.info.sha256, Recording{song.info.codec, std::move(prepared)}).first;

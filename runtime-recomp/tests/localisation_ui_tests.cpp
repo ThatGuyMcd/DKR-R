@@ -72,6 +72,14 @@ int main() {
             assert(ImGui::GetStyle().WindowRounding == 0.0F);
             ImGui::UiTextUnformatted("Language");
             ImGui::UiText("100% %s %n"); // prose is data when there are no format arguments
+            const ImGuiID anchor = ImGui::GetItemID();
+            ImGui::UiSetTooltip("%s", "100% %s %n");
+            assert(dkr::runtime::ui::tooltip.text == "100% %s %n");
+            assert(dkr::runtime::ui::tooltip.context == context);
+            assert(dkr::runtime::ui::tooltip.frame == ImGui::GetFrameCount());
+            assert(ImGui::GetItemID() == anchor);
+            ImGui::UiSetTooltip("100% %s %n");
+            assert(dkr::runtime::ui::tooltip.text == "100% %s %n");
             const auto text = ui::text("nav.controls");
             float measured = 0;
             for (auto* cursor = text.data(); cursor < text.data() + text.size();) {

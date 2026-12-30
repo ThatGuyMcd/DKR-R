@@ -1,12 +1,14 @@
 // UI-only helpers. The installer, ownership receipts and server authority remain
 // the sole source of truth for writes; these helpers only arrange their controls.
-bool StoreBeginManagerModal(const char*, float, float);
+bool StoreBeginManagerModal(const char*, float, float, const char* caption = nullptr);
 bool StoreModalBack();
 void StoreModalBody(const char*, float, std::initializer_list<const char*>);
 void StoreOpenPopup(const char* name) {
     g_mod_store.popup_request = name;
 }
-void StoreConfirm(std::string title, std::string message, std::string label, std::function<void()> action) {
+void StoreConfirm(std::string title, std::string message, std::string label, std::function<void()> action,
+                  std::vector<std::pair<std::string, std::string>> fields = {}) {
+    g_mod_store.confirm_fields = std::move(fields);
     g_mod_store.confirm_title = std::move(title);
     g_mod_store.confirm_message = std::move(message);
     g_mod_store.confirm_label = std::move(label);
@@ -91,22 +93,29 @@ void StoreSyncIdentity(const dkr::store::Snapshot& store) {
 bool StoreBusyAction(const dkr::store::Snapshot& store) {
     return store.writing || store.loading;
 }
-void StoreFooter(const std::string& primary, bool disabled, const std::function<void()>& action, float width) {
-    const bool paired = PaddockButtonWidth(primary.c_str(), PaddockButtonKind::Primary) +
-                            PaddockButtonWidth("Cancel", PaddockButtonKind::Plain) + 8.F <=
-                        width;
-    ImGui::BeginDisabled(disabled);
-    if (StoreButton(primary, 0, true))
-        action();
-    ImGui::EndDisabled();
-    if (paired)
-        ImGui::SameLine(0, 8.F);
-    if (StoreButton("Cancel") || StoreModalBack()) {
+void StoreFooter(const std::string& primary, bool disabled, const std::function<void()>& action, float width,
+                 const char* back = "Cancel") {
+    const bool risky = primary.starts_with("Publish") || primary.starts_with("Hide") ||
+                       primary.starts_with("Archive") || primary.starts_with("Change staff") ||
+                       primary.starts_with("Cancel upload") || primary.starts_with("Delete");
+    const auto kind = risky ? PaddockButtonKind::Destructive : PaddockButtonKind::Confirm;
+    const auto label = LocalisedUi::widget(primary);
+    const float action_width = std::min(width, PaddockButtonWidth(label.c_str(), kind));
+    const float left = ImGui::GetCursorPosX();
+    const bool cancel = StoreButton(back) || StoreModalBack();
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetItemDefaultFocus();
+    if (cancel) {
         g_mod_store.confirmation = {};
         ImGui::CloseCurrentPopup();
     }
-    if (ImGui::IsWindowAppearing())
-        ImGui::SetItemDefaultFocus();
+    if (ImGui::GetItemRectSize().x + action_width + 8.F <= width)
+        ImGui::SameLine(left + width - action_width);
+    ImGui::BeginDisabled(disabled || cancel);
+    if (PaddockButton(label.c_str(), kind, action_width, 44.F) && !cancel && !disabled)
+        action();
+    StoreControlFocus();
+    ImGui::EndDisabled();
 }
 bool StoreMatches(const std::string& value, const std::string& query) {
     const auto lower = [](std::string text) {

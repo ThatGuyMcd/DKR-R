@@ -28,10 +28,9 @@ struct ControlsSnapshot {
 struct ControlsPageState {
     ImGuiContext* context = nullptr;
     int last_frame = -100;
-    bool shared_open = false;
-    bool advanced_open = false;
+    bool device_detail = false;
+    bool axis_detail = false;
     bool mapping_open = false;
-    bool response_open = false;
     // The last restore, so it can be undone until the next controls change
     // or until the page is left.
     std::optional<ControlsSnapshot> undo;
@@ -235,6 +234,86 @@ void BeginControllerCapture(int action, CaptureDevice device, bool secondary = f
 
 // ------------------------------------------------------------ device
 
+// Device and steering use the same two-group navigation as Game Display.
+void ControlsGroupTitle(float width, const std::string& title, bool& detail, const char* first, const char* second) {
+    const auto at = ImGui::GetCursorScreenPos();
+    const bool beside = width >= 670.F;
+    SettingsCardTitle(title, beside ? width - 360.F : width);
+    const auto below = ImGui::GetCursorScreenPos();
+    if (beside)
+        ImGui::SetCursorScreenPos({at.x + width - 348.F, at.y});
+    if (SettingsButton(detail ? second : first, std::min(188.F, width)))
+        detail = !detail;
+    if (width >= 348.F)
+        ImGui::SameLine(0.F, 10.F);
+    else
+        PaddockGap(6.F);
+    if (SettingsButton("<##previous-controls", 40.F))
+        detail = !detail;
+    ImGui::SameLine(0.F, 8.F);
+    SettingsButton(detail ? "2 / 2" : "1 / 2", 50.F, true, SettingsButtonTone::Plain, false, nullptr, 3.F);
+    ImGui::SameLine(0.F, 8.F);
+    if (SettingsButton(">##next-controls", 40.F))
+        detail = !detail;
+    ImGui::SetCursorScreenPos({at.x, std::max(below.y, ImGui::GetItemRectMax().y)});
+    PaddockGap(14.F);
+}
+
+bool ControlsTile(const char* label, float width, bool enabled = true, const char* reason = nullptr) {
+    const OlDisabled disabled(!enabled);
+    const auto type = PaddockReading(16.F, true, 1.3F);
+    const auto text = dkr::localisation::source(label);
+    const float lines = static_cast<float>(PaddockWrap(type, text, std::max(1.F, width - 50.F)).size());
+    const float height = std::max(60.F, 16.F + type.line * lines);
+    const auto press = PaddockBeginPress(label, {width, height});
+    auto* draw = ImGui::GetWindowDrawList();
+    const bool highlight = enabled && (press.focused || press.hovered);
+    PaddockPanel(draw, press.min, press.max,
+                 {PaddockRound(8.F), PaddockRgb(highlight ? 0x16465D : 0x0D2D3F),
+                  PaddockRgb(highlight ? 0xFFCE6A : 0x28556B), 1.F});
+    OlParagraphAt(draw, {press.min.x + 12.F, press.min.y + (height - lines * type.line) * .5F}, text, 16.F,
+                  enabled ? kSetText : kSetMuted, width - 50.F, true);
+    PaddockChevron(draw, {press.max.x - 24.F, press.min.y + height * .5F - 5.F}, -45.F, 10.F,
+                   PaddockRgb(enabled ? kSetText : kSetMuted), 2.F);
+    PaddockEndPress(press, 8.F);
+    if (!enabled && reason && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", reason);
+    return enabled && press.pressed;
+}
+
+bool ControlsSwitchTile(const char* id, const char* label, float width, bool value) {
+    const auto at = ImGui::GetCursorScreenPos();
+    auto* draw = ImGui::GetWindowDrawList();
+    const float text = std::max(1.F, width - 118.F);
+    const auto translated = dkr::localisation::source(label);
+    const float h = OlParagraphHeight(translated, 16.F, text, true);
+    const float height = std::max(60.F, h + 16.F);
+    PaddockPanel(draw, at, {at.x + width, at.y + height},
+                 {PaddockRound(8.F), PaddockRgb(0x0D2D3F), PaddockRgb(0x28556B), 1.F});
+    OlParagraphAt(draw, {at.x + 12.F, at.y + (height - h) * .5F}, translated, 16.F, kSetText, text, true);
+    ImGui::SetCursorScreenPos({at.x + width - 94.F, at.y + (height - 44.F) * .5F});
+    const bool changed = PaddockCompactSwitch(id, value);
+    ImGui::SetCursorScreenPos({at.x, at.y + height});
+    ImGui::Dummy({width, 0.F});
+    return changed;
+}
+
+void ControlsGroupFooter(float width, bool& detail, std::string_view hint) {
+    PaddockGap(std::max(14.F, ImGui::GetContentRegionAvail().y - 59.F));
+    const auto at = ImGui::GetCursorScreenPos();
+    const bool beside = width >= 520.F;
+    PaddockText(SetHelpType(), PaddockRgb(kSetMuted), hint, beside ? width - 190.F : width);
+    const float bottom = ImGui::GetItemRectMax().y;
+    if (beside)
+        ImGui::SetCursorScreenPos({at.x + width - 170.F, at.y});
+    else
+        PaddockGap(8.F);
+    if (SettingsButton(detail ? "First group" : "Next group", std::min(170.F, width)))
+        detail = !detail;
+    ImGui::SetCursorScreenPos({at.x, std::max(bottom, ImGui::GetItemRectMax().y)});
+    ImGui::Dummy({width, 0.F});
+}
+
 void DrawControlsDevice(ControlsPageState& state, float width, const std::function<void()>& commit) {
     namespace platform = dkr::runtime::platform;
     const auto status = platform::player_controller_status(g_selected_player);
@@ -242,172 +321,130 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
     const int current_instance = platform::controller_instance_for_player(g_selected_player);
     const bool sdl3_native = platform::active_input_backend() == platform::InputBackend::SDL3Native;
 
-    ControlsScope(false, width);
-    ControlsHeading("Device", width);
-    // The controller drop-down: Not assigned, then every connected device.
-    std::vector<SettingsChoice> choices{{"Not assigned", {}, false}};
-    std::vector<int> instances{-1};
-    int selected = 0;
-    for (std::size_t index = 0; index < devices.size(); ++index) {
-        const auto& device = devices[index];
-        std::string label = device.name;
-        const auto same_name = [&](const auto& other) { return other.name == device.name; };
-        if (std::count_if(devices.begin(), devices.end(), same_name) > 1) {
-            label += " #" + std::to_string(std::count_if(devices.begin(), devices.begin() + index, same_name) + 1);
+    const std::string player = "Player " + std::to_string(g_selected_player + 1U);
+    ControlsGroupTitle(width, player + " controller", state.device_detail, "Assignment & Paks", "Vibration & backend");
+    SettingsColumns fields(width, width < 755.F, 12.F);
+    const float cell = fields.column;
+    const bool was_inline = g_inline_display_choices;
+    g_inline_display_choices = true;
+    g_display_field_hint.clear();
+    if (!state.device_detail) {
+        fields.Begin();
+        // The controller drop-down: Not assigned, then every connected device.
+        std::vector<SettingsChoice> choices{{"Not assigned", {}, false}};
+        std::vector<int> instances{-1};
+        int selected = 0;
+        for (std::size_t index = 0; index < devices.size(); ++index) {
+            const auto& device = devices[index];
+            std::string label = device.name;
+            const auto same_name = [&](const auto& other) { return other.name == device.name; };
+            if (std::count_if(devices.begin(), devices.end(), same_name) > 1) {
+                label += " #" + std::to_string(std::count_if(devices.begin(), devices.begin() + index, same_name) + 1);
+            }
+            std::string detail;
+            if (device.assigned_player >= 0 && device.assigned_player != static_cast<int>(g_selected_player)) {
+                detail = "Player " + std::to_string(device.assigned_player + 1);
+            }
+            if (!device.mapped)
+                detail += std::string(detail.empty() ? "" : " \xC2\xB7 ") + "Setup required";
+            choices.push_back({label, detail, false});
+            instances.push_back(device.instance);
+            if (device.instance == current_instance)
+                selected = static_cast<int>(choices.size()) - 1;
         }
-        std::string detail;
-        if (device.assigned_player >= 0 && device.assigned_player != static_cast<int>(g_selected_player)) {
-            detail = "Player " + std::to_string(device.assigned_player + 1);
-        }
-        if (!device.mapped)
-            detail += std::string(detail.empty() ? "" : " \xC2\xB7 ") + "Setup required";
-        choices.push_back({label, detail, false});
-        instances.push_back(device.instance);
-        if (device.instance == current_instance)
+        if (status.assigned && !status.connected) {
+            choices.push_back({"Assigned controller \xC2\xB7 disconnected", {}, true});
+            instances.push_back(current_instance);
             selected = static_cast<int>(choices.size()) - 1;
-    }
-    if (status.assigned && !status.connected) {
-        choices.push_back({"Assigned controller \xC2\xB7 disconnected", {}, true});
-        instances.push_back(current_instance);
-        selected = static_cast<int>(choices.size()) - 1;
-    }
-    if (SettingsDropdown("controller", "Controller", &selected, choices, width)) {
-        const int instance = instances[static_cast<std::size_t>(selected)];
-        if (instance < 0) {
-            platform::clear_controller_assignment(g_selected_player);
-            commit();
-        } else {
-            const auto device = std::find_if(devices.begin(), devices.end(),
-                                             [&](const auto& item) { return item.instance == instance; });
-            if (device != devices.end() && device->mapped) {
-                platform::assign_controller(g_selected_player, instance);
+        }
+        if (SettingsDropdown("controller", "Controller", &selected, choices, cell)) {
+            const int instance = instances[static_cast<std::size_t>(selected)];
+            if (instance < 0) {
+                platform::clear_controller_assignment(g_selected_player);
                 commit();
-            } else if (platform::begin_controller_mapping(instance, g_selected_player)) {
-                g_controller_mapping_popup_pending = true;
-                g_controller_mapping_completion_saved = false;
+            } else {
+                const auto device = std::find_if(devices.begin(), devices.end(),
+                                                 [&](const auto& item) { return item.instance == instance; });
+                if (device != devices.end() && device->mapped) {
+                    platform::assign_controller(g_selected_player, instance);
+                    commit();
+                } else if (platform::begin_controller_mapping(instance, g_selected_player)) {
+                    g_controller_mapping_popup_pending = true;
+                    g_controller_mapping_completion_saved = false;
+                }
             }
         }
-    }
-    PaddockGap(16.0F);
-    // The connection line: a dot, then what the player has.
-    {
-        std::string line = status.connected ? "Connected" : status.assigned ? "Disconnected" : "No controller assigned";
-        if (status.connected && status.rumble)
-            line += " \xC2\xB7 Rumble";
-        if (status.connected && status.gyro)
-            line += " \xC2\xB7 Motion";
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const PaddockType type = PaddockReading(16.0F, true, 1.45F);
-        ImGui::GetWindowDrawList()->AddCircleFilled({at.x + 4.0F, at.y + type.line * 0.5F}, 4.0F,
-                                                    PaddockCol(status.connected ? 0x69DDBCU : 0xB9CDD7U), 12);
-        ImGui::SetCursorScreenPos({at.x + 16.0F, at.y});
-        PaddockText(type, PaddockRgb(kSetText), line, width - 16.0F);
-        ImGui::SetCursorScreenPos({at.x, ImGui::GetItemRectMax().y});
-        PaddockGap(12.0F);
-    }
-    if (!status.connected) {
-        ControlsNote(status.assigned ? "Reconnect this controller or choose another."
-                                     : "Connect a controller and press a button.",
-                     width);
-    } else if (!status.mapping_source.empty()) {
-        ControlsNote("Input map: " + status.mapping_source, width);
-    }
-    ControlsRow(
-        width,
-        [&](float cell) {
-            if (SettingsButton("Press a button to assign", cell)) {
-                BeginControllerCapture(kAssignControllerCaptureAction, CaptureDevice::Controller);
-            }
-        },
-        [&](float cell) {
-            if (SettingsButton("Identify with vibration", cell, !status.connected || !status.rumble,
-                               SettingsButtonTone::Plain, false,
-                               status.connected ? "This controller does not report vibration support."
-                                                : "Connect and assign a controller first.")) {
-                platform::identify_controller(g_selected_player);
-            }
-        });
-    PaddockGap(20.0F);
-
-    // The input test (.controls-preview).
-    {
-        PaddockBox box(width, {17.0F, 17.0F});
-        const float inner = box.Inner();
-        PaddockText(PaddockReading(18.0F, true, 1.4F), PaddockRgb(kSetText), "Input test", inner);
-        PaddockGap(6.0F);
-        ControlsNote(status.connected ? "Move the stick or press a button." : "Connect a controller to test input.",
-                     inner);
-        const auto preview = platform::player_input_preview(g_selected_player);
-        ControlsAxis("Horizontal", preview.stick_x, status.connected, inner);
-        ControlsAxis("Vertical", preview.stick_y, status.connected, inner);
-        PaddockGap(10.0F);
-        PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSetText),
-                    std::string("Buttons: ") + (!status.connected       ? "Unavailable"
-                                                : preview.buttons != 0U ? "Pressed"
-                                                                        : "None pressed"),
-                    inner);
-        box.End([](ImDrawList* draw, ImVec2 a, ImVec2 b) {
-            PaddockPanel(draw, a, b, {PaddockRound(8.0F), PaddockRgb(kCtlSurface), PaddockRgb(kCtlLine), 1.0F});
-        });
-    }
-    PaddockGap(20.0F);
-    bool background = dkr::runtime::input::background_input_enabled(g_selected_player);
-    if (SettingsCheck("##background", "Allow controller input when the game is unfocused", &background, width)) {
-        dkr::runtime::input::set_background_input_enabled(g_selected_player, background);
-        commit();
-    }
-    PaddockGap(8.0F);
-    ControlsNote("For this player. Keyboard input still needs a focused game window.", width);
-
-    DrawFeedbackSettings(width, commit);
-    if (ControlsDisclosure("##shared", "Shared settings", state.shared_open, width)) {
-        ControlsScope(true, width);
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Press a button to assign", cell))
+            BeginControllerCapture(kAssignControllerCaptureAction, CaptureDevice::Controller);
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Identify with vibration", cell, status.connected && status.rumble,
+                         status.connected ? "This controller does not report vibration support."
+                                          : "Connect and assign a controller first."))
+            platform::identify_controller(g_selected_player);
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Input test", cell))
+            ImGui::OpenPopup("Input test");
+        fields.End();
+        fields.Begin();
+        const bool background = dkr::runtime::input::background_input_enabled(g_selected_player);
+        if (ControlsSwitchTile("##background", "Allow unfocused input", cell, background)) {
+            dkr::runtime::input::set_background_input_enabled(g_selected_player, !background);
+            commit();
+        }
+        fields.End();
+        fields.Begin();
         int keyboard_player = dkr::runtime::input::keyboard_player();
         if (SettingsDropdown("keyboard-player", "Keyboard player", &keyboard_player,
-                             {"Player 1", "Player 2", "Player 3", "Player 4"}, width)) {
+                             {"Player 1", "Player 2", "Player 3", "Player 4"}, cell)) {
             dkr::runtime::input::set_keyboard_player(keyboard_player);
             commit();
         }
-        PaddockGap(16.0F);
-        int assignment = static_cast<int>(platform::controller_assignment_mode());
-        if (SettingsDropdown("assignment", "Controller assignment", &assignment,
-                             {"Automatic \xC2\xB7 first available player", "Manual"}, width)) {
-            platform::set_controller_assignment_mode(assignment == 1
-                                                         ? dkr::runtime::controllers::AssignmentMode::Manual
-                                                         : dkr::runtime::controllers::AssignmentMode::Automatic);
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Controller assignment", cell))
+            ImGui::OpenPopup("Controller assignment");
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Controller Paks", cell))
+            state.device_detail = true;
+        fields.End();
+    } else {
+        fields.Begin();
+        const bool memory = dkr::runtime::pak::enabled();
+        if (ControlsSwitchTile("##memory-pak", "Enable Memory Pak", cell, memory)) {
+            dkr::runtime::pak::set_enabled(!memory);
             commit();
         }
-        PaddockGap(16.0F);
-        ControlsHeading("Controller Paks", width);
-        bool memory_pak = dkr::runtime::pak::enabled();
-        if (SettingsCheck("##memory-pak", "Enable Memory Pak", &memory_pak, width)) {
-            dkr::runtime::pak::set_enabled(memory_pak);
+        fields.End();
+        fields.Begin();
+        bool rumble = platform::rumble_enabled();
+        if (ControlsSwitchTile("##rumble-pak", "Enable Rumble Pak", cell, rumble)) {
+            rumble = !rumble;
+            platform::set_rumble_enabled(rumble);
             commit();
         }
-        PaddockGap(8.0F);
-        bool rumble_pak = platform::rumble_enabled();
-        if (SettingsCheck("##rumble-pak", "Enable Rumble Pak", &rumble_pak, width)) {
-            platform::set_rumble_enabled(rumble_pak);
-            commit();
-        }
-        PaddockGap(8.0F);
-        if (rumble_pak &&
-            dkr::runtime::enhancements::modern_options_visible(dkr::runtime::enhancements::presentation_profile())) {
-            int strength = static_cast<int>(std::lround(platform::rumble_strength() * 100.0F));
-            if (SettingsRange("##rumble-strength", "Rumble strength", &strength, 0, 100, width,
-                              [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; })) {
-                platform::set_rumble_strength(static_cast<float>(strength) / 100.0F);
+        fields.End();
+        fields.Begin();
+        {
+            const bool modern =
+                dkr::runtime::enhancements::modern_options_visible(dkr::runtime::enhancements::presentation_profile());
+            const OlDisabled disabled(!rumble || !modern);
+            int strength = static_cast<int>(std::lround(platform::rumble_strength() * 100.F));
+            if (SettingsRange("##rumble-strength", "Rumble strength", &strength, 0, 100, cell,
+                              [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; }) &&
+                modern && rumble) {
+                platform::set_rumble_strength(static_cast<float>(strength) / 100.F);
                 commit();
             }
-            PaddockGap(16.0F);
         }
-        ControlsNote("Memory Pak stores game data. Rumble Pak enables vibration. Both can stay enabled.", width);
-    }
-
-    if (ControlsDisclosure("##advanced", "Advanced compatibility", state.advanced_open, width)) {
-        ControlsScope(true, width);
+        fields.End();
+        fields.Begin();
         int backend = static_cast<int>(platform::requested_input_backend());
-        if (SettingsDropdown("backend", "Controller backend", &backend, {"Auto", "SDL2", "SDL3"}, width)) {
+        if (SettingsDropdown("backend", "Controller backend", &backend, {"Auto", "SDL2", "SDL3"}, cell)) {
             platform::set_requested_input_backend(backend == static_cast<int>(platform::InputBackend::SDL2Compatibility)
                                                       ? platform::InputBackend::SDL2Compatibility
                                                   : backend == static_cast<int>(platform::InputBackend::SDL3Native)
@@ -415,48 +452,129 @@ void DrawControlsDevice(ControlsPageState& state, float width, const std::functi
                                                       : platform::InputBackend::Automatic);
             commit();
         }
-        PaddockGap(8.0F);
-        ControlsNote(std::string("Active: ") + platform::input_backend_name(platform::active_input_backend()), width,
-                     kSetText);
-        if (dkr::runtime::copy::looks_like_error(platform::input_backend_detail()))
-            DrawIssue(platform::input_backend_detail(), dkr::runtime::copy::Area::Controller);
-        else
-            DrawTechnicalDetails(platform::input_backend_detail(), "Controller details");
-        ControlsNote(platform::input_backend_switch_pending() ? "Switching controller backend..." : "", width,
-                     platform::input_backend_switch_pending() ? kSetWarm : kSetMuted);
-        ControlsNote(sdl3_native ? "Switch to SDL2 to create or import controller mappings."
-                                 : "Import or export custom controller mappings.",
-                     width);
-        ControlsRow(
-            width,
-            [&](float cell) {
-                if (SettingsButton("Remap this controller", cell, sdl3_native || !status.connected,
-                                   SettingsButtonTone::Plain, false,
-                                   sdl3_native ? "Requires SDL2." : "Connect and assign a controller first.") &&
-                    platform::begin_controller_mapping(current_instance, g_selected_player)) {
-                    g_controller_mapping_popup_pending = true;
-                    g_controller_mapping_completion_saved = false;
-                }
-            },
-            [&](float cell) {
-                if (SettingsButton("Import controller maps", cell, sdl3_native, SettingsButtonTone::Plain, false,
-                                   "Requires SDL2.")) {
-                    ImportControllerMappingsWithDialog();
-                }
-            });
-        PaddockGap(12.0F);
-        if (SettingsButton("Export custom maps"))
-            ExportControllerMappingsWithDialog();
-        if (!g_controller_mapping_status.empty()) {
-            PaddockGap(12.0F);
-            DrawFriendlyStatus(g_controller_mapping_status, width, dkr::runtime::copy::Area::Controller);
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Controller details", cell))
+            ImGui::OpenPopup("Controller details");
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Remap controller", cell, !sdl3_native && status.connected,
+                         sdl3_native ? "Requires SDL2." : "Connect and assign a controller first.") &&
+            platform::begin_controller_mapping(current_instance, g_selected_player)) {
+            g_controller_mapping_popup_pending = true;
+            g_controller_mapping_completion_saved = false;
         }
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Import controller maps", cell, !sdl3_native, "Requires SDL2."))
+            ImportControllerMappingsWithDialog();
+        fields.End();
+        fields.Begin();
+        if (ControlsTile("Export custom maps", cell))
+            ExportControllerMappingsWithDialog();
+        fields.End();
+    }
+    fields.Finish();
+    g_inline_display_choices = was_inline;
+    const std::string hint = !g_display_field_hint.empty() ? g_display_field_hint
+                             : state.device_detail ? "Controller Paks and the input backend are shared by all players."
+                                                   : "Changes are saved automatically for " + player + ".";
+    if (state.device_detail && !g_controller_mapping_status.empty()) {
+        PaddockGap(12.F);
+        DrawFriendlyStatus(g_controller_mapping_status, width, dkr::runtime::copy::Area::Controller);
+    }
+    ControlsGroupFooter(width, state.device_detail, hint);
+
+    for (const char* popup : {"Input test", "Controller assignment", "Controller details"}) {
+        if (!ImGui::IsPopupOpen(popup))
+            continue;
+        const float panel = std::min(480.F, width);
+        ImGui::SetNextWindowSizeConstraints({panel, 100.F}, {panel, ImGui::GetIO().DisplaySize.y * .85F});
+        if (!BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize))
+            continue;
+        const float inner = std::max(100.F, ImGui::GetContentRegionAvail().x);
+        if (std::string_view(popup) == "Input test") {
+            {
+                PaddockBox box(inner, {17.0F, 17.0F});
+                const float preview_width = box.Inner();
+                PaddockText(PaddockReading(18.0F, true, 1.4F), PaddockRgb(kSetText), "Input test", preview_width);
+                PaddockGap(6.0F);
+                ControlsNote(status.connected ? "Move the stick or press a button."
+                                              : "Connect a controller to test input.",
+                             preview_width);
+                const auto preview = platform::player_input_preview(g_selected_player);
+                ControlsAxis("Horizontal", preview.stick_x, status.connected, preview_width);
+                ControlsAxis("Vertical", preview.stick_y, status.connected, preview_width);
+                PaddockGap(10.0F);
+                PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSetText),
+                            std::string("Buttons: ") + (!status.connected       ? "Unavailable"
+                                                        : preview.buttons != 0U ? "Pressed"
+                                                                                : "None pressed"),
+                            preview_width);
+                box.End([](ImDrawList* draw, ImVec2 a, ImVec2 b) {
+                    PaddockPanel(draw, a, b, {PaddockRound(8.0F), PaddockRgb(kCtlSurface), PaddockRgb(kCtlLine), 1.0F});
+                });
+            }
+        } else if (std::string_view(popup) == "Controller assignment") {
+            ControlsScope(true, inner);
+            int assignment = static_cast<int>(platform::controller_assignment_mode());
+            if (SettingsDropdown("assignment", "Controller assignment", &assignment,
+                                 {"Automatic \xC2\xB7 first available player", "Manual"}, inner)) {
+                platform::set_controller_assignment_mode(assignment == 1
+                                                             ? dkr::runtime::controllers::AssignmentMode::Manual
+                                                             : dkr::runtime::controllers::AssignmentMode::Automatic);
+                commit();
+            }
+            ControlsNote("For this player. Keyboard input still needs a focused game window.", inner);
+        } else {
+            // The connection line: a dot, then what the player has.
+            {
+                std::string line = status.connected  ? "Connected"
+                                   : status.assigned ? "Disconnected"
+                                                     : "No controller assigned";
+                if (status.connected && status.rumble)
+                    line += " \xC2\xB7 Rumble";
+                if (status.connected && status.gyro)
+                    line += " \xC2\xB7 Motion";
+                const ImVec2 at = ImGui::GetCursorScreenPos();
+                const PaddockType type = PaddockReading(16.0F, true, 1.45F);
+                ImGui::GetWindowDrawList()->AddCircleFilled({at.x + 4.0F, at.y + type.line * 0.5F}, 4.0F,
+                                                            PaddockCol(status.connected ? 0x69DDBCU : 0xB9CDD7U), 12);
+                ImGui::SetCursorScreenPos({at.x + 16.0F, at.y});
+                PaddockText(type, PaddockRgb(kSetText), line, inner - 16.0F);
+                ImGui::SetCursorScreenPos({at.x, ImGui::GetItemRectMax().y});
+                PaddockGap(12.0F);
+            }
+            if (!status.connected) {
+                ControlsNote(status.assigned ? "Reconnect this controller or choose another."
+                                             : "Connect a controller and press a button.",
+                             inner);
+            } else if (!status.mapping_source.empty()) {
+                ControlsNote("Input map: " + status.mapping_source, inner);
+            }
+            ControlsNote(std::string("Active: ") + platform::input_backend_name(platform::active_input_backend()),
+                         inner, kSetText);
+            if (dkr::runtime::copy::looks_like_error(platform::input_backend_detail()))
+                DrawIssue(platform::input_backend_detail(), dkr::runtime::copy::Area::Controller);
+            else
+                DrawTechnicalDetails(platform::input_backend_detail(), "Controller details");
+            ControlsNote(platform::input_backend_switch_pending() ? "Switching controller backend..." : "", inner,
+                         platform::input_backend_switch_pending() ? kSetWarm : kSetMuted);
+            ControlsNote(sdl3_native ? "Switch to SDL2 to create or import controller mappings."
+                                     : "Import or export custom controller mappings.",
+                         inner);
+        }
+        PaddockGap(12.F);
+        if (SettingsButton("Done", inner))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
 }
 
 // ------------------------------------------------------------ bindings
 
-void DrawControlsBindings(ControlsPageState& state, float width, const std::function<void()>& commit) {
+void DrawControlsBindings(ControlsPageState& state, float width, const std::function<void()>& commit,
+                          int binding_group) {
     namespace input = dkr::runtime::input;
     const bool keyboard = input::keyboard_player() == static_cast<int>(g_selected_player);
     ControlsScope(false, width);
@@ -464,7 +582,7 @@ void DrawControlsBindings(ControlsPageState& state, float width, const std::func
     ControlsNote("Select a binding, then press a key or button. Escape cancels.", width);
     ControlsNote(keyboard ? std::string("")
                           : "Keyboard input belongs to Player " + std::to_string(input::keyboard_player() + 1) +
-                                ". Change it in Device \xE2\x86\x92 Shared settings.",
+                                ". Change it in Device \xE2\x86\x92 Keyboard player.",
                  width);
 
     // The table: N64 control | (Keyboard) | Controller | Alternate.
@@ -497,21 +615,28 @@ void DrawControlsBindings(ControlsPageState& state, float width, const std::func
         {"Main buttons", {4, 5, 6, 7, 12, 13}},
         {"D-pad", {8, 9, 10, 11, -1, -1}},
         {"C-buttons", {14, 15, 16, 17, -1, -1}},
-        {"Camera", {18, 19, -1, -1, -1, -1}},
+        {"Camera", {static_cast<int>(input::Action::LookBack), -1, -1, -1, -1, -1}},
     }};
-    for (const auto& [group, actions] : kGroups) {
-        PaddockGap(20.0F);
-        ImGui::Indent(8.0F);
-        PaddockText(group_type, PaddockRgb(kSetText), dkr::localisation::source(group), width - 16.0F);
-        ImGui::Unindent(8.0F);
-        PaddockGap(8.0F);
+    for (std::size_t group_index = 0; group_index < kGroups.size(); ++group_index) {
+        if (!cards && group_index != std::size_t(binding_group))
+            continue;
+        const auto& [group, actions] = kGroups[group_index];
+        if (cards) {
+            PaddockGap(20.F);
+            ImGui::Indent(8.F);
+            PaddockText(group_type, PaddockRgb(kSetText), dkr::localisation::source(group), width - 16.F);
+            ImGui::Unindent(8.F);
+            PaddockGap(8.F);
+        }
         int row_index = 0;
         for (const int index : actions) {
             if (index < 0)
                 continue;
-            if (index == 18 && !dkr::runtime::look_behind::enabled.load())
-                continue;
             const auto action = static_cast<input::Action>(index);
+            if (action == input::Action::LookBack && !dkr::runtime::look_behind::enabled.load()) {
+                ControlsNote("Enable Look behind in Graphics to assign a button here.", width);
+                continue;
+            }
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ImGui::PushID(index);
             // A row: its label, then one button per column.
@@ -624,125 +749,134 @@ void DrawControlsBindings(ControlsPageState& state, float width, const std::func
 
 // ------------------------------------------------------------ stick response
 
+bool ControlsSlider(const char* id, const char* label, int& value, int low, int high, float width, int scale = 1,
+                    const char* help = nullptr) {
+    const auto at = ImGui::GetCursorScreenPos();
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto caption = dkr::localisation::source(label);
+    const float text = std::max(1.F, width * .45F - 18.F);
+    const float h = OlParagraphHeight(caption, 16.F, text, true);
+    const float bar = std::max(80.F, width - text - 108.F);
+    const bool stacked = width < 340.F;
+    const float height = stacked ? h + 62.F : std::max(60.F, h + 16.F);
+    PaddockPanel(draw, at, {at.x + width, at.y + height},
+                 {PaddockRound(8.F), PaddockRgb(0x0D2D3F), PaddockRgb(0x28556B), 1.F});
+    OlParagraphAt(draw, {at.x + 12.F, at.y + (stacked ? 8.F : (height - h) * .5F)}, caption, 16.F, kSetText, text,
+                  true);
+    const float y = at.y + (stacked ? height - 27.F : height * .5F);
+    ImGui::SetCursorScreenPos({at.x + (stacked ? 12.F : text + 23.F), y - 22.F});
+    const auto range = PaddockRange(id, &value, low, high, stacked ? std::max(36.F, width - 96.F) : bar);
+    if (help && (range.focused || ImGui::IsItemHovered()))
+        g_display_field_hint = dkr::localisation::source(help);
+    char shown[24]{};
+    if (scale == 10)
+        std::snprintf(shown, sizeof(shown), "%.1f%%", static_cast<double>(value) / 10.);
+    else
+        std::snprintf(shown, sizeof(shown), "%d%%", value);
+    const auto font = PaddockReading(16.F, true, 1.35F);
+    PaddockDrawRun(draw, font, {at.x + width - 12.F - PaddockMeasure(font, shown), y - font.line * .5F},
+                   PaddockCol(kSetText), shown, shown + std::strlen(shown));
+    if (range.focused)
+        draw->AddRect(at, {at.x + width, at.y + height}, PaddockCol(kSetFocus), 8.F, 0, 2.F);
+    ImGui::SetCursorScreenPos({at.x, at.y + height});
+    ImGui::Dummy({width, 0.F});
+    return range.changed;
+}
+
 void DrawControlsDriving(ControlsPageState& state, float width, const std::function<void()>& commit) {
     namespace input = dkr::runtime::input;
-    ControlsScope(true, width);
-    ControlsHeading("Stick response", width);
-    const auto tenths = [](int value) {
-        char text[16]{};
-        std::snprintf(text, sizeof(text), "%.1f", static_cast<double>(value) / 10.0);
-        return SettingsRangeValue{text, "%"};
-    };
-    int sensitivity = static_cast<int>(std::lround(input::stick_sensitivity()));
-    if (SettingsRange("##stick-sensitivity", "Stick sensitivity", &sensitivity, 50, 150, width,
-                      [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; })) {
-        input::set_stick_sensitivity(static_cast<float>(sensitivity));
-        commit();
-    }
-    PaddockGap(8.0F);
-    ControlsNote("Increase to reach full steering with less stick movement.", width);
-    PaddockGap(4.0F);
-    int deadzone = static_cast<int>(std::lround(input::stick_deadzone() * 10.0F));
-    if (SettingsRange("##stick-deadzone", "Stick deadzone", &deadzone, 0, 350, width, tenths)) {
-        input::set_stick_deadzone(static_cast<float>(deadzone) / 10.0F);
-        commit();
-    }
-    PaddockGap(8.0F);
-    ControlsNote("Ignores small movements near the center. Increase if the stick drifts.", width);
-    ControlsHeading("Axis direction by vehicle", width, 20.0F);
-
-    // Vehicle | Horizontal | Vertical (.controls-vehicle-table).
-    {
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        const PaddockType head = PaddockReading(13.0F, true, 1.45F);
-        const float column = std::floor(width / 3.0F);
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const std::array<const char*, 3> kHeads{{"Vehicle", "Horizontal", "Vertical"}};
-        for (int index = 0; index < 3; ++index) {
-            PaddockDrawRun(draw, head, {at.x + column * static_cast<float>(index) + 8.0F, at.y + 8.0F},
-                           PaddockCol(kSetMuted), kHeads[index], kHeads[index] + std::strlen(kHeads[index]));
+    ControlsGroupTitle(width, "Player " + std::to_string(g_selected_player + 1U) + " steering", state.axis_detail,
+                       "Sensitivity & axes", "Vehicle axes");
+    SettingsColumns fields(width, width < 755.F, 12.F);
+    const float cell = fields.column;
+    g_display_field_hint.clear();
+    if (!state.axis_detail) {
+        fields.Begin();
+        int sensitivity = static_cast<int>(std::lround(input::stick_sensitivity()));
+        if (ControlsSlider("##stick-sensitivity", "Stick sensitivity", sensitivity, 50, 150, cell, 1,
+                           "Increase to reach full steering with less stick movement.")) {
+            input::set_stick_sensitivity(static_cast<float>(sensitivity));
+            commit();
         }
-        float y = at.y + 8.0F + head.line + 8.0F;
-        draw->AddRectFilled({at.x, y}, {at.x + width, y + 1.0F}, PaddockCol(kCtlLine));
-        y += 1.0F;
-        constexpr std::array<const char*, 3> kVehicles{{"Car", "Hovercraft", "Plane"}};
-        const PaddockType row_type = PaddockReading(16.0F, true, 1.45F);
-        for (std::size_t vehicle = 0; vehicle < kVehicles.size(); ++vehicle) {
-            const auto type = static_cast<input::VehicleClass>(vehicle);
-            const float row_height = 8.0F + 44.0F + 8.0F;
-            PaddockDrawRun(draw, row_type, {at.x + 8.0F, std::round(y + (row_height - row_type.line) * 0.5F)},
-                           PaddockCol(kSetText), kVehicles[vehicle],
-                           kVehicles[vehicle] + std::strlen(kVehicles[vehicle]));
-            ImGui::PushID(static_cast<int>(vehicle));
-            bool invert_x = input::vehicle_stick_x_inverted(type);
-            ImGui::SetCursorScreenPos({at.x + column + 8.0F, y + 8.0F});
-            if (SettingsCheck("##x", "Invert", &invert_x, column - 16.0F)) {
-                input::set_vehicle_stick_x_inverted(type, invert_x);
-                commit();
+        fields.End();
+        fields.Begin();
+        int deadzone = static_cast<int>(std::lround(input::stick_deadzone() * 10.F));
+        if (ControlsSlider("##stick-deadzone", "Stick deadzone", deadzone, 0, 350, cell, 10,
+                           "Ignores small movements near the center. Increase if the stick drifts.")) {
+            input::set_stick_deadzone(static_cast<float>(deadzone) / 10.F);
+            commit();
+        }
+        fields.End();
+        fields.Begin();
+        int anti = static_cast<int>(std::lround(input::stick_anti_deadzone() * 10.F));
+        if (ControlsSlider("##anti-deadzone", "Stick anti-deadzone", anti, 0, 500, cell, 10,
+                           "Adds steering as soon as the stick leaves its deadzone.")) {
+            input::set_stick_anti_deadzone(static_cast<float>(anti) / 10.F);
+            commit();
+        }
+        fields.End();
+        fields.Begin();
+        int curve = static_cast<int>(std::lround(input::stick_curve() * 100.F));
+        if (ControlsSlider("##curve", "Response curve", curve, 50, 250, cell, 1,
+                           "Changes steering response. 100% is linear.")) {
+            input::set_stick_curve(static_cast<float>(curve) / 100.F);
+            commit();
+        }
+        fields.End();
+        fields.Begin();
+        int threshold = static_cast<int>(std::lround(input::trigger_threshold() * 100.F));
+        if (ControlsSlider("##threshold", "Trigger threshold", threshold, 5, 95, cell, 1,
+                           "How far a trigger must be pressed.")) {
+            input::set_trigger_threshold(static_cast<float>(threshold) / 100.F);
+            commit();
+        }
+        fields.End();
+    }
+    constexpr std::array<const char*, 6> axes{"Car horizontal invert",        "Car vertical invert",
+                                              "Hovercraft horizontal invert", "Hovercraft vertical invert",
+                                              "Plane horizontal invert",      "Plane vertical invert"};
+    const int first = state.axis_detail ? 3 : 0;
+    for (int axis = first; axis < first + 3; ++axis) {
+        const auto type = static_cast<input::VehicleClass>(axis / 2);
+        const bool vertical = (axis % 2) != 0;
+        const bool invert = vertical ? input::vehicle_stick_y_inverted(type) : input::vehicle_stick_x_inverted(type);
+        fields.Begin();
+        ImGui::PushID(axis);
+        if (ControlsSwitchTile("##axis", axes[axis], cell, invert)) {
+            if (vertical)
+                input::set_vehicle_stick_y_inverted(type, !invert);
+            else
+                input::set_vehicle_stick_x_inverted(type, !invert);
+            commit();
+        }
+        ImGui::PopID();
+        fields.End();
+    }
+    if (state.axis_detail) {
+        fields.Begin();
+        if (ControlsTile("Restore response and inversions", cell)) {
+            ControlsSnapshot before = TakeControlsSnapshot();
+            input::set_stick_deadzone(23.95F);
+            input::set_stick_anti_deadzone(0.0F);
+            input::set_stick_sensitivity(100.0F);
+            input::set_stick_curve(1.0F);
+            input::set_stick_x_inverted(false);
+            input::set_stick_y_inverted(false);
+            input::set_trigger_threshold(0.5F);
+            for (std::size_t vehicle = 0; vehicle < 3U; ++vehicle) {
+                input::set_vehicle_stick_x_inverted(static_cast<input::VehicleClass>(vehicle), false);
+                input::set_vehicle_stick_y_inverted(static_cast<input::VehicleClass>(vehicle), false);
             }
-            bool invert_y = input::vehicle_stick_y_inverted(type);
-            ImGui::SetCursorScreenPos({at.x + column * 2.0F + 8.0F, y + 8.0F});
-            if (SettingsCheck("##y", "Invert", &invert_y, column - 16.0F)) {
-                input::set_vehicle_stick_y_inverted(type, invert_y);
-                commit();
-            }
-            ImGui::PopID();
-            y += row_height;
-            draw->AddRectFilled({at.x, y - 1.0F}, {at.x + width, y}, PaddockCol(kCtlLine));
-        }
-        ImGui::SetCursorScreenPos(at);
-        ImGui::Dummy({width, y - at.y + 20.0F});
-    }
-
-    if (ControlsDisclosure("##response", "Advanced response", state.response_open, width)) {
-        int anti = static_cast<int>(std::lround(input::stick_anti_deadzone() * 10.0F));
-        if (SettingsRange("##anti-deadzone", "Stick anti-deadzone", &anti, 0, 500, width, tenths)) {
-            input::set_stick_anti_deadzone(static_cast<float>(anti) / 10.0F);
             commit();
+            state.undo = before;
+            state.undo_message = "Stick response and vehicle inversions restored.";
         }
-        PaddockGap(8.0F);
-        ControlsNote("Adds steering as soon as the stick leaves its deadzone.", width);
-        PaddockGap(4.0F);
-        int curve = static_cast<int>(std::lround(input::stick_curve() * 100.0F));
-        if (SettingsRange("##curve", "Response curve", &curve, 50, 250, width, [](int value) {
-                char text[16]{};
-                std::snprintf(text, sizeof(text), "%.2f", static_cast<double>(value) / 100.0);
-                return SettingsRangeValue{text, ""};
-            })) {
-            input::set_stick_curve(static_cast<float>(curve) / 100.0F);
-            commit();
-        }
-        PaddockGap(8.0F);
-        ControlsNote("Changes steering response. 1.00 is linear.", width);
-        PaddockGap(4.0F);
-        int threshold = static_cast<int>(std::lround(input::trigger_threshold() * 100.0F));
-        if (SettingsRange("##threshold", "Trigger threshold", &threshold, 5, 95, width,
-                          [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; })) {
-            input::set_trigger_threshold(static_cast<float>(threshold) / 100.0F);
-            commit();
-        }
-        PaddockGap(8.0F);
-        ControlsNote("How far a trigger must be pressed.", width);
+        fields.End();
     }
-    PaddockGap(12.0F);
-    ControlsNote("", width);
-    if (SettingsButton("Restore stick response and inversions")) {
-        ControlsSnapshot before = TakeControlsSnapshot();
-        input::set_stick_deadzone(23.95F);
-        input::set_stick_anti_deadzone(0.0F);
-        input::set_stick_sensitivity(100.0F);
-        input::set_stick_curve(1.0F);
-        input::set_stick_x_inverted(false);
-        input::set_stick_y_inverted(false);
-        input::set_trigger_threshold(0.5F);
-        for (std::size_t vehicle = 0; vehicle < 3U; ++vehicle) {
-            input::set_vehicle_stick_x_inverted(static_cast<input::VehicleClass>(vehicle), false);
-            input::set_vehicle_stick_y_inverted(static_cast<input::VehicleClass>(vehicle), false);
-        }
-        commit();
-        state.undo = before;
-        state.undo_message = "Stick response and vehicle inversions restored.";
-    }
+    fields.Finish();
+    ControlsGroupFooter(width, state.axis_detail,
+                        g_display_field_hint.empty() ? "Steering changes are saved automatically for all players."
+                                                     : g_display_field_hint);
 }
 
 // ------------------------------------------------------------ motion
@@ -866,16 +1000,26 @@ void DrawControlsShortcuts(float width, const std::function<void()>& commit) {
     }};
     ImDrawList* draw = ImGui::GetWindowDrawList();
     PaddockGap(8.0F);
+    const bool inline_keys = width >= 780.F;
+    const float shortcut_label = inline_keys ? std::floor(width * .32F) : 0.F;
     for (const auto& [shortcut, raw_label] : kShortcuts) {
         const auto label = dkr::localisation::source(raw_label).data();
         if (shortcut == input::ShortcutAction::QuickRestart && !quick_restart)
             continue;
         ImGui::PushID(static_cast<int>(shortcut));
-        PaddockGap(20.0F);
-        PaddockText(PaddockReading(16.0F, true, 1.4F), PaddockRgb(kSetText), label, width);
-        PaddockGap(12.0F);
+        PaddockGap(inline_keys ? 6.F : 20.F);
+        const auto start = ImGui::GetCursorScreenPos();
+        if (inline_keys)
+            ImGui::SetCursorScreenPos({start.x, start.y + 30.F});
+        PaddockText(PaddockReading(16.0F, true, 1.4F), PaddockRgb(kSetText), label,
+                    inline_keys ? shortcut_label - 10.F : width);
+        const float label_end = ImGui::GetCursorScreenPos().y;
+        if (inline_keys)
+            ImGui::SetCursorScreenPos({start.x + shortcut_label, start.y});
+        else
+            PaddockGap(12.F);
         ControlsRow(
-            width,
+            width - shortcut_label,
             [&](float cell) {
                 PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSetMuted), "Keyboard", cell);
                 PaddockGap(6.0F);
@@ -900,7 +1044,9 @@ void DrawControlsShortcuts(float width, const std::function<void()>& commit) {
                     BeginShortcutCapture(CaptureDevice::Controller, shortcut);
                 }
             });
-        PaddockGap(20.0F);
+        if (inline_keys)
+            ImGui::SetCursorScreenPos({start.x, std::max(label_end, ImGui::GetCursorScreenPos().y)});
+        PaddockGap(inline_keys ? 6.F : 20.F);
         const ImVec2 at = ImGui::GetCursorScreenPos();
         draw->AddRectFilled({at.x, at.y - 1.0F}, {at.x + width, at.y}, PaddockCol(kCtlLine));
         ImGui::PopID();
@@ -1044,24 +1190,59 @@ void DrawControlsPage(float available_width, bool live) {
         SaveSettings();
         state.undo.reset();
     };
-    const float width = available_width;
+    float width = available_width;
     ++g_settings_regular_labels;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
 
+    const auto heading = ImGui::GetCursorScreenPos();
     DrawPageHeading("CONTROLS");
-    // h1 { min-height: 0; margin-bottom: 10px }: the heading's box is 6 px
-    // taller than the study's 58 px line.
-    PaddockGap(4.0F);
-    PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSetMuted), "Set up controllers and button bindings.",
-                width);
-    PaddockGap(24.0F);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", dkr::localisation::source("Set up controllers and button bindings.").data());
+    const auto after_heading = ImGui::GetCursorScreenPos();
+    bool beside_title = width >= 845.F;
 
-    // The local player (.controls-player-bar): four painted chips.
+    // The local player selector stays next to the title on wide layouts.
 #if defined(__ANDROID__)
+    beside_title = false;
     dkr::runtime::mobile::settings();
     PaddockGap(20.0F);
 #endif
-    {
+    if (beside_title) {
+        ImGui::SetCursorScreenPos({heading.x + width - 292.F, heading.y + 4.F});
+        int selected = static_cast<int>(g_selected_player);
+        if (SettingsDropdown("local-player", "", &selected, {"Player 1", "Player 2", "Player 3", "Player 4"}, 138.F))
+            g_selected_player = static_cast<std::size_t>(selected);
+        ImGui::SameLine(0.F, 10.F);
+        if (PageHeaderButton("Undo##controls", 82.F, 44.F, "Undo the most recent restore.", !state.undo)) {
+            if (state.undo) {
+                RestoreControlsSnapshot(*state.undo);
+                SaveSettings();
+                state.undo.reset();
+                OlNotify("Previous controls settings restored.");
+            }
+        }
+        ImGui::SameLine(0.F, 10.F);
+        if (PageHeaderButton("?##controller-help", 48.F))
+            ImGui::OpenPopup("Controls help");
+        const float bottom = std::max(after_heading.y, ImGui::GetItemRectMax().y);
+        if (ImGui::IsPopupOpen("Controls help") &&
+            BeginPaddockModalWindow("Controls help",
+                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            ControlsNote(
+                "Choose a local player, then assign a controller. Use Input test to check the stick and buttons.",
+                395.F);
+            ControlsNote("Keyboard player, Controller Paks, backend and steering response are shared settings.", 395.F);
+            ControlsNote("Memory Pak stores game data. Rumble Pak enables vibration. Both can stay enabled.", 395.F);
+            ControlsNote("The response curve displays 1.00 as 100%.", 395.F);
+            ControlsNote("Changes steering response. 1.00 is linear.", 395.F);
+            ControlsNote("Undo reverses the last restore until another setting changes or you leave Controls.", 395.F);
+            if (SettingsButton("Done", 395.F))
+                ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        ImGui::SetCursorScreenPos({heading.x, bottom});
+        ImGui::Dummy({width, 0.F});
+    } else {
         const bool narrow = width <= 580.0F;
         const PaddockType label_type = PaddockReading(14.0F, false, 1.45F);
         const float label_width = std::ceil(PaddockMeasure(label_type, "Local player"));
@@ -1090,18 +1271,29 @@ void DrawControlsPage(float available_width, bool live) {
                 g_selected_player = player;
             }
         }
-        ImGui::SetCursorScreenPos({at.x, chips_y + chip_height});
+        ImGui::SetCursorScreenPos({at.x, std::max(after_heading.y, chips_y + chip_height)});
         ImGui::Dummy({width, 0.0F});
     }
-    PaddockGap(20.0F);
+    FinishPageHeader(heading, ImGui::GetCursorScreenPos().y);
     const int picked =
         LauncherCategoryTabs("controls-sections", dkr::library_ui::ControlsSections, {}, g_controls_section, width);
     if (picked >= 0)
         g_controls_section = picked;
     PaddockGap(22.0F);
 
-    // The undo bar (.controls-feedback).
-    if (state.undo) {
+    static int binding_group = 0;
+    if (g_controls_section == 1 && width - ImGui::GetStyle().ScrollbarSize - 3.F > 580.F) {
+        constexpr std::array<const char*, 5> groups{"Analogue stick", "Main buttons", "D-pad", "C-buttons", "Camera"};
+        binding_group = LauncherCategoryTabs("control-groups", groups, {}, binding_group, width);
+        PaddockGap(6.F);
+    }
+    const int section = g_controls_section == 1                          ? 10 + binding_group
+                        : g_controls_section == 0 && state.device_detail ? 20
+                        : g_controls_section == 2 && state.axis_detail   ? 21
+                                                                         : g_controls_section;
+    PageScrollBody body("##control-fields", section, width);
+    // Narrow layouts keep the inline undo bar.
+    if (state.undo && !beside_title) {
         PaddockBox box(width, {17.0F, 13.0F});
         const float inner = box.Inner();
         const float button_width = SettingsButtonWidth("Undo");
@@ -1136,23 +1328,26 @@ void DrawControlsPage(float available_width, bool live) {
     } else if (g_controls_section == 0) {
         DrawControlsDevice(state, width, commit);
     } else if (g_controls_section == 1) {
-        DrawControlsBindings(state, width, commit);
+        DrawControlsBindings(state, width, commit, binding_group);
     } else if (g_controls_section == 2) {
         DrawControlsDriving(state, width, commit);
     } else if (g_controls_section == 3) {
         DrawControlsMotion(width, live, commit);
+    } else if (g_controls_section == 4) {
+        DrawFeedbackSettings(width, commit);
     } else {
         DrawControlsShortcuts(width, commit);
     }
 
-    PaddockGap(28.0F);
-    {
+    if (g_controls_section != 0 && (g_controls_section != 2 || !modern)) {
+        PaddockGap(28.0F);
         const ImVec2 at = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddRectFilled(at, {at.x + width, at.y + 1.0F}, PaddockCol(kCtlLine));
         PaddockGap(1.0F + 14.0F);
         PaddockText(PaddockReading(14.0F, false, 1.45F), PaddockRgb(kSetMuted), "Changes are saved automatically.",
                     width);
     }
+    body.finish();
     ImGui::PopStyleVar();
     --g_settings_regular_labels;
     DrawControlsCaptureModal();

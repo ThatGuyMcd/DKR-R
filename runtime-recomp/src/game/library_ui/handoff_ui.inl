@@ -71,7 +71,7 @@ void DrawRuntimeStartupClouds(double seconds) {
     }
 }
 
-bool DrawRuntimeStartingGame() {
+bool DrawRuntimeStartingGame(RT64::Application& application) {
     auto& intro = dkr::library_ui::runtime_intro;
     const auto online = dkr::runtime::netplay::session().runtime_view();
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
@@ -97,12 +97,21 @@ bool DrawRuntimeStartingGame() {
         intro.begin(true);
     if (!intro.active())
         return false;
-    const bool ready =
+    bool ready =
         intro.online()
             ? online.active &&
                   (owned.active ? !owned.initial_admission && owned.frame > 0
                                 : !expects_owned && online.state == dkr::runtime::netplay::ConnectionState::Running)
-            : true;
+            : !dkr::runtime::startup::awaiting_destination.load(std::memory_order_acquire);
+    // A mod can redirect startup to a different menu. Keep that menu usable
+    // even if the normal destination is never submitted.
+    if (!intro.online() && !ready && intro.wait_expired(ImGui::GetTime())) {
+        dkr::runtime::startup::awaiting_destination.store(false, std::memory_order_release);
+        std::fprintf(stderr, "[boot][startup] expected menu absent, releasing launcher cover\n");
+        ready = true;
+    }
+    if (ready && !intro.online())
+        ready = dkr::runtime::texture_packs::opening_ready(application, ImGui::GetTime());
     const float alpha = intro.opacity(ImGui::GetTime(), ready);
     if (alpha <= 0)
         return false;

@@ -851,6 +851,8 @@ inline const char* PaddockLabelEnd(const char* label) {
 enum class PaddockButtonKind {
     Plain,            // .mods-button
     Primary,          // .mods-button.mods-primary
+    Confirm,          // Positive action in a dialog
+    Destructive,      // Permanent change or loss of progress
     Link,             // .mods-button.mods-link
     WarmLink,         // a link inside a card footer
     Selected,         // .mods-button.is-selected
@@ -875,6 +877,10 @@ inline PaddockButtonLook PaddockLook(PaddockButtonKind kind) {
     switch (kind) {
     case PaddockButtonKind::Primary:
         return {0xFFC15A, 0xFFD388, 0xFFC15A, 0xFFD388, 0x1E241E, 0x1E241E, 255U, 255U, 255U, 255U, 22.0F};
+    case PaddockButtonKind::Confirm:
+        return {0x087361, 0x09644F, 0x34D5B3, 0xA3F2DB, 0xFFF5D8, 0xFFFFFF};
+    case PaddockButtonKind::Destructive:
+        return {0x853416, 0xA7351E, 0xC66632, 0xFFB266, 0xFFF5D8, 0xFFFFFF};
     case PaddockButtonKind::Link:
         return {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xB8DCE8, 0xFFFFFF, 0U, 10U, 0U, 0U, 10.0F};
     case PaddockButtonKind::WarmLink:
@@ -966,13 +972,32 @@ inline float PaddockSectionTabWidth(const char* label, bool compact = false) {
     return std::ceil(PaddockMeasure(type, label, PaddockLabelEnd(label)) + (compact ? 26.0F : 52.0F));
 }
 
-inline float PaddockSectionTabHeight(bool compact = false) {
-    return std::ceil(PaddockSign(compact ? 14.0F : 19.0F, 1.4F).line + 24.0F);
+inline float PaddockTabHeight(const PaddockType& type) {
+    return std::ceil(std::max(43.F, type.line + 16.F));
 }
 
-// A launcher-lettered tab with a turning chevron (.mods-section-nav button).
-// `stretch` > 0 widens it, label left-aligned (.texture-disclosure).
-inline bool PaddockSectionTab(const char* label, bool open, float stretch = 0.0F, bool compact = false) {
+inline float PaddockSectionTabHeight(bool compact = false) {
+    return PaddockTabHeight(PaddockSign(compact ? 14.0F : 19.0F, 1.4F));
+}
+
+// Section navigation and Online share the same active edge and focus treatment.
+inline void PaddockTabPanel(ImDrawList* draw, const PaddockPress& press, float active) {
+    PaddockPanelStyle panel;
+    panel.radii = PaddockRound(9.F);
+    const auto colour = [&](unsigned idle, unsigned hover, unsigned selected) {
+        return PaddockMix(PaddockMix(PaddockRgb(idle), PaddockRgb(hover), press.hover), PaddockRgb(selected), active);
+    };
+    panel.fill = colour(0x08506A, 0x08698F, 0xA53421);
+    panel.border = colour(0x1289A7, 0xFFCA56, 0xFFBF49);
+    panel.border_width = 1.F;
+    panel.drop = colour(0x03121C, 0x03121C, 0xFFBF49);
+    panel.drop_offset = 2.F + active;
+    PaddockPanel(draw, press.min, press.max, panel);
+}
+
+// Only expandable sections use a disclosure arrow.
+inline bool PaddockSectionTab(const char* label, bool open, float stretch = 0.F, bool compact = false,
+                              bool disclosure = false) {
     const PaddockType type = PaddockSign(compact ? 14.0F : 19.0F, 1.4F);
     const char* end = PaddockLabelEnd(label);
     const float width = std::max(PaddockSectionTabWidth(label, compact), stretch);
@@ -983,22 +1008,16 @@ inline bool PaddockSectionTab(const char* label, bool open, float stretch = 0.0F
     const auto state = [&](unsigned closed, unsigned hover, unsigned expanded) {
         return PaddockMix(PaddockMix(PaddockRgb(closed), PaddockRgb(hover), press.hover), PaddockRgb(expanded), opened);
     };
-    PaddockPanelStyle panel;
-    panel.radii = {8.0F, 16.0F, 8.0F, 8.0F};
-    panel.fill = state(0x075478, 0x08698F, 0xAA3322);
-    panel.border = state(0x2987AA, 0xFFCA56, 0xFFC454);
-    panel.border_width = 2.0F;
-    panel.drop = PaddockRgb(0x03121C);
-    panel.drop_offset = 3.0F;
-    panel.highlight = PaddockRgb(0xFFFFFF, 20U);
-    panel.highlight_width = 2.0F;
-    PaddockPanel(draw, press.min, press.max, panel);
+    PaddockTabPanel(draw, press, opened);
     const ImU32 text = PaddockApply(state(0xFFF2C8, 0xFFF7DC, 0xFFF5D5));
-    const float content_top = press.min.y + 12.0F;
-    const float chevron_x = press.min.x + (compact ? 8.0F : 18.0F) + 3.5F - 2.0F * (1.0F - opened);
-    const float chevron_y = content_top + type.line * 0.5F - 2.0F * opened;
-    PaddockChevron(draw, {chevron_x, chevron_y}, -45.0F + 90.0F * opened, 7.0F, text, 1.5F);
-    const float text_x = press.min.x + (compact ? 18.0F : 34.0F);
+    const float content_top = std::round(press.min.y + (height - type.line) * .5F);
+    float text_x = std::round(press.min.x + (width - PaddockMeasure(type, label, end)) * .5F);
+    if (disclosure) {
+        const float chevron_x = press.min.x + (compact ? 8.F : 18.F) + 3.5F - 2.F * (1.F - opened);
+        const float chevron_y = content_top + type.line * .5F - 2.F * opened;
+        PaddockChevron(draw, {chevron_x, chevron_y}, -45.F + 90.F * opened, 7.F, text, 1.5F);
+        text_x = press.min.x + (compact ? 18.F : 34.F);
+    }
     PaddockDrawRun(draw, type, {text_x, content_top + 2.0F}, PaddockCol(0x031623), label, end);
     PaddockDrawRun(draw, type, {text_x, content_top}, text, label, end);
     PaddockEndPress(press, 12.0F);
@@ -1031,6 +1050,24 @@ inline void PaddockCheckFocus(ImDrawList* draw, ImVec2 at) {
 
 // An On / Off toggle (.mods-toggle): the launcher's checkbox with its state
 // as a small label.
+// A 44 px focus target shared by the compact Play and Sound settings.
+inline bool PaddockCompactSwitch(const char* id, bool value) {
+    const auto press = PaddockBeginPress(id, {82.F, 44.F});
+    auto* draw = ImGui::GetWindowDrawList();
+    const ImVec2 a{press.min.x, press.min.y + 4.F}, b{press.max.x, press.max.y - 4.F};
+    draw->AddRectFilled(a, b, PaddockCol(value ? 0x096959 : 0x102D3D), 18.F);
+    draw->AddRect(a, b, PaddockCol(press.hovered ? 0xFFF3D8 : value ? 0x48D9BD : 0x507185), 18.F);
+    draw->AddCircleFilled({value ? b.x - 18.F : a.x + 18.F, a.y + 18.F}, 9.F, PaddockCol(value ? 0x70EBCF : 0xA8BBC9),
+                          24);
+    const auto type = PaddockReading(15.F, true, 1.2F);
+    const auto label = PaddockEllipsize(type, dkr::localisation::source(value ? "On" : "Off"), 39.F);
+    const float center = value ? a.x + 25.F : b.x - 25.F;
+    PaddockDrawRun(draw, type, {center - PaddockMeasure(type, label) * .5F, a.y + 18.F - type.line * .5F},
+                   PaddockCol(0xFFF6DA), label.data(), label.data() + label.size());
+    PaddockEndPress(press, 18.F);
+    return press.pressed;
+}
+
 inline bool PaddockSwitch(const char* id, bool* value, const char* on_label, const char* off_label,
                           const char* description = nullptr) {
     const PaddockType type = PaddockReading(12.0F, false, 1.5F);
@@ -1038,10 +1075,8 @@ inline bool PaddockSwitch(const char* id, bool* value, const char* on_label, con
     const float width =
         24.0F + 12.0F + std::ceil(std::max(PaddockMeasure(type, on_label), PaddockMeasure(type, off_label)));
     const PaddockPress press = PaddockBeginPress(id, {width, 42.0F});
-    if (description != nullptr && ImGui::IsItemHovered()) {
-        const dkr::runtime::ui::ScopedDialogStyle style({12.0F, 8.0F}, 10.0F);
-        ImGui::SetTooltip("%s", description);
-    }
+    if (description != nullptr && dkr::runtime::ui::tooltip_target())
+        dkr::runtime::ui::show_tooltip(description);
     bool changed = false;
     if (press.pressed) {
         *value = !*value;
@@ -1130,12 +1165,8 @@ inline bool PaddockKeyboardButton(float height = 44.0F) {
         }
     draw->AddLine({a.x + 7, b.y - 3}, {b.x - 7, b.y - 3}, PaddockCol(0xFFF0C2), 1.5F);
     PaddockEndPress(press, 8, 1);
-    if (press.hovered || press.focused) {
-        const auto item = GImGui->LastItemData;
-        const dkr::runtime::ui::ScopedDialogStyle style({12.0F, 8.0F}, 10.0F);
-        ImGui::SetTooltip("On-screen keyboard");
-        GImGui->LastItemData = item;
-    }
+    if (dkr::runtime::ui::tooltip_target())
+        dkr::runtime::ui::show_tooltip(dkr::localisation::source("On-screen keyboard"));
     return press.pressed;
 }
 
@@ -1573,12 +1604,63 @@ class PaddockFlatScope {
     ImFont* previous_font_ = nullptr;
 };
 
+// Paint at the end of the frame so a new modal always wins over a pending
+// hint. The foreground draw list cannot steal the pointer or controller focus.
+inline ImRect DrawPaddockTooltip() {
+    const auto& tip = dkr::runtime::ui::tooltip;
+    if (tip.context != ImGui::GetCurrentContext() || tip.frame != ImGui::GetFrameCount() || tip.dismissed ||
+        tip.popup_depth != GImGui->OpenPopupStack.Size || ImGui::GetTime() - tip.since < 0.35)
+        return {};
+    const auto& viewport = *ImGui::GetMainViewport();
+    const ImVec2 low{viewport.WorkPos.x + 12.F, viewport.WorkPos.y + 12.F};
+    const ImVec2 high{low.x + viewport.WorkSize.x - 24.F, low.y + viewport.WorkSize.y - 24.F};
+    const float limit = std::min(360.F, high.x - low.x);
+    if (limit <= 48.F)
+        return {};
+    const auto type = PaddockReading(16.F, false, 1.4F);
+    const float width = std::min(limit, std::ceil(PaddockMeasure(type, tip.text)) + 36.F);
+    auto lines = PaddockWrap(type, tip.text, width - 36.F);
+    const float below = high.y - tip.max.y - 8.F, above = tip.min.y - low.y - 8.F;
+    const float space = std::max(below, above);
+    const int count = static_cast<int>((space - 24.F) / type.line);
+    if (count < 1)
+        return {};
+    std::string last;
+    if (static_cast<int>(lines.size()) > count) {
+        lines.resize(count);
+        auto& line = lines.back();
+        last = PaddockEllipsize(type, std::string(line.begin, line.end) + "...", width - 36.F);
+        line = {last.data(), last.data() + last.size(), PaddockMeasure(type, last)};
+    }
+    const float height = 24.F + type.line * static_cast<float>(lines.size());
+    // On a side rail the controls immediately above and below are also actions.
+    // Open into the content area when a centred tip would hit the outer edge.
+    const float centre = (tip.min.x + tip.max.x - width) * 0.5F;
+    const bool right = centre < low.x && tip.max.x + 12.F + width <= high.x;
+    const bool left = centre + width > high.x && tip.min.x - 12.F - width >= low.x;
+    const float x = right  ? tip.max.x + 12.F
+                    : left ? tip.min.x - 12.F - width
+                           : std::clamp(centre, low.x, std::max(low.x, high.x - width));
+    const float y = right || left     ? (tip.min.y + tip.max.y - height) * 0.5F
+                    : below >= height ? tip.max.y + 8.F
+                                      : tip.min.y - height - 8.F;
+    const ImVec2 a{x, std::clamp(y, low.y, std::max(low.y, high.y - height))}, b{x + width, a.y + height};
+    auto* draw = ImGui::GetForegroundDrawList();
+    draw->AddRectFilled({a.x, a.y + 4.F}, {b.x, b.y + 4.F}, PaddockRgb(0x020B15, 130), 10.F);
+    draw->AddRectFilled(a, b, PaddockRgb(0x0C3046), 10.F);
+    draw->AddRect(a, b, PaddockRgb(0x35758A), 10.F);
+    draw->AddLine({a.x + 6.F, a.y + 9.F}, {a.x + 6.F, b.y - 9.F}, PaddockRgb(0xFFBF50), 3.F);
+    PaddockDrawLines(draw, type, {a.x + 20.F, a.y + 12.F}, width - 36.F, lines, {PaddockRgb(0xFFF5D8)});
+    return {a, b};
+}
+
 int g_paddock_modal_frame = -1;
 int g_paddock_modal_windows = 0;
 
 // A modal window with the paddock's painted title bar. Only the window is
 // styled here; wrap the call in a PaddockFlatScope for the body.
-inline bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags, bool fixed_viewport = false) {
+inline bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags, bool fixed_viewport = false,
+                                    const char* caption = nullptr) {
 #if defined(__ANDROID__)
     dkr::runtime::mobile::constrain_modal();
     if (!fixed_viewport)
@@ -1586,15 +1668,15 @@ inline bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags, bo
 #endif
     // The title bar is sized from the current font and painted below. Never
     // push a font across Begin: PopFont would drop the popup's atlas texture.
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {24.0F, 24.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 18.0F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {22.0F, 16.0F});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {24.0F, std::max((52.0F - ImGui::GetFontSize()) * 0.5F, 0.0F)});
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(fixed_viewport ? 0x0B202C : 0x112632));
-    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0xFFFFFF, 32U));
-    ImGui::PushStyleColor(ImGuiCol_TitleBg, PaddockRgb(0x08567C));
-    ImGui::PushStyleColor(ImGuiCol_TitleBgActive, PaddockRgb(0x08567C));
-    ImGui::PushStyleColor(ImGuiCol_TitleBgCollapsed, PaddockRgb(0x08567C));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, PaddockRgb(0x0C3046));
+    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x35758A));
+    ImGui::PushStyleColor(ImGuiCol_TitleBg, PaddockRgb(0x0C3046));
+    ImGui::PushStyleColor(ImGuiCol_TitleBgActive, PaddockRgb(0x0C3046));
+    ImGui::PushStyleColor(ImGuiCol_TitleBgCollapsed, PaddockRgb(0x0C3046));
     // The title is painted below, with its shadow.
     ImGui::PushStyleColor(ImGuiCol_Text, PaddockRgb(0, 0U));
     const bool visible = ImGui::BeginPopupModal(name, nullptr, flags);
@@ -1609,12 +1691,21 @@ inline bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags, bo
     const ImRect bar{window->Pos, {window->Pos.x + window->SizeFull.x, window->Pos.y + bar_height}};
     ImDrawList* draw = window->DrawList;
     draw->PushClipRect(window->Rect().Min, window->Rect().Max, false);
-    draw->AddRectFilled({bar.Min.x, bar.Max.y - 2.0F}, {bar.Max.x, bar.Max.y}, PaddockCol(0xFFBC48));
+    if (caption && *caption)
+        name = caption;
     const char* end = PaddockLabelEnd(name);
-    const PaddockType sign = PaddockSign(24.0F, 1.0F);
+    const float space = std::max(1.F, bar.GetWidth() - 48.F);
+    const float natural = std::max(1.F, PaddockMeasure(PaddockSign(26.F, 1.F), name, end));
+    const PaddockType sign = PaddockSign(std::clamp(26.F * space / natural, 16.F, 26.F), 1.F);
     const ImVec2 text{bar.Min.x + 24.0F, std::round((bar.Min.y + bar.Max.y - 2.0F - sign.line) * 0.5F)};
     PaddockDrawRun(draw, sign, {text.x, text.y + 2.0F}, PaddockCol(0x031623), name, end);
     PaddockDrawRun(draw, sign, text, PaddockCol(0xFFF0C2), name, end);
+    const float flag_x = bar.Max.x - 72.F;
+    if (text.x + PaddockMeasure(sign, name, end) + 12.F < flag_x) {
+        const float y = std::floor((bar.Min.y + bar.Max.y) * .5F) - 6.F;
+        PaddockChecker(draw, {flag_x, y}, 7, 6.F, 0xFFBF50, 0x0C3046);
+        PaddockChecker(draw, {flag_x, y + 6.F}, 7, 6.F, 0x0C3046, 0xFFBF50);
+    }
     draw->PopClipRect();
     return true;
 }
@@ -1622,6 +1713,7 @@ inline bool BeginPaddockModalWindow(const char* name, ImGuiWindowFlags flags, bo
 // ImGui draws the modal dim once the frame ends, from the style of that
 // moment. Call just before ImGui::Render.
 inline void ApplyPaddockModalDim() {
+    DrawPaddockTooltip();
     static const ImVec4 kDefault = ImGui::GetStyle().Colors[ImGuiCol_ModalWindowDimBg];
     ImGui::GetStyle().Colors[ImGuiCol_ModalWindowDimBg] =
         g_paddock_modal_frame == ImGui::GetFrameCount() ? ImVec4{2.0F / 255.0F, 11.0F / 255.0F, 21.0F / 255.0F, 0.72F}

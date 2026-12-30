@@ -41,9 +41,16 @@ inline bool field(const Json& value, const char* key, std::string_view expected)
     const auto entry = value.find(key);
     return entry != value.end() && entry->is_string() && entry->get_ref<const std::string&>() == expected;
 }
-inline bool administrator(const Json& user, const std::string& account) {
+inline bool contributor(const Json& user, const std::string& account) {
     return identifier(account) && field(user, "id", account) && field(user, "status", "active") &&
-           user.contains("discordLinked") && user["discordLinked"] == true && field(user, "role", "admin");
+           user.contains("discordLinked") && user["discordLinked"] == true &&
+           (field(user, "role", "player") || field(user, "role", "moderator") || field(user, "role", "admin"));
+}
+inline bool administrator(const Json& user, const std::string& account) {
+    return contributor(user, account) && field(user, "role", "admin");
+}
+inline bool reviewer(const Json& user, const std::string& account) {
+    return contributor(user, account) && (field(user, "role", "admin") || field(user, "role", "moderator"));
 }
 struct Artwork {
     static constexpr int side = 48;
@@ -53,6 +60,7 @@ struct Artwork {
 };
 struct State {
     std::string account;
+    std::string verified_role;
     std::uint64_t session{};
     Clock::time_point verified{};
     Wall::time_point verified_wall{};
@@ -69,16 +77,18 @@ struct State {
     bool allowed(const Json& user, Clock::time_point now = Clock::now(), Wall::time_point wall = Wall::now()) const {
         // The wall clock covers platforms whose monotonic clock pauses during sleep.
         return session && now >= verified && now - verified < access_window && wall >= verified_wall &&
-               wall - verified_wall < access_window && wall < session_limit && administrator(user, account);
+               wall - verified_wall < access_window && wall < session_limit && contributor(user, account) &&
+               field(user, "role", verified_role);
     }
     bool verify(const Json& current, const Json& fresh, std::string id, std::uint64_t generation,
                 Clock::time_point now = Clock::now(), Wall::time_point wall = Wall::now()) {
-        if (!generation || !administrator(current, id) || !administrator(fresh, id)) {
+        if (!generation || !contributor(current, id) || !contributor(fresh, id) || current["role"] != fresh["role"]) {
             *this = {};
             return false;
         }
-        if (account != id || session != generation)
+        if (account != id || session != generation || !field(fresh, "role", verified_role))
             *this = {};
+        verified_role = fresh["role"].get<std::string>();
         account = std::move(id);
         session = generation;
         verified = now;
@@ -127,10 +137,11 @@ inline bool may_act(const Json& item, const std::string& account, std::string_vi
         return false;
     if (action == "claim")
         return pending;
+    if (action == "publish")
+        return (field(item, "reviewer", account) || (item.contains("publishable") && item["publishable"] == true)) &&
+               (field(item, "state", "approved") || field(item, "state", "publishing"));
     if (!field(item, "reviewer", account))
         return false;
-    if (action == "publish")
-        return field(item, "state", "approved") || field(item, "state", "publishing");
     return reviewing && (action == "download" || action == "changes" || action == "reject" || action == "approve");
 }
 } // namespace laboratory

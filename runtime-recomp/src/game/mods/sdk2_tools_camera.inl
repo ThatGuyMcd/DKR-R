@@ -30,7 +30,7 @@ void DrawSdk2Camera(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& sn
         }
     } else if (ImGui::Button("Take local camera control", {260, 40}))
         ImGui::OpenPopup("Take camera ownership");
-    if (ImGui::BeginPopupModal("Take camera ownership", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (dkr::runtime::ui::begin_dialog_modal("Take camera ownership", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextWrapped(
             "Temporarily suspend the current provider for this local viewport? Release it to restore that provider.");
         if (ImGui::Button("Take control", {160, 40})) {

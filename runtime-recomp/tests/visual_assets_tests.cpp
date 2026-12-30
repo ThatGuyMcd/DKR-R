@@ -8,6 +8,16 @@ void check(bool ok) {
     if (!ok)
         throw std::runtime_error("visual asset regression");
 }
+void check_uv(const Mesh& mesh) {
+    for (const auto& p : mesh.vertices)
+        check(p.u >= 0 && p.u <= 1 && p.v >= 0 && p.v <= 1);
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const auto& a = mesh.vertices.at(mesh.indices[i]);
+        const auto& b = mesh.vertices.at(mesh.indices[i + 1]);
+        const auto& c = mesh.vertices.at(mesh.indices[i + 2]);
+        check(std::abs((b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v)) > 1e-9F);
+    }
+}
 void motion(bool v80) {
     using namespace dkr::runtime;
     const auto& table = v80 ? revision_addresses::kUsV80 : revision_addresses::kUsV77;
@@ -192,16 +202,43 @@ int main() {
     }
     motion(false);
     motion(true);
+    check(tyre_colour(0, 0) == Options{}.tyre_rgb);
+    check(tyre_colour(99, 0) == Options{}.tyre_rgb);
+    check(tyre_colour(unsigned(tyre_palette.size()), 0x1eebb33U) == 0xeebb33U);
     scene(false);
     scene(true);
     for (unsigned lod : {0U, 1U}) {
         auto budget = [&](const Mesh& m, unsigned max) {
+            check_uv(m);
             check(m.solid && !m.indices.empty() && m.indices.size() % 3 == 0 && m.indices.size() <= max * 3);
             for (auto index : m.indices)
                 check(index < m.vertices.size());
             for (const auto& v : m.vertices)
                 check(std::isfinite(v.x + v.y + v.z));
         };
+        for (unsigned quality : {0U, 1U, 2U}) {
+            Options options;
+            options.quality = quality;
+            Rect r{-16, 32, 32, 32, {}, {{0, 0, 0}, {3, 4, 18}, {6, 32, 32}, {30, 0, 31}}};
+            for (auto shape : {Shape::Wheel, Shape::Prop, Shape::Relief, Shape::Flower, Shape::Crown})
+                check_uv(revolve(r, shape, options, lod));
+            auto original = revolve(r, Shape::Wheel, options, lod);
+            for (unsigned choice = 1; choice <= tyre_palette.size(); ++choice) {
+                options.tyre_rgb = tyre_colour(choice, 0x6633ffU);
+                auto painted = revolve(r, Shape::Wheel, options, lod);
+                check(original.indices == painted.indices && original.vertices.size() == painted.vertices.size());
+                bool changed = false;
+                for (std::size_t i = 0; i < painted.vertices.size(); ++i) {
+                    const auto& a = original.vertices[i];
+                    const auto& b = painted.vertices[i];
+                    check(a.x == b.x && a.y == b.y && a.z == b.z && a.u == b.u && a.v == b.v);
+                    if (std::hypot(a.y, a.z) < r.h * .3F)
+                        check(a.color == b.color);
+                    changed |= a.color != b.color;
+                }
+                check(changed);
+            }
+        }
         for (auto shape : {Shape::Fan, Shape::Propeller}) {
             for (unsigned quality : {0U, 1U, 2U}) {
                 Options options;
@@ -228,6 +265,7 @@ int main() {
         unsigned triangles = 0;
         for (unsigned i = 0; i < tiles.size(); ++i) {
             auto balloon = make_balloon(tiles, i, lod);
+            check_uv(balloon);
             check(!balloon.solid && !balloon.vertices.empty());
             triangles += unsigned(balloon.indices.size() / 3);
             for (auto v : balloon.vertices) {

@@ -96,10 +96,21 @@ void run_login_checks(const Json& user) {
     session = {};
     store.refresh_track_lab_access();
     check(jobs.empty(), "no signed out request");
-    session.user = user;
-    session.user["role"] = "moderator";
-    store.refresh_track_lab_access();
-    check(jobs.empty(), "no moderator access");
+    for (const auto* role : {"player", "moderator"}) {
+        Service contributor;
+        session = {};
+        session.user = user;
+        session.user["role"] = role;
+        server_profile = {{"user", session.user}};
+        contributor.refresh_track_lab_access();
+        check(session.lab_checking && !track_lab_access(session), "linked contributors need a fresh check");
+        dispatch();
+        check(track_lab_access(session), "verified contributors can submit");
+        check(laboratory::reviewer(session.user, "a_1") == (std::string_view(role) == "moderator"),
+              "only moderators and administrators can review");
+        check(!laboratory::administrator(session.user, "a_1"), "contributors cannot publish");
+    }
+    session = {};
     session.user = user;
     server_profile = {{"user", user}};
     store.refresh_track_lab_access();
@@ -107,6 +118,8 @@ void run_login_checks(const Json& user) {
     check(!track_lab_access(session) && session.lab_checking, "cannot display a cached identity");
     dispatch();
     check(track_lab_access(session) && !session.lab_checking, "active session verified");
+    check(laboratory::reviewer(session.user, "a_1") && laboratory::administrator(session.user, "a_1"),
+          "verified admin has review and publication roles");
     store.refresh_track_lab_access();
     check(jobs.empty(), "no verification spam");
     session.lab.download_request = "review";
@@ -218,7 +231,10 @@ int main() {
     }
     check(!laboratory::may_act(row, "a_2", "publish"), "approval required");
     row["state"] = "approved";
-    check(laboratory::may_act(row, "a_2", "publish"), "reviewer publishes");
+    check(laboratory::may_act(row, "a_2", "publish"), "approved request passes the row check for its reviewer");
+    check(!laboratory::may_act(row, "a_3", "publish"), "other staff require an explicit publication grant");
+    row["publishable"] = true;
+    check(laboratory::may_act(row, "a_3", "publish"), "approved request with independent publication grant");
     check(!laboratory::may_act(row, "a_1", "publish"), "request owner cannot publish");
     row["reviewable"] = false;
     check(!laboratory::may_act(row, "a_2", "publish"), "conflict");

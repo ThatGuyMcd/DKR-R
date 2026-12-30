@@ -171,7 +171,7 @@ void DrawVehicleLibrary(float requested_width, bool locked) {
         g_vehicle_preview_view = snapshot.get();
     }
     const bool busy = locked || snapshot->busy || bool(snapshot->pending) || g_library_controls_check;
-    const float width = std::max(1.F, std::min(requested_width, ImGui::GetContentRegionAvail().x));
+    float width = std::max(1.F, std::min(requested_width, ImGui::GetContentRegionAvail().x));
     ImGui::PushID("vehicle-card-library");
 
     DrawInstalledToolbar(
@@ -214,6 +214,7 @@ void DrawVehicleLibrary(float requested_width, bool locked) {
                                                       {"total", std::to_string(snapshot->items.size())},
                                                       {"category", dkr::localisation::source("vehicles")}}),
         actions);
+    PageScrollBody results("##installed-vehicles", 3, width);
     const auto count =
         std::count_if(snapshot->items.begin(), snapshot->items.end(), [](const auto& item) { return item.enabled; });
     PaddockText(PaddockReading(12, false, 1.5F), PaddockRgb(0x9BB0BD),
@@ -236,7 +237,7 @@ void DrawVehicleLibrary(float requested_width, bool locked) {
         ImGui::EndDisabled();
         box.End(CupCardBackground);
     } else {
-        const int columns = std::max(1, int((width + kModsCardGap) / (265 + kModsCardGap)));
+        const int columns = InstalledCardColumns(width);
         const float card_width = std::floor((width - kModsCardGap * (columns - 1)) / columns);
         const auto grid = ImGui::GetCursorScreenPos();
         float y = grid.y;
@@ -259,6 +260,7 @@ void DrawVehicleLibrary(float requested_width, bool locked) {
                 card.preview_height = 100;
                 card.preview = [item_ptr = &item](float w, float h) { DrawVehiclePortrait(*item_ptr, w, h); };
                 ResolveLibraryCardCopy(card);
+                UseInstalledCover(card, "vehicle:" + item.digest);
                 height = std::max(height, MeasureLibraryCard(card, card_width));
                 cards.push_back(std::move(card));
             }
@@ -282,14 +284,19 @@ void DrawVehicleLibrary(float requested_width, bool locked) {
         ImGui::SetCursorScreenPos(grid);
         ImGui::Dummy({width, std::max(0.F, y - grid.y - kModsCardGap + 5)});
     }
+    results.finish();
     ImGui::PopID();
 }
 void DrawVehicleImportConfirm(bool locked) {
     constexpr const char* name = "Import updated cars";
     const auto snapshot = g_vehicle_library.view();
     static std::weak_ptr<const vehicle_mods::ImportBatch> shown;
+    static std::vector<unsigned char> selected;
+    static bool replace = false;
     if (snapshot->pending && (shown.owner_before(snapshot->pending) || snapshot->pending.owner_before(shown))) {
         shown = snapshot->pending;
+        selected.assign(snapshot->pending->packages.size(), 1);
+        replace = false;
         ImGui::OpenPopup(name);
     }
     if (!ImGui::IsPopupOpen(name))
@@ -305,32 +312,51 @@ void DrawVehicleImportConfirm(bool locked) {
         ImGui::EndPopup();
         return;
     }
-    PaddockModalText(
-        "Some cars have the same names as cars in your library. Replace the older copies, or keep both versions?");
-    for (const auto& row : snapshot->pending->conflicts)
-        PaddockModalText(row.name);
+    PaddockModalText("Choose which vehicles to import. Unticked vehicles stay as they are.");
+    const auto& incoming = *snapshot->pending;
+    vehicle_mods::ImportBatch chosen;
+    ImGui::BeginDisabled(locked || snapshot->busy);
+    const auto rows = std::min(selected.size(), incoming.packages.size());
+    ImGui::BeginChild("##import-vehicles", {0.F, std::min(208.F, 44.F * float(rows) + 8.F)}, false);
+    for (size_t i = 0; i < rows; ++i) {
+        const auto& pkg = incoming.packages[i];
+        const auto conflict = std::find_if(incoming.conflicts.begin(), incoming.conflicts.end(),
+                                           [&](const auto& item) { return item.incoming == pkg->digest; });
+        ImGui::PushID(int(i));
+        bool enabled = selected[i] != 0;
+        if (ImGui::Checkbox("##choose", &enabled))
+            selected[i] = enabled;
+        ImGui::SameLine();
+        ImGui::TextWrapped("%s%s", pkg->name.c_str(), conflict == incoming.conflicts.end() ? "" : "  •  Update");
+        ImGui::PopID();
+        if (enabled) {
+            chosen.packages.push_back(pkg);
+            if (conflict != incoming.conflicts.end())
+                chosen.conflicts.push_back(*conflict);
+        }
+    }
+    ImGui::EndChild();
+    if (!chosen.conflicts.empty())
+        ImGui::Checkbox("Replace older copies", &replace);
     PaddockGap(10);
     PaddockModalText("Replacing keeps the old files in recovery history. Your downloads and saves are not changed.");
     if (!snapshot->error.empty())
         PaddockModalText(snapshot->error);
     if (snapshot->busy)
         PaddockModalText("Importing cars...");
-    ImGui::BeginDisabled(locked || snapshot->busy);
-    const auto batch = snapshot->pending;
-    if (PaddockButton("Replace older copies", PaddockButtonKind::Primary))
-        g_vehicle_library.job(
-            [batch](auto& library, auto&) {
-                library.import_prepared(*batch, vehicle_mods::ImportPolicy::ReplaceSameName);
-            },
-            "Cars updated. Older copies were kept in recovery history.");
-    PaddockGap(8);
-    if (PaddockButton("Keep both versions", PaddockButtonKind::Plain))
-        g_vehicle_library.job(
-            [batch](auto& library, auto&) { library.import_prepared(*batch, vehicle_mods::ImportPolicy::KeepBoth); },
-            "Cars imported. Both versions were kept.");
-    PaddockGap(8);
-    if (PaddockButton("Cancel", PaddockButtonKind::Link))
+    const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain);
+    if (cancel)
         g_vehicle_library.job();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(cancel || chosen.packages.empty());
+    if (PaddockButton("Import selected", PaddockButtonKind::Confirm)) {
+        const auto policy = replace && !chosen.conflicts.empty() ? vehicle_mods::ImportPolicy::ReplaceSameName
+                                                                 : vehicle_mods::ImportPolicy::KeepBoth;
+        g_vehicle_library.job(
+            [chosen = std::move(chosen), policy](auto& library, auto&) { library.import_prepared(chosen, policy); },
+            "Selected vehicles imported.");
+    }
+    ImGui::EndDisabled();
     ImGui::EndDisabled();
     ImGui::EndPopup();
 }

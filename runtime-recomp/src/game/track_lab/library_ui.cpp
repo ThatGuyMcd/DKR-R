@@ -87,12 +87,14 @@ template <size_t N> void field(const char* name, std::array<char, N>& buf, bool 
         ui::TextUnformatted(form.keyboard.c_str());
         ui::PopTextWrapPos();
         const std::string chars =
-            form.capitals ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.,_" : "abcdefghijklmnopqrstuvwxyz0123456789-.,_";
+            form.capitals ? "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM_.," : "1234567890qwertyuiopasdfghjkl-zxcvbnm_.,";
+        const float key_width =
+            std::max(1.F, (ui::GetContentRegionAvail().x - 9.F * ui::GetStyle().ItemSpacing.x) / 10.F);
         for (size_t i = 0; i < chars.size(); ++i) {
-            if (i % 8 != 0)
+            if (i % 10 != 0)
                 ui::SameLine();
             char key[] = {chars[i], 0};
-            if (ui::Button(key, {ui::GetFrameHeight() * 1.22f, 0}) && form.keyboard.size() + 1 < N)
+            if (ui::Button(key, {key_width, 0}) && form.keyboard.size() + 1 < N)
                 form.keyboard += key;
         }
         if (ui::Button("Aa"))
@@ -417,7 +419,13 @@ void inbox(const Project& p, const Snapshot& s, const std::function<void(const s
         ui::TextWrapped("SHA-256 · %s", digest.c_str());
         ui::TreePop();
     }
-    const auto can = [&](const char* a) { return laboratory::may_act(row, lab.account, a); };
+    const auto can = [&](const char* a) {
+        if (!mine && !laboratory::reviewer(s.user, lab.account))
+            return false;
+        if (std::string_view(a) == "publish" && !laboratory::administrator(s.user, lab.account))
+            return false;
+        return laboratory::may_act(row, lab.account, a);
+    };
     auto act = [&](const char* operation) {
         Json input{{"requestId", key}, {"revision", revision}, {"sha256", digest}, {"message", form.message.data()}};
         if (std::string_view(operation) == "approve") {
@@ -445,12 +453,27 @@ void inbox(const Project& p, const Snapshot& s, const std::function<void(const s
     }
     if (can("withdraw") && button("Withdraw request"))
         ui::OpenPopup("Withdraw this revision?");
-    if (ui::BeginPopup("Withdraw this revision?")) {
-        ui::TextUnformatted("Stop review and keep your local copy?");
-        if (ui::Button("Keep request"))
+    constexpr const char* withdraw = "Withdraw this revision?";
+    if (ui::IsPopupOpen(withdraw)) {
+        const auto* vp = ui::GetMainViewport();
+        ui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+        ui::SetNextWindowSize({std::min(640.F, vp->WorkSize.x - 32.F), 0.F});
+    }
+    if (ui::BeginPopupModal(withdraw, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ui::TextWrapped("Remove this revision from review? Your local copy will be kept.");
+        ui::Spacing();
+        const bool keep =
+            ui::Button("Keep revision", {160.F, 42.F}) || ui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+        if (ui::IsWindowAppearing())
+            ui::SetItemDefaultFocus();
+        if (keep || !can("withdraw"))
             ui::CloseCurrentPopup();
-        ui::SameLine();
-        if (ui::Button("Withdraw")) {
+        if (ui::GetContentRegionAvail().x > 320.F)
+            ui::SameLine(ui::GetCursorPosX() + ui::GetContentRegionAvail().x - 150.F);
+        ui::PushStyleColor(ImGuiCol_Button, {.52F, .20F, .09F, 1.F});
+        const bool submit = ui::Button("Withdraw", {150.F, 42.F});
+        ui::PopStyleColor();
+        if (submit && !keep && can("withdraw")) {
             act("withdraw");
             ui::CloseCurrentPopup();
         }
@@ -515,7 +538,7 @@ void inbox(const Project& p, const Snapshot& s, const std::function<void(const s
 void library_test_returned(const std::filesystem::path& zip, bool success) {
     const auto snapshot = store::service().view();
     if (trial.session != snapshot->lab.session || trial.owner != snapshot->lab.account ||
-        !store::laboratory::administrator(snapshot->user, trial.owner)) {
+        !store::laboratory::reviewer(snapshot->user, trial.owner)) {
         trial = {};
         return;
     }
@@ -531,6 +554,9 @@ void draw_library(const Project& p, const std::filesystem::path& zip_path,
     if (!store::track_lab_access(*snapshot)) {
         trial = {};
         form = {};
+        banner(gold, "Local project");
+        ui::TextWrapped(
+            "Keep editing and testing offline. Sign in with Discord in the launcher to send a mod request.");
         return;
     }
     if (offline_only(p)) {
@@ -541,6 +567,12 @@ void draw_library(const Project& p, const std::filesystem::path& zip_path,
         return;
     }
     const auto& lab = snapshot->lab;
+    const bool staff = store::laboratory::reviewer(snapshot->user, lab.account);
+    if (!staff) {
+        trial = {};
+        if (form.page == View::Review)
+            form = {};
+    }
     if (form.session != lab.session || form.owner != lab.account || form.project != p.id) {
         form = {};
         form.owner = lab.account;
@@ -583,20 +615,20 @@ void draw_library(const Project& p, const std::filesystem::path& zip_path,
                    compact ? ImVec2{0, ui::GetFrameHeight() * 5.4f} : ImVec2{std::clamp(width * .19f, 145.f, 276.f), 0},
                    ImGuiChildFlags_Border, ImGuiWindowFlags_NavFlattened);
     banner(gold, "MOD LIBRARY");
-    if (button("Listing", form.page == View::Listing || form.page == View::Confirm))
+    if (button("Mod request", form.page == View::Listing || form.page == View::Confirm))
         choose(View::Listing);
     if (button("My requests", form.page == View::Mine)) {
         choose(View::Mine);
         service().track_lab_action("list");
     }
-    if (button("Admin review", form.page == View::Review)) {
+    if (staff && button("Staff review", form.page == View::Review)) {
         choose(View::Review);
         service().track_lab_action("list");
     }
     if (!compact) {
         ui::Separator();
-        banner(mint, "Private beta");
-        banner(soft, "A different administrator checks your track and drives it before release.");
+        banner(mint, "Private review");
+        banner(soft, "A moderator or admin must test and approve your track before an admin can publish it.");
         if (have_zip) {
             ui::Separator();
             auto name = zip_path.filename().u8string();
@@ -650,7 +682,7 @@ void draw_library(const Project& p, const std::filesystem::path& zip_path,
             if (button("Review request", true, have_zip && !lab.busy && filled))
                 choose(View::Confirm);
         } else if (form.page == View::Confirm) {
-            if (button("Submit to Mod Library", true, have_zip && !lab.busy && filled && form.consent)) {
+            if (button("Send mod request", true, have_zip && !lab.busy && filled && form.consent)) {
                 store::service().track_lab_action("submit", listing(p), form.zip);
                 form.consent = false;
                 form.receipt.clear();

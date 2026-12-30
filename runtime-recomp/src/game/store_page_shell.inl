@@ -58,11 +58,6 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.F, 0.F});
     DrawLibraryPageHeader(width, *store);
     ImGui::PopStyleVar();
-    StoreNote(dkr::localisation::source(dkr::store::LegacyRomInstallNotice), width, false);
-    PaddockGap(8.F);
-    if (store->cached && !store->loading)
-        StoreNote("Showing the saved library. Refresh to try connecting again.", width);
-    DrawLauncherFeatured(width, game_running);
     const auto active = std::count_if(store->downloads.begin(), store->downloads.end(), StoreTransferActive);
     const auto manager = dkr::store::installations().view();
     const int current = g_mod_store.page == 0                                                     ? 0
@@ -75,11 +70,17 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
                                   store->user.is_null() ? "Sign in" : "Account"};
     if (dkr::store::staff(store->user))
         tabs.push_back("Manage library");
-    const int chosen = StoreTabLine(tabs, current, width, "store-pages");
+    const int chosen = StoreTabLine(tabs, current, width, "store-pages", true);
+    if (g_mod_store.page != 0) {
+        StoreNote(dkr::localisation::source(dkr::store::LegacyRomInstallNotice), width, false);
+        PaddockGap(8.F);
+    }
     if (chosen != current)
         StoreNavigate([chosen] {
             const int pages[] = {0, 4, 2, 1, 3, 7};
             g_mod_store.page = pages[chosen];
+            if (chosen == 5)
+                g_mod_store.staff_tab = -1;
             if (chosen != 5)
                 g_mod_store.picker_upload = false;
         });
@@ -91,16 +92,63 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
         g_mod_store.installed_section =
             StoreTabLine({"Installed mods", "Updates (" + std::to_string(manager->updates.size()) + ")", "Duplicates"},
                          g_mod_store.installed_section, width, "installed-sections");
+    const bool browsing = g_mod_store.page == 0 && !g_mod_store.detail && !StoreItems(*store).empty();
+    const bool banner = browsing && width >= 760.F && ImGui::GetContentRegionAvail().y >= 515.F;
+    if (g_mod_store.page == 0) {
+        if (!g_mod_store.detail) {
+            if (banner) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.F, 0.F});
+                DrawLauncherFeatured(width, game_running, true, true);
+                ImGui::PopStyleVar();
+            }
+            StoreBrowseTabs(width, *store);
+        } else if (StoreFind(StoreItems(*store), g_mod_store.selected))
+            g_mod_store.detail_tab = StoreTabLine({"Overview", "Reviews", "Install help", "Releases", "Comments"},
+                                                  g_mod_store.detail_tab, width, "mod-details");
+    } else if (g_mod_store.page == 1 && !store->user.is_null() && !g_mod_store.request_picker) {
+        g_mod_store.request_page =
+            StoreTabLine({"Request a mod", "My requests"}, g_mod_store.request_page, width, "request-pages");
+    } else if (g_mod_store.page == 2) {
+        g_mod_store.download_section = StoreTabLine({"In progress", "Needs attention", "History"},
+                                                    g_mod_store.download_section, width, "download-sections");
+    } else if (g_mod_store.page == 3 && !store->user.is_null()) {
+        g_mod_store.account_page =
+            StoreTabLine({"Profile", "My reviews"}, g_mod_store.account_page, width, "account-tabs");
+    } else if (g_mod_store.page >= 7) {
+        StoreManagementTabs(width, *store);
+    }
+    const int pane = g_mod_store.page >= 7 ? g_mod_store.staff_tab + 1 : g_mod_store.installed_section;
+    PageScrollBody store_body("##store-items", g_mod_store.page * 8 + pane, width);
+    if (browsing && !banner) {
+        static bool show_featured = false;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.F, 0.F});
+        PaddockDisclosure spotlight("##store-spotlight",
+                                    store->cached ? "Community spotlight · Offline catalogue" : "Community spotlight",
+                                    show_featured, width);
+        if (spotlight.Open())
+            DrawLauncherFeatured(spotlight.Inner(), game_running, true);
+        spotlight.End();
+        ImGui::PopStyleVar();
+    } else if (!browsing && !g_mod_store.detail && store->cached && !store->loading) {
+        StoreNote("Showing the saved library. Refresh to try connecting again.", width);
+    }
     if (g_mod_store.last_error != store->error || g_mod_store.last_status != store->status) {
         if (!store->error.empty() && g_mod_store.message_page.empty())
             g_mod_store.message_page = std::to_string(g_mod_store.page);
         g_mod_store.last_error = store->error;
         g_mod_store.last_status = store->status;
     }
-    if (!store->error.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page))
-        StoreMessage("Couldn't complete that action", store->error, width);
-    else if (!store->status.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page) &&
-             (store->status == "Your change was saved." || store->status.starts_with("Library account deleted"))) {
+    if (!store->error.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page)) {
+        if ((browsing || g_mod_store.detail) && store->cached) {
+            static bool show_error = false;
+            PaddockDisclosure error("##catalogue-error", "Offline catalogue · Refresh to reconnect", show_error, width);
+            if (error.Open())
+                StoreMessage("Couldn't complete that action", store->error, error.Inner());
+            error.End();
+        } else
+            StoreMessage("Couldn't complete that action", store->error, width);
+    } else if (!store->status.empty() && g_mod_store.message_page == std::to_string(g_mod_store.page) &&
+               (store->status == "Your change was saved." || store->status.starts_with("Library account deleted"))) {
         StoreNote(dkr::localisation::source(store->status), width, false);
         if (StoreButton("Dismiss message"))
             service.clear_messages();
@@ -151,6 +199,10 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
     } else
         StoreManagement(width, *store);
     StoreEndBodyNavigation();
+    if (browsing) {
+        StoreNote(dkr::localisation::source(dkr::store::LegacyRomInstallNotice), width);
+    }
+    store_body.finish();
     ImGui::PopStyleColor(5);
     ImGui::PopStyleVar(4);
 }

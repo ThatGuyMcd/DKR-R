@@ -107,7 +107,16 @@ bool button(const char* text, float width = 0) {
     const auto text_size = ImGui::CalcTextSize(text, nullptr, false, std::max(1.0F, width - 16));
     const ImVec2 size{width, std::max(44.0F, text_size.y + 12)};
     const auto start = ImGui::GetCursorScreenPos();
+    const std::string_view caption{text};
+    const bool reset = caption.starts_with("RESET") || caption.starts_with("DELETE") || caption == "REPLACE";
+    const bool apply = caption.starts_with("APPLY") || caption.starts_with("SAVE") || caption == "COPY";
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.F);
+    ImGui::PushStyleColor(ImGuiCol_Button, reset   ? IM_COL32(133, 52, 22, 255)
+                                           : apply ? IM_COL32(8, 115, 97, 255)
+                                                   : IM_COL32(20, 57, 77, 255));
     const bool pressed = ImGui::Button((std::string("##hud-") + text).c_str(), size);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
     ImGui::GetWindowDrawList()->AddText(
         ImGui::GetFont(), ImGui::GetFontSize(),
         {start.x + std::max(8.0F, (width - text_size.x) * .5F), start.y + (size.y - text_size.y) * .5F},

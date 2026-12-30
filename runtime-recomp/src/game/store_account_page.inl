@@ -32,7 +32,6 @@ void StoreAccount(float width, const dkr::store::Snapshot& store) {
     StoreHeading(StoreText(store.user, "displayName", 100), width, 22);
     const auto role = StoreText(store.user, "role", 32);
     StoreBadge(role == "admin" ? "Administrator" : role == "moderator" ? "Moderator" : "Player", width);
-    g_mod_store.account_page = StoreTabLine({"Profile", "My reviews"}, g_mod_store.account_page, width, "account-tabs");
     if (g_mod_store.account_page == 1) {
         const auto reviews = store.personal.value("reviews", StoreJson::array());
         StoreField("account-review-search", "Find a review", std::min(width, 760.F), 200);

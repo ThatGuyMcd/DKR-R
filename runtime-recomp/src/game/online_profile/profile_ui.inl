@@ -198,10 +198,10 @@ void DrawOlPictureEditor() {
             DrawOlPictureEditorControls(width, false);
             PaddockGap(12.F);
             const OlDisabled disabled(account->writing || account->loading);
-            const int action = DrawOlDialogActions({{"SAVE PICTURE"}, {"CANCEL"}});
-            if (action == 0)
+            const int action = DrawOlDialogActions({{"CANCEL"}, {"SAVE PICTURE"}});
+            if (action == 1)
                 SaveOlProfilePicture(false);
-            else if (action == 1) {
+            else if (action == 0) {
                 g_profile_source = "keep";
                 g_profile_preview_key.clear();
                 g_profile_dirty = false;
@@ -253,7 +253,8 @@ void DrawDiscordProfilePrompt() {
             }
             ImGui::Dummy({0, 12});
             const OlDisabled pending(account->writing || account->loading);
-            const int action = DrawOlDialogActions({{"USE SELECTED"}, {"KEEP MY PROFILE"}});
+            const int choice = DrawOlDialogActions({{"KEEP MY PROFILE"}, {"USE SELECTED"}});
+            const int action = choice < 0 ? -1 : 1 - choice;
             if (action >= 0) {
                 if (action == 0 && use_name && !SaveOlDisplayName(name))
                     OlNotify(g_display_name_error);

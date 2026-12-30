@@ -1,4 +1,5 @@
 #include "track_lab/viewport.hpp"
+#include "track_lab/camera_input.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -171,6 +172,41 @@ void gameFaceCulling() {
     preview(true);
 }
 
+void controllerCamera() {
+    for (int stage = 0; stage <= 8; ++stage) {
+        check(camera_stage(stage, false, false, false, false) == (stage > 0 && stage < 8), "3D stages only");
+        check(!camera_stage(stage, true, false, false, false), "modal captures input");
+    }
+    check(!camera_stage(3, false, true, false, false), "tile panel owns input");
+    check(!camera_stage(3, false, false, true, false), "UV panel owns input");
+    check(camera_stage(3, false, false, true, true), "3D face picking allows orbit");
+    Project p;
+    deck(p, 0, 0);
+    for (int hz : {30, 60, 90, 120}) {
+        Viewport v;
+        v.frame(p);
+        v.render(p, {}, 640, 480);
+        const float dt = 1.f / hz;
+        const auto centre = v.focus();
+        const auto distance = v.distance();
+        drive_camera(v, {0, 0, 0, 0, 0, .09f}, dt);
+        check(v.distance() == distance, "trigger noise cannot zoom");
+        drive_camera(v, {.7f, -.3f}, dt);
+        check(v.focus().x != centre.x || v.focus().z != centre.z, "pan without cursor");
+        v.render(p, {}, 640, 480);
+        auto before = v.project(p.mesh.vertices[0].pos);
+        drive_camera(v, {0, 0, .8f, -.5f}, dt);
+        v.render(p, {}, 640, 480);
+        auto after = v.project(p.mesh.vertices[0].pos);
+        check(before.x != after.x || before.y != after.y, "orbit without cursor");
+        for (int f = 0; f < hz; ++f)
+            drive_camera(v, {0, 0, 0, 0, 0, .55f}, dt);
+        check(std::abs(v.distance() / distance - std::exp(-.14f * 570.f * .014f * .5f)) < .0001f,
+              "zoom speed is independent of refresh rate");
+        drive_camera(v, {0, 0, 0, 0, 1, 0}, 10);
+        check(v.distance() < distance, "bounded movement after a long frame");
+    }
+}
 void camera() {
     Viewport v;
     Project p;
@@ -251,6 +287,7 @@ int main() {
     layers();
     roadUnderside();
     gameFaceCulling();
+    controllerCamera();
     camera();
     framing();
     clipping();

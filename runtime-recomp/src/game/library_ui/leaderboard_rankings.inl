@@ -54,7 +54,7 @@ void DrawTrackRecordHistory(float width, const dkr::store::Json& history, const 
     if (changes == history.end() || !changes->is_array())
         return;
     const bool complete = history.value("complete", false);
-    OlHeading("World record history", 21.F, kOlCream, width);
+    OlParagraph(complete ? "Record progression" : "Available record changes", 16.F, kOlSoft, width);
     if (changes->empty()) {
         OlParagraph(complete ? "Record history appears after the first published run."
                              : "Publication dates are unavailable for these results.",
@@ -344,12 +344,12 @@ void DrawOverallScoreBreakdown(float width, const dkr::store::Json& player) {
                 14.F, kOlSoft, width);
 }
 
-std::optional<TrackQuery> DrawOverallPlayerRuns(float width) {
+std::optional<TrackQuery> DrawOverallPlayerRuns(float width, bool& leaving) {
     if (!g_overall_profile.is_object()) {
         if (!g_overall_runs_requested && !DialogJobRunning())
             RefreshOverallPlayer(g_overall_player);
-        OlParagraph(DialogJobRunning() ? "Loading ranked runs..." : "Ranked runs are unavailable.", 15.F, kOlSoft,
-                    width);
+        OlParagraph(DialogJobRunning() ? "Loading ranked runs..." : "No ranked runs are available for this player.",
+                    15.F, kOlSoft, width);
         if (!DialogJobRunning() && OlButton("Try again"))
             RefreshOverallPlayer(g_overall_player);
         return {};
@@ -395,11 +395,13 @@ std::optional<TrackQuery> DrawOverallPlayerRuns(float width) {
                 } else {
                     used_width = button_width;
                 }
-                if (OlButton(label, OlTone::Plain, std::min(width, button_width), nullptr, 32.F))
+                if (OlButton(label, OlTone::Plain, std::min(width, button_width), nullptr, 32.F)) {
+                    leaving = true;
                     WatchLeaderboardReplay(run, false, action_type,
                                            action_type == LeaderboardReplayAction::RaceGhost
                                                ? StoreText(g_overall_profile["player"], "name", 60)
                                                : std::string{});
+                }
                 StoreControlFocus();
             };
             action("Watch", LeaderboardReplayAction::Watch);
@@ -447,10 +449,14 @@ std::optional<TrackQuery> DrawOverallPlayerPanel(float width, const dkr::store::
                 ImGui::SameLine(0.F, 10.F);
             OlHeading(total, 23.F, kOlAmber, inline_total ? total_width : inner, 1.3F);
 
+            constexpr const char* popup = "Ranked runs###overall-player-runs";
             const auto tab = [&](const char* label, OverallPlayerTab target) {
                 if (OlButton(label, target == g_overall_tab ? OlTone::PlateStrong : OlTone::Plain,
-                             std::min(inner, OlButtonWidth(label)), nullptr, 34.F))
+                             std::min(inner, OlButtonWidth(label)), nullptr, 34.F)) {
                     g_overall_tab = target;
+                    if (target == OverallPlayerTab::Runs)
+                        ImGui::OpenPopup(popup);
+                }
                 StoreControlFocus();
             };
             tab("Score breakdown", OverallPlayerTab::Score);
@@ -477,10 +483,32 @@ std::optional<TrackQuery> DrawOverallPlayerPanel(float width, const dkr::store::
             stat(stat_width, "World Records", std::to_string(LeaderboardNumber(player, "records")));
             PaddockGap(3.F);
 
-            if (g_overall_tab == OverallPlayerTab::Score)
-                DrawOverallScoreBreakdown(inner, player);
-            else
-                next = DrawOverallPlayerRuns(inner);
+            DrawOverallScoreBreakdown(inner, player);
+            if (ImGui::IsPopupOpen(popup)) {
+                const auto* vp = ImGui::GetMainViewport();
+                ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+                ImGui::SetNextWindowSize(
+                    {std::min(730.F, vp->WorkSize.x - 32.F), std::min(610.F, vp->WorkSize.y - 32.F)});
+                if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize)) {
+                    bool leaving = false;
+                    OlHeading(StoreText(player, "name", 96), 21.F, kOlCream, ImGui::GetContentRegionAvail().x);
+                    ImGui::PushID(g_overall_player.c_str());
+                    ImGui::BeginChild("##player-results", {0.F, -58.F}, false);
+                    next = DrawOverallPlayerRuns(std::max(1.F, ImGui::GetContentRegionAvail().x - 8.F), leaving);
+                    ImGui::EndChild();
+                    ImGui::PopID();
+                    PaddockGap(8.F);
+                    if (PaddockButton("Back") || next || leaving ||
+                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                        g_overall_tab = OverallPlayerTab::Score;
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::EndPopup();
+                }
+            } else {
+                g_overall_tab = OverallPlayerTab::Score;
+            }
         },
         13.F);
     return next;

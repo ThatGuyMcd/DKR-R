@@ -16,6 +16,9 @@ struct SavesPageState {
     bool personal_modded = false;
     bool import_modded = false;
     int selected_slot = 0;
+    int progress_group = 0;
+    int unlock_group = 0;
+    int world = 0;
     bool scroll_editor_to_top = false;
     // The confirmation in flight.
     enum class Ask {
@@ -124,19 +127,19 @@ struct SavesGrid {
     int count = 0;
     ImVec2 origin{};
     float column = 0.0F;
-    int per_row = 3;
+    int per_row;
     float row_top = 0.0F;
     float row_bottom = 0.0F;
 
-    SavesGrid(float width, float panel) : origin(ImGui::GetCursorScreenPos()) {
-        per_row = panel < 375.0F ? 1 : panel < 545.0F ? 2 : 3;
+    explicit SavesGrid(float width, bool three_columns = false) : origin(ImGui::GetCursorScreenPos()) {
+        per_row = width < 375.0F ? 1 : (three_columns && width >= 545.0F ? 3 : 2);
         column = std::floor((width - 16.0F * static_cast<float>(per_row - 1)) / static_cast<float>(per_row));
         row_top = row_bottom = origin.y;
     }
     void Begin() {
         const int slot = count % per_row;
         if (slot == 0 && count > 0)
-            row_top = row_bottom + 16.0F;
+            row_top = row_bottom + 10.0F;
         ImGui::SetCursorScreenPos({origin.x + (column + 16.0F) * static_cast<float>(slot), row_top});
         ImGui::BeginGroup();
     }
@@ -149,25 +152,52 @@ struct SavesGrid {
     void Finish(float width) {
         ImGui::SetCursorScreenPos({origin.x, std::max(row_bottom, origin.y)});
         ImGui::Dummy({width, 0.0F});
-        PaddockGap(20.0F);
+        PaddockGap(10.0F);
     }
 };
 
-void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
-    using namespace dkr::runtime::saves::codec;
-    AdventureSlot& slot = g_adventure_drafts[state.personal_modded].image->slots[static_cast<std::size_t>(slot_index)];
-    ImGui::PushID(slot_index);
-    const auto paint = [](ImDrawList* draw, ImVec2 min, ImVec2 max) {
-        PaddockPanel(draw, min, max, {PaddockRound(9.0F), PaddockRgb(0x102E40), PaddockRgb(kSetBorder), 1.0F});
-    };
-    const auto title = [](const char* caption, float width) {
-        PaddockText(PaddockSign(19.0F, 1.2F, 0.0F), PaddockRgb(kSetText), caption, width);
-        PaddockGap(8.0F);
-    };
+// The picker stays above the scrollable fields. Moving between groups changes
+// only the view of the current draft, including the save-wide Unlocks page.
+void DrawSavesGroupPicker(SavesPageState& state, float width) {
+    const bool progress = state.section == SaveEditorSection::Progress;
+    const auto origin = ImGui::GetCursorScreenPos();
+    constexpr float gap = 10.F;
+    const bool pair = width >= 394.F;
+    const float cell = pair ? std::min(252.F, std::floor((width - gap) * .5F)) : width;
+    bool changed = progress ? SettingsDropdown("save-progress-group", {}, &state.progress_group,
+                                               {"Golden balloons", "Trophy races", "Amulets and keys",
+                                                "Course progress", "Challenges", "Bosses I & II", "Final bosses"},
+                                               cell)
+                            : SettingsDropdown("save-unlock-group", {}, &state.unlock_group,
+                                               {"Racers & modes", "T.T. time trials"}, cell);
+    const bool choose_world = progress ? state.progress_group == 3 : state.unlock_group == 1;
+    if (choose_world) {
+        if (pair)
+            ImGui::SameLine(0.F, gap);
+        else
+            PaddockGap(6.F);
+        changed |= SettingsDropdown(
+            "save-world", {}, &state.world,
+            {"Dino Domain", "Sherbet Island", "Snowflake Mountain", "Dragon Forest", "Future Fun Land"}, cell);
+    }
+    if (changed)
+        state.scroll_editor_to_top = true;
+    const float used = choose_world ? 2.F * cell + gap : cell;
+    const auto type = PaddockReading(15.F, true, 1.25F);
+    const auto label =
+        progress ? std::string(dkr::localisation::source("Slot")) + " " + std::to_string(state.selected_slot + 1)
+                 : std::string(dkr::localisation::source("Save-wide"));
+    const float text_width = PaddockMeasure(type, label);
+    if (width - used >= text_width + gap) {
+        const float y = (origin.y + ImGui::GetItemRectMax().y - type.line) * .5F;
+        PaddockDrawRun(ImGui::GetWindowDrawList(), type, {origin.x + width - text_width, y}, PaddockCol(kSetWarm),
+                       label.data(), label.data() + label.size());
+    }
+    PaddockGap(8.F);
+}
 
-    PaddockBox balloon_box(outer, {10.0F, 10.0F});
-    const float width = balloon_box.Inner();
-    title("Golden balloons", width);
+void DrawSavesBalloons(dkr::runtime::saves::codec::AdventureSlot& slot, float width) {
+    using namespace dkr::runtime::saves::codec;
     const auto summary = ImGui::GetCursorScreenPos();
     const float initials_width = std::min(width, 290.0F);
     PaddockText(PaddockReading(16.0F, true, 1.25F), PaddockRgb(kSetText), "Racer initials", initials_width);
@@ -248,7 +278,7 @@ void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
     constexpr std::array<const char*, kWorldCount> kAreas{
         {"Central island", "Dino Domain", "Sherbet Island", "Snowflake Mountain", "Dragon Forest", "Future Fun Land"}};
     const auto count = [](int value) { return SettingsRangeValue{std::to_string(value), ""}; };
-    SavesGrid balloons(width, width);
+    SavesGrid balloons(width, true);
     for (std::size_t area = 0; area < kWorldCount; ++area) {
         balloons.Begin();
         ImGui::PushID(static_cast<int>(area));
@@ -285,14 +315,12 @@ void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
         set_balloon_total(slot, hub_balloons(slot), 0U);
     ImGui::SetCursorScreenPos({bonus_row.x, std::max(bonus_bottom, ImGui::GetItemRectMax().y)});
     ImGui::Dummy({width, 0.0F});
-    balloon_box.End(paint);
+}
 
-    PaddockGap(9.0F);
-    PaddockBox trophy_box(outer, {10.0F, 10.0F});
-    title("Trophy races", width);
+void DrawSavesTrophies(dkr::runtime::saves::codec::AdventureSlot& slot, float width) {
     constexpr std::array<const char*, 5> kTrophies{"Dino Domain", "Sherbet Island", "Snowflake Mountain",
                                                    "Dragon Forest", "Future Fun Land"};
-    SavesGrid trophies(width, width);
+    SavesGrid trophies(width);
     for (std::size_t world = 0; world < kTrophies.size(); ++world) {
         trophies.Begin();
         ImGui::PushID(static_cast<int>(world));
@@ -306,12 +334,12 @@ void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
         trophies.End();
     }
     trophies.Finish(width);
+}
 
-    trophy_box.End(paint);
-    PaddockGap(9.0F);
-    PaddockBox keys_box(outer, {10.0F, 10.0F});
-    title("Amulets and keys", width);
-    SavesGrid keys(width, width);
+void DrawSavesKeys(dkr::runtime::saves::codec::AdventureSlot& slot, float width) {
+    using namespace dkr::runtime::saves::codec;
+    const auto count = [](int value) { return SettingsRangeValue{std::to_string(value), ""}; };
+    SavesGrid keys(width);
     keys.Begin();
     int tt = slot.tt_amulet;
     if (SettingsRange("##tt-amulet", "T.T. amulet pieces", &tt, 0, kMaximumAmuletPieces, keys.column, count)) {
@@ -342,22 +370,32 @@ void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
         keys.End();
     }
     keys.Finish(width);
+}
 
-    keys_box.End(paint);
-    PaddockGap(9.0F);
-    PaddockBox courses_box(outer, {10.0F, 10.0F});
-    title("Course progress", width);
-    constexpr std::array<int, kCourseCount> kCourses{3,  1,  20, 5, 6,  8,  2,  21, 10, 4,  7,  19, 14, 13, 15, 22, 12,
-                                                     23, 11, 24, 9, 17, 18, 16, 26, 29, 27, 31, 0,  30, 28, 32, 25, 33};
-    const auto& names = course_names();
-    for (std::size_t group = 0; group <= kTrophies.size(); ++group) {
-        const char* title = group < kTrophies.size() ? kTrophies[group] : "Challenges and bosses";
-        PaddockText(PaddockReading(16.0F, true), PaddockRgb(kSetWarm), title, width);
-        PaddockGap(8.0F);
-        SavesGrid courses(width, width);
-        // Course IDs index the Adventure save's course status array.
-        const std::size_t last = group < kTrophies.size() ? (group + 1) * 4 : kCourses.size();
-        for (std::size_t index = group * 4; index < last; ++index) {
+void DrawSavesSlotEditor(SavesPageState& state, float width, int slot_index) {
+    using namespace dkr::runtime::saves::codec;
+    AdventureSlot& slot = g_adventure_drafts[state.personal_modded].image->slots[static_cast<std::size_t>(slot_index)];
+    ImGui::PushID(slot_index);
+    ImGui::PushID(state.progress_group);
+    if (state.progress_group == 0)
+        DrawSavesBalloons(slot, width);
+    else if (state.progress_group == 1)
+        DrawSavesTrophies(slot, width);
+    else if (state.progress_group == 2)
+        DrawSavesKeys(slot, width);
+    else {
+        // Course IDs index the save. Keep the original order for all five worlds,
+        // the four challenges, the eight boss races and the two final bosses.
+        constexpr std::array<int, kCourseCount> kCourses{3,  1,  20, 5,  6,  8,  2,  21, 10, 4,  7,  19,
+                                                         14, 13, 15, 22, 12, 23, 11, 24, 9,  17, 18, 16,
+                                                         26, 29, 27, 31, 0,  30, 28, 32, 25, 33};
+        const auto& names = course_names();
+        constexpr std::array<std::size_t, 9> offsets{0, 4, 8, 12, 16, 20, 24, 32, kCourses.size()};
+        // The last three picker entries follow the five world pages.
+        const auto page =
+            static_cast<std::size_t>(state.progress_group == 3 ? state.world : 5 + (state.progress_group - 4));
+        SavesGrid courses(width);
+        for (std::size_t index = offsets[page]; index < offsets[page + 1]; ++index) {
             const int course = kCourses[index];
             courses.Begin();
             ImGui::PushID(course);
@@ -369,48 +407,50 @@ void DrawSavesSlotEditor(SavesPageState& state, float outer, int slot_index) {
             courses.End();
         }
         courses.Finish(width);
-        PaddockGap(14.0F);
     }
-    courses_box.End(paint);
+    ImGui::PopID();
     ImGui::PopID();
 }
 
-void DrawSavesUnlocks(SavesPageState& state, float width, float panel) {
+void DrawSavesUnlocks(SavesPageState& state, float width) {
     auto& settings = g_adventure_drafts[state.personal_modded].image->settings;
-    SavesGrid grid(width, panel);
-    grid.Begin();
-    SettingsCheck("##adventure-two", "Adventure Two", &settings.adventure_two, grid.column);
-    grid.End();
-    grid.Begin();
-    SettingsCheck("##drumstick", "Drumstick", &settings.drumstick, grid.column);
-    grid.End();
-    grid.Begin();
-    SettingsCheck("##subtitles", "Subtitles", &settings.subtitles, grid.column);
-    grid.End();
-    grid.Begin();
-    int language = settings.language;
-    if (SettingsDropdown("language", "Language", &language, {"English", "German", "French", "Japanese"}, grid.column)) {
-        settings.language = static_cast<std::uint8_t>(language);
+    if (state.unlock_group == 0) {
+        SavesGrid grid(width);
+        grid.Begin();
+        SettingsCheck("##adventure-two", "Adventure Two", &settings.adventure_two, grid.column);
+        grid.End();
+        grid.Begin();
+        SettingsCheck("##drumstick", "Drumstick", &settings.drumstick, grid.column);
+        grid.End();
+        grid.Begin();
+        SettingsCheck("##subtitles", "Subtitles", &settings.subtitles, grid.column);
+        grid.End();
+        grid.Begin();
+        int language = settings.language;
+        if (SettingsDropdown("language", "Language", &language, {"English", "German", "French", "Japanese"},
+                             grid.column)) {
+            settings.language = static_cast<std::uint8_t>(language);
+        }
+        grid.End();
+        grid.Finish(width);
+    } else {
+        constexpr std::array<const char*, 20> kTrials{
+            {"Ancient Lake",    "Fossil Canyon",   "Jungle Falls",     "Hot Top Volcano",   "Whale Bay",
+             "Crescent Island", "Pirate Lagoon",   "Treasure Caves",   "Everfrost Peak",    "Walrus Cove",
+             "Snowball Valley", "Frosty Village",  "Boulder Canyon",   "Greenwood Village", "Windmill Plains",
+             "Haunted Woods",   "Spacedust Alley", "Darkmoon Caverns", "Star City",         "Spaceport Alpha"}};
+        SavesGrid trials(width);
+        const auto first = static_cast<std::size_t>(state.world) * 4;
+        for (std::size_t trial = first; trial < first + 4; ++trial) {
+            trials.Begin();
+            ImGui::PushID(static_cast<int>(trial));
+            SettingsCheck("##trial", kTrials[trial], &settings.tt_trials[trial], trials.column);
+            ImGui::PopID();
+            trials.End();
+        }
+        trials.Finish(width);
     }
-    grid.End();
-    grid.Finish(width);
-
-    SavesSeparator("T.T. time-trial victories", width, false);
-    constexpr std::array<const char*, 20> kTrials{
-        {"Ancient Lake",    "Fossil Canyon",   "Jungle Falls",     "Hot Top Volcano",   "Whale Bay",
-         "Crescent Island", "Pirate Lagoon",   "Treasure Caves",   "Everfrost Peak",    "Walrus Cove",
-         "Snowball Valley", "Frosty Village",  "Boulder Canyon",   "Greenwood Village", "Windmill Plains",
-         "Haunted Woods",   "Spacedust Alley", "Darkmoon Caverns", "Star City",         "Spaceport Alpha"}};
-    SavesGrid trials(width, panel);
-    for (std::size_t trial = 0; trial < kTrials.size(); ++trial) {
-        trials.Begin();
-        ImGui::PushID(static_cast<int>(trial));
-        SettingsCheck("##trial", kTrials[trial], &settings.tt_trials[trial], trials.column);
-        ImGui::PopID();
-        trials.End();
-    }
-    trials.Finish(width);
-    if (SavesRaceButton("UNLOCK ALL RACERS AND MODES"))
+    if (SettingsButton("UNLOCK ALL RACERS AND MODES", width))
         state.ask = SavesPageState::Ask::UnlockAll;
 }
 
@@ -776,19 +816,20 @@ void DrawSavesConfirmations(SavesPageState& state) {
     const float confirm_width = PaddockRaceButtonWidth(confirm.c_str());
     const float actions_width = cancel_width + gap + confirm_width;
     const bool stack = actions_width > inner;
-    if (!stack) {
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos({at.x + inner - actions_width, at.y});
-    }
-    bool close = SavesRaceButton("CANCEL", std::min(inner, cancel_width));
+    PaddockGap(8.F);
+    const bool cancel = SavesRaceButton("CANCEL", std::min(inner, cancel_width)) ||
+                        (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)));
+    ImGui::SetItemDefaultFocus();
+    bool close = cancel;
     if (stack)
         PaddockGap(8.0F);
     else
-        ImGui::SameLine(0.0F, gap);
+        ImGui::SameLine(0.0F, inner - confirm_width - cancel_width);
     const bool confirmed = confirm_width > inner
                                ? SettingsButton(confirm.c_str(), inner, SharedSaveBusy(), SettingsButtonTone::Selected)
                                : SavesRaceButton(confirm.c_str(), confirm_width, SavesTone::Primary, SharedSaveBusy());
-    if (confirmed) {
+    if (confirmed && !cancel && !SharedSaveBusy()) {
         const auto source = state.restore;
         const auto port = state.slot;
         if (state.ask == Ask::Discard) {
@@ -977,7 +1018,19 @@ void PaintSaveWorkspacePanel(ImDrawList* draw, ImVec2 min, ImVec2 max) {
     PaddockPanel(draw, min, max, {PaddockRound(14), PaddockRgb(0x0B2B3B), PaddockRgb(kSetBorder), 1.0F});
 }
 
-float DrawSavesSlotList(SavesPageState& state, float width, float height, bool stacked,
+void DrawSavesMaxActions(SavesPageState& state, float width, bool locked) {
+    if (SettingsButton("Max out this slot", width, locked)) {
+        state.slot = state.selected_slot;
+        state.ask = SavesPageState::Ask::MaxOut;
+    }
+    PaddockGap(8.F);
+    if (SettingsButton("MAX OUT THIS SAVE", width, locked)) {
+        state.slot = -1;
+        state.ask = SavesPageState::Ask::MaxOut;
+    }
+}
+
+float DrawSavesSlotList(SavesPageState& state, float width, float height, bool stacked, bool show_actions, bool locked,
                         const dkr::runtime::saves::codec::SaveImage* image) {
     constexpr float gap = 8.0F, pad = 12.0F;
     PaddockBox box(width, {pad, pad}, stacked ? 0.0F : height);
@@ -1030,6 +1083,10 @@ float DrawSavesSlotList(SavesPageState& state, float width, float height, bool s
         if (!stacked && index + 1 < count)
             PaddockGap(gap);
     }
+    if (show_actions && state.section == SaveEditorSection::Progress) {
+        ImGui::SetCursorScreenPos({row.x, box.Origin().y + height - pad - 2.F * 44.F - gap});
+        DrawSavesMaxActions(state, box.Inner(), locked);
+    }
     return box.End(PaintSaveWorkspacePanel);
 }
 
@@ -1050,7 +1107,13 @@ void DrawSavesWorkspace(SavesPageState& state, float width, const SaveManagerVie
     const float workspace_height = std::max(180.0F, footer_top - start.y - gap);
 
     ImGui::PushID(state.personal_modded ? "modded-adventure" : "vanilla-adventure");
-    const float list_height = DrawSavesSlotList(state, list_width, workspace_height, stacked, image);
+    // Keep quick actions clear of the three slot cards. On very short or
+    // narrow layouts the same actions follow the fields inside the child.
+    const bool sidebar_actions = !stacked && valid && loaded && workspace_height >= 400.F &&
+                                 list_width >= 2.F * pad + std::max(SettingsButtonWidth("MAX OUT THIS SAVE"),
+                                                                    SettingsButtonWidth("Max out this slot"));
+    const float list_height =
+        DrawSavesSlotList(state, list_width, workspace_height, stacked, sidebar_actions, locked, image);
     const ImVec2 editor = {stacked ? start.x : start.x + list_width + gap,
                            stacked ? start.y + list_height + gap : start.y};
     const float editor_height = std::max(100.0F, start.y + workspace_height - editor.y);
@@ -1069,37 +1132,13 @@ void DrawSavesWorkspace(SavesPageState& state, float width, const SaveManagerVie
         g_save_draft_geometry.modded = state.personal_modded;
     }
     PaddockGap(8.0F);
-    if (state.section == SaveEditorSection::Progress && valid && loaded) {
-        constexpr const char* all_label = "MAX OUT THIS SAVE";
-        constexpr const char* slot_label = "Max out this slot";
-        const float all_width = PaddockRaceButtonWidth(all_label);
-        const float slot_width = SettingsButtonWidth(slot_label);
-        const auto summary_type = PaddockReading(15.0F, true, 1.25F);
-        const std::string summary =
-            std::string(dkr::localisation::source(state.personal_modded ? "Modded Adventure" : "Vanilla Adventure")) +
-            " / Slot " + std::to_string(state.selected_slot + 1);
-        const float summary_width = PaddockMeasure(summary_type, summary) + 2.0F;
-        const float action_width = all_width + slot_width + gap;
-        const ImVec2 header = {editor.x + pad, ImGui::GetCursorScreenPos().y};
-        const bool inline_summary = summary_width + action_width + gap <= inner;
-        ImGui::SetCursorScreenPos({header.x, header.y + (inline_summary ? 11.0F : 0.0F)});
-        PaddockText(summary_type, PaddockRgb(kSetText), summary, inner);
-        const ImVec2 actions = {header.x + (inline_summary ? inner - action_width : 0.0F),
-                                inline_summary ? header.y : ImGui::GetItemRectMax().y + 5.0F};
-        ImGui::SetCursorScreenPos(actions);
-        if (SavesRaceButton(all_label, std::min(inner, all_width), SavesTone::Featured, locked)) {
-            state.slot = -1;
-            state.ask = SavesPageState::Ask::MaxOut;
-        }
-        if (action_width <= inner)
-            ImGui::SameLine(0.0F, gap);
-        else
-            ImGui::SetCursorScreenPos({actions.x, actions.y + 50.0F});
-        if (SettingsButton(slot_label, std::min(inner, slot_width), locked)) {
-            state.slot = state.selected_slot;
-            state.ask = SavesPageState::Ask::MaxOut;
-        }
-        PaddockGap(10.0F);
+    if (state.section != SaveEditorSection::Files && valid && loaded) {
+        // The tab row ends at the parent window's left edge. Keep both
+        // dropdowns inside the editor, including the stacked world selector.
+        ImGui::SetCursorScreenPos({editor.x + pad, ImGui::GetCursorScreenPos().y});
+        ImGui::BeginGroup();
+        DrawSavesGroupPicker(state, inner);
+        ImGui::EndGroup();
     }
     const float body_top = ImGui::GetCursorScreenPos().y;
     const float height = std::max(24.0F, editor.y + editor_height - pad - body_top);
@@ -1125,8 +1164,12 @@ void DrawSavesWorkspace(SavesPageState& state, float width, const SaveManagerVie
                 state.section = SaveEditorSection::Files;
         } else if (state.section == SaveEditorSection::Progress) {
             DrawSavesSlotEditor(state, content_width, state.selected_slot);
+            if (!sidebar_actions) {
+                PaddockGap(8.F);
+                DrawSavesMaxActions(state, content_width, locked);
+            }
         } else if (state.section == SaveEditorSection::Unlocks) {
-            DrawSavesUnlocks(state, content_width, content_width);
+            DrawSavesUnlocks(state, content_width);
         }
         ImGui::EndDisabled();
         PaddockGap(8.0F);
@@ -1140,7 +1183,7 @@ void DrawSavesWorkspace(SavesPageState& state, float width, const SaveManagerVie
 void DrawSaveManagerPage(float available_width, bool live) {
     using namespace dkr::runtime::saves;
     auto& state = g_saves_page;
-    const auto width = available_width;
+    auto width = available_width;
     static std::uint64_t generation = 0;
     const auto frame = ImGui::GetFrameCount();
     const bool entered = state.context != ImGui::GetCurrentContext() || state.last_frame != frame - 1;
@@ -1159,13 +1202,12 @@ void DrawSaveManagerPage(float available_width, bool live) {
     const auto heading = ImGui::GetCursorScreenPos();
     DrawPageHeading("SAVE MANAGER");
     const auto after_heading = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos({heading.x + width - 116.0F, heading.y + 12.0F});
-    if (PaddockTextLink("Back to Play"))
+    const float back_width = SettingsButtonWidth("Back to Play");
+    if (width >= ImGui::GetItemRectSize().x + back_width + 16.F)
+        ImGui::SetCursorScreenPos({heading.x + width - back_width, heading.y + 7.F});
+    if (PageHeaderButton("Back to Play", back_width))
         g_page_navigation_request = kPagePlay;
-    ImGui::SetCursorScreenPos(after_heading);
-    PaddockGap(8);
-    if (!g_save_manager_status.empty())
-        DrawFriendlyStatus(g_save_manager_status, width, dkr::runtime::copy::Area::Saves);
+    FinishPageHeader(heading, std::max(after_heading.y, ImGui::GetItemRectMax().y));
     const bool lobby = dkr::runtime::netplay::session().active();
     const bool locked = live || lobby || SharedSaveBusy();
     constexpr std::array scopes{0, 2, 1, 3, 4};
@@ -1182,6 +1224,9 @@ void DrawSaveManagerPage(float available_width, bool live) {
     if (state.scope == 0 || state.scope == 2)
         state.personal_modded = state.scope == 2;
     PaddockGap(8);
+    if (!g_save_manager_status.empty())
+        DrawFriendlyStatus(g_save_manager_status, width, dkr::runtime::copy::Area::Saves);
+    PageScrollBody body("##save-lists", state.scope, width, state.scope != 0 && state.scope != 2);
     if (live || lobby)
         SavesNote("Return to the launcher and leave your lobby before changing saves.", width);
     if (state.scope == 4 && dkr::runtime::rom::is_regional(dkr::runtime::saves::personal_adventure_revision()))
@@ -1209,6 +1254,7 @@ void DrawSaveManagerPage(float available_width, bool live) {
                                                      : SavesPageState::Ask::Import;
         g_shared_save_import = {};
     }
+    body.finish();
     ImGui::PopStyleVar();
     if (!locked)
         DrawSavesConfirmations(state);

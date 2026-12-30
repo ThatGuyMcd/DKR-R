@@ -8,6 +8,31 @@
 #include "surface_policy.hpp"
 
 namespace dkr::library_ui {
+// Desktop launcher and in-game menu share logical pixels. The compact 1280 x 800
+// reference leaves exactly 972 px of usable content between the panel insets.
+struct MenuPanelLayout {
+    float margin, height, sidebar_width, content_x, content_width, padding, top_padding, inner_width;
+};
+inline MenuPanelLayout menu_panel_layout(float width, float height) {
+    width = std::floor(width);
+    height = std::floor(height);
+    const auto scale = std::clamp(width / 1280.F, .875F, 1.25F);
+    const float margin = std::round(15.F * scale);
+    const float gap = std::round(14.F * scale);
+    const float sidebar = std::round(218.F * scale);
+    const float content_x = margin + sidebar + gap;
+    const float content_width = std::max(width - content_x - margin, 1.F);
+    const float padding = std::min(std::round(23.F * scale), std::floor(content_width * .1F));
+    return {margin,
+            std::max(height - margin * 2.F, 1.F),
+            sidebar,
+            content_x,
+            content_width,
+            padding,
+            std::round(19.F * scale),
+            std::max(content_width - padding * 2.F, 1.F)};
+}
+inline constexpr float CompactRailHeight = 760.F;
 struct SidebarPlacement {
     float navigation, actions;
 };
@@ -16,10 +41,11 @@ inline SidebarPlacement sidebar_placement(float height, float padding, float aft
     const float navigation = pages * button + (pages ? pages - 1 : 0) * spacing;
     const float actions = 2.F * button + action_gap + 2.F * spacing;
     const float separation = NavigationToggleHeight + section_gap + 2.F * spacing;
-    // Keep the logo clear on short windows. At normal sizes the page group is
-    // centred in the rail, while Restart/Exit keep the bottom padding.
+    // Centre the page group between the logo and the lower controls. Keep
+    // Restart and Exit anchored, even when the window gives us no slack.
     const float action_y = std::max(height - padding - actions, after_brand + navigation + separation);
-    return {std::clamp((height - navigation) * .5F, after_brand, action_y - navigation - separation), action_y};
+    const float free = std::max(0.F, action_y - after_brand - navigation - separation);
+    return {after_brand + std::floor(free * .5F), action_y};
 }
 // UI clocks only. Neither carousel time nor page motion enters game state.
 struct PageMotion {

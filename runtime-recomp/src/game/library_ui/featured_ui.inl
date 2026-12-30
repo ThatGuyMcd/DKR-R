@@ -7,7 +7,7 @@ struct LauncherFeaturedCache {
 };
 std::array<LauncherFeaturedCache, 2> g_launcher_featured;
 
-void DrawLauncherFeatured(float width, bool live) {
+void DrawLauncherFeatured(float width, bool live, bool compact = false, bool shelf = false) {
     auto& service = dkr::store::service();
     if (!g_mod_store.opened) {
         g_mod_store.opened = true;
@@ -35,7 +35,7 @@ void DrawLauncherFeatured(float width, bool live) {
     }
     auto& rotation = cache.rotation;
     const auto at = ImGui::GetCursorScreenPos();
-    const float height = width < 700.F ? 290.F : 246.F;
+    const float height = shelf ? 122.F : compact ? 147.F : width < 700.F ? 290.F : 246.F;
     const ImVec2 end{at.x + width, at.y + height};
     const bool hovered = ImGui::IsMouseHoveringRect(at, end);
     const bool visible = ImGui::IsRectVisible({width, height});
@@ -74,21 +74,24 @@ void DrawLauncherFeatured(float width, bool live) {
         const auto alpha = (vertex.col >> IM_COL32_A_SHIFT) & 255U;
         vertex.col = IM_COL32(6, 27, 43, ImU32(std::lround(alpha * opacity)));
     }
-    const float padding = width < 500.F ? 18.F : 26.F;
+    const float padding = compact ? 20.F : width < 500.F ? 18.F : 26.F;
     const float copy_width = std::max(1.F, width < 700.F ? width - 2 * padding : std::min(650.F, width * .61F));
-    ImGui::SetCursorScreenPos({at.x + padding, at.y + padding});
+    ImGui::SetCursorScreenPos({at.x + padding, at.y + (shelf ? 9.F : padding)});
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.F, 0.F});
     ImGui::BeginGroup();
     PaddockText(PaddockReading(12.F, true, 1.2F), PaddockRgb(0xFFCD67), "COMMUNITY SPOTLIGHT", copy_width);
-    PaddockGap(8.F);
+    PaddockGap(shelf ? 2.F : 8.F);
     const auto title =
         item ? StoreText(*item, "title", 200) : std::string(dkr::localisation::source("Your next race starts here."));
-    PaddockHeading(PaddockEllipsize(PaddockSign(30.F), title, copy_width).c_str(), 30.F, 0xFFF0C6, copy_width);
-    PaddockGap(8.F);
-    StoreNote(item ? dkr::localisation::format("library.by", {{"author", StoreText(*item, "author", 100)}})
-                   : std::string(dkr::localisation::source("Find a new track, racer or ride in the Mod Library.")),
-              copy_width);
-    PaddockGap(12.F);
+    const float size = shelf ? 26.F : 30.F;
+    PaddockHeading(PaddockEllipsize(PaddockSign(size), title, copy_width).c_str(), size, 0xFFF0C6, copy_width);
+    if (!compact) {
+        PaddockGap(8.F);
+        StoreNote(item ? dkr::localisation::format("library.by", {{"author", StoreText(*item, "author", 100)}})
+                       : std::string(dkr::localisation::source("Find a new track, racer or ride in the Mod Library.")),
+                  copy_width);
+    }
+    PaddockGap(compact ? 5.F : 12.F);
     ImGui::PushID(live ? "featured-overlay" : "featured-launcher");
     if (StoreButton(dkr::localisation::label(item ? "Explore this mod" : "Browse Mod Library"),
                     std::min(copy_width, 220.F), true)) {
@@ -113,8 +116,9 @@ void DrawLauncherFeatured(float width, bool live) {
                             : std::to_string(rotation.index + 1) + " / " + std::to_string(rotation.ids.size()) +
                                   "  -  " +
                                   std::string(dkr::localisation::source(rotation.paused ? "Paused" : "Every 30s"));
-    PaddockText(PaddockReading(12.F), PaddockRgb(0xC3D3DC), status,
-                std::max(1.F, width - 2 * padding - controls_width - 10.F));
+    if (!compact)
+        PaddockText(PaddockReading(12.F), PaddockRgb(0xC3D3DC), status,
+                    std::max(1.F, width - 2 * padding - controls_width - 10.F));
     if (rotation.ids.size() > 1) {
         ImGui::SetCursorScreenPos({end.x - padding - controls_width, controls_y - 6.F});
         if (StoreButton("<##featured-previous", 38.F))
@@ -137,5 +141,5 @@ void DrawLauncherFeatured(float width, bool live) {
     draw->AddRect(at, end, PaddockCol(0xD9A94F), 12.F, 0, 1.5F);
     ImGui::SetCursorScreenPos(at);
     ImGui::Dummy({width, height});
-    PaddockGap(22.F);
+    PaddockGap(compact ? 13.F : 22.F);
 }

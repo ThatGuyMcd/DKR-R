@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <iterator>
@@ -12,6 +13,72 @@
 #include <vector>
 
 namespace dkr::runtime::texture_warm {
+// A stream result leaves its queue before the worker submits its GPU barrier
+// and publishes the replacement map. Count that interval under the same queue
+// lock used to take the batch, through publication on the worker thread.
+inline std::atomic<const void*> opening_cache{nullptr};
+inline std::atomic<unsigned> publishing{0};
+struct OpeningBatch {
+    bool tracked = false;
+    void begin(const void* cache) {
+        tracked = opening_cache.load(std::memory_order_acquire) == cache;
+        if (tracked)
+            publishing.fetch_add(1, std::memory_order_relaxed);
+    }
+    ~OpeningBatch() {
+        if (tracked)
+            publishing.fetch_sub(1, std::memory_order_release);
+    }
+};
+
+// Presentation thread only. Let the actual opening display lists choose
+// what to warm, using the existing priority and eviction rules. Never block
+// the streaming workers or delay gameplay waiting for an unrelated level.
+struct Opening {
+    double started = -1, quiet_since = -1;
+    std::uint64_t submitted = 0, quiet_submission = 0;
+    void reset(const void* cache = nullptr) {
+        started = quiet_since = -1;
+        submitted = quiet_submission = 0;
+        opening_cache.store(cache, std::memory_order_release);
+    }
+    void arm_if_requested(std::atomic<bool>& request, const void* cache, bool user_packs) {
+        if (cache && request.exchange(false))
+            reset(user_packs ? cache : nullptr);
+    }
+    template <class CacheType> bool ready(CacheType& cache, double now) {
+        if (opening_cache.load(std::memory_order_acquire) != &cache)
+            return true;
+        if (started < 0)
+            started = now;
+        if (now - started >= 3.0) {
+            reset();
+            return true;
+        }
+        std::unique_lock uploads(cache.uploadQueueMutex, std::defer_lock);
+        std::unique_lock streams(cache.streamDescStackMutex, std::defer_lock);
+        const bool idle = submitted && std::try_lock(uploads, streams) == -1 && !publishing.load() &&
+                          cache.uploadQueue.empty() && cache.resolvedPathQueue.empty() &&
+                          cache.streamResultQueue.empty() && cache.streamDescStack.empty() &&
+                          cache.streamDescStackActiveCount == 0;
+        // Interpolated UI polls can outnumber game display lists. Let a new
+        // list sample the published map before uncovering the first scene.
+        // A static menu may have no next list, so cap the quiet wait at two
+        // 30 Hz intervals. Any observed upload restarts that wait.
+        if (!idle) {
+            quiet_since = -1;
+        } else if (quiet_since < 0) {
+            quiet_since = now;
+            quiet_submission = submitted;
+        } else if (submitted != quiet_submission || now - quiet_since >= 2.0 / 30.0) {
+            reset();
+            return true;
+        }
+        return false;
+    }
+};
+inline Opening opening;
+
 constexpr std::size_t MiB = 1024u * 1024u;
 struct Image {
     std::shared_ptr<unsigned char> pixels;

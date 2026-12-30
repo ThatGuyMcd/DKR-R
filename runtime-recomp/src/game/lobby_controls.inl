@@ -70,6 +70,33 @@ bool OlPartySwap(unsigned port, lobby_party::MemberId outgoing, lobby_party::Mem
                    : "The racing place changed. Choose it again.");
     return valid;
 }
+void DrawOlSpectatorChoices(float width) {
+    static const std::vector<std::string> modes{"All splits", "Follow player", "T.T.-style director"};
+    int camera = int(g_ol_party.link.camera);
+    if (OlSelect("spectator-camera", "Watch camera", &camera, modes, width))
+        lobby_party::party_camera(&dkr::runtime::netplay::session(), lobby_party::WatchCamera(camera),
+                                  g_ol_party.link.target);
+    if (camera == int(lobby_party::WatchCamera::Follow)) {
+        std::vector<std::string> names;
+        std::vector<unsigned> ports;
+        int selected = 0;
+        for (unsigned p = 0; p < lobby_party::RacingPorts; ++p)
+            if (const auto* m = OlPartyMember(g_ol_party.link.party.controls[p].member)) {
+                if (p == g_ol_party.link.target)
+                    selected = int(ports.size());
+                ports.push_back(p);
+                names.push_back("P" + std::to_string(p + 1) + " - " + m->name);
+            }
+        PaddockGap(10.F);
+        if (!ports.empty() && OlSelect("spectator-target", "Follow racer", &selected, names, width))
+            lobby_party::party_camera(&dkr::runtime::netplay::session(), lobby_party::WatchCamera::Follow,
+                                      ports[std::size_t(selected)]);
+    }
+    PaddockGap(8.F);
+    OlParagraph("D-pad left/right: racer. C-up: camera. No controller port is assigned to a spectator.", 14.F, kOlSoft,
+                width);
+}
+
 void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
     if (!OlPartyActive())
         return;
@@ -112,9 +139,7 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
             const float badge_width = OlPlatformWidth(badge);
             const float min_button = std::max(112.F, 52.F + PaddockMeasure(type, suffix));
             const float room = width - min_button;
-            const float icon_width = room >= badge_width ? badge_width
-                                     : badge.client == dkr::platform_badge::Client::Browser && room >= 86.F ? room
-                                                                                                            : 0.F;
+            const float icon_width = room >= badge_width ? badge_width : room >= 86.F ? room : 0.F;
             const std::string shown = PaddockEllipsize(type, name,
                                                        std::max(20.F, std::min(width - icon_width, 360.F) - 32.F -
                                                                           PaddockMeasure(type, suffix))) +
@@ -141,30 +166,31 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
         OlParagraph("No spectators yet. Friends can join with Watch Race.", 14.F, kOlSoft, width);
     if (OlPartyWatching()) {
         PaddockGap(14.F);
-        static const std::vector<std::string> modes{"All splits", "Follow player", "T.T.-style director"};
-        int camera = int(g_ol_party.link.camera);
-        if (OlSelect("spectator-camera", "Watch camera", &camera, modes, width))
-            lobby_party::party_camera(&dkr::runtime::netplay::session(), lobby_party::WatchCamera(camera),
-                                      g_ol_party.link.target);
-        if (camera == int(lobby_party::WatchCamera::Follow)) {
-            std::vector<std::string> names;
-            std::vector<unsigned> ports;
-            int selected = 0;
-            for (unsigned p = 0; p < lobby_party::RacingPorts; ++p)
-                if (const auto* m = OlPartyMember(g_ol_party.link.party.controls[p].member)) {
-                    if (p == g_ol_party.link.target)
-                        selected = int(ports.size());
-                    ports.push_back(p);
-                    names.push_back("P" + std::to_string(p + 1) + " - " + m->name);
-                }
-            PaddockGap(10.F);
-            if (!ports.empty() && OlSelect("spectator-target", "Follow racer", &selected, names, width))
-                lobby_party::party_camera(&dkr::runtime::netplay::session(), lobby_party::WatchCamera::Follow,
-                                          ports[std::size_t(selected)]);
+        constexpr const char* popup = "Watch race###spectator-choices";
+        if (OlButton("Watch camera"))
+            ImGui::OpenPopup(popup);
+        if (ImGui::IsPopupOpen(popup)) {
+            const auto* vp = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+            ImGui::SetNextWindowSize({std::min(610.F, vp->WorkSize.x - 32.F), 0.F});
         }
-        PaddockGap(8.F);
-        OlParagraph("D-pad left/right: racer. C-up: camera. No controller port is assigned to a spectator.", 14.F,
-                    kOlSoft, width);
+        if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            DrawOlSpectatorChoices(ImGui::GetContentRegionAvail().x);
+            PaddockGap(12.F);
+            if (OlPartyLive()) {
+                const OlDisabled disabled(OlPartyChanging(frame));
+                if (OlButton("Request a place", OlTone::Go)) {
+                    g_ol_manage_open = true;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+            }
+            if (OlButton("Back to watching") ||
+                (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                              ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))))
+                ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
     }
     if (g_ol_party.link.party.handover) {
         PaddockGap(12.F);

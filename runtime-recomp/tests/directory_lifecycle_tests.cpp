@@ -312,6 +312,48 @@ void official_kart_review_is_scoped_to_one_join() {
     online::forget(&owner);
 }
 
+void official_catalogue_is_read_only() {
+    auto& s = online::state();
+    online::close_socket(s);
+    s.ui.signed_in = s.ui.connected = s.ui.enabled = true;
+    check(!online::request_catalogue("official-1", "us.v77"), "stock has no catalogue");
+    check(!online::request_catalogue("official-2", "other"), "only supported revisions may browse");
+    check(online::request_catalogue("official-2", "us.v77"), "request a single page");
+    check(!online::request_catalogue("official-3", "us.v80"), "one outstanding request");
+    check(!s.ui.joining && s.outbox.back()["type"] == "official_catalogue", "no join or download");
+    auto& page = s.ui.catalogue;
+    page.loading = false;
+    const auto raw = online::Json::parse(R"({"room":"official-2","revision":"us.v77","cursor":"","choices":[
+        {"items":[{"id":"item_a","version":"v1","kind":"character"},{"id":"item-b","version":"v2","kind":"course"}],
+        "downloadBytes":57}]})");
+    auto data = raw;
+    data["choices"][0]["items"][0]["title"] = "Racer One";
+    data["cursor"] = std::string(64, 'a');
+    check(online::read_catalogue(page, data) && page.choices.size() == 1 && page.choices[0].items.size() == 2,
+          "read a track and character page");
+    check(page.choices[0].items[0].title == "Racer One" && page.choices[0].items[1].title == "item-b",
+          "display the exact edition title with a stable fallback");
+    check(!online::read_catalogue(page, data), "reject a repeating cursor");
+    for (auto field : {"room", "revision", "cursor", "choices"}) {
+        data = raw;
+        data[field] = "invalid";
+        check(!online::read_catalogue(page, data), "unrelated or malformed response");
+    }
+    for (auto field : {"id", "version", "kind"}) {
+        data = raw;
+        data["choices"][0]["items"][1][field] = field == std::string("kind") ? "vehicle" : "../unsafe";
+        check(!online::read_catalogue(page, data), "invalid Library item");
+    }
+    data = raw;
+    data["choices"][0]["items"][1]["id"] = "item_a";
+    check(!online::read_catalogue(page, data), "duplicate item");
+    check(page.choices[0].bytes == 57 && !online::request_catalogue("official-3", "us.v77", true),
+          "malformed page cannot change the cursor or switch rooms");
+    check(online::request_catalogue("official-2", "us.v77", true), "request another page");
+    online::close_socket(s);
+    check(!s.ui.catalogue.loading && s.ui.catalogue.room.empty(), "reset on disconnect");
+}
+
 int main() try {
     bootstrap_keys_survive_room_retirement();
     close_and_rehost();
@@ -322,6 +364,7 @@ int main() try {
     dynamic_delay_uses_the_authenticated_extension_dispatcher();
     official_start_is_one_request();
     official_kart_review_is_scoped_to_one_join();
+    official_catalogue_is_read_only();
     std::cout << checks << " directory lifecycle checks passed\n";
     return 0;
 } catch (const std::exception& error) {

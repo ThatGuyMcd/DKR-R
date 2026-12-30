@@ -39,9 +39,31 @@ void DrawOlSessionLinks(float width) {
             std::find_if(roster.members.begin(), roster.members.end(), [&](const auto& m) { return m.id == id; });
         return at == roster.members.end() ? std::string("Player") : at->name;
     };
+    constexpr const char* choices = "Host transfer###session-host-panel";
+    static links::Id last_room = 0, last_serial = 0;
+    const auto& offered = state.handover.proposal();
+    const bool new_offer = offered && state.handover.phase() == links::Phase::Offered && offered->successor == local &&
+                           (state.scope.room != last_room || offered->serial != last_serial);
+    if (OlButton("Host transfer", OlTone::Plain, std::min(width, 230.F)) || new_offer) {
+        last_room = state.scope.room;
+        last_serial = offered ? offered->serial : 0;
+        ImGui::OpenPopup(choices);
+    }
+    if (!state.status.empty())
+        OlParagraph(state.status, 14.F, kOlSoft, width);
+    if (state.finished && state.handover.phase() == links::Phase::Committed && offered)
+        OlParagraph("Host changed. " + name(offered->successor) + " is hosting.", 15.F, kOlCream, width, true);
+    if (!ImGui::IsPopupOpen(choices))
+        return;
+    const auto* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+    ImGui::SetNextWindowSize({std::min(680.F, vp->WorkSize.x - 32.F), std::min(548.F, vp->WorkSize.y - 32.F)});
+    if (!BeginPaddockModalWindow(choices, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings))
+        return;
+    ImGui::BeginChild("##host-links", {0.F, -62.F}, false);
     DrawOlFeature(
-        width, "Session networking", "Direct racer input links keep spectators outside the racing input path.",
-        [&](float inner) {
+        std::max(1.F, ImGui::GetContentRegionAvail().x - 8.F), "Session networking",
+        "Direct racer input links keep spectators outside the racing input path.", [&](float inner) {
             const auto now = links::Clock::now();
             unsigned active = 0;
             for (const auto& [pair, sample] : state.samples)
@@ -59,7 +81,14 @@ void DrawOlSessionLinks(float width) {
                                          (phase == links::Phase::Committed && !state.finished);
             if (!state.status.empty())
                 OlParagraph(state.status, 14.F, kOlSoft, inner);
+            if (state.finished && phase == links::Phase::Committed) {
+                const auto& committed = state.handover.proposal();
+                if (committed)
+                    OlParagraph("Host changed. " + name(committed->successor) + " is hosting.", 15.F, kOlCream, inner,
+                                true);
+            }
             if (active_transfer) {
+                OlHeading("Host transfer", 21.F, kOlCream, inner);
                 OlParagraph(state.handover.status(), 15.F, kOlCream, inner, true);
                 const auto& proposal = state.handover.proposal();
                 if (proposal && proposal->successor == local && phase == links::Phase::Offered) {
@@ -69,20 +98,25 @@ void DrawOlSessionLinks(float width) {
                                     inner);
                     {
                         const OlDisabled disabled(hidden);
-                        if (OlButton("Accept hosting", OlTone::Go)) {
+                        if (OlButton("Accept transfer", OlTone::Go)) {
                             std::scoped_lock lock(hub->mutex);
-                            hub->links.consent = true;
+                            if (hub->links.handover.proposal() == proposal &&
+                                hub->links.handover.phase() == links::Phase::Offered)
+                                hub->links.consent = true;
                         }
                     }
                     PaddockGap(6.F);
                     if (OlButton("Decline")) {
                         std::scoped_lock lock(hub->mutex);
-                        hub->links.consent = false;
+                        if (hub->links.handover.proposal() == proposal &&
+                            hub->links.handover.phase() == links::Phase::Offered)
+                            hub->links.consent = false;
                     }
                 }
                 if (host && phase != links::Phase::Committing && OlButton("Cancel host transfer")) {
                     std::scoped_lock lock(hub->mutex);
-                    hub->links.cancel = true;
+                    if (hub->links.handover.proposal() == proposal)
+                        hub->links.cancel = true;
                 }
             } else if (host && waiting) {
                 const bool supported = state.scope.members.size() == roster.members.size() &&
@@ -146,6 +180,11 @@ void DrawOlSessionLinks(float width) {
             } else if (!waiting)
                 OlParagraph("Host transfers are available after returning to the lobby.", 14.F, kOlSoft, inner);
         });
+    ImGui::EndChild();
+    if (OlButton("Back") || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false) || last_room != state.scope.room)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
     PaddockGap(12.F);
 }
 void DrawOlJoiningProgress(float width, const OnlineFrame& frame) {

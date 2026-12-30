@@ -4,8 +4,22 @@
   "review": "Source English",
   "messages": {
     "play.start_game": {
-      "text": "Start Casual Gameplay",
-      "context": "Pinned Play action, initially selected when a ROM is ready. Starts the normal offline launch flow."
+      "text": "Start Game",
+      "context": "Pinned Play action when session mods are off."
+    },
+    "play.start_modded_game": {
+      "text": "Start Modded Game",
+      "context": "Pinned Play action when session mods are on, including an empty selection."
+    },
+    "play.using_vanilla": {
+      "text": "Using Vanilla Save File",
+      "context": "Play indicator for the unmodified personal save.",
+      "alias": false
+    },
+    "play.using_modded": {
+      "text": "Using Modded Save File",
+      "context": "Play indicator for a personal modded save.",
+      "alias": false
     },
     "play.speedrunning_leaderboards": {
       "text": "Speedrunning & Leaderboards",

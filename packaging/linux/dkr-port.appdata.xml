@@ -16,6 +16,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.28" date="2026-12-29" type="stable">
+      <description>
+        <p>Improve fullscreen battles, multiplayer skies, character portraits and online lobby admission.</p>
+      </description>
+    </release>
     <release version="1.0.27" date="2026-12-28" type="stable">
       <description><p>Restore the previous Linux Vulkan path and improve texture replacement for animated sprites and water.</p></description>
     </release>

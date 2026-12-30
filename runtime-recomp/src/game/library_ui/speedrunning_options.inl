@@ -16,6 +16,24 @@ struct RunCorner {
     ImVec2 position, pivot;
 };
 
+// The default one-player HUD has arrows on both sides. Keep the clock
+// between their resting bounds and the inventory or minimap below.
+struct RunSplitBand {
+    float top, bottom;
+    float height() const {
+        return bottom - top;
+    }
+};
+
+RunSplitBand RunClockBand(float height, bool right) {
+    namespace hud = dkr::runtime::hud;
+    namespace groups = hud::groups;
+    const auto bounds = [](hud::Widget w) { return groups::bounds(groups::Scenario::Race, groups::Target::Single, w); };
+    const auto arrows = bounds(hud::Widget::CourseArrows);
+    const auto lower = bounds(right ? hud::Widget::Minimap : hud::Widget::Weapon);
+    return {height * (arrows.y + arrows.h + 2.F) / 240.F, height * (lower.y - 2.F) / 240.F};
+}
+
 RunCorner RunOverlayCorner(const ImGuiViewport& view, int corner) {
     const auto inset = std::array{12.F, 22.F, 36.F}[RunPreference(RunOption::Inset)];
     const bool right = corner % 2, bottom = corner >= 2;
@@ -126,14 +144,19 @@ void DrawRunHudPreview(float width, bool replay) {
         const float x = std::min(width - 2.F * inset, desired_width);
         const float lh = type.size + 4.F * scale;
         const float h = rows * lh + 12.F;
-        const auto pos = card_origin(RunPreference(RunOption::SplitPosition), x, h);
+        auto pos = card_origin(RunPreference(RunOption::SplitPosition), x, h);
+        const bool upper = RunPreference(RunOption::SplitPosition) < 2;
+        const auto band = RunClockBand(height, RunPreference(RunOption::SplitPosition) % 2 != 0);
+        const float fit = std::min(1.F, band.height() / h);
+        pos.y = origin.y + (upper ? band.top : band.bottom - h * fit);
         const int alpha = contrast ? 255 : RunPreference(RunOption::Background) * 255 / 100;
-        draw->AddRectFilled(pos, {pos.x + x, pos.y + h}, IM_COL32(6, 18, 31, alpha), 7.F);
-        auto line = ImVec2{pos.x + padding, pos.y + 6.F};
-        draw->PushClipRect(pos, {pos.x + x, pos.y + h}, true);
+        draw->AddRectFilled(pos, {pos.x + x, pos.y + h * fit}, IM_COL32(6, 18, 31, alpha), 7.F);
+        auto line = ImVec2{pos.x + padding, pos.y + 6.F * fit};
+        draw->PushClipRect(pos, {pos.x + x, pos.y + h * fit}, true);
         for (const auto& [value, color] : visible_lines) {
-            draw->AddText(type.font, type.size, line, PaddockCol(color), value.data(), value.data() + value.size());
-            line.y += lh;
+            draw->AddText(type.font, type.size * fit, line, PaddockCol(color), value.data(),
+                          value.data() + value.size());
+            line.y += lh * fit;
         }
         draw->PopClipRect();
     }
@@ -278,12 +301,13 @@ void DrawRunOptionPanel(int group, int panel, float width) {
         16.F);
 }
 
-void DrawSpeedrunningOptions(float width) {
+void DrawSpeedrunningOptions(float width, bool pinned) {
     static int group = 0;
     static const std::vector<std::string> groups{"Live Splits",    "HUD & Accessibility", "Ghosts",
                                                  "Replay Theatre", "Finish & Cues",       "Run & Library"};
     group = StoreTabLine(groups, group, width, "speedrunning-options", true);
     PaddockGap(8.F);
+    PageScrollBody settings_body("##run-options", group, width, pinned);
 
     constexpr float gap = 16.F;
     constexpr float minimum_pair = 640.F;

@@ -16,6 +16,7 @@
 // DKR_EIGHT_JV_*). Worlds without magic code 24 never set DKR_EIGHT_JV, and then
 // every hook here returns at once and the retail body runs unchanged.
 #include "probe_eight.h"
+#include "online_presentation/local_pass.hpp"
 #include "eight_humans_symbols.hpp"
 #include "jointventure_symbols.hpp"
 #include "netplay/eight_racer_block.h"
@@ -1257,7 +1258,7 @@ extern "C" unsigned dkr_probe_jv_humans(const uint8_t* ram) {
 // moves the skydome object to the camera of the viewport it draws (hashed
 // guest state, the same on every peer). Weather keeps its own test and stays off.
 extern "C" int DKR_JV_NAME(full_detail_sky)(uint8_t* rdram) {
-    if (!dkr_probe_full_detail_active())
+    if (!dkr_probe_full_detail_active() && !dkr::runtime::online_presentation::drawing_split_sky)
         return 0;
     const auto layout = static_cast<std::int32_t>(word(rdram, sym().scene_viewports));
     const auto header = word(rdram, sym().level_header);

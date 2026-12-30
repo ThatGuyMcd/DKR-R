@@ -776,7 +776,8 @@ struct Service::Impl {
     void publish() {
         bind_collection();
         if (lab_refresh_epoch != account || token.empty() || state.signing_in ||
-            (state.lab.session && !laboratory::administrator(state.user, state.lab.account))) {
+            (state.lab.session && (!laboratory::contributor(state.user, state.lab.account) ||
+                                   !laboratory::field(state.user, "role", state.lab.verified_role)))) {
             lab_refresh_epoch = account;
             lab_refresh_pending = false;
             lab_next_refresh = {};
@@ -1054,7 +1055,8 @@ struct Service::Impl {
             std::lock_guard lock(mutex);
             if (epoch != account)
                 return;
-            if (state.lab.session && !laboratory::administrator(user, state.lab.account)) {
+            if (state.lab.session && (!laboratory::contributor(user, state.lab.account) ||
+                                      !laboratory::field(user, "role", state.lab.verified_role))) {
                 state.lab = {};
                 publish();
             }

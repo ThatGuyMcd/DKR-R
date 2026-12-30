@@ -673,7 +673,7 @@ INPUT_NATIVE_HASH = {
     # Nov 15: texture animation and AI RNG calls use GuestCallContext (they already repaired f_odd by hand).
     # Dec 18: human bounds 4 -> 8 for online races of 5 to 8. Same guest reads plus up to four more IDs of
     # the same native roster array; no new store, call or hook, and no change with four or fewer humans.
-    "runtime-recomp/src/game/mods/legacy_runtime_character.cpp": "4172b2e9ea4452d13cc7385e78a5c530f2de3f663fab4298c7ba1ced6b8714c7",
+    "runtime-recomp/src/game/mods/legacy_runtime_character.cpp": "0fe22da87ceaa402be6da75c1b20ac38659780936dc46a157aee1a59292c0cbf",
     # Dec 18: eight human slots and the scene's human count. Host-side identities only, no guest access.
     "runtime-recomp/src/game/mods/legacy_character_roster.cpp": "de54556df9bd26d831ac84b5ac72cff4abaac5c1745f2dd9836203f1be1c7241",
     # Pure immutable namespace capacities; stock limits retained. Guards stop
@@ -744,7 +744,7 @@ FULL_SCENE_NATIVE_HASH = {
     # active) to the existing local detail/scenery hooks, and dkr_split_screen_sky for the offline payload's sky test.
     # No new guest store in the owned CPU: those hooks stay identities there.
     # The two desktop graphics setters mirror the local detail preference for the isolated camera only.
-    "runtime-recomp/src/game/runtime_enhancements.cpp": "4c8a66604570490eedfc83132a70692cd50bbd51f9255d9d11fb42251bfcf019",
+    "runtime-recomp/src/game/runtime_enhancements.cpp": "261a54582a6cb0ffb6971ad580dc4e6b2f9f04fb06e2844342ee7bb9dd72352a",
     "runtime-recomp/src/game/time_trial/replay_graphics.hpp": "e82cacdd8b8298829b9c7cb2db9e09d7652fb1aaebaa78b12d1019c745e2f3cf",
     "runtime-recomp/src/game/character_select_animation_policy.hpp": "03e0f77cd2969926a48ca434964e4a2b813efa93a0dc31e4b779eb7037a547b1",
     "runtime-recomp/src/game/character_select_music_policy.hpp": "0a762402cc3308eb5197dd97eaac81778079bfdfa0f81a2f4aeb98cbc0ec7c22",
@@ -798,7 +798,9 @@ REVIEWED_MAIN_MERGE_HASH = {
     # block and stores each player's logical character there (the one new guest store). It runs inside the guest tick,
     # from selector state that is checkpointed with the block. Four or fewer racers never reach it.
     # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "74d469dd74038584b3dbc3a823f121a183b3d5d437446f6fa235797788f12f6a",
+    # The personal camera maps the HUD portrait back to its original racer.
+    # The two guest reads are unchanged. No guest writes or input changes.
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "1ee446b0099c2441009b5c8a02e7068a153e5af6cf352ee8697fda9324b973f1",
 }
 
 

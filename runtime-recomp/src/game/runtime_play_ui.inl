@@ -125,6 +125,8 @@ struct PlayNotice {
 };
 
 struct PlayPageState {
+    int section = 0;
+    bool section_changed = false;
     ImGuiContext* context = nullptr;
     int last_frame = -100;
     bool was_ready = false;
@@ -555,6 +557,7 @@ void DrawPlayLaunchOptions(float width, bool entered, bool live) {
 }
 
 #include "library_ui/play_launch_bar.inl"
+#include "library_ui/play_compact.inl"
 
 void DrawPlayPage(float available_width, const PlayPageContext& play, bool live = false) {
     namespace tracks_ns = dkr::runtime::custom_tracks;
@@ -563,6 +566,8 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     const bool entered = state.context != ImGui::GetCurrentContext() || state.last_frame != frame - 1;
     if (entered) {
         state.context = ImGui::GetCurrentContext();
+        state.section = 0;
+        state.section_changed = true;
         state.removed.clear();
         state.notices_known = false;
         state.shown.clear();
@@ -571,7 +576,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         state.play_requested = false;
         state.quit_requested = false;
         state.arrived_at = -10.0;
-        state.focus = play.rom_ready ? PlayPageState::Focus::Start : PlayPageState::Focus::Browse;
+        state.focus = (live || play.rom_ready) ? PlayPageState::Focus::Start : PlayPageState::Focus::Browse;
         state.was_ready = play.rom_ready;
     }
     state.last_frame = frame;
@@ -595,7 +600,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         const ImVec2 header = ImGui::GetCursorScreenPos();
         const float action = std::min(width, PaddockImportButtonWidth("Check for updates"));
         ImGui::BeginGroup();
-        DrawPageHeading("PLAY");
+        DrawPageHeading("PLAY", false, 53.F);
         ImGui::EndGroup();
         const auto heading_size = ImGui::GetItemRectSize();
         const float heading_height = heading_size.y;
@@ -604,13 +609,15 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         ImGui::BeginDisabled(live);
         DrawPlayUpdateButton(action);
         ImGui::EndDisabled();
-        const float header_height = DrawPlayHolidayGreeting(header, width, layout, heading_size.x);
-        ImGui::SetCursorScreenPos(header);
-        ImGui::Dummy({width, header_height});
+        const float header_height = DrawPlayPresence(header, width, layout, heading_size.x);
+        FinishPageHeader(header, header.y + header_height);
     }
-    PaddockGap(12.0F);
+    const bool compact = width >= 720.F;
+    if (compact)
+        DrawPlaySections(width, state);
     const auto launch_summary = PlayLaunchSummary(play, live);
-    const float launch_height = PlayLaunchBarHeight(width, launch_summary);
+    const bool inline_summary = !live && width >= 900.F;
+    const float launch_height = inline_summary ? 70.F : PlayLaunchBarHeight(width, launch_summary);
     const float body_height = std::max(1.F, ImGui::GetContentRegionAvail().y - launch_height);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.F, 0.F});
     const float body_width =
@@ -620,193 +627,196 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     ImGui::PopStyleVar();
     LibraryNavigationScrollWindow(ImGui::GetCurrentWindow());
     width = std::max(1.F, std::min(available_width, ImGui::GetContentRegionAvail().x - 8.F));
-    if (play.rom_ready)
-        DrawLauncherFeatured(width, live);
+    if (compact) {
+        DrawCompactPlay(width, play, state, live, lobby, launch_modal, can_focus);
+    } else {
+        if (play.rom_ready)
+            DrawLauncherFeatured(width, live);
 
-    // The ROM pass: status, the ROM list, and the actions for it.
-    {
-        const bool ready = play.rom_ready;
-        const std::size_t count = play.rom_catalog.size();
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        constexpr float panel_padding = 20.F, column_gap = 24.F;
-        constexpr float light_width = 42.F, light_gap = 16.F;
-        constexpr float pass_chrome = 2.F * panel_padding + light_width + light_gap;
-        constexpr float rom_picker_width = 560.0F;
-        const bool side = width >= 720.F;
-        const float inner = std::max(1.F, width - 2.F * panel_padding);
-        const float options_width = side ? std::clamp(inner * .48F, 318.F, 690.F) : inner;
-        const float slot_width = side ? width - options_width - panel_padding - column_gap : width;
-        const float content_width = std::min(slot_width, rom_picker_width + pass_chrome);
-        const float content_x = at.x + std::floor((slot_width - content_width) * .5F);
-        ImDrawListSplitter pass_layers;
-        pass_layers.Split(draw, 2);
-        pass_layers.SetCurrentChannel(draw, 1);
-        const float content_left = content_x + panel_padding;
-        const float body_x = content_left + light_width + light_gap;
-        const float body_width = std::max(content_width - pass_chrome, 1.0F);
-        const PaddockType heading = PaddockSign(19.0F, 1.0F, 0.0F);
-        const PaddockType file_type = PaddockReading(15.0F, true, 1.5F);
-        const PaddockType meta_type = PaddockReading(14.0F, false, 1.5F);
-        PaddockType pick_label = PaddockReading(11.0F, true, 1.0F);
-        pick_label.tracking = 11.0F * 0.12F;
-        const std::string removed_note =
-            state.removed.empty()
-                ? std::string{}
-                : dkr::localisation::format("play.rom_removed", {{"file", PathUtf8(state.removed.filename())}});
-        std::string meta;
-        unsigned meta_colour = 0xB0C9CC;
-        if (!removed_note.empty()) {
-            meta = removed_note;
-        } else if (!ready && !play.rom_status.empty() && play.rom_status != kRomChoosePrompt) {
-            meta = play.rom_status;
-            meta_colour = 0xFFAA97;
-        } else if (count == 1U) {
-            meta = "";
-        } else if (count > 1U) {
-            meta = dkr::localisation::plural("play.rom_count", count);
-        } else {
-            meta = dkr::localisation::source("Accepted files: .z64, .n64, .v64");
-        }
-        const char* primary = count > 0U ? "ADD A ROM...##rom" : "BROWSE FOR ROM...##rom";
-        const char* secondary = !state.removed.empty() ? "Undo##rom"
-                                : count > 0U && ready  ? "Remove from list##rom"
-                                                       : nullptr;
-        const float primary_width = std::max(168.F, PaddockRaceButtonWidth(primary, 19.F, .12F));
-        const float secondary_width = secondary != nullptr ? PlayTextButtonWidth(secondary) : 0.F;
-        constexpr float action_gap = 12.F;
-        const float content_inner = std::max(1.F, content_width - 2.F * panel_padding);
-        const float actions_width = primary_width + (secondary ? action_gap + secondary_width : 0.F);
-        const bool actions_row = actions_width <= content_inner;
-        const float action_x =
-            actions_row ? std::max(content_left, body_x - std::max(0.F, actions_width - body_width)) : body_x;
-        const float actions_height = actions_row || !secondary ? 46.F : 46.F + 6.F + 44.F;
-        const float pick_width = std::min(body_width, rom_picker_width);
-        const float pick_height = 4.0F + pick_label.line + 6.0F + 60.0F + 8.0F;
-        const auto no_rom = dkr::localisation::source("Choose a Diddy Kong Racing ROM to start.");
-        const float detail_height = count > 0U ? pick_height : PaddockTextHeight(file_type, no_rom, body_width);
-        const float meta_height = PaddockTextHeight(meta_type, meta, body_width);
-        // The border turns green with the last light.
-        const float since = static_cast<float>(PaddockClock() - state.arrived_at);
-        ImU32 border = PaddockRgb(ready ? 0x1AC2A3U : 0xE82E21U);
-        if (ready && since >= 0.0F && since < 0.56F) {
-            border = PaddockMix(PaddockRgb(0xE82E21), PaddockRgb(0x1AC2A3), PaddockEase((since - 0.36F) / 0.2F));
-        }
-        PaddockPanelStyle panel;
-        panel.radii = PaddockRound(18.0F);
-        panel.fill = PaddockRgb(0x0B2E40, 245U);
-        panel.border = border;
-        panel.border_width = 2.0F;
-        DrawPlayLights(draw, {content_left, at.y + panel_padding}, ready, state.arrived_at);
+        // The ROM pass: status, the ROM list, and the actions for it.
+        {
+            const bool ready = play.rom_ready;
+            const std::size_t count = play.rom_catalog.size();
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            ImDrawList* draw = ImGui::GetWindowDrawList();
+            constexpr float panel_padding = 20.F, column_gap = 24.F;
+            constexpr float light_width = 42.F, light_gap = 16.F;
+            constexpr float pass_chrome = 2.F * panel_padding + light_width + light_gap;
+            constexpr float rom_picker_width = 560.0F;
+            const bool side = width >= 720.F;
+            const float inner = std::max(1.F, width - 2.F * panel_padding);
+            const float options_width = side ? std::clamp(inner * .48F, 318.F, 690.F) : inner;
+            const float slot_width = side ? width - options_width - panel_padding - column_gap : width;
+            const float content_width = std::min(slot_width, rom_picker_width + pass_chrome);
+            const float content_x = at.x + std::floor((slot_width - content_width) * .5F);
+            ImDrawListSplitter pass_layers;
+            pass_layers.Split(draw, 2);
+            pass_layers.SetCurrentChannel(draw, 1);
+            const float content_left = content_x + panel_padding;
+            const float body_x = content_left + light_width + light_gap;
+            const float body_width = std::max(content_width - pass_chrome, 1.0F);
+            const PaddockType heading = PaddockSign(19.0F, 1.0F, 0.0F);
+            const PaddockType file_type = PaddockReading(15.0F, true, 1.5F);
+            const PaddockType meta_type = PaddockReading(14.0F, false, 1.5F);
+            PaddockType pick_label = PaddockReading(11.0F, true, 1.0F);
+            pick_label.tracking = 11.0F * 0.12F;
+            const std::string removed_note =
+                state.removed.empty()
+                    ? std::string{}
+                    : dkr::localisation::format("play.rom_removed", {{"file", PathUtf8(state.removed.filename())}});
+            std::string meta;
+            unsigned meta_colour = 0xB0C9CC;
+            if (!removed_note.empty()) {
+                meta = removed_note;
+            } else if (!ready && !play.rom_status.empty() && play.rom_status != kRomChoosePrompt) {
+                meta = play.rom_status;
+                meta_colour = 0xFFAA97;
+            } else if (count == 1U) {
+                meta = "";
+            } else if (count > 1U) {
+                meta = dkr::localisation::plural("play.rom_count", count);
+            } else {
+                meta = dkr::localisation::source("Accepted files: .z64, .n64, .v64");
+            }
+            const char* primary = count > 0U ? "ADD A ROM...##rom" : "BROWSE FOR ROM...##rom";
+            const char* secondary = !state.removed.empty() ? "Undo##rom"
+                                    : count > 0U && ready  ? "Remove from list##rom"
+                                                           : nullptr;
+            const float primary_width = std::max(168.F, PaddockRaceButtonWidth(primary, 19.F, .12F));
+            const float secondary_width = secondary != nullptr ? PlayTextButtonWidth(secondary) : 0.F;
+            constexpr float action_gap = 12.F;
+            const float content_inner = std::max(1.F, content_width - 2.F * panel_padding);
+            const float actions_width = primary_width + (secondary ? action_gap + secondary_width : 0.F);
+            const bool actions_row = actions_width <= content_inner;
+            const float action_x =
+                actions_row ? std::max(content_left, body_x - std::max(0.F, actions_width - body_width)) : body_x;
+            const float actions_height = actions_row || !secondary ? 46.F : 46.F + 6.F + 44.F;
+            const float pick_width = std::min(body_width, rom_picker_width);
+            const float pick_height = 4.0F + pick_label.line + 6.0F + 60.0F + 8.0F;
+            const auto no_rom = dkr::localisation::source("Choose a Diddy Kong Racing ROM to start.");
+            const float detail_height = count > 0U ? pick_height : PaddockTextHeight(file_type, no_rom, body_width);
+            const float meta_height = PaddockTextHeight(meta_type, meta, body_width);
+            // The border turns green with the last light.
+            const float since = static_cast<float>(PaddockClock() - state.arrived_at);
+            ImU32 border = PaddockRgb(ready ? 0x1AC2A3U : 0xE82E21U);
+            if (ready && since >= 0.0F && since < 0.56F) {
+                border = PaddockMix(PaddockRgb(0xE82E21), PaddockRgb(0x1AC2A3), PaddockEase((since - 0.36F) / 0.2F));
+            }
+            PaddockPanelStyle panel;
+            panel.radii = PaddockRound(18.0F);
+            panel.fill = PaddockRgb(0x0B2E40, 245U);
+            panel.border = border;
+            panel.border_width = 2.0F;
+            DrawPlayLights(draw, {content_left, at.y + panel_padding}, ready, state.arrived_at);
 
-        float y = at.y + 2.0F + 20.0F + 6.0F;
-        const auto title = dkr::localisation::source(ready ? "Ready to race" : "ROM not loaded");
-        PaddockDrawRun(draw, heading, {body_x, y}, PaddockCol(ready ? 0x1AC2A3U : 0xFFAA97U), title.data(),
-                       title.data() + title.size());
-        y += heading.line + 8.0F;
-        // Use the same readable controller focus accent as the other tabs.
-        ImGui::PushStyleColor(ImGuiCol_NavHighlight, PaddockRgb(0xFFD11F));
-        if (count > 0U) {
-            // The ROM list: every Game Pak DKR-R has accepted, one pick away.
-            y += 4.0F;
-            PaddockDrawRun(draw, pick_label, {body_x, y}, PaddockCol(0xB0C9CC), "GAME ROM", "GAME ROM" + 8);
-            y += pick_label.line + 6.0F;
-            ImGui::SetCursorScreenPos({body_x, y});
-            if (state.focus == PlayPageState::Focus::Rom && can_focus) {
+            float y = at.y + 2.0F + 20.0F + 6.0F;
+            const auto title = dkr::localisation::source(ready ? "Ready to race" : "ROM not loaded");
+            PaddockDrawRun(draw, heading, {body_x, y}, PaddockCol(ready ? 0x1AC2A3U : 0xFFAA97U), title.data(),
+                           title.data() + title.size());
+            y += heading.line + 8.0F;
+            // Use the same readable controller focus accent as the other tabs.
+            ImGui::PushStyleColor(ImGuiCol_NavHighlight, PaddockRgb(0xFFD11F));
+            if (count > 0U) {
+                // The ROM list: every Game Pak DKR-R has accepted, one pick away.
+                y += 4.0F;
+                PaddockDrawRun(draw, pick_label, {body_x, y}, PaddockCol(0xB0C9CC), "GAME ROM", "GAME ROM" + 8);
+                y += pick_label.line + 6.0F;
+                ImGui::SetCursorScreenPos({body_x, y});
+                if (state.focus == PlayPageState::Focus::Rom && can_focus) {
+                    ImGui::GetCurrentContext()->NavDisableHighlight = false;
+                    ImGui::SetKeyboardFocusHere();
+                    state.focus = PlayPageState::Focus::None;
+                }
+                const RomSelectResult picked = DrawRomSelect(
+                    "play-rom", pick_width, false, live || lobby || launch_modal, "Locked while you are in a lobby.");
+                if (picked == RomSelectResult::Switched) {
+                    state.removed.clear();
+                    if (play.rom_ready)
+                        state.arrived_at = PaddockClock();
+                    state.focus = PlayPageState::Focus::Rom;
+                }
+                y += 60.0F + 8.0F;
+            } else {
+                PaddockTextStyle file_style;
+                file_style.colour = PaddockCol(0xFFF6DA);
+                PaddockTextAt(draw, file_type, {body_x, y}, body_width, no_rom, file_style);
+                y += detail_height;
+            }
+            y += 2.0F;
+            PaddockTextStyle meta_style;
+            meta_style.colour = PaddockCol(meta_colour);
+            PaddockTextAt(draw, meta_type, {body_x, y}, body_width, meta, meta_style);
+            y += meta_height + 10.F;
+
+            ImGui::SetCursorScreenPos({action_x, y});
+            if (state.focus == PlayPageState::Focus::Browse && can_focus && !live && !lobby && !launch_modal) {
                 ImGui::GetCurrentContext()->NavDisableHighlight = false;
                 ImGui::SetKeyboardFocusHere();
                 state.focus = PlayPageState::Focus::None;
             }
-            const RomSelectResult picked = DrawRomSelect("play-rom", pick_width, false, live || lobby || launch_modal,
-                                                         "Locked while you are in a lobby.");
-            if (picked == RomSelectResult::Switched) {
-                state.removed.clear();
-                if (play.rom_ready)
+            RaceButtonLook look;
+            look.fill = count > 0U ? 0x0A6EA1U : 0x1AC2A3U;
+            look.hover_in = 0.12F;
+            look.ellipsis_spread = 0.12F;
+            ImGui::BeginDisabled(live || lobby || launch_modal);
+            const float action_width = std::clamp(content_left + content_inner - action_x, 1.F, primary_width);
+            if (PaddockRaceButton(primary, {action_width, 46.F}, look)) {
+                OpenRomBrowser(play.selected_rom);
+            }
+            if (secondary != nullptr) {
+                ImGui::SetCursorScreenPos(actions_row ? ImVec2{action_x + primary_width + action_gap, y + 1.F}
+                                                      : ImVec2{body_x, y + 46.F + 6.F});
+                if (state.removed.empty()) {
+                    ImGui::BeginDisabled(lobby || launch_modal);
+                    if (PlayTextButton(secondary, true)) {
+                        RemoveSelectedRom(play);
+                        state.was_ready = play.rom_ready;
+                        state.focus = play.rom_ready ? PlayPageState::Focus::Rom : PlayPageState::Focus::Browse;
+                    }
+                    ImGui::EndDisabled();
+                } else if (PlayTextButton(secondary, false)) {
+                    UndoRemoveRom(play);
                     state.arrived_at = PaddockClock();
-                state.focus = PlayPageState::Focus::Rom;
-            }
-            y += 60.0F + 8.0F;
-        } else {
-            PaddockTextStyle file_style;
-            file_style.colour = PaddockCol(0xFFF6DA);
-            PaddockTextAt(draw, file_type, {body_x, y}, body_width, no_rom, file_style);
-            y += detail_height;
-        }
-        y += 2.0F;
-        PaddockTextStyle meta_style;
-        meta_style.colour = PaddockCol(meta_colour);
-        PaddockTextAt(draw, meta_type, {body_x, y}, body_width, meta, meta_style);
-        y += meta_height + 10.F;
-
-        ImGui::SetCursorScreenPos({action_x, y});
-        if (state.focus == PlayPageState::Focus::Browse && can_focus && !live && !lobby && !launch_modal) {
-            ImGui::GetCurrentContext()->NavDisableHighlight = false;
-            ImGui::SetKeyboardFocusHere();
-            state.focus = PlayPageState::Focus::None;
-        }
-        RaceButtonLook look;
-        look.fill = count > 0U ? 0x0A6EA1U : 0x1AC2A3U;
-        look.hover_in = 0.12F;
-        look.ellipsis_spread = 0.12F;
-        ImGui::BeginDisabled(live || lobby || launch_modal);
-        const float action_width = std::clamp(content_left + content_inner - action_x, 1.F, primary_width);
-        if (PaddockRaceButton(primary, {action_width, 46.F}, look)) {
-            OpenRomBrowser(play.selected_rom);
-        }
-        if (secondary != nullptr) {
-            ImGui::SetCursorScreenPos(actions_row ? ImVec2{action_x + primary_width + action_gap, y + 1.F}
-                                                  : ImVec2{body_x, y + 46.F + 6.F});
-            if (state.removed.empty()) {
-                ImGui::BeginDisabled(lobby || launch_modal);
-                if (PlayTextButton(secondary, true)) {
-                    RemoveSelectedRom(play);
-                    state.was_ready = play.rom_ready;
-                    state.focus = play.rom_ready ? PlayPageState::Focus::Rom : PlayPageState::Focus::Browse;
+                    state.focus = PlayPageState::Focus::Rom;
                 }
-                ImGui::EndDisabled();
-            } else if (PlayTextButton(secondary, false)) {
-                UndoRemoveRom(play);
-                state.arrived_at = PaddockClock();
-                state.focus = PlayPageState::Focus::Rom;
             }
-        }
-        ImGui::EndDisabled();
-        ImGui::PopStyleColor();
-        ImGui::SetCursorScreenPos({content_left, y + actions_height + 14.F});
-        ImGui::BeginGroup();
-        const auto revision = live ? dkr::runtime::revision_addresses::selected_revision() : play.selected_revision;
-        DrawPlaySaveSummary(content_inner, live, launch_modal, revision);
-        if (!live)
-            DrawGraphicsCompatibility(content_inner);
-        ImGui::EndGroup();
-        const float resume_bottom = ImGui::GetItemRectMax().y;
+            ImGui::EndDisabled();
+            ImGui::PopStyleColor();
+            ImGui::SetCursorScreenPos({content_left, y + actions_height + 14.F});
+            ImGui::BeginGroup();
+            const auto revision = live ? dkr::runtime::revision_addresses::selected_revision() : play.selected_revision;
+            DrawPlaySaveSummary(content_inner, live, launch_modal, revision);
+            if (!live)
+                DrawGraphicsCompatibility(content_inner);
+            ImGui::EndGroup();
+            const float resume_bottom = ImGui::GetItemRectMax().y;
 
-        const float options_x = side ? at.x + width - panel_padding - options_width : at.x + panel_padding;
-        const float options_y = side ? at.y + panel_padding : resume_bottom + 6.F;
-        ImGui::SetCursorScreenPos({options_x, options_y});
-        ImGui::BeginGroup();
-        if (!live) {
-            DrawPlayDiscordAccount(options_width, lobby || launch_modal);
-            PaddockGap(12.F);
+            const float options_x = side ? at.x + width - panel_padding - options_width : at.x + panel_padding;
+            const float options_y = side ? at.y + panel_padding : resume_bottom + 6.F;
+            ImGui::SetCursorScreenPos({options_x, options_y});
+            ImGui::BeginGroup();
+            if (!live) {
+                DrawPlayDiscordAccount(options_width, lobby || launch_modal);
+                PaddockGap(12.F);
+            }
+            DrawPlayLaunchOptions(options_width, entered, live);
+            ImGui::EndGroup();
+            const float tools_y = std::max(resume_bottom, ImGui::GetItemRectMax().y) + 8.F;
+            const float tools_width = std::max(1.F, width - 36.F);
+            ImGui::SetCursorScreenPos({at.x + 18.F, tools_y + 10.F});
+            DrawPlayTools(tools_width, live);
+            const float final_height = ImGui::GetItemRectMax().y + 18.F - at.y;
+            draw->AddLine({at.x + 18.F, tools_y}, {at.x + width - 18.F, tools_y}, PaddockCol(0x325365));
+            if (side)
+                draw->AddLine({options_x - column_gap * .5F, at.y + panel_padding},
+                              {options_x - column_gap * .5F, tools_y - 8.F}, PaddockCol(0x325365));
+            pass_layers.SetCurrentChannel(draw, 0);
+            PaddockPanel(draw, at, {at.x + width, at.y + final_height}, panel);
+            pass_layers.Merge(draw);
+            ImGui::SetCursorScreenPos(at);
+            ImGui::Dummy({width, final_height});
         }
-        DrawPlayLaunchOptions(options_width, entered, live);
-        ImGui::EndGroup();
-        const float tools_y = std::max(resume_bottom, ImGui::GetItemRectMax().y) + 8.F;
-        const float tools_width = std::max(1.F, width - 36.F);
-        ImGui::SetCursorScreenPos({at.x + 18.F, tools_y + 10.F});
-        DrawPlayTools(tools_width, live);
-        const float final_height = ImGui::GetItemRectMax().y + 18.F - at.y;
-        draw->AddLine({at.x + 18.F, tools_y}, {at.x + width - 18.F, tools_y}, PaddockCol(0x325365));
-        if (side)
-            draw->AddLine({options_x - column_gap * .5F, at.y + panel_padding},
-                          {options_x - column_gap * .5F, tools_y - 8.F}, PaddockCol(0x325365));
-        pass_layers.SetCurrentChannel(draw, 0);
-        PaddockPanel(draw, at, {at.x + width, at.y + final_height}, panel);
-        pass_layers.Merge(draw);
-        ImGui::SetCursorScreenPos(at);
-        ImGui::Dummy({width, final_height});
     }
-
     // Anything that changes what START does sits directly above it.
     std::vector<PlayNotice> notices = live ? std::vector<PlayNotice>{} : BuildPlayNotices(play.rom_ready);
     {
@@ -880,30 +890,36 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         }
     }
     // START.
-    PaddockGap(16.0F);
-    PaddockGap(16.F);
+    if (!compact)
+        PaddockGap(32.F);
     PlayLaunchBodyCheck();
     ImGui::EndChild();
     width = std::max(1.F, available_width);
-    const float row_width =
-        live ? PlayLaunchRowWidth(width) : std::min(width, std::max(680.F, PlayLaunchRowWidth(width)));
-    DrawPlayLaunchSummary(width, launch_summary, row_width);
+    const float row_width = inline_summary ? std::clamp(width * .76F, 680.F, 940.F)
+                            : live         ? PlayLaunchRowWidth(width)
+                                           : std::min(width, std::max(680.F, PlayLaunchRowWidth(width)));
+    DrawPlayLaunchSummary(width, launch_summary, row_width, inline_summary);
     {
         const bool can_start =
             live || (play.rom_ready && !imports_busy && !launch_modal && !g_play_offline_after_leave);
         const bool can_quit = live && !lobby;
         if (!can_quit)
             state.quit_requested = false;
-        const float button_width = live && lobby ? row_width : std::max(1.F, (row_width - kPlayLaunchActionGap) * .5F);
-        const auto fit = [&](const char* label, RaceButtonLook look) {
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const float button_width =
+            live && lobby ? row_width
+                          : std::max(1.F, (row_width - kPlayLaunchActionGap) * (inline_summary ? .427F : .5F));
+        const float speed_width = row_width - button_width - kPlayLaunchActionGap;
+        if (!live)
+            ImGui::SetCursorScreenPos({start.x + speed_width + kPlayLaunchActionGap, start.y});
+        const auto fit = [&](const char* label, RaceButtonLook look, float available) {
             const float natural = PaddockRaceButtonWidth(label, look.font_px) - 34.F;
-            look.font_px *= std::clamp((button_width - 34.F) / std::max(1.F, natural), .45F, 1.F);
+            look.font_px *= std::clamp((available - 34.F) / std::max(1.F, natural), .45F, 1.F);
             return look;
         };
         constexpr const char* speedrunning_label = "Speedrunning & Leaderboards###play-speedrunning";
-        const char* start_label = live    ? "RETURN TO THE RACE"
-                                  : lobby ? "LEAVE LOBBY & PLAY OFFLINE"
-                                          : "Start Casual Gameplay###play-casual";
+        const char* start_label =
+            dkr::library_ui::play_action_label(live, lobby, dkr::session_content::next_enabled.load());
         RaceButtonLook look;
         look.font_px = 21.F;
         look.hover_in = 0.12F;
@@ -927,7 +943,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         }
         ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0F);
         ImGui::BeginDisabled(!can_start);
-        if (PaddockRaceButton(start_label, {button_width, kPlayStartHeight}, fit(start_label, look))) {
+        if (PaddockRaceButton(start_label, {button_width, kPlayStartHeight}, fit(start_label, look, button_width))) {
             if (!live && lobby)
                 ImGui::OpenPopup("Leave lobby and play offline?");
             else
@@ -957,8 +973,10 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
             quit.ring_alpha = 0U;
             quit.drop_colour = 0x5A0E14;
             constexpr const char* quit_label = "EXIT ROM###play-exit-rom";
-            if (PaddockRaceButton(quit_label, {button_width, kPlayStartHeight}, fit(quit_label, quit)))
+            if (PaddockRaceButton(quit_label, {button_width, kPlayStartHeight}, fit(quit_label, quit, button_width)))
                 ImGui::OpenPopup("Exit ROM?");
+            if (PlayLaunchLayoutCheck())
+                g_play_launch_geometry.exit_rom = {ImGui::GetItemRectMin(), ImGui::GetItemRectMax()};
             LibraryNavigationPinnedAction(ImGui::GetItemID(), true);
         }
         // Wait for release so the same press cannot launch another game.
@@ -970,7 +988,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
             ultramodern::quit();
         }
         if (!live) {
-            ImGui::SameLine(0.F, kPlayLaunchActionGap);
+            ImGui::SetCursorScreenPos(start);
             RaceButtonLook speedrunning = look;
             speedrunning.fill = 0xB74712;
             speedrunning.border = 0xFFCE72;
@@ -981,8 +999,8 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
             speedrunning.drop_colour = 0x6F2E12;
             speedrunning.highlight_alpha = 51U;
             speedrunning.sink = true;
-            if (PaddockRaceButton(speedrunning_label, {button_width, kPlayStartHeight},
-                                  fit(speedrunning_label, speedrunning)))
+            if (PaddockRaceButton(speedrunning_label, {speed_width, kPlayStartHeight},
+                                  fit(speedrunning_label, speedrunning, speed_width)))
                 g_page_navigation_request = dkr::library_ui::LeaderboardsPage;
             PlaySpeedrunningButtonCheck();
         }

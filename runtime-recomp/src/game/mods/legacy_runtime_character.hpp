@@ -11,7 +11,8 @@ struct CharacterAiState {
 // Reviewed track_setup_racers ABI. Calls use a private scratch frame and never
 // modify the intercepted CPU context. No disk, renderer or network work.
 void dispatch_character_ai_event(CharacterRoster&, CharacterAiState&, std::span<std::uint8_t>, const recomp_context&,
-                                 unsigned event, std::span<const std::uint8_t> unlocked, OriginalPiHandler random);
+                                 unsigned event, std::span<const std::uint8_t> unlocked, OriginalPiHandler random,
+                                 std::optional<CharacterRoster>* results = nullptr);
 inline unsigned character_presentation_slot(unsigned player, unsigned racer_index) {
     return player < 8 ? player : (player == 0xffff && racer_index < 8 ? racer_index : 8);
 }

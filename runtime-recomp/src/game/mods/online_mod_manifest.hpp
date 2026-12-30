@@ -10,7 +10,9 @@ inline constexpr std::size_t MaxManifestBytes = 2 * 1024 * 1024;
 inline constexpr std::size_t MaxPackages = MaxEnabledCharacters + 512 + 128;
 inline constexpr std::size_t MaxTracks = 512;
 inline constexpr std::size_t MaxCharacters = MaxEnabledCharacters;
-inline constexpr std::size_t MaxTransferBytes = MaxStaged;
+// Each file is still bounded by its own parser. The aggregate is a progress
+// counter on the existing wire, never an allocation or a per-file allowance.
+inline constexpr std::uint64_t MaxTransferBytes = UINT32_MAX;
 enum class Kind { Track, Character, TrackLab };
 enum class PayloadKind { Xdelta, TrackLab, Code };
 struct Payload {

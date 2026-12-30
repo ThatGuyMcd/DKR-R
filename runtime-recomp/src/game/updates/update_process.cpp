@@ -289,6 +289,13 @@ Child::Child(const std::filesystem::path& exe, const std::vector<std::string>& a
             posix_spawn_file_actions_destroy(&a);
         }
     } free{actions};
+    // The launcher protects its private log with FD_CLOEXEC. Leaving fd 2
+    // vacant lets X11 reuse it and receive stderr text as protocol bytes.
+    // Keep normal terminal redirection and never pass the protected log.
+    const int flags = fcntl(STDERR_FILENO, F_GETFD);
+    if ((flags < 0 || (flags & FD_CLOEXEC)) &&
+        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0))
+        throw std::runtime_error("Could not prepare child diagnostic stream.");
     if (!directory.empty() && posix_spawn_file_actions_addchdir_np(&actions, directory.c_str()))
         throw std::runtime_error("Could not set update process directory.");
     if (posix_spawn(&impl->pid, exe.c_str(), &actions, nullptr, argv.data(), env.data()))

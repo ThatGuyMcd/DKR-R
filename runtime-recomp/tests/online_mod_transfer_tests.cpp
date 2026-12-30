@@ -52,6 +52,24 @@ int main() {
         manifest.content.push_back({Kind::Character, id, "Example", hash, artifact, id, CharacterAdapterVersion});
         const auto metadata = encode(manifest);
         const auto digest = identity(manifest);
+        {
+            // Exercise large selections without a matching RAM allocation.
+            Manifest large;
+            large.revision = manifest.revision;
+            for (unsigned i = 0; i < 17; ++i) {
+                const auto key = sha256(bytes(std::to_string(i)));
+                large.payloads.push_back({PayloadKind::TrackLab, key, {}, 20ULL * MiB, {}});
+                large.content.push_back({Kind::TrackLab, key, "Course", key, artifact, key, 1});
+            }
+            check(transfer_size(decode(encode(large))) == 340ULL * MiB);
+            Message progress{Operation::Progress, identity(large), {}, 129 * MiB, 340 * MiB, Bytes{2, 'O', 'K'}};
+            check(decode_message(encode_message(progress)) == progress);
+            large.payloads.front().size = MaxStaged + 1;
+            rejects([&] { (void)encode(large); });
+            for (auto& file : large.payloads)
+                file.size = MaxStaged;
+            rejects([&] { (void)encode(large); });
+        }
         Message status{Operation::Progress, digest, {}, 42, 25001, Bytes{2, 'D', 'o', 'w', 'n', 'l', 'o', 'a', 'd'}};
         check(decode_message(encode_message(status)) == status);
         auto legacy_wire = encode_message(status);
@@ -148,6 +166,26 @@ int main() {
         auto bundle = std::make_shared<Bundle>();
         bundle->manifest = manifest;
         bundle->payloads.emplace(hash, std::make_shared<const Bytes>(payload));
+        {
+            auto pending = std::make_shared<Bundle>(*bundle);
+            unsigned reads = 0;
+            pending->spill_last([&](const Payload& item, const Bytes& b) { check(sha256(b) == item.digest); });
+            check(!pending->payloads.at(hash));
+            rejects([&] { Upload incomplete(pending); });
+            pending->reload = [&](const Payload& item) {
+                ++reads;
+                return bundle->payloads.at(item.digest);
+            };
+            Upload hosted(pending);
+            const Message request{Operation::PayloadRequest, digest, hash, 0,
+                                  static_cast<std::uint32_t>(payload.size())};
+            rejects([&] { hosted.request(request, 768); });
+            check(reads == 0);
+            hosted.request({Operation::Consent, digest}, 768);
+            hosted.request(request, 768);
+            hosted.request(request, 768);
+            check(reads == 1 && hosted.next()->bytes == Bytes(payload.begin(), payload.begin() + 768));
+        }
         Upload upload(bundle);
         Download windowed;
         windowed.offer(digest, metadata.size());
@@ -468,6 +506,20 @@ int main() {
             selection.code = {{"icons", "Icons", "1.0", invalid.digest}};
             const std::vector<std::string> errors{"Mismatch", "Unavailable", ""};
             library::check_results(selection, {"", "", ""}, {});
+            try {
+                library::check_results(selection, {library::NoMatch, "", ""}, {});
+                check(false);
+            } catch (const library::Unlisted& e) {
+                check(e.digests == std::set<std::string>{hash});
+            }
+            try {
+                library::check_results(selection, {library::NoMatch, "Corrupt archive", ""}, {});
+                check(false);
+            } catch (const library::Unlisted&) {
+                check(false);
+            } catch (const Error&) {
+                check(true);
+            }
             try {
                 library::check_results(selection, errors, {});
                 check(false);

@@ -7,6 +7,14 @@
 #include <optional>
 #include <span>
 
+namespace dkr::runtime::vehicles {
+// Type 4 temporarily handles loop physics. Use the same visible vehicle
+// for the chassis, the wheel mounts and the wheel lighting.
+constexpr bool draws_car(unsigned current, unsigned previous) {
+    return current == 0 || (current == 4 && previous == 0);
+}
+} // namespace dkr::runtime::vehicles
+
 namespace dkr::runtime::vehicles::lighting::road_wheels {
 inline constexpr unsigned BeginColour = 26, EndColour = 27;
 // A character-only launch need not prepare any replacement-car resources.
@@ -115,7 +123,7 @@ class StockMount {
         if (g.get(object + 0x48, 2) != 1)
             return;
         const auto racer = g.get(object + 0x64), points = g.get(object + 0x60);
-        if (racer && points && g.get(racer + 0x1d6, 1) == 0 && g.get(points) == 4)
+        if (racer && points && draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)) && g.get(points) == 4)
             parent = object;
     }
     bool enter(std::span<std::uint8_t> ram, unsigned wheel, unsigned sprite) {
@@ -203,8 +211,9 @@ class Scope {
             return;
         Memory g(ram);
         const auto header = g.get(object + 0x40), racer = g.get(object + 0x64), points = g.get(object + 0x60);
-        if (g.get(object + 0x48, 2) != 1 || !header || !racer || !points || g.get(racer + 0x1d6, 1) != 0 ||
-            g.get(header + 0x53, 1) != 0 || g.get(header + 0x71, 1) != 0 || g.get(points) != 4)
+        if (g.get(object + 0x48, 2) != 1 || !header || !racer || !points ||
+            !draws_car(g.get(racer + 0x1d6, 1), g.get(racer + 0x1d7, 1)) || g.get(header + 0x53, 1) != 0 ||
+            g.get(header + 0x71, 1) != 0 || g.get(points) != 4)
             return;
         ram_ = ram.data();
         parent_ = object;

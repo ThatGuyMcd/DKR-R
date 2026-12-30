@@ -16,6 +16,12 @@ void Service::track_lab_action(std::string action, Json input, std::filesystem::
             return;
         auto& lab = p.state.lab;
         id = lab.account;
+        if ((!submit && action != "list" && action != "withdraw" && !laboratory::reviewer(p.state.user, id)) ||
+            (action == "publish" && !laboratory::administrator(p.state.user, id))) {
+            lab.error = "You do not have permission for that review action.";
+            p.publish();
+            return;
+        }
         generation = p.account;
         const auto request_id = text(input, "requestId", 160);
         if (submit && (!laboratory::valid_listing(input) || zip.empty())) {
@@ -65,7 +71,7 @@ void Service::track_lab_action(std::string action, Json input, std::filesystem::
             std::lock_guard lock(p.mutex);
             if (p.gameplay || generation != p.account || p.token.empty() || p.token != credential ||
                 !track_lab_access(p.state) || p.state.lab.account != id)
-                throw Error("Your administrator access changed. Refresh and try again.");
+                throw Error("Your Library access changed. Refresh and try again.");
         };
         const auto progress = [&](std::uint64_t transferred, std::uint64_t total, const std::string& status) {
             p.update([&](Snapshot& s) {

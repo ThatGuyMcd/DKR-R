@@ -10,9 +10,10 @@ struct Prepared {
     std::shared_ptr<const dkr::runtime::custom_music::DecodedMusic> metadata;
     std::string pcm_sha256;
     std::size_t retained_bytes = 0;
+    bool disk_backed = false;
 };
 Prepared prepare(Bytes encoded, const dkr::runtime::custom_tracks::MusicInfo&, std::stop_token,
-                 std::size_t retain_budget = 0);
+                 std::size_t retain_budget = 0, bool spill = false);
 
 // Only ordinary course loading or the confirmed owned scene continuation may
 // open a decoder. Audio mixing and checkpoint replay never grant this scope.

@@ -1,18 +1,18 @@
 void DrawLibraryPageHeader(float width, const dkr::store::Snapshot& store) {
-    const float refresh = PaddockImportButtonWidth("Refreshing...");
+    const float refresh = 136.F;
     const float website = PaddockImportButtonWidth("Website");
     const float actions = refresh + website + 12.F;
     DrawSharedPageHeader(
         width, "MOD LIBRARY",
         store.user.is_null()
-            ? "Free community mods for DKR-R"
+            ? ""
             : dkr::localisation::format("library.signed_in", {{"name", StoreText(store.user, "displayName", 100)}}),
         actions, [&] {
             ImGui::BeginDisabled(store.loading);
-            if (PaddockImportButton(store.writing   ? "Saving...###library-refresh"
-                                    : store.loading ? "Refreshing...###library-refresh"
-                                                    : "Refresh###library-refresh",
-                                    std::min(width, refresh), true)) {
+            if (PageHeaderButton(store.writing   ? "Saving...###library-refresh"
+                                 : store.loading ? "Refreshing...###library-refresh"
+                                                 : "Refresh###library-refresh",
+                                 std::min(width, refresh), 56.F)) {
                 g_mod_store.message_page = std::to_string(g_mod_store.page);
                 dkr::store::service().refresh();
             }

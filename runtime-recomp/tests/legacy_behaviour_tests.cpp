@@ -5,6 +5,7 @@
 #include "legacy_character_artifact.hpp"
 #include "legacy_runtime_session.hpp"
 #include "online_mod_manifest.hpp"
+#include "official_catalogue.hpp"
 #include "legacy_mod_stage.hpp"
 #include <json/json.hpp>
 #include <bit>
@@ -220,6 +221,36 @@ void contracts() {
     m.content.push_back({online::Kind::Character, std::string(64, 'c'), "Custom", std::string(64, 'b'),
                          std::string(64, 'd'), std::string(64, 'c'), CharacterAdapterVersion, id, BehaviourAbi});
     check(online::decode(online::encode(m)) == m, "Online contract round trip.");
+    {
+        auto catalogue = m;
+        const std::string track(64, 'a');
+        catalogue.payloads.push_back({online::PayloadKind::TrackLab, track, "", 16});
+        catalogue.content.push_back({online::Kind::TrackLab, track, "Arena", track, track, track, 1});
+        const std::array selected{track, m.content.front().id};
+        const auto choose = [&](std::string_view room, std::span<const std::string> ids) {
+            return online::select_official_content(room, "us.v77", catalogue, ids);
+        };
+        check(!online::has_mods(choose("official-1", {})), "Room 1 must stay stock.");
+        rejects([&] { choose("official-1", selected); });
+        for (auto room : {"official-2", "official-3"}) {
+            check(choose(room, selected).content.size() == 2, "Selected track and character.");
+            auto approved = choose(room, selected);
+            auto offer = online::identity(approved);
+            online::validate_official_content(room, "us.v77", offer, approved);
+            rejects([&] { online::validate_official_content("official-1", "us.v77", offer, approved); });
+            rejects([&] { online::validate_official_content(room, "us.v80", offer, approved); });
+            rejects([&] { online::validate_official_content(room, "us.v77", track, approved); });
+            approved.custom_ai = true;
+            rejects([&] { online::validate_official_content(room, "us.v77", online::identity(approved), approved); });
+            auto one = choose(room, std::span(selected).first(1));
+            check(one.payloads.size() == 1 && one.payloads[0].digest == track, "Unselected downloads excluded.");
+            rejects([&] { choose(room, std::array{track, track}); });
+            rejects([&] { choose(room, std::array{std::string(64, 'f')}); });
+        }
+        rejects([&] { online::select_official_content("official-2", "us.v80", catalogue, selected); });
+        catalogue.code.emplace_back();
+        rejects([&] { choose("official-3", selected); });
+    }
     const auto mid = online::identity(m);
     m.content[0].behaviour = behaviour_identity(c);
     check(online::identity(m) != mid, "Online identity omitted behaviour.");

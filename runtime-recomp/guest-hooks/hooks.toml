@@ -4,6 +4,15 @@
 # (scripts/camera_scene_kernel.py). Every hook applies exactly once per payload.
 schema = 1
 
+# A queued arena sound can have no ALSoundState. Retail would dereference
+# the null state at +8. Drop only that event, before the function prologue.
+# sndp_voice_handler still pops the next event and advances the audio clock.
+[[hook]]
+id = "owned-empty-sound-event"
+function = "sndp_handle_event"
+payloads = ["owned"]
+entry = "if (MEM_W(0x4, ctx->r5) == 0) return;"
+
 # Parallel or coincident checkpoint planes can make the projection non-finite.
 # Keep the last valid progress when no crossing can be established. If the
 # crossing was already accepted, start the new segment at its beginning.

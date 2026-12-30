@@ -73,66 +73,92 @@ FinishAction DrawTrackFinish(float width, const LocalReplay& run, const LocalRep
     const auto loss =
         previous ? dkr::library_ui::largest_lap_loss(run.lap_times, previous->lap_times) : dkr::library_ui::LapLoss{};
     FinishAction action;
-    DrawOlCard(width, OlPanelLook{}, [&](float inner) {
-        const bool summary = RunPreference(RunOption::FinishSummary);
-        const bool side_by_side = summary && inner >= 640.F;
-        const float left = side_by_side ? std::clamp(inner * .42F, 268.F, 500.F) : inner;
-        ImGui::BeginGroup();
-        OlText("Last run   /   " + run.racer + "   /   " + run.vehicle, 15.F, kOlSoft, left);
-        OlHeading(run.course, 28.F, kOlCream, left, 1.2F);
-        if (summary) {
-            PaddockText(OlSignType(38.F, 1.2F), PaddockRgb(kOlInk), RunClock(run.time), left);
-            const auto delta = previous ? run.time - previous->time : 0;
-            const std::string verdict = !previous    ? "First recorded time"
-                                        : delta == 0 ? "Matched your personal best"
-                                        : delta > 0  ? FinishDifference(delta) + " off your best"
-                                                     : "Personal best by " + FinishDifference(delta);
-            OlText(verdict, 18.F, delta > 0 ? kOlAmber : kOlGoText, left, true);
-        }
-        if (run.beat_ghost)
-            DrawRaceBadge("GHOST BEATEN", {.11F, .29F, .24F, 1.F});
-        ImGui::EndGroup();
-        if (summary) {
-            if (side_by_side)
-                ImGui::SameLine(0.F, 22.F);
-            ImGui::BeginGroup();
-            DrawFinishSplits(run, previous, loss.lap, side_by_side ? inner - left - 22.F : inner);
-            ImGui::EndGroup();
-        }
-        if (!retained)
-            OlText("Your replay retention setting kept the personal best.", 14.F, kOlSoft, inner);
-        PaddockGap(8.F);
-        {
-            const OlDisabled busy(!ready);
-            if (ready && std::exchange(g_focus_finish_action, false))
-                ImGui::SetKeyboardFocusHere();
-            const char* race = previous ? "Race my best" : "Race this run";
-            const float primary = std::min(inner, OlSectionTabWidth(race, 22.F) + 12.F);
-            if (OlCta(race, OlCtaColour::Green, primary)) {
-                const auto& ghost = previous && (!retained || previous->time <= run.time) ? *previous : run;
-                action = {FinishAction::Race, ghost.file};
+    const bool summary = RunPreference(RunOption::FinishSummary);
+    // The normal card has 18 px of padding on each side. Keep its original
+    // breakpoint, but give the next Start Run row room on short displays.
+    const bool compact = summary && width >= 780.F + 2.F * 18.F && ImGui::GetIO().DisplaySize.y < 960.F;
+    DrawOlCard(
+        width, OlPanelLook{},
+        [&](float inner) {
+            // The finish panel lives below the fixed tabs. At handheld heights,
+            // leave the next start controls on screen until splits are requested.
+            static bool expanded = false;
+            const char* toggle = expanded ? "Hide splits" : "Show splits";
+            const float toggle_width = OlButtonWidth(toggle);
+            if (compact) {
+                const float info_width = std::max(1.F, inner - toggle_width - 12.F);
+                const auto text = "Last run  /  " + run.course + "  /  " + RunClock(run.time);
+                ImGui::BeginGroup();
+                OlParagraph(text, 17.F, kOlCream, info_width, true);
+                OlText(run.racer + "  /  " + run.vehicle, 14.F, kOlSoft, info_width);
+                ImGui::EndGroup();
+                ImGui::SameLine(0.F, 12.F);
+                if (OlButton(toggle, OlTone::Plain, toggle_width))
+                    expanded = !expanded;
             }
-            float used = primary;
-            auto watch = [&](const std::string& label, unsigned lap) {
-                const float button = OlButtonWidth(label.c_str());
-                if (used + 8.F + button <= inner) {
-                    ImGui::SameLine(0.F, 8.F);
-                    used += 8.F + button;
-                } else {
-                    used = button;
+            if (!compact || expanded) {
+                const bool side_by_side = summary && inner >= 640.F;
+                const float left = side_by_side ? std::clamp(inner * .42F, 268.F, 500.F) : inner;
+                ImGui::BeginGroup();
+                OlText("Last run   /   " + run.racer + "   /   " + run.vehicle, 15.F, kOlSoft, left);
+                OlHeading(run.course, 28.F, kOlCream, left, 1.2F);
+                if (summary) {
+                    PaddockText(OlSignType(38.F, 1.2F), PaddockRgb(kOlInk), RunClock(run.time), left);
+                    const auto delta = previous ? run.time - previous->time : 0;
+                    const std::string verdict = !previous    ? "First recorded time"
+                                                : delta == 0 ? "Matched your personal best"
+                                                : delta > 0  ? FinishDifference(delta) + " off your best"
+                                                             : "Personal best by " + FinishDifference(delta);
+                    OlText(verdict, 18.F, delta > 0 ? kOlAmber : kOlGoText, left, true);
                 }
-                if (OlButton(label.c_str(), OlTone::Plain, std::min(inner, button), nullptr, 52.F))
-                    action = {FinishAction::Watch, run.file, lap};
-            };
-            if (retained) {
-                if (loss.lap)
-                    watch("Watch lap " + std::to_string(loss.lap), loss.lap);
-                watch("Watch Replay", 0);
+                if (run.beat_ghost)
+                    DrawRaceBadge("GHOST BEATEN", {.11F, .29F, .24F, 1.F});
+                ImGui::EndGroup();
+                if (summary) {
+                    if (side_by_side)
+                        ImGui::SameLine(0.F, 22.F);
+                    ImGui::BeginGroup();
+                    DrawFinishSplits(run, previous, loss.lap, side_by_side ? inner - left - 22.F : inner);
+                    ImGui::EndGroup();
+                }
+            } else if (run.beat_ghost)
+                DrawRaceBadge("GHOST BEATEN", {.11F, .29F, .24F, 1.F});
+            if (!retained)
+                OlText("Your replay retention setting kept the personal best.", 14.F, kOlSoft, inner);
+            PaddockGap(8.F);
+            {
+                const OlDisabled busy(!ready);
+                if (ready && std::exchange(g_focus_finish_action, false))
+                    ImGui::SetKeyboardFocusHere();
+                const char* race = previous ? "Race my best" : "Race this run";
+                const float primary = std::min(inner, OlSectionTabWidth(race, 22.F) + 12.F);
+                if (OlCta(race, OlCtaColour::Green, primary)) {
+                    const auto& ghost = previous && (!retained || previous->time <= run.time) ? *previous : run;
+                    action = {FinishAction::Race, ghost.file};
+                }
+                float used = primary;
+                auto watch = [&](const std::string& label, unsigned lap) {
+                    const float button = OlButtonWidth(label.c_str());
+                    if (used + 8.F + button <= inner) {
+                        ImGui::SameLine(0.F, 8.F);
+                        used += 8.F + button;
+                    } else {
+                        used = button;
+                    }
+                    if (OlButton(label.c_str(), OlTone::Plain, std::min(inner, button), nullptr, 52.F))
+                        action = {FinishAction::Watch, run.file, lap};
+                };
+                if (retained) {
+                    if (loss.lap)
+                        watch("Watch lap " + std::to_string(loss.lap), loss.lap);
+                    watch("Watch Replay", 0);
+                }
             }
-        }
-        if (retained && RunPreference(RunOption::PostPrompt) && !g_leaderboard_layout_check)
-            DrawReplayPosting(run, inner, true);
-    });
-    PaddockGap(8.F);
+            if (retained && RunPreference(RunOption::PostPrompt) && !g_leaderboard_layout_check)
+                DrawReplayPosting(run, inner, true);
+        },
+        compact ? 10.F : 18.F);
+    if (!compact)
+        PaddockGap(8.F);
     return action;
 }

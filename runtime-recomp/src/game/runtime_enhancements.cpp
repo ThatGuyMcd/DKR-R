@@ -678,17 +678,18 @@ extern "C" void dkr_extended_frustum_end(std::uint8_t* rdram, recomp_context*) {
 }
 
 // render_scene, at retail's "numViewports < 2" test before the sky (funcs payload,
-// guest-hooks "split-screen-full-detail-sky"): with "Full detail in split screen"
-// every split viewport takes the one-player path and draws the level's skydome
+// guest-hooks "split-screen-full-detail-sky"): every offline split viewport
+// draws the loaded level's skydome, including a custom track's chosen sky
 // (mtx_world_origin + skydome_render, which follows each viewport's camera).
 // Levels without a skydome keep the multiplayer gradient. Weather keeps its own
 // numViewports test and stays off.
 extern "C" int dkr_split_screen_sky(std::uint8_t* rdram) {
-    if (!SplitScreenFullDetail(rdram))
+    const int layout = MEM_W(0, RdramAddress(viewport_layout_address()));
+    if (layout < 1 || layout > 3)
         return 0;
     const std::uint32_t header_address =
         static_cast<std::uint32_t>(MEM_W(0, RdramAddress(current_level_header_address())));
-    if (header_address < 0x80000000U || header_address >= 0x80800000U)
+    if (header_address < 0x80000000U || header_address > 0x80800000U - kLevelHeaderSkyDomeOffset - 1)
         return 0;
     return static_cast<std::int8_t>(MEM_BU(kLevelHeaderSkyDomeOffset, RdramAddress(header_address))) != -1 ? 1 : 0;
 }

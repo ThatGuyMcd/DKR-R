@@ -94,8 +94,9 @@ void StoreUploads(float width, const dkr::store::Snapshot& store) {
                     StoreChooseUpload(StoreText(row, "kind", 32), StoreText(row, "id", 160));
                 if (StoreButton("Cancel unfinished upload")) {
                     const auto id = StoreText(row, "id", 160);
-                    StoreConfirm("Cancel upload?", StoreText(row, "fileName", 180), "Cancel upload",
-                                 [id] { dkr::store::service().cancel_upload(id); });
+                    StoreConfirm("Cancel upload?", "This stops the transfer. The original file stays on this device.",
+                                 "Cancel upload", [id] { dkr::store::service().cancel_upload(id); },
+                                 {{"File", StoreText(row, "fileName", 180)}, {"Transfer", state}});
                 }
             } else if (state == "completed") {
                 if (row.contains("asset") && StoreButton("Use in listing"))
@@ -263,15 +264,19 @@ void StoreEditor(float width, const dkr::store::Snapshot& store) {
                     const auto input = StoreJson{{"id", g_mod_store.request},
                                                  {"expectedRevision", StoreInt(*request, "revision")},
                                                  {"draft", StoreDraft()}};
-                    StoreConfirm("Publish this mod?",
-                                 StoreText(draft, "title", 100) + " will become available to everyone.", "Publish",
-                                 [input] { StoreAction("request.publish", input); });
+                    StoreConfirm("Publish this mod?", "This release will be available to everyone.", "Publish mod",
+                                 [input] { StoreAction("request.publish", input); },
+                                 {{"Mod", StoreText(draft, "title", 100)},
+                                  {"Category", StoreText(draft, "category", 64)},
+                                  {"Request", g_mod_store.request}});
                 } else {
                     const auto input = StoreJson{{"id", g_mod_store.editor},
                                                  {"expectedRevision", StoreInt(g_mod_store.draft, "revision")}};
-                    StoreConfirm("Publish this listing?",
-                                 StoreText(draft, "title", 100) + " will become available to everyone.", "Publish",
-                                 [input] { StoreAction("catalogue.publish", input); });
+                    StoreConfirm("Publish this listing?", "This release will be available to everyone.",
+                                 "Publish listing", [input] { StoreAction("catalogue.publish", input); },
+                                 {{"Listing", StoreText(draft, "title", 100)},
+                                  {"Category", StoreText(draft, "category", 64)},
+                                  {"Preview", StoreText(draft, "description", 1000)}});
                 }
             }
             ImGui::EndDisabled();
@@ -359,8 +364,13 @@ void StoreStaffRequest(const StoreJson& row, float width, const dkr::store::Snap
                                   {"checks", checks},
                                   {"decision", decision},
                                   {"message", message}};
-            StoreConfirm("Confirm request decision", StoreText(row, "title", 200) + "\n" + message, "Send decision",
-                         [input] { StoreAction("request.decide", input); });
+            StoreConfirm("Confirm request decision", "The creator will receive your decision.", "Send decision",
+                         [input] { StoreAction("request.decide", input); },
+                         {{"Request", StoreText(row, "title", 200)},
+                          {"Decision", decision == "approve"  ? "Approve"
+                                       : decision == "reject" ? "Decline"
+                                                              : "Ask for changes"},
+                          {"Message", message}});
         };
         ImGui::BeginDisabled(!all);
         if (StoreButton("Approve", 0, true))
@@ -388,10 +398,17 @@ void StoreStaffRequest(const StoreJson& row, float width, const dkr::store::Snap
     }
     ImGui::EndDisabled();
 }
-void StoreManagement(float width, const dkr::store::Snapshot& store) {
+void StoreManagementTabs(float width, const dkr::store::Snapshot& store) {
     if (!dkr::store::staff(store.user))
         return;
-    StoreHeading("Manage library", width);
+    if (g_mod_store.staff_tab < 0) {
+        StoreHeading("Manage library", width);
+        return;
+    }
+    if (StoreButton("Back to Manage library")) {
+        StoreNavigate([] { g_mod_store.staff_tab = -1; });
+        return;
+    }
     std::vector<std::string> tabs{"Requests", "Reports", "Listings", "Uploads"};
     if (dkr::store::admin(store.user)) {
         tabs.push_back("Activity");
@@ -406,6 +423,45 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
                 dkr::store::service().load_staff_files();
             }
         });
+}
+void StoreManagement(float width, const dkr::store::Snapshot& store) {
+    if (!dkr::store::staff(store.user))
+        return;
+    constexpr std::array headings{"Requests", "Reports", "Listings", "Uploads", "Activity", "Staff access"};
+    const int visible = dkr::store::admin(store.user) ? 6 : 4;
+    if (g_mod_store.staff_tab < 0 || g_mod_store.staff_tab >= visible) {
+        const bool pair = width >= 540.F;
+        const float tile = pair ? (width - 12.F) * .5F : width;
+        for (int i = 0; i < visible; ++i) {
+            if (pair && i % 2)
+                ImGui::SameLine(0.F, 12.F);
+            else if (i)
+                PaddockGap(10.F);
+            if (PaddockButton(headings[i], PaddockButtonKind::Settings, tile, 62.F)) {
+                StoreNavigate([i] {
+                    g_mod_store.staff_tab = i;
+                    if (i == 3) {
+                        g_mod_store.picker_upload = false;
+                        dkr::store::service().load_staff_files();
+                    }
+                });
+            }
+            StoreControlFocus();
+        }
+        PaddockGap(10.F);
+        if (StoreButton("New listing", width, true)) {
+            StoreNavigate([] {
+                g_mod_store.staff_tab = 2;
+                g_mod_store.request.clear();
+                StoreLoadDraft(StoreJson::object());
+            });
+        }
+        return;
+    }
+    if (g_mod_store.staff_tab >= 0 && (g_mod_store.staff_tab != 0 || g_mod_store.request.empty())) {
+        StoreHeading(headings[g_mod_store.staff_tab], width, 20);
+        PaddockGap(8.F);
+    }
     if (g_mod_store.staff_tab == 0) {
         const auto requests = store.staff.value("requests", StoreJson::array());
         if (!g_mod_store.request.empty()) {
@@ -440,6 +496,13 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
         StoreMore("staff-requests", matching, width);
     } else if (g_mod_store.staff_tab == 1) {
         const auto reports = store.staff.value("reports", StoreJson::array());
+        const auto resolved = [](const StoreJson& report) {
+            const auto status = StoreText(report, "status", 30);
+            const auto state = StoreText(report, "state", 30);
+            return status == "resolved" || status == "closed" || state == "resolved" || state == "closed" ||
+                   (report.contains("resolvedAt") && !report["resolvedAt"].is_null() && report["resolvedAt"] != 0 &&
+                    report["resolvedAt"] != "");
+        };
         if (!g_mod_store.staff_report.empty()) {
             if (StoreBack("Back to reports", [] { g_mod_store.staff_report.clear(); }))
                 return;
@@ -461,8 +524,15 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
                 StoreNote(StoreText(review_copy, "text", 4000), width, false);
             }
             const auto key = "report-decision-" + g_mod_store.staff_report;
+            if (resolved(*report)) {
+                StoreHeading("Resolved report", width, 18);
+                StoreNote(StoreText(*report, "action", 100), width);
+                StoreNote(StoreText(*report, "decisionReason", 1600), width, false);
+                return;
+            }
             ImGui::BeginDisabled(StoreBusyAction(store));
-            StoreField(key.c_str(), "Decision reason", std::min(width, 820.F), 1600, true);
+            StoreHeading("Resolve report", width, 18);
+            StoreField(key.c_str(), "Moderation notes", std::min(width, 820.F), 1600, true);
             for (const auto& [label, action] : std::vector<std::pair<std::string, std::string>>{
                      {"Keep review", "keep"}, {"Hide review", "hide"}, {"Restore review", "restore"}}) {
                 if (StoreButton(label)) {
@@ -471,17 +541,23 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
                                           {"expectedReviewRevision", StoreInt(review_copy, "revision")},
                                           {"action", action},
                                           {"reason", g_mod_store.fields[key]}};
-                    StoreConfirm(label + "?",
-                                 StoreText(review_copy, "displayName", 100) + "\n" + g_mod_store.fields[key], label,
-                                 [input] { StoreAction("report.resolve", input); });
+                    StoreConfirm(label + "?", "This resolves the selected report.", label,
+                                 [input] { StoreAction("report.resolve", input); },
+                                 {{"Reviewer", StoreText(review_copy, "displayName", 100)},
+                                  {"Reported text", StoreText(review_copy, "text", 4000)},
+                                  {"Moderation notes", g_mod_store.fields[key]}});
                 }
             }
             ImGui::EndDisabled();
             return;
         }
+        g_mod_store.report_filter =
+            StoreTabLine({"Open reports", "Resolved reports"}, g_mod_store.report_filter, width, "report-views");
         StoreField("staff-report-search", "Find a report", std::min(width, 760.F), 200);
         std::size_t matching = 0;
         for (const auto& row : reports) {
+            if (resolved(row) != (g_mod_store.report_filter == 1))
+                continue;
             if (!StoreMatches(StoreText(row, "reason", 1600), g_mod_store.fields["staff-report-search"]))
                 continue;
             if (++matching > std::size_t(StoreLimit("reports")))
@@ -564,13 +640,15 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
             if (dkr::store::admin(store.user) &&
                 StoreButton(row.value("archived", false) ? "Restore listing" : "Archive listing")) {
                 const bool archived = row.value("archived", false);
-                StoreConfirm(archived ? "Restore this listing?" : "Archive this listing?",
-                             StoreText(row, "title", 200) + "\nInstalled copies are kept.",
-                             archived ? "Restore" : "Archive", [row, archived] {
+                StoreConfirm(archived ? "Restore this listing?" : "Archive this listing?", "Installed copies are kept.",
+                             archived ? "Restore listing" : "Archive listing",
+                             [row, archived] {
                                  StoreAction("catalogue.archive", {{"id", row["id"]},
                                                                    {"archived", !archived},
                                                                    {"expectedRevision", StoreInt(row, "revision")}});
-                             });
+                             },
+                             {{"Listing", StoreText(row, "title", 200)},
+                              {"Visibility", archived ? "Return to the library" : "Remove from the library"}});
             }
             ImGui::PopID();
         }
@@ -623,9 +701,12 @@ void StoreManagement(float width, const dkr::store::Snapshot& store) {
             ImGui::BeginDisabled(StoreBusyAction(store) || current == roles[role]);
             if (StoreButton("Save role")) {
                 const std::string new_role = roles[role];
-                StoreConfirm("Change staff access?",
-                             StoreText(row, "displayName", 100) + "\n" + current + " -> " + new_role, "Change role",
-                             [id, new_role] { StoreAction("admin.role", {{"accountId", id}, {"role", new_role}}); });
+                StoreConfirm("Change staff access?", "Check the account and its new permissions.",
+                             "Change staff access",
+                             [id, new_role] { StoreAction("admin.role", {{"accountId", id}, {"role", new_role}}); },
+                             {{"Account", StoreText(row, "displayName", 100)},
+                              {"Current role", current},
+                              {"New role", new_role}});
             }
             ImGui::EndDisabled();
             ImGui::PopID();

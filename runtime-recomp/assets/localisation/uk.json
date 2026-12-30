@@ -3,7 +3,10 @@
   "name": "Українська (Ukrainian)",
   "review": "Draft; native-speaker review pending",
   "messages": {
-    "play.start_game": "ПОЧАТИ ЗВИЧАЙНУ ГРУ",
+    "play.start_game": "ПОЧАТИ ГРУ",
+    "play.start_modded_game": "ГРАТИ З МОДАМИ",
+    "play.using_vanilla": "Використовується збереження без модів",
+    "play.using_modded": "Використовується збереження з модами",
     "play.speedrunning_leaderboards": "СПІДРАНИ Й ТАБЛИЦІ ЛІДЕРІВ",
     "play.skip_launcher": "Пропускати лаунчер",
     "play.skip_launcher_help": "Автоматично запускати вибрану гру. Вимкнути можна в розділі «Грати» у внутрішньоігровому меню.",

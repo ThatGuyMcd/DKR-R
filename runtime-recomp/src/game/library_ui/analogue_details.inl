@@ -1,7 +1,7 @@
 // Included after the retained control and catalogue helpers. Device preferences
 // remain in the existing profile; this owner never changes a mod or its config.
 struct LibraryAnalogueUi {
-    int player = 0, last_frame = -1;
+    int player = 0, last_frame = -1, page = 0;
     ImGuiContext* context = nullptr;
     dkr::library_ui::CaptureTarget capture;
     bool session_requested = false;
@@ -70,57 +70,70 @@ void DrawLibraryAnalogueSettings(float width) {
     PaddockGap(18.F);
     ControlsHeading("Analogue driving controls", width);
     ImGui::BeginDisabled(ui.capture.player.has_value());
+    CodeSectionTabs("analogue-sections", ui.page, {"Bindings", "Accelerator", "Brake", "Session"}, width);
+    PaddockGap(8.F);
     SettingsDropdown("analogue-profile-player", "Local player", &ui.player,
                      {"Player 1", "Player 2", "Player 3", "Player 4"}, width);
     const unsigned player = unsigned(ui.player);
     auto profile = driving::profile(player);
     (void)dkr::runtime::platform::player_input_preview(player);
-    PaddockGap(12.F);
-    if (SettingsCheck("analogue-profile-enabled", "Use analogue accelerator and brake for this player",
-                      &profile.enabled, width)) {
-        driving::configure(player, profile);
-        SaveSettings();
+    if (ui.page == 0 || ui.page == 3) {
+        PaddockGap(12.F);
+        if (SettingsCheck("analogue-profile-enabled", "Use analogue accelerator and brake for this player",
+                          &profile.enabled, width)) {
+            driving::configure(player, profile);
+            SaveSettings();
+        }
+        PaddockGap(10.F);
+        if (SettingsButton("Apply RT / LT driving layout", width)) {
+            input::set_controller_binding(player, input::Action::AnalogueAccelerator,
+                                          input::encode_controller_axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, true));
+            input::set_controller_binding(player, input::Action::AnalogueBrake,
+                                          input::encode_controller_axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, true));
+            input::set_controller_binding(player, input::Action::Z, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+            if (input::controller_binding(player, input::Action::L) == SDL_CONTROLLER_BUTTON_LEFTSHOULDER)
+                input::set_controller_binding(player, input::Action::L, input::kUnbound);
+            profile.enabled = true;
+            driving::configure(player, profile);
+            SaveSettings();
+        }
+        ControlsNote(
+            "RT accelerates, LT brakes, LB uses items. The preset replaces conflicting item/L bindings. Keyboard and face-button fallbacks stay available.",
+            width);
+        if (dkr::runtime::platform::controller_instance_for_player(player) < 0)
+            ControlsNote("No controller is assigned to this player. Assign one in Controls > Device.", width);
     }
-    PaddockGap(10.F);
-    if (SettingsButton("Apply RT / LT driving layout", width)) {
-        input::set_controller_binding(player, input::Action::AnalogueAccelerator,
-                                      input::encode_controller_axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, true));
-        input::set_controller_binding(player, input::Action::AnalogueBrake,
-                                      input::encode_controller_axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, true));
-        input::set_controller_binding(player, input::Action::Z, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-        if (input::controller_binding(player, input::Action::L) == SDL_CONTROLLER_BUTTON_LEFTSHOULDER)
-            input::set_controller_binding(player, input::Action::L, input::kUnbound);
-        profile.enabled = true;
-        driving::configure(player, profile);
-        SaveSettings();
-    }
-    ControlsNote(
-        "RT accelerates, LT brakes, LB uses items. The preset replaces conflicting item/L bindings. Keyboard and face-button fallbacks stay available.",
-        width);
-    if (dkr::runtime::platform::controller_instance_for_player(player) < 0)
-        ControlsNote("No controller is assigned to this player. Assign one in Controls > Device.", width);
+    if (ui.page == 3)
+        ControlsNote(LibrarySessionAnalogue()
+                         ? "Active in this session. Changes affect this local player only."
+                         : "No active analogue code in this session. This profile stays on this device.",
+                     width);
     for (unsigned channel = 0; channel < 2; ++channel) {
+        if ((ui.page == 1 && channel != 0) || (ui.page == 2 && channel != 1))
+            continue;
         ImGui::PushID(int(channel));
         auto& calibration = channel ? profile.brake : profile.accelerator;
         const auto action = channel ? input::Action::AnalogueBrake : input::Action::AnalogueAccelerator;
         PaddockGap(14.F);
         ControlsHeading(channel ? "Brake" : "Accelerator", width);
-        const auto binding = input::controller_binding_name(input::controller_binding(player, action));
-        if (SettingsButton((binding + "##analogue-controller").c_str(), width))
-            LibraryBeginAnalogueCapture(action, CaptureDevice::Controller);
-        PaddockGap(8.F);
-        if (input::keyboard_player() == int(player)) {
-            const auto key = input::keyboard_binding_name(input::keyboard_binding(player, action));
-            if (SettingsButton(("Keyboard: " + key + "##analogue-keyboard").c_str(), width))
-                LibraryBeginAnalogueCapture(action, CaptureDevice::Keyboard);
+        if (ui.page == 0) {
+            const auto binding = input::controller_binding_name(input::controller_binding(player, action));
+            if (SettingsButton((binding + "##analogue-controller").c_str(), width))
+                LibraryBeginAnalogueCapture(action, CaptureDevice::Controller);
             PaddockGap(8.F);
+            if (input::keyboard_player() == int(player)) {
+                const auto key = input::keyboard_binding_name(input::keyboard_binding(player, action));
+                if (SettingsButton(("Keyboard: " + key + "##analogue-keyboard").c_str(), width))
+                    LibraryBeginAnalogueCapture(action, CaptureDevice::Keyboard);
+                PaddockGap(8.F);
+            }
         }
         const auto preview = driving::unpack(driving::preview[player].load());
         const float amount = driving::ratio(channel ? preview.brake : preview.accelerator);
         const auto label = std::to_string(int(std::lround(amount * 100))) + "%";
         ImGui::ProgressBar(amount, {width, 20.F}, label.c_str());
         PaddockGap(10.F);
-        if (ImGui::TreeNode("Calibration")) {
+        if (ui.page == 1 || ui.page == 2) {
             const auto percent = [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; };
             const float inner = std::max(100.F, ImGui::GetContentRegionAvail().x);
             bool changed = false;
@@ -136,7 +149,6 @@ void DrawLibraryAnalogueSettings(float width) {
                 driving::configure(player, profile);
                 SaveSettings();
             }
-            ImGui::TreePop();
         }
         ImGui::PopID();
     }
@@ -198,7 +210,8 @@ void DrawSessionAnalogueModal() {
     if (!ImGui::IsPopupOpen(name))
         return;
     const auto display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowSize({std::min(760.F, display.x - 32.F), std::min(960.F, display.y - 32.F)},
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
+    ImGui::SetNextWindowSize({std::min(760.F, display.x - 32.F), std::min(680.F, display.y - 32.F)},
                              ImGuiCond_Appearing);
     if (!BeginPaddockModalWindow(name, ImGuiWindowFlags_NoSavedSettings))
         return;
@@ -212,7 +225,7 @@ void DrawSessionAnalogueModal() {
         PaddockModalText("This online mod is no longer active.");
     ImGui::EndChild();
     PaddockGap(12.F);
-    if (PaddockButton("Close", PaddockButtonKind::Plain)) {
+    if (PaddockButton("Done", PaddockButtonKind::Confirm)) {
         LibraryCancelAnalogueCapture();
         ImGui::CloseCurrentPopup();
     }

@@ -3,7 +3,10 @@
   "name": "Italiano (Italian)",
   "review": "Draft; native-speaker review pending",
   "messages": {
-    "play.start_game": "AVVIA PARTITA LIBERA",
+    "play.start_game": "AVVIA PARTITA",
+    "play.start_modded_game": "AVVIA CON MOD",
+    "play.using_vanilla": "Salvataggio originale in uso",
+    "play.using_modded": "Salvataggio con mod in uso",
     "play.speedrunning_leaderboards": "SPEEDRUNNING E CLASSIFICHE",
     "play.skip_launcher": "Salta il launcher",
     "play.skip_launcher_help": "Avvia automaticamente il gioco selezionato. Disattiva questa opzione in Gioca nel menu in gioco.",

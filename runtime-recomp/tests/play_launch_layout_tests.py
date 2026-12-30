@@ -161,8 +161,11 @@ def main():
         assert rows[2]["body-scroll"] == rows[2]["body-max"], result
         assert all(row["body-scrollbar"] == (row["body-max"] > 0) for row in rows), result
         assert all(abs(row["body-right"] - row["panel-right"]) <= 1 for row in rows), result
-        assert all(row["enabled"] == bool(args.rom) for row in rows), result
-        if args.rom:
+        # A running session can return to the game even without a launcher
+        # ROM selection. The isolated overlay includes a separate Exit ROM.
+        can_play = args.surface == "overlay" or bool(args.rom)
+        assert all(row["enabled"] == can_play for row in rows), result
+        if can_play:
             assert rows[0]["focused"] == 1 and rows[1]["focused"] == 0, result
             assert all(row["nav-main"] == 1 for row in rows), result
     for row in rows:
@@ -172,17 +175,28 @@ def main():
             button_width = row["button-right"] - row["button-left"]
             assert 0 < button_width < row["available"] * 0.9, result
             if args.surface == "launcher":
+                assert row["exit-visible"] == 0, result
                 assert row["speedrunning-visible"] == 1, result
-                assert row["button-right"] < row["speedrunning-left"], result
+                assert row["speedrunning-right"] < row["button-left"], result
                 assert row["top"] == row["speedrunning-top"] and row["bottom"] == row["speedrunning-bottom"], result
                 speedrunning_width = row["speedrunning-right"] - row["speedrunning-left"]
-                assert abs(button_width - speedrunning_width) <= 1, result
-                assert abs(row["button-left"] + row["speedrunning-right"] - row["bar-left"] - row["bar-right"]) <= 2, (
-                    result
-                )
+                assert abs(row["button-left"] - row["speedrunning-right"] - 12) <= 1, result
+                if row["available"] >= 900:
+                    assert abs(button_width / (button_width + speedrunning_width) - 0.427) < 0.005, result
+                    assert row["speedrunning-left"] - row["bar-left"] > 160, result
+                    assert 0 <= row["bar-right"] - row["button-right"] <= 48, result
+                else:
+                    assert abs(button_width - speedrunning_width) <= 1, result
+                    assert (
+                        abs(row["speedrunning-left"] + row["button-right"] - row["bar-left"] - row["bar-right"]) <= 2
+                    ), result
             else:
                 assert row["speedrunning-visible"] == 0, result
-                assert abs(row["button-left"] + row["button-right"] - row["bar-left"] - row["bar-right"]) <= 2, result
+                assert row["exit-visible"] == 1, result
+                assert row["top"] == row["exit-top"] and row["bottom"] == row["exit-bottom"], result
+                assert abs(row["exit-left"] - row["button-right"] - 12) <= 1, result
+                assert abs(row["exit-right"] - row["exit-left"] - button_width) <= 1, result
+                assert abs(row["button-left"] + row["exit-right"] - row["bar-left"] - row["bar-right"]) <= 2, result
     dimensions = {
         "small": (1024, 600),
         "short": (1280, 720),

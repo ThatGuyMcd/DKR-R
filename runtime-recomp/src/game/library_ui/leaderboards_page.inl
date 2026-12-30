@@ -453,7 +453,7 @@ void RefreshPublishedReplayTimes(const std::string& owner) {
 std::function<void()> SubmitRankedReplay(const std::filesystem::path& file, const std::filesystem::path& profile,
                                          bool personal_best, bool link_local = false, std::string expected_owner = {}) {
     const auto owner = RankedRunsOwner();
-    if (link_local && owner != expected_owner)
+    if ((link_local || !expected_owner.empty()) && owner != expected_owner)
         throw std::runtime_error("Your signed-in account changed. Confirm the Discord account again.");
     auto metadata = ReadReplaySidecar(file);
     if (owner.empty() || file.parent_path() != profile / "speedruns" || !OwnReplayFile(file, metadata))
@@ -552,7 +552,9 @@ void DrawLocalReplayPosting(const LocalReplay& replay, float width, const dkr::s
         ImGui::OpenPopup(popup);
     }
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
-    if (!BeginPaddedModal(popup, flags))
+    if (ImGui::IsPopupOpen(popup))
+        ImGui::SetNextWindowSize({std::min(640.F, ImGui::GetMainViewport()->WorkSize.x - 32.F), 0.F});
+    if (!BeginPaddockModalWindow(popup, flags))
         return;
     const auto name = StoreText(snapshot->user, "displayName", 100);
     const auto credit = name.empty() ? std::string("your signed-in Discord account") : name;
@@ -563,8 +565,9 @@ void DrawLocalReplayPosting(const LocalReplay& replay, float width, const dkr::s
     PaddockGap(10.F);
     const bool cancel = OlButton("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
                         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || confirmed_owner != owner;
-    ImGui::SameLine();
-    if (OlButton("Link & Post", OlTone::Go) && !cancel) {
+    if (ImGui::GetContentRegionAvail().x > 300.F)
+        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 154.F);
+    if (OlButton("Link & Post", OlTone::Go, 154.F) && !cancel) {
         RankedJob([file = replay.file, profile = g_config_directory, owner] {
             return SubmitRankedReplay(file, profile, false, true, owner);
         });
@@ -573,6 +576,29 @@ void DrawLocalReplayPosting(const LocalReplay& replay, float width, const dkr::s
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
+}
+
+bool DrawPostReplayReview(const LocalReplay& replay, bool still_selected) {
+    constexpr const char* title = "Post to leaderboard?";
+    if (!BeginSettingsDialog(title, title, 640.F))
+        return false;
+    const float inner = SettingsDialogInner();
+    const char* status = replay.personal_best ? "Personal best" : replay.beat_ghost ? "Ghost beaten" : "Ranked run";
+    DetailText("Review this recording before submitting it for verification.", inner);
+    DetailText(replay.course.empty() ? replay.title : replay.course, inner);
+    DetailText(LeaderboardTime(replay.time) + "  /  " + status, inner, kSetWarm);
+    PaddockGap(12.F);
+    const float action = std::max(1.F, std::min(178.F, (inner - 12.F) * .5F));
+    const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain, action) || !still_selected ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+    ImGui::SetItemDefaultFocus();
+    ImGui::SameLine(0.F, std::max(0.F, inner - 2.F * action));
+    const bool submit = PaddockButton("Submit run", PaddockButtonKind::Primary, action);
+    if (cancel || submit)
+        ImGui::CloseCurrentPopup();
+    EndSettingsDialog();
+    return submit && !cancel;
 }
 
 void DrawReplayPosting(const LocalReplay& replay, float width, bool explain = false) {
@@ -614,9 +640,20 @@ void DrawReplayPosting(const LocalReplay& replay, float width, bool explain = fa
             }
         }
         const OlDisabled busy(DialogJobRunning());
-        if (OlButton("Post to Leaderboard", OlTone::Go))
-            RankedJob([file = replay.file, profile = g_config_directory, best = merit] {
-                return SubmitRankedReplay(file, profile, best);
+        static std::string pending_owner;
+        static std::filesystem::path pending_file;
+        static std::filesystem::file_time_type pending_save;
+        if (OlButton("Post to Leaderboard", OlTone::Go)) {
+            pending_owner = owner;
+            pending_file = replay.file;
+            pending_save = replay.saved;
+            ImGui::OpenPopup("Post to leaderboard?");
+        }
+        if (DrawPostReplayReview(replay, pending_owner == owner && pending_file == replay.file &&
+                                             pending_save == replay.saved) &&
+            !DialogJobRunning())
+            RankedJob([file = replay.file, profile = g_config_directory, best = merit, owner] {
+                return SubmitRankedReplay(file, profile, best, false, owner);
             });
     }
 }
@@ -787,9 +824,9 @@ void DrawTakeoverHud(const trial::Progress& state, trial::PracticePhase phase) {
     ImGui::PopStyleColor();
 }
 
-void DrawTimeTrialHud(bool video = false) {
+void DrawTimeTrialHud(bool video = false, const trial::Progress* example = nullptr) {
     g_split_bounds.reset();
-    const auto state = trial::progress();
+    const auto state = example ? *example : trial::progress();
     const auto practice = trial::practice_phase();
     if (practice != trial::PracticePhase::None) {
         DrawTakeoverHud(state, practice);
@@ -809,29 +846,51 @@ void DrawTimeTrialHud(bool video = false) {
         draw->AddRectFilled(viewport->Pos, {viewport->Pos.x + viewport->Size.x, viewport->Pos.y + viewport->Size.y},
                             IM_COL32(6, 18, 28, 240));
     }
-    const auto corner = RunOverlayCorner(*viewport, RunPreference(RunOption::SplitPosition));
+    auto corner = RunOverlayCorner(*viewport, RunPreference(RunOption::SplitPosition));
+    const auto band = RunClockBand(viewport->WorkSize.y, corner.pivot.x != 0.F);
+    if (!video)
+        corner.position.y = viewport->WorkPos.y + (corner.pivot.y == 0.F ? band.top : band.bottom);
     ImGui::SetNextWindowPos(video ? ImVec2{viewport->WorkPos.x + 16.F, viewport->WorkPos.y + 16.F} : corner.position,
                             ImGuiCond_Always, video ? ImVec2{} : corner.pivot);
     if (video)
         ImGui::SetNextWindowSizeConstraints({0.F, 0.F}, {viewport->WorkSize.x * .47F, viewport->WorkSize.y * .48F});
     const bool contrast = !video && RunPreference(RunOption::Contrast);
     ImGui::SetNextWindowBgAlpha(video ? .78F : contrast ? 1.F : RunPreference(RunOption::Background) * .01F);
-    if (contrast)
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(.025F, .055F, .085F, 1.F));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, contrast ? IM_COL32(6, 14, 22, 255) : PaddockRgb(0x051722));
+    ImGui::PushStyleColor(ImGuiCol_Border, PaddockRgb(0x188B89));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, video ? 0.F : 1.F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 9.F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.F, 9.F));
     constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                            ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("Time Trial HUD", nullptr, flags)) {
-        ImGui::SetWindowFontScale(video ? 1.F : std::array{.85F, 1.F, 1.24F}[RunPreference(RunOption::HudSize)]);
+        const float scale = video ? 1.F : std::array{.85F, 1.F, 1.24F}[RunPreference(RunOption::HudSize)];
+        ImGui::SetWindowFontScale(scale);
+        if (!video && !preparing) {
+            const bool detail = splits && RunPreference(RunOption::SplitDetail) != 2;
+            const bool adventure = detail && state.adventure != trial::Adventure::None;
+            const auto upcoming = detail && !state.finish_update && state.lap <= state.lap_count
+                                      ? std::min(unsigned(RunPreference(RunOption::Upcoming)),
+                                                 state.lap_count + 1 - std::max(1U, state.lap))
+                                      : 0U;
+            const int rows =
+                (gap ? 1 : 0) + (splits ? 2 : 0) +
+                (detail && state.recent_split && RunPreference(RunOption::LapDelta) ? 1 : 0) +
+                (adventure ? 3 : int(upcoming)) +
+                (splits && state.finish_update && !state.replay && state.adventure == trial::Adventure::None);
+            // Extra rows must not push a large clock through the weapon icon.
+            const float space = band.height() - 20.F - (state.total_updates ? 12.F : 0.F) - (adventure ? 12.F : 0.F);
+            const float line = std::max(10.F, space / std::max(1, rows) - ImGui::GetStyle().ItemSpacing.y);
+            if (line < ImGui::GetFontSize())
+                ImGui::SetWindowFontScale(scale * line / ImGui::GetFontSize());
+        }
         if (preparing) {
             ImGui::TextUnformatted("Preparing ghost");
             if (state.finish_update)
                 ImGui::ProgressBar(float(state.updates) / float(state.finish_update), {205.F, 8.F}, "");
             ImGui::End();
-            ImGui::PopStyleVar(2);
-            if (contrast)
-                ImGui::PopStyleColor();
+            ImGui::PopStyleVar(3);
+            ImGui::PopStyleColor(2);
             return;
         }
         if (gap) {
@@ -859,7 +918,8 @@ void DrawTimeTrialHud(bool video = false) {
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PaddockCol(kOlAmber)), "%s | Lap %u / %u",
                                    state.replay  ? "Replay"
                                    : state.ghost ? "Ghost Race"
-                                                 : "Time Trial",
+                                   : video       ? "Time Trial"
+                                                 : "Live Splits",
                                    state.lap, state.lap_count);
             }
             const auto elapsed =
@@ -884,7 +944,10 @@ void DrawTimeTrialHud(bool video = false) {
                         route = state.adventure;
                     }
                     const auto capacity = static_cast<std::size_t>(std::clamp(
-                        (viewport->WorkSize.y * .40F - 74.F) / ImGui::GetTextLineHeightWithSpacing(), 3.F, 30.F));
+                        (band.height() - 32.F) / ImGui::GetTextLineHeightWithSpacing() - 2.F - (gap ? 1.F : 0.F) -
+                            (state.recent_split && RunPreference(RunOption::LapDelta) ? 1.F : 0.F) -
+                            (state.total_updates ? 1.F : 0.F),
+                        3.F, 30.F));
                     const auto reserve = std::min({upcoming.size(), capacity - std::min(splits.size(), std::size_t{2}),
                                                    std::size_t(RunPreference(RunOption::Upcoming))});
                     const auto recent = std::min(splits.size(), detail == 1 ? std::size_t{1} : capacity - reserve);
@@ -943,9 +1006,8 @@ void DrawTimeTrialHud(bool video = false) {
         g_split_bounds = ImVec4{pos.x, pos.y, pos.x + size.x, pos.y + size.y};
     }
     ImGui::End();
-    ImGui::PopStyleVar(2);
-    if (contrast)
-        ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor(2);
 }
 
 bool g_theatre_controls = true;
@@ -1050,6 +1112,8 @@ void DrawReplayInputViewer(const trial::Progress& state, bool video = false) {
     if (!video && !g_theatre_inputs)
         return;
     const auto* view = ImGui::GetMainViewport();
+    constexpr auto title = "Replay Controller";
+    const float scale = video ? .78F : std::array{.78F, 1.F, 1.18F}[RunPreference(RunOption::InputSize)];
     ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse;
     if (video) {
         // Full Game movies need the space below the turn arrows and splits,
@@ -1063,14 +1127,18 @@ void DrawReplayInputViewer(const trial::Progress& state, bool video = false) {
     } else {
         const auto corner = RunPreference(RunOption::InputPosition);
         auto anchor = RunOverlayCorner(*view, corner);
-        const auto scale = std::array{.78F, 1.F, 1.18F}[RunPreference(RunOption::InputSize)];
         const float height = 140.F * scale + 54.F;
-        const auto* existing = ImGui::FindWindowByName("Replay Controller");
+        // Keep the caption and close button clear even at the smallest controller scale.
+        const auto& style = ImGui::GetStyle();
+        const float side = style.FramePadding.x + ImGui::GetFontSize() + style.ItemInnerSpacing.x;
+        const float title_width = std::ceil(ImGui::CalcTextSize(title).x + 2.F * side);
+        ImGui::SetNextWindowSizeConstraints({title_width, 0.F}, {FLT_MAX, FLT_MAX});
+        const auto* existing = ImGui::FindWindowByName(title);
         const auto intersects = [&](ImVec2 point, ImVec2 size) {
             return g_split_bounds && point.x < g_split_bounds->z && point.x + size.x > g_split_bounds->x &&
                    point.y < g_split_bounds->w && point.y + size.y > g_split_bounds->y;
         };
-        const auto space = ImVec2{232.F * scale + 28.F, height};
+        const auto space = ImVec2{std::max(232.F * scale + 28.F, title_width), height};
         const auto proposed =
             ImVec2{anchor.position.x - anchor.pivot.x * space.x, anchor.position.y - anchor.pivot.y * space.y};
         const bool conflict = intersects(proposed, space);
@@ -1086,8 +1154,14 @@ void DrawReplayInputViewer(const trial::Progress& state, bool video = false) {
         g_theatre_controller_corner = corner;
     }
     ImGui::SetNextWindowBgAlpha(!video && RunPreference(RunOption::Contrast) ? 1.F : .84F);
-    if (ImGui::Begin("Replay Controller", video ? nullptr : &g_theatre_inputs, flags))
-        DrawReplayController(state, video ? .78F : std::array{.78F, 1.F, 1.18F}[RunPreference(RunOption::InputSize)]);
+    if (ImGui::Begin(title, video ? nullptr : &g_theatre_inputs, flags)) {
+        if (!video) {
+            const float extra = ImGui::GetContentRegionAvail().x - 232.F * scale;
+            if (extra > 0.F)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + extra * .5F);
+        }
+        DrawReplayController(state, scale);
+    }
     ImGui::End();
 }
 
@@ -1152,8 +1226,28 @@ void DrawReplayTheatre() {
         return;
     }
     const float width = std::min(730.F, view->WorkSize.x - 24.F);
-    ImGui::SetNextWindowPos({view->WorkPos.x + view->WorkSize.x / 2.F, view->WorkPos.y + view->WorkSize.y - 14.F},
-                            ImGuiCond_FirstUseEver, {0.5F, 1.F});
+    ImVec2 anchor{view->WorkPos.x + view->WorkSize.x * .5F, view->WorkPos.y + view->WorkSize.y - 14.F};
+    ImGuiCond place = ImGuiCond_FirstUseEver;
+    // The measured controller includes its caption and close button. Leave
+    // room for both at 800p while keeping a manually moved toolbar in place.
+    if (const auto* pad = ImGui::FindWindowByName("Replay Controller"); g_theatre_inputs && pad && pad->Active) {
+        auto avoid = pad->Rect();
+        avoid.Expand(12.F);
+        const auto* previous = ImGui::FindWindowByName(theatre_window);
+        const float height = previous && previous->Size.y > 0.F ? previous->Size.y : 270.F;
+        const ImRect centred{{anchor.x - width * .5F, anchor.y - height}, {anchor.x + width * .5F, anchor.y}};
+        if (avoid.Overlaps(centred)) {
+            if (avoid.Max.x + width <= view->WorkPos.x + view->WorkSize.x - 12.F)
+                anchor.x = avoid.Max.x + width * .5F;
+            else if (avoid.Min.x - width >= view->WorkPos.x + 12.F)
+                anchor.x = avoid.Min.x - width * .5F;
+            else if (avoid.Min.y - height >= view->WorkPos.y + 12.F)
+                anchor.y = avoid.Min.y;
+        }
+        if (previous && avoid.Overlaps(previous->Rect()) && GImGui->MovingWindow != previous)
+            place = ImGuiCond_Always;
+    }
+    ImGui::SetNextWindowPos(anchor, place, {0.5F, 1.F});
     ImGui::SetNextWindowSize({width, 0.F});
     ImGui::SetNextWindowBgAlpha(.86F);
     constexpr auto flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize;
@@ -1300,7 +1394,8 @@ void DrawSpeedrunningRestartConfirmation() {
         return;
     if (trial::restart_confirmation_pending() && !ImGui::IsPopupOpen(title))
         ImGui::OpenPopup(title);
-    if (!BeginPaddedModal(title, ImGuiWindowFlags_AlwaysAutoResize))
+    ImGui::SetNextWindowSize({std::min(640.F, ImGui::GetMainViewport()->WorkSize.x - 32.F), 0.F});
+    if (!BeginPaddockModalWindow(title, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
         return;
     if (!trial::restart_confirmation_pending()) {
         ImGui::CloseCurrentPopup();
@@ -1314,8 +1409,9 @@ void DrawSpeedrunningRestartConfirmation() {
         trial::confirm_restart(false);
         ImGui::CloseCurrentPopup();
     }
-    ImGui::SameLine();
-    if (OlButton("Restart Run", OlTone::Go)) {
+    if (ImGui::GetContentRegionAvail().x > 320.F)
+        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 154.F);
+    if (OlButton("Restart run", OlTone::Danger, 154.F)) {
         trial::confirm_restart(true);
         ImGui::CloseCurrentPopup();
     }
@@ -1394,7 +1490,7 @@ void DrawLocalReplays(float width, const dkr::store::Json* catalogue) {
                 ImGui::OpenPopup("Purge stored replays?");
             }
         }
-        if (ImGui::BeginPopupModal("Purge stored replays?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (dkr::runtime::ui::begin_dialog_modal("Purge stored replays?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             OlParagraph("Permanently remove local copies from this device. Leaderboard submissions stay online.", 15.F,
                         kOlInk, 340.F);
             ImGui::Checkbox("Include personal bests", &purge_bests);
@@ -1555,7 +1651,7 @@ void DrawLocalReplays(float width, const dkr::store::Json* catalogue) {
             ImGui::OpenPopup("Rename replay");
         if (remove)
             ImGui::OpenPopup("Remove local copy?");
-        if (ImGui::BeginPopupModal("Rename replay", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (dkr::runtime::ui::begin_dialog_modal("Rename replay", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             if (OlInput("##replay-name", "Display title", title, sizeof(title), 310.F, {}) == OlInputResult::Gamepad)
                 RequestCustomTextKeyboard(
                     "Display title", title, sizeof(title),
@@ -1576,7 +1672,7 @@ void DrawLocalReplays(float width, const dkr::store::Json* catalogue) {
                 ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
-        if (ImGui::BeginPopupModal("Remove local copy?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (dkr::runtime::ui::begin_dialog_modal("Remove local copy?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             OlParagraph(selected_title, 17.F, kOlInk, 320.F);
             if (OlButton("Cancel"))
                 ImGui::CloseCurrentPopup();
@@ -1597,7 +1693,7 @@ void DrawLocalReplays(float width, const dkr::store::Json* catalogue) {
 using TrackQuery = dkr::store::LeaderboardTrackQuery;
 std::string g_track_return_focus;
 
-void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQuery& query);
+void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQuery& query, const std::string& needle);
 std::function<void()> DrawPracticeAdventure(float width, const dkr::store::Json* catalogue, bool signed_in);
 
 #include "finish_card.inl"
@@ -1736,7 +1832,7 @@ std::function<void()> DrawPracticeTracks(float width, const dkr::store::Json* ca
     courses.reserve(tracks.size());
     for (const auto& track : tracks)
         courses.emplace_back(track.name);
-    SettingsDropdown("run-course", "Course", &course_index, courses, std::min(360.F, width));
+    SettingsDropdown("run-course", "Course", &course_index, courses, std::min(360.F, width), false, {}, 44.F);
     const auto* track = &tracks[static_cast<std::size_t>(course_index)];
     selected[custom] = track->id;
 
@@ -1751,7 +1847,7 @@ std::function<void()> DrawPracticeTracks(float width, const dkr::store::Json* ca
         available_vehicles.push_back(i);
         vehicle_names.emplace_back(std::string(dkr::localisation::source(trial::kVehicleNames[i])));
     }
-    SettingsDropdown("run-vehicle", "Vehicle", &vehicle_index, vehicle_names, std::min(360.F, width));
+    SettingsDropdown("run-vehicle", "Vehicle", &vehicle_index, vehicle_names, std::min(360.F, width), false, {}, 44.F);
     vehicle = available_vehicles[static_cast<std::size_t>(vehicle_index)];
 
     static const auto racers = [] {
@@ -1762,7 +1858,7 @@ std::function<void()> DrawPracticeTracks(float width, const dkr::store::Json* ca
         return choices;
     }();
     int racer_index = static_cast<int>(racer);
-    SettingsDropdown("run-racer", "Racer", &racer_index, racers, std::min(360.F, width));
+    SettingsDropdown("run-racer", "Racer", &racer_index, racers, std::min(360.F, width), false, {}, 44.F);
     racer = static_cast<unsigned>(racer_index);
     const auto choice = static_cast<trial::Vehicle>(vehicle);
     const auto* course = custom ? nullptr : trial::course_for(track->id);
@@ -1772,30 +1868,52 @@ std::function<void()> DrawPracticeTracks(float width, const dkr::store::Json* ca
     };
 }
 
-void DrawLeaderboardPractice(float width, const dkr::store::Json* catalogue) {
+bool DrawLeaderboardPractice(float width, const dkr::store::Json* catalogue) {
     LoadSpeedrunningSetup();
     if (g_refresh_replay_library && !DialogJobRunning())
         RefreshReplayLibrary();
-    const bool ready = CanLaunchLeaderboardReplay();
+    // The launcher always supplies a page context, even before the player
+    // chooses a ROM. A context by itself does not make a new run available.
+    const bool has_rom = g_launcher_rom && g_launcher_rom->rom_ready &&
+                         dkr::runtime::rom::supports_online_and_speedrunning(g_launcher_rom->selected_revision);
+    const bool ready = has_rom && CanLaunchLeaderboardReplay();
     const bool can_launch = ready && !g_leaderboard_layout_check;
     const bool signed_in = !RankedRunsOwner().empty();
-    if (!ready)
-        OlParagraph("Select a US v1.0 or US v1.1 ROM in Play and leave any active lobby.", 15.F, kOlSoft, width);
     constexpr float gap = 12.F;
     constexpr float minimum_card = 242.F;
     const bool row = width >= 3.F * minimum_card + 2.F * gap;
     const float card = row ? std::floor((width - 2.F * gap) / 3.F) : width;
+    // Share an action baseline without clipping longer translations or a
+    // narrow layout. Leave room for the panel padding and focus ring.
+    const float button_y = ImGui::GetCursorScreenPos().y + std::min(414.F, ImGui::GetContentRegionAvail().y - 154.F);
     const auto draw_card = [&](int section) {
         ImGui::PushID(section);
+        constexpr std::array accents{0x4BD4B8U, 0x64BCFAU, 0xFFC85CU};
+        constexpr std::array shades{0x103846U, 0x12344DU, 0x343934U};
+        OlPanelLook look;
+        look.gradient_degrees = 180.F;
+        look.gradient = {{0.F, shades[section]}, {1.F, kOlPanel}};
         DrawOlCard(
-            card, OlPanelLook{},
+            card, look,
             [&](float inner) {
+                const auto top = ImGui::GetCursorScreenPos();
+                ImGui::GetWindowDrawList()->AddLine({top.x - 3.F, top.y - 12.F}, {top.x + inner + 3.F, top.y - 12.F},
+                                                    PaddockCol(accents[section]), 4.F);
                 const auto start = section == 2 ? DrawPracticeAdventure(inner, catalogue, signed_in)
                                                 : DrawPracticeTracks(inner, catalogue, section == 1, signed_in);
                 if (start) {
                     PaddockGap(6.F);
-                    const OlDisabled busy(!can_launch || DialogJobRunning());
-                    if (OlButton("Start Run", OlTone::Go)) {
+                    if (row && ImGui::GetCursorScreenPos().y < button_y)
+                        ImGui::SetCursorScreenPos({ImGui::GetCursorScreenPos().x, button_y});
+                    const bool locked = !can_launch || DialogJobRunning();
+                    const OlDisabled busy(locked, 1.F);
+                    RaceButtonLook action;
+                    action.fill = locked ? 0x18564F : 0x0D796A;
+                    action.text = locked ? 0xB7CECE : 0xFFF6DA;
+                    action.border = locked ? 0x357372 : 0x5BE4C7;
+                    action.text_shadow = !locked;
+                    action.font_px = 19.F;
+                    if (PaddockRaceButton("Start Run", {inner, 44.F}, action)) {
                         SaveSpeedrunningSetup();
                         start();
                     }
@@ -1825,6 +1943,20 @@ void DrawLeaderboardPractice(float width, const dkr::store::Json* catalogue) {
             draw_card(section);
         }
     }
+    PaddockGap(gap);
+    const auto footer = ImGui::GetCursorScreenPos();
+    const float guide = PaddockButtonWidth("Guide", PaddockButtonKind::Plain);
+    const bool inline_guide = width >= guide + 300.F;
+    const char* hint = !has_rom ? "Select a US v1.0 or US v1.1 ROM in Play."
+                       : ready  ? "Choose one setup and select Start Run."
+                                : "Finish the current session before starting a run.";
+    OlParagraph(hint, 15.F, kOlSoft, inline_guide ? width - guide - gap : width);
+    const float after_text = ImGui::GetCursorScreenPos().y;
+    if (inline_guide)
+        ImGui::SetCursorScreenPos({footer.x + width - guide, footer.y});
+    const bool guide_requested = PaddockButton("Guide###run-setup-guide", PaddockButtonKind::Plain, guide);
+    ImGui::SetCursorScreenPos({footer.x, std::max(after_text, ImGui::GetCursorScreenPos().y)});
+    return guide_requested;
 }
 
 using LeaderboardChoices = std::vector<std::pair<std::string, std::string>>;
@@ -1995,8 +2127,28 @@ void DrawLeaderboardRanking(float width, const dkr::store::Json& ranking, TrackQ
         }
         if (const auto history = ranking.find("history"); history != ranking.end() && history->is_object()) {
             PaddockGap(10.F);
-            DrawTrackRecordHistory(
-                inner, *history, query.id + "/" + next.vehicle + "/" + next.racer + (next.best_lap ? "/lap" : "/race"));
+            const auto board = query.id + "/" + next.vehicle + "/" + next.racer + (next.best_lap ? "/lap" : "/race");
+            ImGui::PushID(board.c_str());
+            constexpr const char* popup = "World record history";
+            if (OlButton(popup, OlTone::Plain, std::min(280.F, inner)))
+                ImGui::OpenPopup(popup);
+            if (ImGui::IsPopupOpen(popup)) {
+                const auto* vp = ImGui::GetMainViewport();
+                ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+                ImGui::SetNextWindowSize(
+                    {std::min(730.F, vp->WorkSize.x - 32.F), std::min(580.F, vp->WorkSize.y - 32.F)});
+                if (BeginPaddockModalWindow(popup, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize)) {
+                    ImGui::BeginChild("##record-list", {0.F, -58.F}, false);
+                    DrawTrackRecordHistory(std::max(1.F, ImGui::GetContentRegionAvail().x - 8.F), *history, board);
+                    ImGui::EndChild();
+                    PaddockGap(8.F);
+                    if (PaddockButton("Back") || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                        ImGui::CloseCurrentPopup();
+                    ImGui::EndPopup();
+                }
+            }
+            ImGui::PopID();
         }
     });
     PaddockGap(12.F);
@@ -2067,17 +2219,45 @@ void DrawLeaderboardRuns(float width, bool review) {
             }
             if (state == "verified") {
                 ImGui::SameLine();
-                if (OlButton("Review") && selected != id) {
+                constexpr const char* popup = "Review submitted run###ranked-review";
+                if (OlButton("Review")) {
                     selected = id;
                     reason[0] = '\0';
+                    ImGui::OpenPopup(popup);
                 }
-                if (selected == id) {
+                if (selected == id && ImGui::IsPopupOpen(popup)) {
+                    const auto* vp = ImGui::GetMainViewport();
+                    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
+                    ImGui::SetNextWindowSize({std::min(650.F, vp->WorkSize.x - 32.F), 0.F});
+                }
+                if (selected == id && BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize |
+                                                                         ImGuiWindowFlags_NoSavedSettings)) {
+                    const float body = ImGui::GetContentRegionAvail().x;
+                    OlHeading(StoreText(run, "title", 100), 20.F, kOlCream, body);
+                    OlParagraph(StoreText(run, "name", 60) + (ticks ? " | " + LeaderboardTime(ticks) : ""), 16.F,
+                                kOlAmber, body);
+                    {
+                        const OlDisabled launch(!CanLaunchLeaderboardReplay());
+                        if (OlButton("Watch replay")) {
+                            WatchLeaderboardReplay(id, true);
+                            ImGui::CloseCurrentPopup();
+                        }
+                    }
+                    if (ImGui::CollapsingHeader("View details")) {
+                        for (const auto* field : {"vehicle", "notes", "reason", "videoState"}) {
+                            const auto value = StoreText(run, field, 600);
+                            if (!value.empty())
+                                OlParagraph(value, 14.F, kOlSoft, body);
+                        }
+                    }
                     if (run.value("videoRequired", false) && StoreText(run, "videoState", 24) != "ready")
                         OlParagraph("You can review the replay here while the website video is being prepared.", 14.F,
-                                    kOlSoft, inner);
+                                    kOlSoft, body);
+                    PaddockGap(10.F);
+                    OlParagraph("Include a note if you reject the run.", 14.F, kOlSoft, body);
                     OlInputOptions options;
                     options.hint = "Review note";
-                    if (OlInput("##review-note", nullptr, reason, sizeof(reason), std::min(430.F, inner), options) ==
+                    if (OlInput("##review-note", nullptr, reason, sizeof(reason), body, options) ==
                         OlInputResult::Gamepad) {
                         RequestCustomTextKeyboard(
                             "Review note", reason, sizeof(reason),
@@ -2099,14 +2279,32 @@ void DrawLeaderboardRuns(float width, bool review) {
                                 }
                             };
                         });
-                        selected.clear();
                     };
-                    if (OlButton("Publish", OlTone::Go))
-                        submit(true);
+                    PaddockGap(14.F);
+                    const bool back = OlButton("Back") || (ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive() &&
+                                                           (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                                                            ImGui::IsKeyPressed(ImGuiKey_Escape, false)));
+                    ImGui::SetItemDefaultFocus();
                     ImGui::SameLine();
-                    const OlDisabled no_note(reason[0] == '\0');
-                    if (OlButton("Reject"))
-                        submit(false);
+                    bool reject = false;
+                    {
+                        const OlDisabled no_note(reason[0] == '\0');
+                        reject = OlButton("Reject");
+                    }
+                    ImGui::SameLine();
+                    bool publish = false;
+                    {
+                        const OlDisabled wait_video(run.value("videoRequired", false) &&
+                                                    StoreText(run, "videoState", 24) != "ready");
+                        publish = OlButton("Publish", OlTone::Go);
+                    }
+                    if (back || reject || publish) {
+                        if (!back)
+                            submit(publish);
+                        selected.clear();
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::EndPopup();
                 }
             }
             ImGui::PopID();
@@ -2220,25 +2418,36 @@ void DrawLeaderboardTrackRow(float width, const std::string& title, const std::s
             OlParagraph(title, 18.F, kOlInk, available, true);
             if (!detail.empty())
                 OlParagraph(detail, 14.F, kOlSoft, available);
-            PaddockGap(4.F);
-            draw_actions(available);
         };
-        if (!records || inner < 440.F) {
+        if (inner < 540.F) {
             draw_details(inner);
+            PaddockGap(4.F);
+            draw_actions(inner);
             if (records) {
                 PaddockGap(8.F);
                 DrawCatalogueLeaders(*records, inner, full_game);
             }
             return;
         }
-        if (!ImGui::BeginTable("TrackRow", 2, ImGuiTableFlags_SizingStretchProp, {inner, 0.F}))
+        const bool leaders = records && records->contains("leaders");
+        if (!ImGui::BeginTable("TrackRow", leaders ? 3 : 2, ImGuiTableFlags_SizingStretchSame, {inner, 0.F}))
             return;
-        ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthFixed, std::clamp(inner * .22F, 160.F, 300.F));
-        ImGui::TableSetupColumn("Leaders", ImGuiTableColumnFlags_WidthStretch);
+        if (leaders) {
+            ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthFixed, std::clamp(inner * .26F, 168.F, 310.F));
+            ImGui::TableSetupColumn("Leaders", ImGuiTableColumnFlags_WidthStretch);
+        } else {
+            ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthStretch);
+        }
+        ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthFixed,
+                                std::clamp(OlButtonWidth("View Times") + 8.F, 148.F, inner * .32F));
         ImGui::TableNextColumn();
         draw_details(ImGui::GetContentRegionAvail().x);
+        if (leaders) {
+            ImGui::TableNextColumn();
+            DrawCatalogueLeaders(*records, ImGui::GetContentRegionAvail().x, full_game);
+        }
         ImGui::TableNextColumn();
-        DrawCatalogueLeaders(*records, ImGui::GetContentRegionAvail().x, full_game);
+        draw_actions(ImGui::GetContentRegionAvail().x);
         ImGui::EndTable();
     });
     PaddockGap(6.F);
@@ -2360,7 +2569,7 @@ std::function<void()> DrawPracticeAdventure(float width, const dkr::store::Json*
         return choices;
     }();
     selected = std::clamp(selected, 0, int(categories.size()) - 1);
-    SettingsDropdown("run-category", "Category", &selected, categories, std::min(360.F, width));
+    SettingsDropdown("run-category", "Category", &selected, categories, std::min(360.F, width), false, {}, 44.F);
     const auto& category = kAdventureBoardRows[static_cast<std::size_t>(selected)];
     PaddockGap(8.F);
     OlParagraph(category.description, 15.F, kOlSoft, width);
@@ -2370,10 +2579,15 @@ std::function<void()> DrawPracticeAdventure(float width, const dkr::store::Json*
         [goal = category.goal, board, signed_in, qualified] { StartAdventureRun(goal, board, signed_in, qualified); };
 }
 
-void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQuery& query) {
+void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQuery& query, const std::string& needle) {
     const auto* catalogue_categories =
         catalogue && catalogue->contains("adventureCatalogue") ? &catalogue->at("adventureCatalogue") : nullptr;
+    bool matched = false;
     for (const auto& category : kAdventureBoardRows) {
+        const auto text = std::string(category.title) + " " + std::string(category.description);
+        if (dkr::runtime::texture_browser::lower_ascii(text).find(needle) == std::string::npos)
+            continue;
+        matched = true;
         const std::string board = "adventure-" + std::string(category.id);
         const dkr::store::Json* records = nullptr;
         if (catalogue_categories) {
@@ -2405,6 +2619,8 @@ void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQu
             records, true);
         ImGui::PopID();
     }
+    if (!matched)
+        OlParagraph("No categories match your search.", 14.F, kOlSoft, width);
 }
 
 #include "speedrunning_welcome.inl"
@@ -2437,7 +2653,7 @@ void DrawFinishLayoutFixture(float width) {
 
 void DrawLeaderboardsPage(float width, bool entered, bool live) {
     using namespace speedrunning_guide;
-    static const std::vector<std::string> labels{"Top Players", "Vanilla Tracks", "Custom Tracks", "Full Game", "Runs"};
+    static constexpr const char* labels[] = {"Top Players", "Vanilla Tracks", "Custom Tracks", "Full Game", "Runs"};
     static int category = TopPlayers;
     static RunTab run_tab = NewRun;
     static int tour_step = -1;
@@ -2473,7 +2689,8 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         const bool after_run = !live && std::exchange(g_open_speedrunning_result, false);
         tour_step = -1;
         g_account_standing = {};
-        category = after_run ? Runs : TopPlayers;
+        const bool choose_run = std::exchange(g_play_choose_run, false);
+        category = (after_run || choose_run) ? Runs : TopPlayers;
         query = {};
         back_to_profile = false;
         g_track_return_focus.clear();
@@ -2532,52 +2749,54 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         run_tab = stop.tab;
     }
     const bool finish_fixture = g_leaderboard_layout_check && g_launcher_layout_step >= 7;
-    const bool finish_first = !live && category == Runs && (run_tab == NewRun || run_tab == Replays) &&
-                              (returning_to_result || finish_fixture);
-    if (finish_first) {
-        if (finish_fixture)
-            DrawFinishLayoutFixture(width);
-        else
-            DrawLatestRecording(width);
-    }
     const bool showing_submissions = category == Runs && (run_tab == MySubmittedRuns || run_tab == ReviewRuns);
-    const float refresh = PaddockImportButtonWidth("Refreshing...");
+    const float refresh = PaddockButtonWidth("Refreshing...", PaddockButtonKind::Plain);
     const float website = PaddockImportButtonWidth("Website");
-    const float actions = refresh + website + 12.F;
-    DrawSharedPageHeader(
-        width, live ? "LEADERBOARDS" : "SPEEDRUNNING",
-        "Race for a personal best and watch how other players set theirs.", actions, [&] {
-            {
-                const OlDisabled loading(snapshot->speedrun_loading || DialogJobRunning() ||
-                                         (showing_submissions && owner.empty()));
-                if (PaddockImportButton(snapshot->speedrun_loading ? "Refreshing...###speedrun-refresh"
-                                                                   : "Refresh###speedrun-refresh",
-                                        std::min(width, refresh), true)) {
-                    if (showing_submissions) {
-                        RefreshLeaderboardRuns(run_tab == ReviewRuns);
-                    } else if (category == TopPlayers) {
-                        g_account_standing = {};
-                        RefreshOverallRankings();
-                    } else if (category == Runs && run_tab == Replays) {
-                        g_refresh_replay_library = true;
-                        service.load_leaderboards();
-                    } else {
-                        service.load_leaderboards({}, query.id.empty() ? std::nullopt : std::optional(query));
-                    }
+    const float back = PaddockButtonWidth("Back to Play", PaddockButtonKind::Plain);
+    const bool setup = category == Runs && run_tab == NewRun;
+    const float guide = PaddockButtonWidth(setup ? "?" : "Guide", PaddockButtonKind::Plain);
+    const bool shortcuts = !live && width >= refresh + website + back + guide + 380.F;
+    const float actions = refresh + website + 12.F + (shortcuts ? back + guide + 24.F : 0.F);
+    DrawSharedPageHeader(width, category == Runs ? "SPEEDRUNNING" : "LEADERBOARDS", {}, actions, [&] {
+        {
+            const OlDisabled loading(snapshot->speedrun_loading || DialogJobRunning() ||
+                                     (showing_submissions && owner.empty()));
+            if (PageHeaderButton(snapshot->speedrun_loading ? "Refreshing...###speedrun-refresh"
+                                                            : "Refresh###speedrun-refresh",
+                                 std::min(width, refresh), 56.F)) {
+                if (showing_submissions) {
+                    RefreshLeaderboardRuns(run_tab == ReviewRuns);
+                } else if (category == TopPlayers) {
+                    g_account_standing = {};
+                    RefreshOverallRankings();
+                } else if (category == Runs && run_tab == Replays) {
+                    g_refresh_replay_library = true;
+                    service.load_leaderboards();
+                } else {
+                    service.load_leaderboards({}, query.id.empty() ? std::nullopt : std::optional(query));
                 }
             }
-            if (width >= actions)
-                ImGui::SameLine(0.F, 12.F);
-            else
-                PaddockGap(12.F);
-            if (PaddockImportButton("Website###speedrun-website", std::min(width, website), false, true))
-                SDL_OpenURL(kLeaderboardWebsite);
-        });
+        }
+        if (width >= actions)
+            ImGui::SameLine(0.F, 12.F);
+        else
+            PaddockGap(12.F);
+        if (PaddockImportButton("Website###speedrun-website", std::min(width, website), false, true))
+            SDL_OpenURL(kLeaderboardWebsite);
+        if (shortcuts) {
+            ImGui::SameLine(0.F, 12.F);
+            if (PageHeaderButton("Back to Play", back, 56.F))
+                g_page_navigation_request = kPagePlay;
+            ImGui::SameLine(0.F, 12.F);
+            if (PageHeaderButton(setup ? "?###run-help" : "Guide", guide, 56.F))
+                start_tour();
+        }
+    });
     DrawLocalRunConfirmation();
     if (!live && !g_leaderboard_layout_check &&
         DrawSpeedrunningWelcome(entered, !owner.empty(), staff, snapshot->speedrun_catalogue.get()))
         start_tour();
-    const int next = StoreTabLine(labels, category, width, "speedrun-category", true);
+    const int next = LauncherCategoryTabs("speedrun-category", labels, {}, category, width);
     if (next != category) {
         tour_step = -1;
         select_category(next);
@@ -2593,8 +2812,8 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
             run_tabs.emplace_back("Review Runs");
         const int options_index = static_cast<int>(run_tabs.size());
         run_tabs.emplace_back("Options");
-        const int selected =
-            StoreTabLine(run_tabs, run_tab == Options ? options_index : run_tab, width, "speedrun-runs", true);
+        int selected = run_tab == Options ? options_index : run_tab;
+        selected = StoreTabLine(run_tabs, selected, width, "speedrun-runs", true);
         const auto next_tab = selected == options_index ? Options : static_cast<RunTab>(selected);
         if (next_tab != run_tab) {
             returning_to_result = false;
@@ -2613,6 +2832,10 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         }
         PaddockGap(8.F);
     }
+    const bool options_page = category == Runs && run_tab == Options && tour_step < 0;
+    const bool browsing = (category == Vanilla || category == Custom || category == FullGame) && query.id.empty() &&
+                          tour_step < 0 && ImGui::GetContentRegionAvail().y >= 270.F;
+    PageScrollBody body("##rankings-content", int(category) * 16 + int(run_tab), width, !options_page && !browsing);
     if (tour_step >= 0) {
         const int previous = tour_step;
         tour_step = DrawTour(width, tour_step, tour_length, std::exchange(focus_next_stop, false));
@@ -2620,8 +2843,24 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
             focus_next_stop = true;
             ImGui::SetScrollY(0.F);
         }
-    } else if (!live && category == TopPlayers && DrawPanel(width, can_review, *snapshot)) {
-        start_tour();
+    } else if (!live && category == TopPlayers) {
+        static bool show_help = false;
+        const bool ranked = g_overall_standings.contains("players") && !g_overall_standings["players"].empty();
+        if (ranked) {
+            if (OlButton(show_help ? "Hide guide and account" : "Guide and account"))
+                show_help = !show_help;
+            StoreControlFocus();
+            if (width >= 460.F)
+                ImGui::SameLine(0.F, 10.F);
+            if (OlButton("Set up a run", OlTone::Go)) {
+                select_category(Runs);
+                return;
+            }
+            StoreControlFocus();
+            PaddockGap(6.F);
+        }
+        if ((!ranked || show_help) && DrawPanel(width, can_review, *snapshot))
+            start_tour();
     }
     if (category == TopPlayers) {
         if (live) {
@@ -2642,14 +2881,21 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         return;
     }
     if (category == Runs) {
-        if (!finish_first && (run_tab == NewRun || run_tab == Replays))
-            DrawLatestRecording(width);
-        if (run_tab == NewRun)
-            DrawLeaderboardPractice(width, snapshot->speedrun_catalogue.get());
-        else if (run_tab == Replays)
+        if (run_tab == NewRun || run_tab == Replays) {
+            if (std::exchange(returning_to_result, false))
+                ImGui::SetScrollY(0.F);
+            if (finish_fixture)
+                DrawFinishLayoutFixture(width);
+            else
+                DrawLatestRecording(width);
+        }
+        if (run_tab == NewRun) {
+            if (DrawLeaderboardPractice(width, snapshot->speedrun_catalogue.get()))
+                start_tour();
+        } else if (run_tab == Replays)
             DrawLocalReplays(width, snapshot->speedrun_catalogue.get());
         else if (run_tab == Options)
-            DrawSpeedrunningOptions(width);
+            DrawSpeedrunningOptions(width, options_page);
         else
             DrawLeaderboardRuns(width, run_tab == ReviewRuns);
         return;
@@ -2676,7 +2922,19 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         }
     }
     if (category == FullGame) {
-        DrawAdventureBoards(width, snapshot->speedrun_catalogue.get(), query);
+        OlInputOptions options;
+        options.hint = "Any%, trophies, vehicles...";
+        options.height = kSettingsDropdownHeight;
+        SettingsLabel("Find a category", width);
+        if (OlInput("##find-category", nullptr, search, sizeof(search), width, options) == OlInputResult::Gamepad) {
+            RequestCustomTextKeyboard(
+                "Find a category", search, sizeof(search),
+                [](const std::string& text) { std::snprintf(search, sizeof(search), "%s", text.c_str()); }, true);
+        }
+        PaddockGap(8.F);
+        PageScrollBody results("##board-results", int(category), width, browsing);
+        DrawAdventureBoards(width, snapshot->speedrun_catalogue.get(), query,
+                            dkr::runtime::texture_browser::lower_ascii(search));
         return;
     }
     if (!snapshot->speedrun_catalogue) {
@@ -2690,8 +2948,7 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
     constexpr float world_width = 224.F, vehicle_width = 160.F;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float filters_width = category == Vanilla ? world_width + vehicle_width + 2.F * gap : 0.F;
-    const float search_width =
-        std::min(category == Vanilla ? 300.F : 360.F, width >= filters_width + 176.F ? width - filters_width : width);
+    const float search_width = width >= filters_width + 176.F ? width - filters_width : width;
     OlInputOptions options;
     options.hint = "Track name";
     options.height = kSettingsDropdownHeight;
@@ -2730,6 +2987,7 @@ void DrawLeaderboardsPage(float width, bool entered, bool live) {
         draw_filter("Vehicle", vehicles, vehicle, vehicle_width);
     }
     PaddockGap(8.F);
+    PageScrollBody results("##board-results", int(category), width, browsing);
     const auto needle = dkr::runtime::texture_browser::lower_ascii(search);
     std::vector<std::pair<const dkr::store::Json*, bool>> matching;
     for (const auto& track : tracks) {

@@ -17,12 +17,8 @@ void PumpFeedbackUi(bool menu = false) {
 }
 void DrawFeedbackSettings(float width, const std::function<void()>& commit) {
     namespace f = dkr::feedback;
-    static bool open = false;
     const bool fixture = g_library_navigation_check && std::getenv("DKR_OWNED_CHECK_FEEDBACK_UI") != nullptr;
-    if (fixture)
-        open = true;
-    if (!ControlsDisclosure("##controller-feedback", "Controller feedback", open, width))
-        return;
+    ControlsHeading("Controller feedback", width);
     ControlsScope(false, width);
     const unsigned player = unsigned(g_selected_player);
     auto status = f::service().status(player);

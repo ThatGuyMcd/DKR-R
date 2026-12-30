@@ -12,6 +12,7 @@ int main() {
                 prepare_launch(requested, online, direct);
                 const bool expected = requested && !online && !direct;
                 assert(skip_logos() == expected);
+                assert(awaiting_destination.load() == expected);
                 assert(consume_title_skip() == expected);
                 assert(!skip_logos());
                 assert(!consume_title_skip()); // returning to the title never re-skips
@@ -21,6 +22,7 @@ int main() {
     prepare_launch(true, false, false);
     prepare_launch(false, true, false); // next online launch cancels stale request
     assert(!consume_title_skip());
+    assert(!awaiting_destination.load());
     assert(parse_skip_intro("1"));
     assert(parse_skip_intro("1\r"));
     assert(parse_destination("1\r") == Destination::CharacterSelect);

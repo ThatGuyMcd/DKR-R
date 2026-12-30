@@ -25,6 +25,8 @@ struct ModStoreUi {
     std::string gallery_title, release_title, popup_request, confirm_title, confirm_message, confirm_label,
         confirm_identity;
     std::function<void()> confirmation;
+    std::vector<std::pair<std::string, std::string>> confirm_fields;
+    int report_filter = 0;
     std::map<std::string, std::uint64_t> texture_used;
     std::set<std::string> frame_images;
     std::uint64_t image_frame = 0;
@@ -34,6 +36,7 @@ struct ModStoreUi {
     bool checks[4]{};
     std::string selected, request, editor, report, upload_kind = "download", upload_category = "tracks", pending_key;
     std::string identity, last_saved, screen, request_target, filter_key;
+    bool featured_only = false;
     std::string remove_instance, remove_title;
     bool remove_requested = false;
     std::string link_key;
@@ -293,6 +296,8 @@ std::vector<const StoreJson*> StoreFiltered(const dkr::store::Snapshot& store) {
                 continue;
             if (g_mod_store.category && StoreText(row, "category", 32) != kStoreCategoryIds[g_mod_store.category])
                 continue;
+            if (g_mod_store.featured_only && (!row.contains("featured") || row["featured"] != true))
+                continue;
             std::string match = StoreText(row, "title", 200) + " " + StoreText(row, "author", 200);
             if (row.contains("tags") && row["tags"].is_array())
                 for (const auto& tag : row["tags"])
@@ -441,7 +446,29 @@ void StoreDownloadButton(const StoreJson& row, const StoreJson& release, float w
                        : compact ? "Install"
                                  : "Download & install";
     ImGui::BeginDisabled(version.empty());
-    if (StoreButton(dkr::localisation::label(std::string(label) + "##download"), width, true)) {
+    bool pressed = false;
+    if (compact && !found && !ready && width >= 104.F) {
+        const auto press = PaddockBeginPress("##download", {width, 44.F});
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(press.min, press.max, PaddockCol(press.hovered ? 0x117B70 : 0x078774), 8.F);
+        draw->AddRect(press.min, press.max, PaddockCol(0x65E8D0), 8.F);
+        const auto type = PaddockReading(17.F, true, 1.2F);
+        const auto title = PaddockEllipsize(type, dkr::localisation::source(label), width - 36.F);
+        const float x = press.min.x + (width - PaddockMeasure(type, title) - 22.F) * .5F;
+        const float y = press.min.y + 22.F;
+        const auto ink = PaddockCol(0xFFF6DA);
+        draw->AddLine({x + 6.F, y - 9.F}, {x + 6.F, y + 2.F}, ink, 2.F);
+        for (float d : {-5.F, 5.F})
+            draw->AddLine({x + 6.F + d, y - 2.F}, {x + 6.F, y + 3.F}, ink, 2.F);
+        draw->AddLine({x, y + 7.F}, {x + 12.F, y + 7.F}, ink, 2.F);
+        PaddockDrawRun(draw, type, {x + 22.F, y - type.line * .5F}, ink, title.data(), title.data() + title.size());
+        PaddockEndPress(press, 8.F);
+        StoreControlFocus();
+        pressed = press.pressed;
+    } else {
+        pressed = StoreButton(dkr::localisation::label(std::string(label) + "##download"), width, true);
+    }
+    if (pressed) {
         if (installed) {
             g_mods_page.section = 0;
             const auto category = StoreText(row, "category", 32);
@@ -458,7 +485,7 @@ void StoreDownloadButton(const StoreJson& row, const StoreJson& release, float w
             g_mod_store.page = 2;
     }
     ImGui::EndDisabled();
-    if (compact && !found && ImGui::IsItemHovered())
+    if (compact && !found && dkr::runtime::ui::tooltip_target())
         ImGui::SetTooltip("Download, check and import this mod. Code permissions still need your approval.");
     if (found && !installed && found->state != "Install failed") {
         PaddockGap(5.F);
@@ -509,18 +536,7 @@ void StoreCardCover(const StoreJson& row, float width, float height, bool detail
 #include "library_ui/compact_cards.inl"
 #include "store_player_details.inl"
 #include "library_ui/browse_toolbar.inl"
-void StoreBrowser(float width, const dkr::store::Snapshot& store) {
-    if (g_mod_store.detail) {
-        if (const auto* row = StoreFind(StoreItems(store), g_mod_store.selected))
-            StoreDetails(*row, width, store, false);
-        else {
-            StoreNote("This listing is no longer available.", width);
-            if (StoreButton("Back to library"))
-                g_mod_store.detail = false;
-        }
-        return;
-    }
-    DrawLibraryBrowseToolbar(width);
+void StoreBrowseTabs(float width, const dkr::store::Snapshot& store) {
     std::vector<std::string> categories;
     constexpr const char* short_categories[] = {"All downloads", "Tracks",      "Characters",
                                                 "Vehicles",      "Magic Codes", "Texture packs"};
@@ -532,26 +548,34 @@ void StoreBrowser(float width, const dkr::store::Snapshot& store) {
                 ++count;
         categories.push_back(std::string(short_categories[i]) + " (" + std::to_string(count) + ")");
     }
-    const auto category = StoreTabLine(categories, g_mod_store.category, width, "store-category-tabs");
-    if (category != g_mod_store.category) {
-        g_mod_store.category = category;
-        g_mod_store.visible = 12;
+    DrawLibraryBrowseToolbar(width, categories);
+}
+void StoreBrowser(float width, const dkr::store::Snapshot& store) {
+    if (g_mod_store.detail) {
+        if (const auto* row = StoreFind(StoreItems(store), g_mod_store.selected))
+            StoreDetails(*row, width, store, false);
+        else {
+            StoreNote("This listing is no longer available.", width);
+            if (StoreButton("Back to library"))
+                g_mod_store.detail = false;
+        }
+        return;
     }
     const auto filter_key = g_mod_store.fields["search"] + ":" + std::to_string(g_mod_store.category) + ":" +
-                            std::to_string(g_mod_store.sort);
+                            std::to_string(g_mod_store.sort) + (g_mod_store.featured_only ? ":featured" : "");
     if (filter_key != g_mod_store.filter_key) {
         g_mod_store.filter_key = filter_key;
         g_mod_store.visible = 12;
+        ImGui::SetScrollY(0.F);
     }
     auto rows = StoreFiltered(store);
-    StoreNote(std::to_string(rows.size()) + " mods" + (store.cached ? " - saved catalogue" : ""), width);
-    PaddockGap(12.F);
     if (rows.empty()) {
         StoreNotice(store.loading ? "Loading the library" : "No mods found",
                     store.loading ? "The catalogue is on its way." : "Try another search or category.", width);
         if (!store.loading && StoreButton("Clear filters")) {
             g_mod_store.fields["search"].clear();
             g_mod_store.category = 0;
+            g_mod_store.featured_only = false;
         }
         return;
     }
@@ -573,7 +597,7 @@ void StoreBrowser(float width, const dkr::store::Snapshot& store) {
                 for (int j = base; j < std::min(limit, base + columns); ++j)
                     title_height = std::max(
                         title_height,
-                        PaddockTextHeight(PaddockSign(20.F, 1.25F),
+                        PaddockTextHeight(PaddockReading(18.F, true, 1.25F),
                                           StoreGridTitle(StoreText(*rows[j], "title", 200), text_width), text_width));
                 for (int j = base; j < std::min(limit, base + columns); ++j) {
                     ImGui::TableSetColumnIndex(j - base);
@@ -586,6 +610,7 @@ void StoreBrowser(float width, const dkr::store::Snapshot& store) {
             ImGui::EndTable();
         }
     }
+    StoreNote(std::to_string(limit) + " / " + std::to_string(rows.size()) + " mods", width);
     if (limit < int(rows.size()) && StoreButton("Show more mods", std::min(240.F, width)))
         g_mod_store.visible = std::min(10000, g_mod_store.visible + 12);
 }

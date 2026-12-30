@@ -21,8 +21,11 @@ void StoreField(const char* key, const char* label, float width, std::size_t max
             }
         });
     };
-    StoreNote(label, width);
-    PaddockGap(4.F);
+    const bool search = std::string_view(key) == "search" && !multiline;
+    if (!search) {
+        StoreNote(label, width);
+        PaddockGap(4.F);
+    }
     const auto at = ImGui::GetCursorScreenPos();
     const auto type = PaddockReading(14.F, false, 1.45F);
     ImGui::PushFont(type.font);
@@ -38,6 +41,7 @@ void StoreField(const char* key, const char* label, float width, std::size_t max
     const bool changed =
         review && multiline ? DkrReviewInputText("##text", buffer.data(), buffer.size(), {layout.input_width, height})
         : multiline ? ImGui::InputTextMultiline("##text", buffer.data(), buffer.size(), {layout.input_width, height})
+        : search    ? ImGui::InputTextWithHint("##text", label, buffer.data(), buffer.size())
                     : ImGui::InputText("##text", buffer.data(), buffer.size());
     const bool controller = ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown) &&
                             !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);

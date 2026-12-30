@@ -3,7 +3,10 @@
   "name": "Nederlands (Dutch)",
   "review": "Draft; native-speaker review pending",
   "messages": {
-    "play.start_game": "CASUAL SPEL STARTEN",
+    "play.start_game": "SPEL STARTEN",
+    "play.start_modded_game": "SPEL MET MODS STARTEN",
+    "play.using_vanilla": "Origineel opslagbestand in gebruik",
+    "play.using_modded": "Opslagbestand met mods in gebruik",
     "play.speedrunning_leaderboards": "SPEEDRUNNING EN RANGLIJSTEN",
     "play.skip_launcher": "Launcher overslaan",
     "play.skip_launcher_help": "Start het geselecteerde spel automatisch. Schakel dit uit via Spelen in de overlay tijdens het spelen.",

@@ -27,8 +27,10 @@ struct ModsPageState {
     std::set<std::string> disclosures;
     std::string dkr_details_id;
     bool request_import_chooser = false;
+    int import_kind = 0;
     bool request_dkr_details = false;
     std::string manage_pack_request;
+    bool pick_populated = false;
     bool dkr_remove_confirm = false;
     std::string uninstall_track_request;
     // The page resets on entry, and the launcher and overlay are separate
@@ -44,7 +46,10 @@ constexpr int kModsSectionLibrary = 0;
 constexpr int kModsSectionMagic = 1;
 constexpr int kModsSectionTrackLab = 2;
 constexpr int kModsSectionHelp = 3;
-constexpr float kModsCardGap = 20.0F;
+constexpr float kModsCardGap = 12.F;
+int InstalledCardColumns(float width) {
+    return std::clamp(int((width + kModsCardGap) / (400.F + kModsCardGap)), 1, 3);
+}
 
 // Content that slides up and fades in after a section switch. Chunks after
 // the eighth arrive with the eighth.
@@ -130,11 +135,14 @@ struct LibraryCardView {
     bool toggle_allowed = false;
     bool gold = false; // enabled and prepared for this ROM
     bool prepare = false;
+    bool configurable = false;
     std::string id;
     std::string review;
 };
 
 #include "localisation/library_card.inl"
+std::uint64_t InstalledCoverRevision();
+void UseInstalledCover(LibraryCardView& view, const std::string& member);
 LibraryCardView DescribeLibraryCard(const LibraryEntry& entry, bool characters, unsigned active, bool locked) {
     using namespace dkr::mods;
     LibraryCardView view;
@@ -142,6 +150,7 @@ LibraryCardView DescribeLibraryCard(const LibraryEntry& entry, bool characters, 
         const DkrLibraryTrack& track = *entry.dkr;
         view.native = true;
         view.id = track.id;
+        UseInstalledCover(view, "track:" + track.id);
         view.title = track.name;
         view.byline =
             track.author.empty() ? track.source : dkr::localisation::format("library.by", {{"author", track.author}});
@@ -185,6 +194,8 @@ LibraryCardView DescribeLibraryCard(const LibraryEntry& entry, bool characters, 
             view.info += dkr::localisation::source(name);
         }
     }
+    UseInstalledCover(view,
+                      std::string(characters ? "legacy-character:" : "legacy-track:") + item.id + ":" + item.revision);
     view.size = FormatModSize(item.managed_bytes);
     const bool mismatch = revision != 0U && !ready;
     if (item.hidden) {
@@ -209,6 +220,8 @@ LibraryCardView DescribeLibraryCard(const LibraryEntry& entry, bool characters, 
 
 // The layout below mirrors .mods-library-card; every number is a CSS pixel.
 float MeasureLibraryCard(const LibraryCardView& view, float width) {
+    if (width >= 352.F)
+        return 174.F;
     const float inner = std::max(width - 36.0F, 1.0F);
     const PaddockType title = PaddockSign(25.0F, 1.15F);
     const PaddockType info = PaddockReading(12.0F, true, 1.5F);
@@ -236,7 +249,7 @@ float MeasureLibraryCard(const LibraryCardView& view, float width) {
 
 // Returns true when Details was pressed.
 bool DrawLibraryCard(const LibraryCardView& view, ImVec2 origin, float width, float height, bool characters,
-                     bool locked, const std::function<void(bool)>& code_toggle = {}) {
+                     bool locked, const std::function<void(bool)>& code_toggle = {}, bool* open_settings = nullptr) {
     using namespace dkr::mods;
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float inner = std::max(width - 36.0F, 1.0F);
@@ -252,76 +265,111 @@ bool DrawLibraryCard(const LibraryCardView& view, ImVec2 origin, float width, fl
     panel.border_width = 2.0F;
     PaddockPanel(draw, origin, end, panel);
 
+    const bool horizontal = width >= 352.F;
     const float left = origin.x + 18.0F;
-    float y = origin.y + 18.0F;
-    const PaddockFormat format = view.code     ? PaddockFormat::Code
-                                 : view.native ? PaddockFormat::Dkr
-                                               : PaddockFormat::Legacy;
-    PaddockFormatTag(draw, {left, y}, format);
-    const ImVec2 badge = PaddockBadgeSize(view.status);
-    const auto tag = PaddockFormatTagSize(format);
-    const bool stack_badge = tag.x + badge.x + 12 > inner;
-    PaddockBadge(draw,
-                 {stack_badge ? left : origin.x + width - 18.0F - badge.x,
-                  y + (stack_badge ? tag.y + 8 : (std::max(tag.y, badge.y) - badge.y) * 0.5F)},
-                 view.status, view.tone);
-    y += (stack_badge ? tag.y + 8 + badge.y : std::max(tag.y, badge.y)) + 13;
+    if (horizontal) {
+        const float thumb = std::clamp(inner * .36F, 108.F, 174.F);
+        const float start = left + thumb + 13.F;
+        const float available = inner - thumb - 13.F;
+        const ImVec2 first{left, origin.y + 14.F};
+        const ImVec2 last{left + thumb, first.y + 86.F};
+        draw->AddRectFilled(first, last, PaddockCol(0x092535), 8.F);
+        if (view.preview) {
+            ImGui::SetCursorScreenPos(first);
+            view.preview(thumb, 86.F);
+        } else {
+            const auto format = view.code     ? PaddockFormat::Code
+                                : view.native ? PaddockFormat::Dkr
+                                              : PaddockFormat::Legacy;
+            const auto tag = PaddockFormatTagSize(format);
+            if (tag.x <= thumb)
+                PaddockFormatTag(draw, {left + (thumb - tag.x) * .5F, first.y + (86.F - tag.y) * .5F}, format);
+        }
+        const auto line = [&](const PaddockType& type, float y, const std::string& text, unsigned colour) {
+            const auto shown = PaddockEllipsize(type, text, available);
+            PaddockDrawRun(draw, type, {start, first.y + y}, PaddockCol(colour), shown.data(),
+                           shown.data() + shown.size());
+        };
+        line(PaddockReading(19.F, true, 1.2F), 0.F, view.title, 0xFFF1BD);
+        line(PaddockReading(14.F, false, 1.35F), 26.F, view.byline, 0xC7DCE6);
+        line(PaddockReading(13.F, false, 1.35F), 47.F, view.info + (view.size.empty() ? "" : " · " + view.size),
+             0xBBD4E0);
+        line(PaddockReading(13.F, true, 1.35F), 67.F, view.note.empty() ? view.status : view.note,
+             view.note.empty() && view.enabled ? 0x74F3CE : 0xFFCF6D);
+        if (ImGui::IsMouseHoveringRect(first, {end.x - 14.F, last.y}))
+            ImGui::SetTooltip("%s\n%s\n%s  %s\n%s", view.title.c_str(), view.byline.c_str(), view.info.c_str(),
+                              view.size.c_str(), view.note.empty() ? view.status.c_str() : view.note.c_str());
+    } else {
+        float y = origin.y + 18.0F;
+        const PaddockFormat format = view.code     ? PaddockFormat::Code
+                                     : view.native ? PaddockFormat::Dkr
+                                                   : PaddockFormat::Legacy;
+        PaddockFormatTag(draw, {left, y}, format);
+        const ImVec2 badge = PaddockBadgeSize(view.status);
+        const auto tag = PaddockFormatTagSize(format);
+        const bool stack_badge = tag.x + badge.x + 12 > inner;
+        PaddockBadge(draw,
+                     {stack_badge ? left : origin.x + width - 18.0F - badge.x,
+                      y + (stack_badge ? tag.y + 8 : (std::max(tag.y, badge.y) - badge.y) * 0.5F)},
+                     view.status, view.tone);
+        y += (stack_badge ? tag.y + 8 + badge.y : std::max(tag.y, badge.y)) + 13;
 
-    // The painted title board, with its checker flag.
-    const PaddockType title = PaddockSign(25.0F, 1.15F);
-    const PaddockType byline = PaddockReading(12.0F, false, 1.5F);
-    const float title_height = PaddockTextHeight(title, view.title, inner, true);
-    const float band_bottom = y + 1.0F + 17.0F + title_height + 9.0F + 18.0F + 14.0F + 2.0F;
-    const float band_left = origin.x + 4.0F;
-    const float band_right = end.x - 4.0F;
-    draw->AddRectFilled({band_left, y}, {band_right, band_bottom}, PaddockCol(view.native ? 0x086773U : 0x095B82U));
-    draw->AddRectFilled({band_left, y}, {band_right, y + 1.0F}, PaddockCol(0x4795AF));
-    draw->AddRectFilled({band_left, band_bottom - 2.0F}, {band_right, band_bottom}, PaddockCol(0x042338));
-    PaddockChecker(draw, {band_right - 64.0F, y + 1.0F}, 8, 8.0F, 0x073E5D, 0xFFCF6D);
-    PaddockTextStyle title_style;
-    title_style.colour = PaddockCol(0xFFF1BD);
-    title_style.shadow = PaddockCol(0x031623);
-    PaddockTextAt(draw, title, {left, y + 18.0F}, inner, view.title, title_style, true);
-    const std::string shown_byline = PaddockEllipsize(byline, view.byline, inner);
-    PaddockDrawRun(draw, byline, {left, y + 18.0F + title_height + 9.0F}, PaddockCol(0xD1E3ED), shown_byline.data(),
-                   shown_byline.data() + shown_byline.size());
-    y = band_bottom + 18.0F;
+        // The painted title board, with its checker flag.
+        const PaddockType title = PaddockSign(25.0F, 1.15F);
+        const PaddockType byline = PaddockReading(12.0F, false, 1.5F);
+        const float title_height = PaddockTextHeight(title, view.title, inner, true);
+        const float band_bottom = y + 1.0F + 17.0F + title_height + 9.0F + 18.0F + 14.0F + 2.0F;
+        const float band_left = origin.x + 4.0F;
+        const float band_right = end.x - 4.0F;
+        draw->AddRectFilled({band_left, y}, {band_right, band_bottom}, PaddockCol(view.native ? 0x086773U : 0x095B82U));
+        draw->AddRectFilled({band_left, y}, {band_right, y + 1.0F}, PaddockCol(0x4795AF));
+        draw->AddRectFilled({band_left, band_bottom - 2.0F}, {band_right, band_bottom}, PaddockCol(0x042338));
+        PaddockChecker(draw, {band_right - 64.0F, y + 1.0F}, 8, 8.0F, 0x073E5D, 0xFFCF6D);
+        PaddockTextStyle title_style;
+        title_style.colour = PaddockCol(0xFFF1BD);
+        title_style.shadow = PaddockCol(0x031623);
+        PaddockTextAt(draw, title, {left, y + 18.0F}, inner, view.title, title_style, true);
+        const std::string shown_byline = PaddockEllipsize(byline, view.byline, inner);
+        PaddockDrawRun(draw, byline, {left, y + 18.0F + title_height + 9.0F}, PaddockCol(0xD1E3ED), shown_byline.data(),
+                       shown_byline.data() + shown_byline.size());
+        y = band_bottom + 18.0F;
 
-    const PaddockType info = PaddockReading(12.0F, true, 1.5F);
-    const PaddockType size = PaddockReading(11.0F, false, 1.5F);
-    PaddockDrawRun(draw, info, {left, y}, PaddockCol(0xE4EFF3), view.info.data(), view.info.data() + view.info.size());
-    if (!view.size.empty()) {
-        const float size_width = PaddockMeasure(size, view.size);
-        const bool fits = PaddockMeasure(info, view.info) + 8.0F + size_width <= inner;
-        const ImVec2 at = fits ? ImVec2{left + inner - size_width, y} : ImVec2{left, y + info.line + 8.0F};
-        PaddockDrawRun(draw, size, at, PaddockCol(0xB4CEDA), view.size.data(), view.size.data() + view.size.size());
-        if (!fits)
-            y += 8.0F + size.line;
-    }
-    y += info.line + 9.0F;
-    if (!view.note.empty()) {
-        const PaddockType note = PaddockReading(13.0F, false, 1.55F);
-        PaddockTextStyle note_style;
-        note_style.colour = PaddockCol(0xC0D4DF);
-        y += PaddockTextAt(draw, note, {left, y}, inner, view.note, note_style) + 18.0F;
-    }
+        const PaddockType info = PaddockReading(12.0F, true, 1.5F);
+        const PaddockType size = PaddockReading(11.0F, false, 1.5F);
+        PaddockDrawRun(draw, info, {left, y}, PaddockCol(0xE4EFF3), view.info.data(),
+                       view.info.data() + view.info.size());
+        if (!view.size.empty()) {
+            const float size_width = PaddockMeasure(size, view.size);
+            const bool fits = PaddockMeasure(info, view.info) + 8.0F + size_width <= inner;
+            const ImVec2 at = fits ? ImVec2{left + inner - size_width, y} : ImVec2{left, y + info.line + 8.0F};
+            PaddockDrawRun(draw, size, at, PaddockCol(0xB4CEDA), view.size.data(), view.size.data() + view.size.size());
+            if (!fits)
+                y += 8.0F + size.line;
+        }
+        y += info.line + 9.0F;
+        if (!view.note.empty()) {
+            const PaddockType note = PaddockReading(13.0F, false, 1.55F);
+            PaddockTextStyle note_style;
+            note_style.colour = PaddockCol(0xC0D4DF);
+            y += PaddockTextAt(draw, note, {left, y}, inner, view.note, note_style) + 18.0F;
+        }
 
-    if (view.preview) {
-        ImGui::SetCursorScreenPos({left, y});
-        view.preview(inner, view.preview_height);
-        y += view.preview_height + 12.F;
+        if (view.preview) {
+            ImGui::SetCursorScreenPos({left, y});
+            view.preview(inner, view.preview_height);
+            y += view.preview_height + 12.F;
+        }
+        if (view.prepare) {
+            ImGui::SetCursorScreenPos({left, y});
+            ImGui::BeginDisabled(locked);
+            if (PaddockButton("Prepare mod##prepare", PaddockButtonKind::WarmLink, inner)) {
+                g_legacy_imports.prepare_review(view.review, ModReviewRoms());
+            }
+            ImGui::EndDisabled();
+        }
     }
     bool details = false;
-    if (view.prepare) {
-        ImGui::SetCursorScreenPos({left, y});
-        ImGui::BeginDisabled(locked);
-        if (PaddockButton("Prepare mod##prepare", PaddockButtonKind::WarmLink, inner)) {
-            g_legacy_imports.prepare_review(view.review, ModReviewRoms());
-        }
-        ImGui::EndDisabled();
-    }
-
-    const float footer = end.y - 18.0F - 56.0F;
+    const float footer = end.y - (horizontal ? 68.F : 74.F);
     PaddockDashes(draw, {left, footer}, inner, PaddockCol(0x39718A), 2.0F);
     const float row = footer + 14.0F;
     bool card_focused = false;
@@ -329,7 +377,8 @@ bool DrawLibraryCard(const LibraryCardView& view, ImVec2 origin, float width, fl
         ImGui::SetCursorScreenPos({left, row});
         bool enabled = view.enabled;
         ImGui::BeginDisabled(!view.toggle_allowed);
-        if (PaddockSwitch("##enabled", &enabled, "On", "Off")) {
+        if (PaddockCompactSwitch("##enabled", enabled)) {
+            enabled = !enabled;
             if (code_toggle) {
                 code_toggle(enabled);
             } else if (view.native) {
@@ -343,9 +392,22 @@ bool DrawLibraryCard(const LibraryCardView& view, ImVec2 origin, float width, fl
         card_focused |= ImGui::IsItemFocused();
         ImGui::EndDisabled();
     }
-    const float details_width = PaddockButtonWidth("Details", PaddockButtonKind::WarmLink);
+    const auto kind = horizontal ? PaddockButtonKind::Settings : PaddockButtonKind::WarmLink;
+    const float details_width = PaddockButtonWidth("Details", kind);
+    if (view.configurable && open_settings && inner - details_width >= 202.F) {
+        ImGui::SetCursorScreenPos({left + inner - details_width - 112.F, row});
+        *open_settings = PaddockButton("Settings##code", PaddockButtonKind::Settings, 104.F, 44.F);
+        card_focused |= ImGui::IsItemFocused();
+    }
+    if (horizontal && view.prepare) {
+        ImGui::SetCursorScreenPos({left + 90.F, row});
+        ImGui::BeginDisabled(locked);
+        if (PaddockButton("Prepare mod##prepare", PaddockButtonKind::WarmLink, inner - details_width - 98.F))
+            g_legacy_imports.prepare_review(view.review, ModReviewRoms());
+        ImGui::EndDisabled();
+    }
     ImGui::SetCursorScreenPos({left + inner - details_width, row});
-    details = PaddockButton("Details##details", PaddockButtonKind::WarmLink);
+    details = PaddockButton("Details##details", kind, details_width);
     card_focused |= ImGui::IsItemFocused();
 
     const ImGuiID card_id = ImGui::GetID("card-edge");
@@ -517,7 +579,7 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
         state.filter_key.clear();
     }
     const unsigned active = browser::active_count(state.all);
-    const float width = std::max(std::min(requested_width, ImGui::GetContentRegionAvail().x), 1.0F);
+    float width = std::max(std::min(requested_width, ImGui::GetContentRegionAvail().x), 1.0F);
     const char* noun = characters ? "characters" : "tracks";
 
     const float row = PaddockFieldLabelType().line + 6.F + 44.F;
@@ -574,6 +636,7 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
                                                                        {"total", std::to_string(total)},
                                                                        {"category", dkr::localisation::source(noun)}}),
                          actions);
+    PageScrollBody results("##installed-files", characters ? 1 : 0, width);
     if (state.duplicates != 0) {
         PaddockText(PaddockReading(13.F, false, 1.5F), PaddockRgb(0xC7DCE6),
                     "Matching names may be different versions. Compare Details before removing a copy.", width);
@@ -704,11 +767,11 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
             PaddockPanel(draw, a, b, panel);
         });
     } else {
-        const int columns = std::max(static_cast<int>((width + kModsCardGap) / (265.0F + kModsCardGap)), 1);
+        const int columns = InstalledCardColumns(width);
         const float card_width = std::floor((width - kModsCardGap * (columns - 1)) / columns);
-        const std::string layout_key = key + '#' + std::to_string(card_width) + '#' +
-                                       std::to_string(g_font_generation) + '#' + std::to_string(active) +
-                                       (locked ? 'L' : 'U');
+        const std::string layout_key = key + '#' + std::to_string(InstalledCoverRevision()) + '#' +
+                                       std::to_string(card_width) + '#' + std::to_string(g_font_generation) + '#' +
+                                       std::to_string(active) + (locked ? 'L' : 'U');
         auto& views = g_library_card_views[characters ? 1 : 0];
         if (state.layout_key != layout_key) {
             views.clear();
@@ -733,7 +796,9 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
             const float height = state.row_heights[line];
             const ImVec2 row_min{grid.x, y};
             const ImVec2 row_max{grid.x + width, y + height + 5.0F};
-            if (ImGui::IsRectVisible(row_min, row_max)) {
+            // Submit adjacent controls so D-pad navigation can reach the next row.
+            if (ImGui::IsRectVisible({row_min.x, row_min.y - height - kModsCardGap},
+                                     {row_max.x, row_max.y + height + kModsCardGap})) {
                 for (int column = 0; column < columns; ++column) {
                     const std::size_t index = line * columns + column;
                     if (index >= views.size())
@@ -759,6 +824,7 @@ void DrawModCardBrowser(float requested_width, bool characters, const dkr::mods:
         ImGui::SetCursorScreenPos(grid);
         ImGui::Dummy({width, std::max(y - kModsCardGap - grid.y + 5.0F, 0.0F)});
     }
+    results.finish();
     if (manage)
         ImGui::OpenPopup("Manage custom mod");
     DrawModManagement(state, characters, locked);
@@ -950,7 +1016,9 @@ void DrawModManagement(ModBrowserState& browser, bool characters, bool locked) {
                 DrawTechnicalDetails("Content ID: " + card->item.id);
             }
             ImGui::BeginDisabled(locked);
-            if (PaddockModalButton(remove ? "REMOVE THIS MOD" : "DEACTIVATE AND HIDE", 44)) {
+            if (PaddockButton(remove ? "REMOVE THIS MOD" : "HIDE MOD",
+                              remove ? PaddockButtonKind::Destructive : PaddockButtonKind::Confirm,
+                              ImGui::GetContentRegionAvail().x, 44.F)) {
                 if (remove) {
                     g_legacy_imports.remove(kind, card->item.id);
                 } else {
@@ -978,6 +1046,7 @@ struct ModImportActions {
     std::function<void()> choose_rom;
     std::function<void()> choose_code;
     std::function<void()> choose_vehicle;
+    std::function<void()> choose_texture;
 };
 
 void DrawModImportOption(const char* id, PaddockFormat format, const char* title, const char* body, float width,
@@ -1007,6 +1076,7 @@ void DrawModImportOption(const char* id, PaddockFormat format, const char* title
 void DrawModImportChooser(const ModImportActions& actions) {
     constexpr const char* kName = "Import mods";
     if (g_mods_page.request_import_chooser) {
+        g_mods_page.import_kind = 0;
         ImGui::OpenPopup(kName);
         g_mods_page.request_import_chooser = false;
     }
@@ -1014,86 +1084,116 @@ void DrawModImportChooser(const ModImportActions& actions) {
         return;
     const PaddockFlatScope paddock;
     const auto display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowSize({std::min(680.0F, display.x - 48.0F), 0.0F}, ImGuiCond_Appearing);
-    if (!BeginPaddockModalWindow(kName, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar)) {
+    ImGui::SetNextWindowSize({std::min(700.F, display.x - 48.F), 0.F}, ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints({1.F, 1.F}, {display.x - 24.F, display.y - 40.F});
+    if (!BeginPaddockModalWindow(kName, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
     const float width = std::max(ImGui::GetContentRegionAvail().x, 1.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
     PaddockText(PaddockReading(14.0F, false, 1.55F), PaddockRgb(0xFFF6DA), "Choose the type of mod to import.", width);
-    PaddockGap(18.0F);
-    DrawModImportOption(
-        "legacy", PaddockFormat::Legacy, "ROM patches",
-        ".xdelta files or ZIP packs containing legacy tracks and characters.", width, [&] {
-            if (!actions.rom_ready) {
-                const PaddockType body = PaddockReading(14.0F, false, 1.55F);
-                constexpr std::string_view sentence = "Load the original ROM first so the patch can be prepared.";
-                const float inner = width - 36.0F;
-                const float sentence_width = PaddockMeasure(body, sentence) + 4.0F;
-                const float link_width = PaddockMeasure(PaddockReading(14.0F, true), "Choose ROM");
-                const ImVec2 at = ImGui::GetCursorScreenPos();
-                if (sentence_width + link_width <= inner) {
-                    PaddockDrawRun(ImGui::GetWindowDrawList(), body, {at.x, at.y + (40.0F - body.line) * 0.5F},
-                                   PaddockCol(0xC7DCE6), sentence.data(), sentence.data() + sentence.size());
-                    ImGui::SetCursorScreenPos({at.x + sentence_width, at.y});
-                } else {
-                    PaddockText(body, PaddockRgb(0xC7DCE6), sentence, inner);
+    PaddockGap(12.F);
+    auto& kind = g_mods_page.import_kind;
+    constexpr const char* types[]{"ROM patch", "Track", "Magic Code", "Vehicle", "Texture pack"};
+    const int columns = width >= 634.F ? 5 : width >= 400.F ? 3 : 2;
+    const float tab = (width - (columns - 1) * 6.F) / columns;
+    for (int i = 0; i < static_cast<int>(std::size(types)); ++i) {
+        if (i % columns)
+            ImGui::SameLine(0.F, 6.F);
+        else if (i)
+            PaddockGap(6.F);
+        if (PaddockButton(types[i], kind == i ? PaddockButtonKind::Selected : PaddockButtonKind::Plain, tab))
+            kind = i;
+    }
+    PaddockGap(14.F);
+    if (kind == 0)
+        DrawModImportOption(
+            "legacy", PaddockFormat::Legacy, "ROM patches",
+            ".xdelta files or ZIP packs containing legacy tracks and characters.", width, [&] {
+                if (!actions.rom_ready) {
+                    const PaddockType body = PaddockReading(14.0F, false, 1.55F);
+                    constexpr std::string_view sentence = "Load the original ROM first so the patch can be prepared.";
+                    const float inner = width - 36.0F;
+                    const float sentence_width = PaddockMeasure(body, sentence) + 4.0F;
+                    const float link_width = PaddockMeasure(PaddockReading(14.0F, true), "Choose ROM");
+                    const ImVec2 at = ImGui::GetCursorScreenPos();
+                    if (sentence_width + link_width <= inner) {
+                        PaddockDrawRun(ImGui::GetWindowDrawList(), body, {at.x, at.y + (40.0F - body.line) * 0.5F},
+                                       PaddockCol(0xC7DCE6), sentence.data(), sentence.data() + sentence.size());
+                        ImGui::SetCursorScreenPos({at.x + sentence_width, at.y});
+                    } else {
+                        PaddockText(body, PaddockRgb(0xC7DCE6), sentence, inner);
+                    }
+                    if (PaddockTextLink("Choose ROM##import")) {
+                        ImGui::CloseCurrentPopup();
+                        if (actions.choose_rom)
+                            actions.choose_rom();
+                    }
+                    PaddockGap(10.0F);
                 }
-                if (PaddockTextLink("Choose ROM##import")) {
+                ImGui::BeginDisabled(actions.locked || !actions.rom_ready);
+                if (PaddockButton("Choose patch file")) {
                     ImGui::CloseCurrentPopup();
-                    if (actions.choose_rom)
-                        actions.choose_rom();
+                    if (actions.choose_patch)
+                        actions.choose_patch();
                 }
-                PaddockGap(10.0F);
-            }
-            ImGui::BeginDisabled(actions.locked || !actions.rom_ready);
-            if (PaddockButton("Choose patch file")) {
-                ImGui::CloseCurrentPopup();
-                if (actions.choose_patch)
-                    actions.choose_patch();
-            }
-            ImGui::EndDisabled();
-        });
-    PaddockGap(16.0F);
-    DrawModImportOption("dkr", PaddockFormat::Dkr, "DKR-R tracks",
-                        "Import a .dkrmap folder or native-track ZIP. No ROM needed for import.", width, [&] {
-                            ImGui::BeginDisabled(actions.locked);
-                            if (PaddockButton("Choose .dkrmap folder")) {
-                                ImGui::CloseCurrentPopup();
-                                if (actions.choose_dkrmap_folder)
-                                    actions.choose_dkrmap_folder();
-                            }
-                            ImGui::SameLine(0.0F, 10.0F);
-                            if (PaddockButton("Choose track ZIP")) {
-                                ImGui::CloseCurrentPopup();
-                                if (actions.choose_track_zip)
-                                    actions.choose_track_zip();
-                            }
-                            ImGui::EndDisabled();
-                        });
-    PaddockGap(18.0F);
-    DrawModImportOption("code", PaddockFormat::Dkr, "Custom Magic Codes",
-                        "Import a .nrm code mod. Only enable code from authors you trust.", width, [&] {
-                            ImGui::BeginDisabled(actions.locked);
-                            if (PaddockButton("Choose code mod")) {
-                                ImGui::CloseCurrentPopup();
-                                if (actions.choose_code)
-                                    actions.choose_code();
-                            }
-                            ImGui::EndDisabled();
-                        });
-    PaddockGap(18.0F);
-    DrawModImportOption("vehicle", PaddockFormat::Dkr, "Custom vehicles",
-                        "Import a .dkrkart car or a vehicle ZIP. Choose your car from Track Select.", width, [&] {
-                            ImGui::BeginDisabled(actions.locked);
-                            if (PaddockButton("Choose car package")) {
-                                ImGui::CloseCurrentPopup();
-                                if (actions.choose_vehicle)
-                                    actions.choose_vehicle();
-                            }
-                            ImGui::EndDisabled();
-                        });
-    PaddockGap(18.0F);
+                ImGui::EndDisabled();
+            });
+    else if (kind == 1)
+        DrawModImportOption("dkr", PaddockFormat::Dkr, "DKR-R tracks",
+                            "Import a .dkrmap folder or native-track ZIP. No ROM needed for import.", width, [&] {
+                                ImGui::BeginDisabled(actions.locked);
+                                if (PaddockButton("Choose .dkrmap folder")) {
+                                    ImGui::CloseCurrentPopup();
+                                    if (actions.choose_dkrmap_folder)
+                                        actions.choose_dkrmap_folder();
+                                }
+                                if (width >= 495.F)
+                                    ImGui::SameLine(0.0F, 10.0F);
+                                else
+                                    PaddockGap(8.F);
+                                if (PaddockButton("Choose track ZIP")) {
+                                    ImGui::CloseCurrentPopup();
+                                    if (actions.choose_track_zip)
+                                        actions.choose_track_zip();
+                                }
+                                ImGui::EndDisabled();
+                            });
+    else if (kind == 2)
+        DrawModImportOption("code", PaddockFormat::Dkr, "Custom Magic Codes",
+                            "Import a .nrm code mod. Only enable code from authors you trust.", width, [&] {
+                                ImGui::BeginDisabled(actions.locked);
+                                if (PaddockButton("Choose code mod")) {
+                                    ImGui::CloseCurrentPopup();
+                                    if (actions.choose_code)
+                                        actions.choose_code();
+                                }
+                                ImGui::EndDisabled();
+                            });
+    else if (kind == 3)
+        DrawModImportOption("vehicle", PaddockFormat::Dkr, "Custom vehicles",
+                            "Import a .dkrkart car or a vehicle ZIP. Choose your car from Track Select.", width, [&] {
+                                ImGui::BeginDisabled(actions.locked);
+                                if (PaddockButton("Choose car package")) {
+                                    ImGui::CloseCurrentPopup();
+                                    if (actions.choose_vehicle)
+                                        actions.choose_vehicle();
+                                }
+                                ImGui::EndDisabled();
+                            });
+    else
+        DrawModImportOption("texture", PaddockFormat::Dkr, "Texture pack", "Import a .zip or .rtz texture pack.", width,
+                            [&] {
+                                ImGui::BeginDisabled(actions.locked || !actions.choose_texture);
+                                if (PaddockButton("Choose texture pack")) {
+                                    ImGui::CloseCurrentPopup();
+                                    actions.choose_texture();
+                                }
+                                ImGui::EndDisabled();
+                            });
+    PaddockGap(12.F);
+    ImGui::Separator();
+    PaddockGap(10.F);
     if (PaddockButton("Cancel##import-chooser", PaddockButtonKind::Link))
         ImGui::CloseCurrentPopup();
     ImGui::PopStyleVar();

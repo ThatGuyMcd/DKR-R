@@ -68,14 +68,13 @@ void StoreDetails(const StoreJson& row, float width, const dkr::store::Snapshot&
         StoreNote("by " + StoreText(row, "author", 200) + "  |  " + StoreCategory(row), inner);
         StoreNote(StoreRating(row), inner);
         StoreCommunityCounts(row, inner);
+        StoreTags(row, inner);
         StoreNote("Version " + StoreText(row, "version", 80) + "  |  " + StoreDate(row), inner);
         StoreDownloadButton(row, StoreCurrentRelease(row), inner);
     }
     if (hero)
         ImGui::EndTable();
     width = std::min(1120.F, outer);
-    g_mod_store.detail_tab = StoreTabLine({"Overview", "Reviews", "Install help", "Releases", "Comments"},
-                                          g_mod_store.detail_tab, width, "mod-details");
     if (g_mod_store.detail_tab == 0) {
         const auto description = StoreText(row, "description", 16000);
         StoreNote(description.empty() ? StoreText(row, "summary", 4000) : description, width, false);

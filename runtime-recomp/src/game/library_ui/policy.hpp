@@ -22,8 +22,8 @@ inline constexpr int TexturesSection = 4;
 inline constexpr std::array<int, 5> ModsSectionOrder{0, 1, TexturesSection, 2, 3};
 inline constexpr std::array<const char*, 5> ModsSections{
     "My mods##section", "Magic Codes##section", "Textures##section", "Track Lab##section", "Help & imports##section"};
-inline constexpr std::array<const char*, 5> ControlsSections{"Device", "Button mapping", "Stick response", "Motion",
-                                                             "Shortcuts"};
+inline constexpr std::array<const char*, 6> ControlsSections{"Device", "Button mapping", "Stick response",
+                                                             "Motion", "Feedback",       "Shortcuts"};
 inline int grid_columns(float width) {
     // Give titles room to breathe, with at most six cards on wide screens.
     return std::clamp(int((std::max(0.F, width) + 20.F) / 320.F), 1, 6);

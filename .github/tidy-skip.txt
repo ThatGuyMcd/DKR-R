@@ -139,6 +139,7 @@ runtime-recomp/tests/replay_probe/probe_eeprom.cpp
 runtime-recomp/tests/replay_probe/probe_eight.cpp
 runtime-recomp/tests/replay_probe/probe_input.c
 runtime-recomp/tests/replay_probe/probe_input.cpp
+runtime-recomp/tests/replay_probe/probe_jointventure.cpp
 runtime-recomp/tests/replay_probe/probe_link_canary.c
 runtime-recomp/tests/replay_probe/probe_magic.c
 runtime-recomp/tests/replay_probe/probe_magic.cpp

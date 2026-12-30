@@ -1,7 +1,4 @@
 void StoreDownloads(float width, bool locked, const dkr::store::Snapshot& store) {
-    StoreHeading("Downloads", width);
-    g_mod_store.download_section = StoreTabLine({"In progress", "Needs attention", "History"},
-                                                g_mod_store.download_section, width, "download-sections");
     StoreField("download-search", "Find a download", std::min(width, 760.F), 200);
     if (g_mod_store.download_section == 2) {
         if (StoreButton("Clear completed history"))
@@ -125,8 +122,6 @@ void StoreRequestForm(float width, const dkr::store::Snapshot& store) {
         StoreMore("request-listings", matches, width);
         return;
     }
-    g_mod_store.request_page =
-        StoreTabLine({"Request a mod", "My requests"}, g_mod_store.request_page, width, "request-pages");
     if (g_mod_store.request_page == 0) {
         StoreFormLayout layout("request-layout", width, 760.F);
         layout.sidebar([&](float side) {

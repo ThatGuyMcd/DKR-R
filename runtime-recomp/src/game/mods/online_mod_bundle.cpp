@@ -17,7 +17,8 @@ json document(View bytes) {
     });
 }
 } // namespace
-Bundle export_legacy(const std::filesystem::path& input_path, std::string revision, std::stop_token stop) {
+Bundle export_legacy(const std::filesystem::path& input_path, std::string revision, std::stop_token stop,
+                     const PayloadSink& sink) {
     Bundle out;
     out.manifest.revision = std::move(revision);
     std::uint64_t total = 0;
@@ -73,6 +74,7 @@ Bundle export_legacy(const std::filesystem::path& input_path, std::string revisi
                                                  package->at("source_revision").get<std::string>(), data->size(),
                                                  package->value("display_name", std::string{})});
                 out.payloads.emplace(item.patch, std::move(data));
+                out.spill_last(sink);
             }
             const bool character = kind == TrackCatalog::Kind::Character;
             out.manifest.content.push_back({character ? Kind::Character : Kind::Track, item.id, item.name, item.patch,
