@@ -1117,11 +1117,17 @@ if(DKR_RUNTIME_BUILD_RT64)
         src/render/rt64_texture_cache.cpp
         KEEP_INCLUDE_DIRECTORIES
     )
+    # Android's earlier memory-pressure stage replaces the eviction loop.
+    # Keep its dynamic budget when deciding whether animation frames can stay resident.
+    set(animation_residency_patch "${DKRPORT_ROOT}/patches/rt64/staged/0022-animation-residency.patch")
+    if(ANDROID)
+        set(animation_residency_patch "${DKRPORT_ROOT}/patches/rt64/staged/0022-animation-residency-android.patch")
+    endif()
     dkr_stage_patch(
         rt64
         "${CMAKE_BINARY_DIR}/generated/rt64-warm-replacement-images"
         rt64-animation-residency
-        "${DKRPORT_ROOT}/patches/rt64/staged/0022-animation-residency.patch"
+        "${animation_residency_patch}"
         src/render/rt64_texture_cache.cpp
         KEEP_INCLUDE_DIRECTORIES
     )
