@@ -130,21 +130,43 @@ void sync_directory(const std::filesystem::path& p) {
     (void)p; // MoveFileExW WRITE_THROUGH and flushed journal files below.
 #endif
 }
+#ifdef _WIN32
+// A scanner or a recently exited process can briefly hold an image or a new
+// backup open. Keep the same atomic operation and bound the wait per file.
+template <typename Operation>
+void windows_file_operation(const std::filesystem::path& target, const char* action, Operation operation) {
+    for (DWORD delay = 20;; delay *= 2) {
+        const DWORD error = operation();
+        if (error == ERROR_SUCCESS)
+            return;
+        if (delay > 1280 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION &&
+                             error != ERROR_LOCK_VIOLATION && error != ERROR_USER_MAPPED_FILE))
+            fail(std::string("Could not ") + action + " " + target.filename().string() + " (Windows error " +
+                 std::to_string(error) + "). Close other copies of DKR-R and check folder permissions.");
+        Sleep(delay);
+    }
+}
+#endif
 void sync_file(const std::filesystem::path& target) {
     regular(target);
 #ifdef _WIN32
-    HANDLE h = CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    bool ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
-    if (h != INVALID_HANDLE_VALUE)
+    windows_file_operation(target, "flush", [&]() -> DWORD {
+        HANDLE h = CreateFileW(target.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                               FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (h == INVALID_HANDLE_VALUE)
+            return GetLastError();
+        const DWORD error = FlushFileBuffers(h) ? ERROR_SUCCESS : GetLastError();
         CloseHandle(h);
+        return error;
+    });
 #else
     int h = open(target.c_str(), O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
     bool ok = h >= 0 && fsync(h) == 0;
     if (h >= 0)
         close(h);
-#endif
     if (!ok)
         fail("Could not durably stage the update.");
+#endif
     sync_directory(target.parent_path());
 }
 void copy_durable(const std::filesystem::path& source, const std::filesystem::path& target) {
@@ -479,8 +501,11 @@ void require_private_tree(const std::filesystem::path& p) {
 }
 void replace_file(const std::filesystem::path& from, const std::filesystem::path& to) {
 #ifdef _WIN32
-    if (!MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        fail("Could not replace update file (Windows error " + std::to_string(GetLastError()) + ").");
+    windows_file_operation(to, "replace", [&]() -> DWORD {
+        return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+                   ? ERROR_SUCCESS
+                   : GetLastError();
+    });
 #else
     std::filesystem::rename(from, to);
     sync_directory(to.parent_path());
@@ -666,6 +691,8 @@ bool pending_files(const std::filesystem::path& root) {
 void install_files(const std::filesystem::path& root, const std::filesystem::path& stage, const Artifact& a) {
     require_private_tree(root);
     require_private_tree(stage);
+    if (std::filesystem::equivalent(root, stage))
+        fail("Update staging must be separate from the installed application.");
     if (pending_files(root))
         fail("An earlier update requires recovery first.");
     auto old = installed_files(root);
@@ -696,6 +723,13 @@ void install_files(const std::filesystem::path& root, const std::filesystem::pat
             e["old_hash"] = hash_file(target);
         if (files.contains(p))
             e["new_hash"] = files.at(p)->sha256;
+        // Both sides have been hashed. Do not overwrite, back up or restore
+        // identical DLLs, compatibility assets or the running bootstrap.
+        if (have && files.contains(p) && e["old_hash"] == e["new_hash"]) {
+            std::error_code ignored;
+            std::filesystem::remove(stage / std::filesystem::u8path(p), ignored);
+            continue;
+        }
         j["files"].push_back(e);
     }
     auto preparing = root / ".dkr-update-preparing";
@@ -729,6 +763,9 @@ void install_files(const std::filesystem::path& root, const std::filesystem::pat
                 sync_directory((root / p).parent_path());
             }
         }
+        for (const auto& f : a.files)
+            if (hash_file(root / std::filesystem::u8path(f.path)) != f.sha256)
+                fail("Installed update file did not verify: " + f.path);
         j["state"] = "installed";
         durable_write(dir / "journal.json", j.dump());
     } catch (...) {
@@ -741,7 +778,7 @@ void recover_files(const std::filesystem::path& root) {
         return;
     auto j = journal(root);
     auto dir = transaction(root);
-    if (j["state"] == "committed")
+    if (j["state"] == "committed" || j["state"] == "recovered")
         return;
     if (j["state"] == "preparing") { // No installed files were modified yet.
         j["state"] = "recovered";
@@ -754,8 +791,9 @@ void recover_files(const std::filesystem::path& root) {
         parent_safe(root, p);
         if (path_exists(target)) {
             auto h = hash_file(target);
-            if ((!e["new"].get<bool>() || h != e.value("new_hash", std::string{})) &&
-                (!e["old"].get<bool>() || h != e.value("old_hash", std::string{})))
+            if (e["old"].get<bool>() && h == e["old_hash"].get<std::string>())
+                continue;
+            if (!e["new"].get<bool>() || h != e.value("new_hash", std::string{}))
                 fail("Recovery found a changed user file and left it untouched: " + p.string());
         }
         if (e["old"].get<bool>()) {
