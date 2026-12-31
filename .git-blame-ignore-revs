@@ -30,3 +30,6 @@ b0ad5118d924c5dd3067072a7f4ccc36c74b155e
 
 # Format the v1.0.28 launcher and multiplayer changes.
 43c89f80f3f29afa20287df74455a5a2b81062a3
+
+# Format v1.0.29 C++ with clang-format 18.1.8.
+55e3b3325ca95beafa6453f368db9efab860558c

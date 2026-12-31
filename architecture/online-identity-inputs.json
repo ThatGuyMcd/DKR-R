@@ -588,8 +588,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "fe5f40ea61be62254884a066470f2bb63fb15589da1f539318f1233f5479219a",
-      "reason": "Observe the Taj window per picture and omit that visitor-only draw on other displays. Canonical memory, controllers, lease logic, guest hooks, timing and wire data are unchanged."
+      "sha256": "d08b2c69fd9a8af8a1a5f6f42d8b1d77056005758e16a13ef122611047bd5b48",
+      "reason": "C++ layout only via clang-format 18.1.8. Identical tokens to the v1.0.29 Adventure sources, with unchanged guest hooks, wire format and simulation."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -628,8 +628,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "9fb1ff371639e21dabbb3aee540d5ccd037b847a04a8e9d561ab4e4f2a43def0",
-      "reason": "online identity changed to 1e99b90c889d"
+      "sha256": "181d0ca1754effd9e80e6fc06d468f3ace6efb48aaed95981369651ee85198fb",
+      "reason": "C++ layout only via clang-format 18.1.8. Identical tokens to the v1.0.29 Adventure sources, with unchanged guest hooks, wire format and simulation."
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
