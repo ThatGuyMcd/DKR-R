@@ -539,7 +539,8 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
     } catch (const CacheUnavailable&) {
         std::fprintf(stderr, "[visual-assets] primary image cache unavailable for %s\n", id.c_str());
     } catch (const fs::filesystem_error& e) {
-        std::fprintf(stderr, "[visual-assets] primary cache filesystem error %d for %s\n", e.code().value(), id.c_str());
+        std::fprintf(stderr, "[visual-assets] primary cache filesystem error %d for %s\n", e.code().value(),
+                     id.c_str());
     }
     if (!ready) {
         // A read-only mods folder or a locked image must not discard every
@@ -549,7 +550,8 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
                              art.parent_path().filename() == "mods" && !art.parent_path().parent_path().empty();
         const auto root = profile ? art.parent_path().parent_path() : art;
         require(!root.empty() && !fs::is_symlink(private_storage_path(root)), "invalid visual cache root");
-        dir = root / "visual-cache" / (folder.substr(0, 32) + (emblems.empty() ? "" : "-" + std::string(bank.revision())));
+        dir = root / "visual-cache" /
+              (folder.substr(0, 32) + (emblems.empty() ? "" : "-" + std::string(bank.revision())));
         try {
             require(populate(dir), "visual recovery copy differs");
         } catch (const CacheUnavailable&) {

@@ -1215,8 +1215,8 @@ class Component final : public SceneSimulation {
                 if (drawn.trophies[slot].valid && port < badges.dots.size() && (racer_mask_ & (1U << port)))
                     badges.dots[port] = drawn.trophies[slot];
             }
-        } else if (!menu_tick_active() && drawn.leader < badges.dots.size() &&
-                   (racer_mask_ & (1U << drawn.leader)) && !(vacant & (1U << drawn.leader))) {
+        } else if (!menu_tick_active() && drawn.leader < badges.dots.size() && (racer_mask_ & (1U << drawn.leader)) &&
+                   !(vacant & (1U << drawn.leader))) {
             badges.leader = drawn.leader;
         }
         for (unsigned port = 0; port < badges.dots.size(); ++port)
@@ -1250,8 +1250,8 @@ class Component final : public SceneSimulation {
         if (visitor >= 0 && !sdk2_idle) {
             const auto port = static_cast<unsigned>(visitor);
             for (auto& event : draw_events_)
-                if (event.kind == DKR_OWNED_ONLINE_RACER && event.parameters[6] &&
-                    event.parameters[6] != port + 1U && event.parameters[0] == port && !event.parameters[7])
+                if (event.kind == DKR_OWNED_ONLINE_RACER && event.parameters[6] && event.parameters[6] != port + 1U &&
+                    event.parameters[0] == port && !event.parameters[7])
                     event.parameters[7] = 2U;
         }
         return true;

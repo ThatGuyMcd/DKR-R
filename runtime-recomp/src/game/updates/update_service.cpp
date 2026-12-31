@@ -185,8 +185,8 @@ void Service::run(std::function<void(std::stop_token)> action) {
                 std::scoped_lock lock(mutex);
                 discard = discard_partial && view.state == State::Downloading;
                 view.state = State::Failed;
-                view.message = stop.stop_requested() ? "Update work paused. You can check or resume from the launcher."
-                                                     : e.what();
+                view.message =
+                    stop.stop_requested() ? "Update work paused. You can check or resume from the launcher." : e.what();
             }
             if (discard) {
                 // The transport has unwound. Only remove the active partial and

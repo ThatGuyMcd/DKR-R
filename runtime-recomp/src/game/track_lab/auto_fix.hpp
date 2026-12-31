@@ -123,8 +123,7 @@ inline FixPreview preview_fixes(const Project& source, std::uint64_t revision = 
         out.changes.push_back("Set lap count to " + std::to_string(p.laps));
     }
     if (p.sourceStructure.empty() && p.sourceCollectables.empty()) {
-        if (selected.raceLine && uses_gates(p) &&
-            std::none_of(p.objects.begin(), p.objects.end(), [](const Object& o) {
+        if (selected.raceLine && uses_gates(p) && std::none_of(p.objects.begin(), p.objects.end(), [](const Object& o) {
                 return o.type == "checkpoint" || o.type == "loop_in" || o.type == "loop_out";
             })) {
             // Match the exporter. Never move a gate or resample the route here.
