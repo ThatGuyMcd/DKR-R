@@ -17,7 +17,9 @@ void check(bool value, const char* what) {
     ++checks;
 }
 struct Profile {
-    fs::path root = fs::temp_directory_path() /
+    // CI can expose the temporary directory through a short name or a symlink.
+    // The launcher only lets the user select logs under a direct path.
+    fs::path root = fs::canonical(fs::temp_directory_path()) /
                     ("dkr-manual-logs-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Profile() {
         check(fs::create_directory(root), "unique temporary directory");
