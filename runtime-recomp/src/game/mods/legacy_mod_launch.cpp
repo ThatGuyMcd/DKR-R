@@ -116,7 +116,9 @@ std::shared_ptr<const PreparedModLaunch> prepare_mod_launch(const std::filesyste
         if (profiles || std::filesystem::is_directory(art, ec)) {
             try {
                 auto bank = out->session ? out->session->boot_bank() : AssetBank::stock(read_file(rom, MaxImage));
-                out->visuals = visual::prepare(art, *bank, out->code.get());
+                const auto* characters = out->session ? out->session->characters().get() : nullptr;
+                out->visuals =
+                    visual::prepare(art, *bank, out->code.get(), characters ? &characters->additions : nullptr);
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[visual-assets] keeping originals (%s)\n", e.what());
             }

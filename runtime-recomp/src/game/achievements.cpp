@@ -1,6 +1,7 @@
 #include "achievements.hpp"
 #include "achievement_account.hpp"
 #include "atomic_snapshot.hpp"
+#include "player_activity.hpp"
 #include "achievement_symbols.hpp"
 #include <json/json.hpp>
 #include <algorithm>
@@ -937,6 +938,7 @@ void sync_failed(std::uint64_t generation, std::uint64_t reset_id) {
     service().unavailable(generation, reset_id);
 }
 void begin(bool is_online, unsigned local, bool modded, bool developer) noexcept {
+    ++dkr::play_stats::generation;
     online = is_online;
     owner = local;
     modified = modded;
@@ -954,6 +956,8 @@ void submit(const Sample& sample, std::uint64_t epoch, std::uint32_t frame) noex
     if (development)
         return;
     try {
+        if (online.load())
+            dkr::play_stats::observe(sample, owner.load(), true);
         service().sample({sample, restart.exchange(false), online.load(), modified.load(), owner.load(), epoch, frame});
     } catch (...) {
         std::fprintf(stderr, "[achievements] Event could not be queued; game state was not changed\n");

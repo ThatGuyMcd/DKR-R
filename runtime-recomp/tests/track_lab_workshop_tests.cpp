@@ -1,4 +1,15 @@
 #include "track_lab/workshop.hpp"
+#include "track_lab/props.hpp"
+#include "track_lab/prop_shapes.hpp"
+#include "track_lab/prop_builder.hpp"
+#include "track_lab/prop_materials.hpp"
+#include "track_lab/prop_uv.hpp"
+#include "track_lab/prop_billboard.hpp"
+#include "track_lab/race_billboard.hpp"
+#include "track_lab/race_sprite.hpp"
+#include "track_lab/prop_edit.hpp"
+#include "track_lab/prop_import.hpp"
+#include "track_lab/prop_placement.hpp"
 #include "track_lab/auto_fix.hpp"
 #include "track_lab/export.hpp"
 #include "track_lab/project_io.hpp"
@@ -21,8 +32,231 @@ namespace fs = std::filesystem;
     } while (0)
 int main() {
     std::string err;
+    {
+        // Each online frame and replay eye owns an independent decode copy.
+        constexpr std::size_t imageBytes = 0x800000;
+        const std::vector<std::uint8_t> submission(imageBytes, 0xff);
+        auto player = submission;
+        auto replay = submission;
+        CHECK(private_sprite_pixels(player.data(), 32).empty());
+        {
+            SpriteWorkspace race_view(player);
+            CHECK(private_sprite_pixels(submission.data(), 32).empty());
+            CHECK(private_sprite_pixels(player.data(), 24).empty());
+            CHECK(private_sprite_pixels(player.data(), 33).empty());
+            CHECK(private_sprite_pixels(player.data(), imageBytes - 2040).empty());
+            auto tile = private_sprite_pixels(player.data(), imageBytes - 2048);
+            CHECK(tile.size() == 2048);
+            tile.back() = 7;
+            {
+                SpriteWorkspace replay_view(replay);
+                CHECK(private_sprite_pixels(player.data(), 32).empty());
+                auto second = private_sprite_pixels(replay.data(), 32);
+                CHECK(second.size() == 2048);
+                second.front() = 21;
+            }
+            CHECK(private_sprite_pixels(player.data(), 32).size() == 2048);
+            CHECK(player[32] == 255 && replay[32] == 21 && replay.back() == 255);
+        }
+        CHECK(private_sprite_pixels(player.data(), 32).empty());
+        CHECK(player.back() == 7 && submission[32] == 255 && submission.back() == 255);
+    }
     auto dir = fs::temp_directory_path() /
                ("tl-workshop-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    {
+        auto scene = starter(0, "beach");
+        const auto file = dir / "beach.tracklab";
+        CHECK(save_project(scene, file, err));
+        for (int i = 0; i < 6; ++i)
+            CHECK(!starter_mesh(i).faces.empty());
+        for (int type = 0; type < 5; ++type) {
+            for (int parts : {3, 16, 63, 64}) {
+                auto built = build_shape(type, 440, 340, 96, parts);
+                CHECK(prop_edit::valid_mesh(built));
+                CHECK(edit_faces(built, {0}, 3, 0));
+                CHECK(mirror_mesh(built, 0, false));
+            }
+        }
+        CHECK(build_shape(4, 0, 1, 4, 6).faces.empty());
+        auto sign = billboard_mesh(100, 120);
+        CHECK(sign.faces.size() == 2 && sign.vertices.size() == 4);
+        sign.faces[0].renderFlags |= localPropTexture;
+        CHECK(!assign_tile(sign, {0, 2}, 0));
+        CHECK(sign.faces[0].renderFlags & localPropTexture);
+        CHECK(assign_tile(sign, {0}, 0));
+        CHECK(sign.faces[0].renderFlags & explicitPropTile);
+        CHECK(!(sign.faces[0].renderFlags & localPropTexture));
+        const auto untouched = sign.vertices.back().color;
+        paint_vertices(sign, sign.vertices.front().pos, 20, 1, 0xff0080ffu);
+        CHECK(sign.vertices.front().color == 0xff0080ffu && sign.vertices.back().color == untouched);
+        for (int mode = 0; mode < 4; ++mode) {
+            auto box = build_shape(0, 120, 90, 100, 8);
+            CHECK(model_unwrap(box, {}, mode, 2.f));
+            CHECK(prop_edit::valid_mesh(box));
+        }
+        std::vector<Tile> art(1), destination(1);
+        art[0].pixels.fill(0xff812345);
+        auto copied = sign;
+        copied.faces[1].renderFlags |= localPropTexture;
+        import_prop_tiles(copied, art, destination);
+        CHECK(copied.faces[0].material == 1 && copied.faces[1].material == 0);
+        CHECK(destination.size() == 2 && destination[1].pixels == art[0].pixels);
+        copied = sign;
+        import_prop_tiles(copied, art, destination);
+        CHECK(destination.size() == 2);
+        auto local = scene;
+        local.models.push_back({"sign", "Sign", sign});
+        local.models.back().billboard = true;
+        local.models.back().spriteIndex = 7;
+        local.instances.push_back({"sign", {0, 0, 0}});
+        auto signFile = dir / "sign.tracklab";
+        CHECK(save_project(local, signFile, err));
+        Project reopened;
+        CHECK(open_project(signFile, reopened, err));
+        CHECK(reopened.models.at(0).spriteIndex == 7 && reopened.models.at(0).billboard);
+        CHECK(scene_mesh(reopened, true, 90).vertices.size() == scene.mesh.vertices.size() + 4);
+        // Two simultaneous views looking in perpendicular directions must
+        // preserve the same anchor, apparent width and UV handedness.
+        using namespace dkr::track_lab::race_sign;
+        float north[4][4] = {{1, 0, 0, 0}, {0, 2, 0, 0}, {0, 0, 0, -1}, {0, 0, 0, 1}};
+        float east[4][4] = {{0, 0, 0, -1}, {0, 3, 0, 0}, {-1, 0, 0, 0}, {0, 0, 0, 1}};
+        Frame firstView, secondView;
+        CHECK(firstView.from_view(north) && secondView.from_view(east));
+        const Anchor pivot{30, 50, 80}, corner{80, 85, 80}, side{30, 85, 30};
+        CHECK(firstView.turn(corner, pivot) == corner);
+        CHECK(secondView.turn(corner, pivot) == side);
+        CHECK(firstView.turn(corner, pivot) == corner && secondView.turn(pivot, pivot) == pivot);
+        east[0][3] = 0;
+        CHECK(!secondView.from_view(east));
+        auto& tree = local.models.back().mesh.faces[0];
+        tree.material = 0;
+        tree.renderFlags |= localPropTexture;
+        Project handoff = local;
+        std::vector<int> ids;
+        prepare_race_sprites(handoff, &ids);
+        CHECK(ids.back() == 7 && local.models.back().spriteIndex == 7);
+        CHECK(scene_mesh(handoff).faces.back().surface == 255);
+        CHECK(export_track(local, dir / "sprite-drive", err));
+        local.models.back().romIndex = 1;
+        CHECK(!export_track(local, dir / "stock-model", err));
+        std::array<std::uint8_t, race_sprite_size> marker{};
+        CHECK(!race_sprite_id(marker));
+        marker[0] = marker[1] = marker[23] = 32;
+        marker[2] = marker[5] = marker[18] = 1;
+        marker[22] = 8;
+        std::fill(marker.begin() + 46, marker.end(), 255);
+        constexpr std::string_view magic = "TL-SPRITE-01";
+        std::copy(magic.begin(), magic.end(), marker.begin() + 32);
+        CHECK(race_sprite_id(marker) == 0);
+        marker[45] = 192;
+        CHECK(race_sprite_id(marker) == 192);
+        for (int index : {18, 32, 43, 44, 45, 46, 2079}) {
+            auto damaged = marker;
+            damaged[index] ^= 1;
+            CHECK(!race_sprite_id(damaged));
+        }
+        CHECK(!race_sprite_id(std::span(marker).first(2079)));
+        Mesh panel;
+        panel.vertices = {{{0, 0, 0}}, {{64, 0, 0}}, {{64, 64, 0}}, {{0, 64, 0}}};
+        panel.faces = {{0, 1, 2}, {0, 2, 3}};
+        CHECK(sculpt_mesh(panel, 0, {0, 0, 0}, 20, 6));
+        CHECK(panel.vertices.front().pos.z == 6 && panel.vertices.back().pos.z == 0);
+        CHECK(!sculpt_mesh(panel, 0, {0, 0, 6}, 30, 50000));
+        CHECK(panel.vertices.front().pos.z == 6);
+        panel.vertices[0].pos.z = 0;
+        CHECK(edit_faces(panel, {0, 1}, 0, 20));
+        CHECK(panel.faces.size() == 10);
+        CHECK(!edit_faces(panel, {-1}, 2, 0) && panel.faces.size() == 10);
+        CHECK(!edit_faces(panel, {1, 1}, 0, 5) && panel.faces.size() == 10);
+        CHECK(edit_faces(panel, {0}, 4, 0));
+        CHECK(edit_faces(panel, {0}, 1, 0));
+        CHECK(edit_faces(panel, {0}, 5, .25f));
+        CHECK(edit_faces(panel, {0}, 2, 0));
+        CHECK(mirror_mesh(panel, 2, true) && panel.faces.size() == 18);
+        scene.models.push_back({"palm", "Palm", starter_mesh(0)});
+        for (int i = 0; i < 20; ++i)
+            scene.instances.push_back({"palm", {float(i * 100), 0, 1000}});
+        const auto road = scene.mesh.faces.size();
+        const auto cost = scene.models.front().mesh.faces.size();
+        History history;
+        history.record(scene, "Make unique");
+        make_unique(scene, 7);
+        CHECK(scene.instances[7].model != "palm");
+        CHECK(history.step(scene, false) && scene.models.size() == 1 && scene.instances[7].model == "palm");
+        CHECK(history.step(scene, true) && scene.models.size() == 2);
+        scene.models[0].pivot = {1, 2, 3};
+        scene.models[0].revision = 2;
+        scene.instances[0].scale.x = -1;
+        scene.instances[0].surface = 5;
+        scene.instances[0].rotation.y = 90;
+        regenerate(scene);
+        CHECK(scene.mesh.faces.size() == road && scene.instances.size() == 20);
+        auto flat = scene_mesh(scene);
+        CHECK(flat.faces.size() == road + 20 * cost && flat.faces[road].surface == 5);
+        CHECK(flat.faces[road].b == int(scene.mesh.vertices.size()) + scene.models[0].mesh.faces[0].c);
+        CHECK(save_project(scene, file, err));
+        CHECK(save_project(scene, file, err));
+        Project legacy, loaded;
+        CHECK(open_project(file.string() + ".before-scenery", legacy, err) && legacy.instances.empty());
+        CHECK(open_project(file, loaded, err) && loaded.instances.size() == 20 && loaded.models.size() == 2);
+        CHECK(loaded.models[0].revision == 2 && loaded.models[0].pivot.z == 3 && loaded.instances[0].rotation.y == 90);
+        CHECK(scene_mesh(loaded).faces.size() == flat.faces.size());
+        CHECK(loaded.objects.size() == legacy.objects.size() && loaded.samples.size() == legacy.samples.size());
+        auto beach = legacy;
+        beach.models.push_back(scene.models.front());
+        beach.instances.push_back({"palm", {1800, 0, 750}});
+        CHECK(export_track(beach, dir / "palm", err));
+        CHECK(fs::is_regular_file(dir / "palm" / "beach.zip"));
+        CHECK(beach.mesh.faces.size() == road && beach.objects.size() == legacy.objects.size());
+        auto baked = beach;
+        baked.mesh = scene_mesh(beach);
+        CHECK(baked.mesh.faces.at(road).surface == 255);
+        CHECK(baked.mesh.faces.at(road).material == -1);
+        bind_prop_colours(baked, road);
+        auto white = baked.mesh.faces.at(road).material;
+        CHECK(white >= 0 && baked.tiles.at(white).pixels[0] == 0xffffffffu);
+        CHECK(triangle_flags(baked.mesh.faces.at(road), TextureSides::Both) & drawBackface);
+        CHECK(baked.mesh.faces[0].material == beach.mesh.faces[0].material);
+        auto tiles = baked.tiles.size();
+        bind_prop_colours(baked, road);
+        CHECK(baked.tiles.size() == tiles);
+        auto before = beach.instances.front().pos;
+        beach.route.front().pos.x += 100;
+        regenerate(beach);
+        CHECK(beach.instances.front().pos.x == before.x && beach.instances.front().pos.z == before.z);
+        auto row = prop_row(beach, beach.instances.front(), 500, 200, 30);
+        auto again = prop_row(beach, beach.instances.front(), 500, 200, 30);
+        CHECK(!row.empty() && row.size() == again.size() && row.front().pos.z == again.front().pos.z);
+        CHECK(!prop_clear(beach, beach.samples.front().pos, 30));
+        auto broken = loaded;
+        broken.instances[0].scale.x = 0;
+        CHECK(!save_project(broken, file, err));
+        CHECK(open_project(file, broken, err) && broken.instances[0].scale.x == -1);
+        auto far = beach;
+        far.instances[0].pos.x = 32765;
+        CHECK(!export_track(far, dir / "outside", err));
+        CHECK(err.find("32760") != std::string::npos);
+        auto huge = beach;
+        huge.instances.resize(24576 / cost + 1, beach.instances.front());
+        CHECK(!export_track(huge, dir / "over", err));
+        loaded.models.clear();
+        CHECK(!export_track(loaded, dir / "missing", err));
+        CHECK(err.find("missing scenery") != std::string::npos);
+        auto arch = extrude_profile({{-5, 0}, {-5, 6}, {5, 6}, {5, 0}, {3, 0}, {3, 4}, {-3, 4}, {-3, 0}}, 2);
+        CHECK(!arch.faces.empty());
+        CHECK(extrude_profile({{0, 0}, {1, 1}, {0, 1}, {1, 0}}, 1).faces.empty());
+        auto obj = dir / "sample.obj";
+        std::ofstream(obj) << "v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n";
+        CHECK(import_prop(obj).faces.size() == 1);
+        std::ofstream(obj) << "v 0 0 0\nf 1 2 3\n";
+        bool refused = false;
+        try {
+            import_prop(obj);
+        } catch (const std::exception&) {
+            refused = true;
+        }
+        CHECK(refused);
+    }
     CHECK(!valid_slug("../folder") && !valid_slug("nul") && valid_slug("race-day"));
 
     {
@@ -127,6 +361,19 @@ int main() {
         broken.mesh.faces.push_back({0, 0, 2});
         for (int i = 0; i < 8; i++)
             broken.objects.push_back({"start", clean.samples[i].pos, float(i), i == 2 ? 6 : i});
+        FixSelection selection{false, false, false, false, false};
+        CHECK(!preview_fixes(broken, 73, selection).candidate);
+        auto offset = broken;
+        offset.samples.front().laneOffset = 1500.f;
+        selection.raceLine = true;
+        auto lanes = preview_fixes(offset, 73, selection);
+        CHECK(lanes.candidate && lanes.candidate->samples.front().laneOffset <= 550.f);
+        CHECK(lanes.candidate->samples.size() == broken.samples.size());
+        CHECK(lanes.candidate->laps == broken.laps && lanes.candidate->mesh.faces.size() == broken.mesh.faces.size());
+        selection = {false, false, true, false, false};
+        auto gates = preview_fixes(broken, 73, selection);
+        CHECK(gates.candidate && gates.candidate->samples.size() == clean.samples.size());
+        CHECK(gates.candidate->objects.back().value == broken.objects.back().value);
         auto plan = preview_fixes(broken, 73);
         CHECK(plan.revision == 73 && plan.candidate && plan.changes.size() == 5);
         CHECK(plan.blockers == 0 && plan.warnings == 0);

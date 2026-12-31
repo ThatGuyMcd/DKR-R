@@ -13,6 +13,7 @@ function(dkr_add_crash_reports)
         "${root}/runtime-recomp/src/game/crash_reports/queue.cpp"
         "${root}/runtime-recomp/src/game/crash_reports/service.cpp"
         "${root}/runtime-recomp/src/game/crash_reports/transport.cpp"
+        "${root}/runtime-recomp/src/game/diagnostic_logs/session.cpp"
     )
     target_compile_features(DKRCrashReports PUBLIC cxx_std_20)
     target_include_directories(
@@ -36,6 +37,9 @@ function(dkr_add_crash_reports)
             PRIVATE "${DKR_DEPENDENCIES_DIR}/rt64/src/contrib" "${DKR_DEPENDENCIES_DIR}/n64-modern-runtime/thirdparty"
         )
         add_test(NAME DKRCrashReports COMMAND DKRCrashReportTests)
+        add_executable(DKRDiagnosticLogTests "${root}/runtime-recomp/tests/diagnostic_logs_tests.cpp")
+        target_link_libraries(DKRDiagnosticLogTests PRIVATE DKRCrashReports)
+        add_test(NAME DKRDiagnosticLogs COMMAND DKRDiagnosticLogTests)
         if(WIN32 OR (UNIX AND NOT APPLE))
             add_executable(DKRCrashContextProbe "${root}/runtime-recomp/tests/crash_context_probe.cpp")
             target_link_libraries(DKRCrashContextProbe PRIVATE DKRCrashReports)

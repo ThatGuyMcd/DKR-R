@@ -79,6 +79,100 @@ void motion(bool v80) {
     b.advance(.1F, NAN, INFINITY);
     check(std::isfinite(b.angle));
 }
+void billboard_depth() {
+    Rule tree;
+    tree.settings.distance = 2.F;
+    tree.settings.density = 1.5F;
+    check(detail_distance(tree) == 2.F);
+    tree.vegetation = true;
+    check(detail_distance(tree) == 3.F);
+    using Matrix = std::array<std::array<float, 4>, 4>;
+    Matrix world{}, local{};
+    world[0][3] = .6F;
+    world[2][3] = -.8F;
+    world[0][2] = .6006F;
+    world[2][2] = -.8008F;
+    local[0][0] = local[1][1] = local[2][2] = 1;
+    local[3] = {35, 10, 498, 500};
+    const auto before = local;
+    project_sprite_depth(local, world, 1);
+    check(local[0] == before[0] && local[1] == before[1] && local[3] == before[3]);
+    check(std::abs(local[2][2] + 1.001F) < .00001F && local[2][3] == -1);
+    const Rect tile{-64, 64, 128, 128, {}};
+    for (const auto depth : {.25F, 1.F, 1.5F}) {
+        Options options;
+        options.depth = depth;
+        options.quality = 2;
+        options.density = 1.5F;
+        for (unsigned lod : {0U, 1U}) {
+            const auto mesh = canopy(tile, {&tile, 1}, Shape::Fronds, options, lod);
+            unsigned formerly_clipped = 0;
+            for (const auto& p : mesh.vertices) {
+                formerly_clipped += before[3][2] + p.z * before[2][2] > before[3][3];
+                const float z = local[3][2] + local[2][2] * p.z;
+                const float w = local[3][3] + local[2][3] * p.z;
+                check(z > 0 && z < w);
+            }
+            check(formerly_clipped > 0);
+        }
+    }
+    project_sprite_depth(local, Matrix{}, 1);
+    check(local[2][2] == 0 && local[2][3] == 0 && local[3] == before[3]);
+}
+void character_parts() {
+    using namespace dkr::mods;
+    Catalogue c;
+    AssetBank::Overrides stock, additions;
+    const auto read = [&](unsigned section, unsigned id) -> View { return stock.at({section, id}); };
+    const auto sprite = [](unsigned first) {
+        Bytes data(29);
+        data[0] = first >> 8;
+        data[1] = first & 255;
+        data[3] = 16;
+        for (unsigned i = 0; i <= 16; ++i)
+            data[12 + i] = i;
+        return data;
+    };
+    for (unsigned i = 0; i < 8; ++i) {
+        Rule r;
+        r.sprite = true;
+        r.index = 40 + i;
+        r.shape = i < 4 ? Shape::Wheel : i < 6 ? Shape::Fan : Shape::Propeller;
+        r.phase = i % 4;
+        r.source = "ASSET_SPRITE_VEHICLE_PARTS_" + std::to_string(i);
+        c.add(r);
+        stock[{12, 40 + i}] = sprite(i * 16);
+        for (unsigned tile = 0; tile < 16; ++tile)
+            stock[{4, i * 16 + tile}] = Bytes{std::uint8_t(i), std::uint8_t(tile)};
+        for (unsigned driver : {0U, 1U}) {
+            const unsigned first = 500 + 128 * driver + i * 16;
+            additions[{12, 300 + driver * 8 + i}] = sprite(first);
+            for (unsigned tile = 0; tile < 16; ++tile)
+                additions[{4, first + tile}] = stock.at({4, i * 16 + tile});
+        }
+    }
+    c.bind_character_parts(additions, read);
+    check(c.character_parts.size() == 16);
+    for (unsigned i = 0; i < 16; ++i) {
+        check(c.find(true, 300 + i, 5, {}) == c.find(true, 40 + i % 8, 5, {}));
+        check(!c.find(false, 300 + i, 5, {}));
+    }
+    // An artist's skin, a missing frame, an altered pivot and a disabled
+    // phase must not borrow a different driver's otherwise identical sprite.
+    additions.at({4, 515})[0] = 33;
+    additions.erase({4, 516});
+    additions.at({12, 302})[4] = 9;
+    c.rules.erase({true, 43});
+    c.bind_character_parts(additions, read);
+    for (unsigned i : {300U, 301U, 302U, 303U, 311U})
+        check(!c.find(true, i, 5, {}));
+    check(c.find(true, 308, 5, {}) && c.find(true, 310, 5, {}));
+    stock.at({12, 47}) = stock.at({12, 46});
+    c.bind_character_parts(additions, read);
+    check(!c.find(true, 306, 5, {}) && !c.find(true, 307, 5, {}));
+    c.bind_character_parts({}, read);
+    check(c.character_parts.empty());
+}
 void scene(bool v80) {
     Catalogue c;
     c.v80 = v80;
@@ -159,6 +253,25 @@ void scene(bool v80) {
     r.scan(ram.data(), c);
     check(r.batches.size() == 4 && r.batches.at(544).total == 2 && r.batches.at(576).part == 1);
     check(r.batches.at(2080).count == 1 && !r.batches.at(2048).sprite);
+    word(256, 300);
+    r.scan(ram.data(), c);
+    check(!r.batches.contains(544));
+    c.character_parts.emplace(300, 7);
+    r.scan(ram.data(), c);
+    check(r.batches.at(544).index == 300 && !c.find(true, 300, 6, {}));
+    word(256, 7);
+    half(1024 + 0x18, 1);
+    r.scan(ram.data(), c);
+    check(!r.batches.contains(2048));
+    auto& projectile = c.rules.at({false, 1}).front();
+    projectile.owner = "billboard-sculpted";
+    projectile.source = "ASSET_OBJECTMODEL_MISSILE";
+    r.scan(ram.data(), c);
+    check(r.batches.contains(2048));
+    half(1024 + 0x18, 2);
+    r.scan(ram.data(), c);
+    check(!r.batches.contains(2048));
+    half(1024 + 0x18, 0);
     word(644, 580);
     half(1024 + 0x48, 1);
     r.scan(ram.data(), c);
@@ -205,6 +318,8 @@ int main() {
     check(tyre_colour(0, 0) == Options{}.tyre_rgb);
     check(tyre_colour(99, 0) == Options{}.tyre_rgb);
     check(tyre_colour(unsigned(tyre_palette.size()), 0x1eebb33U) == 0xeebb33U);
+    billboard_depth();
+    character_parts();
     scene(false);
     scene(true);
     for (unsigned lod : {0U, 1U}) {
@@ -223,6 +338,11 @@ int main() {
             for (auto shape : {Shape::Wheel, Shape::Prop, Shape::Relief, Shape::Flower, Shape::Crown})
                 check_uv(revolve(r, shape, options, lod));
             auto original = revolve(r, Shape::Wheel, options, lod);
+            auto detailed = options;
+            detailed.detailed_parts = true;
+            auto tyre = revolve(r, Shape::Wheel, detailed, lod);
+            budget(tyre, lod ? 440 : 2640);
+            check((tyre.indices.size() > original.indices.size()) == (lod == 0));
             for (unsigned choice = 1; choice <= tyre_palette.size(); ++choice) {
                 options.tyre_rgb = tyre_colour(choice, 0x6633ffU);
                 auto painted = revolve(r, Shape::Wheel, options, lod);
@@ -251,6 +371,23 @@ int main() {
                     triangles += unsigned(part.indices.size() / 3);
                 }
                 check(triangles <= (lod ? 100 : 244));
+                options.detailed_parts = true;
+                const auto polished = make_rotor(shape, lod, options, 1);
+                check(polished.size() == (shape == Shape::Fan ? 3 : 1));
+                for (const auto& part : polished)
+                    budget(part, lod ? 120 : 1080);
+                if (shape == Shape::Fan) {
+                    for (const auto& p : polished.front().vertices) {
+                        check(std::hypot(p.x, p.y) < .85F);
+                        check(p.z < .30F);
+                    }
+                    for (const auto& p : polished[1].vertices)
+                        check(std::hypot(p.x, p.y) > .87F);
+                    for (const auto& p : polished[2].vertices)
+                        check(p.z > .31F && p.z < .4F && std::hypot(p.x, p.y) < .94F);
+                } else {
+                    budget(polished.front(), lod ? 100 : 760);
+                }
                 if (shape == Shape::Fan) {
                     for (const auto& p : parts.front().vertices)
                         check(std::hypot(p.x, p.y) < .8F);

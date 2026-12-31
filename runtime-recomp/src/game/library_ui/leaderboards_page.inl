@@ -451,17 +451,29 @@ void RefreshPublishedReplayTimes(const std::string& owner) {
 }
 
 std::function<void()> SubmitRankedReplay(const std::filesystem::path& file, const std::filesystem::path& profile,
-                                         bool personal_best, bool link_local = false, std::string expected_owner = {}) {
+                                         bool personal_best, const std::string& expected_owner,
+                                         const LocalReplay* local = nullptr) {
     const auto owner = RankedRunsOwner();
-    if ((link_local || !expected_owner.empty()) && owner != expected_owner)
+    if (owner.empty() || owner != expected_owner || profile != g_config_directory)
         throw std::runtime_error("Your signed-in account changed. Confirm the Discord account again.");
-    auto metadata = ReadReplaySidecar(file);
-    if (owner.empty() || file.parent_path() != profile / "speedruns" || !OwnReplayFile(file, metadata))
+    CheckManagedReplayDirectory(profile / "speedruns");
+    auto metadata = ReadReplaySidecar(file, local != nullptr);
+    if (file.parent_path() != profile / "speedruns" || !OwnReplayFile(file, metadata))
         throw std::runtime_error("Sign in and select one of your eligible recordings to post it.");
     const auto manifest = ReadReplaySummary(file);
-    if (link_local ? !IsLocalReplayCapture(manifest) : !ReplayHasRankedAttempt(manifest))
+    if (local ? !IsLocalReplayCapture(manifest) : !ReplayHasRankedAttempt(manifest))
         throw std::runtime_error("Sign in and select one of your eligible recordings to post it.");
-    if (personal_best && !link_local) {
+    if (local) {
+        const auto catalogue = dkr::store::service().view()->speedrun_catalogue;
+        if (!catalogue || !catalogue->value("canClaimLocal", false))
+            throw std::runtime_error("Linking is unavailable. Refresh Speedrunning and try again.");
+        if (metadata.contains("postedOwner"))
+            throw std::runtime_error("This recording already has a receipt. Refresh Replays to check its status.");
+        if (local->file != file || local->saved != std::filesystem::last_write_time(file) ||
+            local->time != LeaderboardNumber(manifest, "clockTicks") ||
+            local->ruleset != StoreText(manifest, "ruleset", 48))
+            throw std::runtime_error("This recording changed. Refresh Replays and review it again.");
+    } else if (personal_best) {
         auto scores = dkr::store::service().published_replay_times();
         if (std::ranges::binary_search(scores,
                                        dkr::store::PublishedReplayTime{StoreText(manifest, "board", 96),
@@ -471,20 +483,25 @@ std::function<void()> SubmitRankedReplay(const std::filesystem::path& file, cons
             };
         }
     }
-    const auto reply = dkr::store::service().submit_ranked_replay(file, link_local);
+    if (owner != RankedRunsOwner() || profile != g_config_directory)
+        throw std::runtime_error("Your signed-in account changed. Confirm the Discord account again.");
+    const auto reply = dkr::store::service().submit_ranked_replay(file, local != nullptr);
     const auto state = StoreText(reply.at("run"), "state", 32);
     try {
-        metadata["postedOwner"] = owner;
-        WriteReplaySidecar(file, metadata);
+        if (!local || (ReplayLibraryFile(file) && std::filesystem::last_write_time(file) == local->saved &&
+                       ReadReplaySidecar(file, true) == metadata)) {
+            metadata["postedOwner"] = owner;
+            WriteReplaySidecar(file, metadata);
+        }
     } catch (const std::exception&) {
         // The service has accepted the replay even if the local receipt could not be written.
     }
-    return [file, profile, state, owner] {
+    return [file, profile, state, owner, saved = local ? std::optional{local->saved} : std::nullopt] {
         if (profile == g_config_directory && owner == RankedRunsOwner()) {
             g_time_trial_message = "Run submitted | " + state;
             g_ranked_runs = nullptr;
             for (auto& replay : g_local_replays)
-                if (replay.file == file)
+                if (replay.file == file && (!saved || *saved == replay.saved))
                     replay.posted_owner = owner;
         }
     };
@@ -517,17 +534,17 @@ std::string LocalClaimBoard(const LocalReplay& replay, const dkr::store::Json& c
     return board;
 }
 
+constexpr const char* kLocalReplayQuestion = "Link this local run?";
+
 void DrawLocalReplayPosting(const LocalReplay& replay, float width, const dkr::store::Json* catalogue) {
-    const auto snapshot = dkr::store::service().view();
     const auto owner = RankedRunsOwner();
-    if (!replay.posted_owner.empty()) {
+    const bool confirming = ImGui::IsPopupOpen(kLocalReplayQuestion);
+    if (!confirming && !replay.posted_owner.empty()) {
         OlParagraph(owner == replay.posted_owner ? "Submitted · View status in My Submitted Runs"
                                                  : "This run has already been linked to a Discord account.",
                     14.F, kOlSoft, width);
         return;
     }
-    constexpr const char* popup = "Link this local run?";
-    const bool confirming = ImGui::IsPopupOpen(popup);
     if (!confirming && catalogue) {
         if (const auto board = LocalClaimBoard(replay, *catalogue); !board.empty() && !owner.empty()) {
             RefreshPublishedReplayTimes(owner);
@@ -539,43 +556,92 @@ void DrawLocalReplayPosting(const LocalReplay& replay, float width, const dkr::s
         }
     }
 
-    const OlDisabled busy(DialogJobRunning());
-    if (owner.empty() && !confirming) {
-        if (OlButton("Sign in with Discord to link", OlTone::Go))
-            dkr::store::service().login();
+    struct Review {
+        LocalReplay run;
+        std::filesystem::path profile;
+        std::string owner;
+    };
+    static Review pending;
+    {
+        const OlDisabled busy(DialogJobRunning());
+        if (owner.empty() && !confirming) {
+            if (OlButton("Sign in with Discord to link", OlTone::Go))
+                dkr::store::service().login();
+            return;
+        }
+        if (OlButton("Link & Post to Leaderboard", OlTone::Go) && !confirming) {
+            pending = {replay, g_config_directory, owner};
+            ImGui::OpenPopup(kLocalReplayQuestion);
+        }
+    }
+    if (!BeginSettingsDialog(kLocalReplayQuestion, kLocalReplayQuestion, 656.F))
+        return;
+    const bool current = !owner.empty() && pending.owner == owner && pending.profile == g_config_directory &&
+                         pending.run.file == replay.file && pending.run.saved == replay.saved &&
+                         pending.run.time == replay.time && pending.run.course == replay.course &&
+                         replay.local_capture && (replay.personal_best || replay.beat_ghost) &&
+                         replay.posted_owner.empty() && catalogue && catalogue->value("canClaimLocal", false);
+    if (!current) {
+        g_time_trial_message = "The account or run changed. Refresh Replays and review it again.";
+        ImGui::CloseCurrentPopup();
+        EndSettingsDialog();
         return;
     }
 
-    static std::string confirmed_owner;
-    if (OlButton("Link & Post to Leaderboard", OlTone::Go)) {
-        confirmed_owner = owner;
-        ImGui::OpenPopup(popup);
+    const float inner = SettingsDialogInner();
+    const auto account = dkr::store::service().view();
+    const auto name = StoreText(account->user, "displayName", 100);
+    DetailText("Link & Post sends your replay for verification. Your time and replay may become public. "
+               "You can link this run only once.",
+               inner);
+    const auto row = [inner](std::string_view label, std::string_view value) {
+        const auto type = PaddockReading(17.F, true);
+        const float right = std::min(inner * .66F, std::ceil(PaddockMeasure(type, value)) + 2.F);
+        PaddockText(PaddockReading(16.F), PaddockRgb(0xBAD9EB), label, std::max(1.F, inner - right - 12.F));
+        ImGui::SameLine(0.F, 12.F);
+        PaddockText(type, PaddockRgb(0xFFFFFF), value, right);
+        PaddockGap(8.F);
+        ImGui::Separator();
+        PaddockGap(10.F);
+    };
+    row(dkr::localisation::source("Time"), LeaderboardTime(replay.time));
+    row(dkr::localisation::source("Course"), replay.course);
+    row(dkr::localisation::source("Account"), name.empty() ? dkr::localisation::source("Signed-in account") : name);
+
+    // The service can only claim and submit together. Keeping a run private never writes a receipt.
+    const bool keep = PaddockButton("Keep private", PaddockButtonKind::Plain, std::min(inner, 160.F), 44.F);
+    PaddockGap(12.F);
+    ImGui::Separator();
+    PaddockGap(12.F);
+    const auto cancel_width = std::max(110.F, PaddockButtonWidth("Cancel", PaddockButtonKind::Plain));
+    const auto post_width = std::max(164.F, PaddockButtonWidth("Link & Post", PaddockButtonKind::Confirm));
+    const bool stack = inner < cancel_width + post_width + 12.F;
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain, stack ? inner : cancel_width, 44.F) ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+    ImGui::SetItemDefaultFocus();
+    if (stack)
+        PaddockGap(8.F);
+    else
+        ImGui::SameLine(0.F, inner - cancel_width - post_width);
+    const bool busy = DialogJobRunning();
+    bool post = false;
+    {
+        const OlDisabled disabled(busy);
+        post = PaddockButton("Link & Post", PaddockButtonKind::Confirm, stack ? inner : post_width, 44.F);
     }
-    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
-    if (ImGui::IsPopupOpen(popup))
-        ImGui::SetNextWindowSize({std::min(640.F, ImGui::GetMainViewport()->WorkSize.x - 32.F), 0.F});
-    if (!BeginPaddockModalWindow(popup, flags))
-        return;
-    const auto name = StoreText(snapshot->user, "displayName", 100);
-    const auto credit = name.empty() ? std::string("your signed-in Discord account") : name;
-    const auto text_width = std::min(435.F, ImGui::GetMainViewport()->WorkSize.x * .7F);
-    OlParagraph("Link " + replay.title + " to " + credit +
-                    " and send it for verification? The recording can only be linked once.",
-                16.F, kOlInk, text_width);
-    PaddockGap(10.F);
-    const bool cancel = OlButton("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || confirmed_owner != owner;
-    if (ImGui::GetContentRegionAvail().x > 300.F)
-        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 154.F);
-    if (OlButton("Link & Post", OlTone::Go, 154.F) && !cancel) {
-        RankedJob([file = replay.file, profile = g_config_directory, owner] {
-            return SubmitRankedReplay(file, profile, false, true, owner);
-        });
-        ImGui::CloseCurrentPopup();
-    } else if (cancel) {
+    if (cancel || keep || (post && !busy)) {
+        if (!cancel && keep)
+            g_time_trial_message = "Kept on this device. Nothing was linked or posted.";
+        else if (!cancel)
+            RankedJob([review = pending] {
+                return SubmitRankedReplay(review.run.file, review.profile, false, review.owner, &review.run);
+            });
         ImGui::CloseCurrentPopup();
     }
-    ImGui::EndPopup();
+    EndSettingsDialog();
 }
 
 bool DrawPostReplayReview(const LocalReplay& replay, bool still_selected) {
@@ -603,9 +669,10 @@ bool DrawPostReplayReview(const LocalReplay& replay, bool still_selected) {
 
 void DrawReplayPosting(const LocalReplay& replay, float width, bool explain = false) {
     const bool merit = replay.personal_best || replay.beat_ghost;
-    if (replay.local_capture && (merit || !replay.posted_owner.empty())) {
+    const bool linking = ImGui::IsPopupOpen(kLocalReplayQuestion);
+    if (linking || (replay.local_capture && (merit || !replay.posted_owner.empty()))) {
         const auto catalogue = dkr::store::service().view()->speedrun_catalogue;
-        if (!replay.posted_owner.empty() || (catalogue && catalogue->value("canClaimLocal", false))) {
+        if (linking || !replay.posted_owner.empty() || (catalogue && catalogue->value("canClaimLocal", false))) {
             DrawLocalReplayPosting(replay, width, catalogue.get());
             return;
         }
@@ -653,7 +720,7 @@ void DrawReplayPosting(const LocalReplay& replay, float width, bool explain = fa
                                              pending_save == replay.saved) &&
             !DialogJobRunning())
             RankedJob([file = replay.file, profile = g_config_directory, best = merit, owner] {
-                return SubmitRankedReplay(file, profile, best, false, owner);
+                return SubmitRankedReplay(file, profile, best, owner);
             });
     }
 }

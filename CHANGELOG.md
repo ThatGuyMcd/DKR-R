@@ -1,5 +1,33 @@
 # DKR-R changelog
 
+## 1.0.29
+
+[Release notes](docs/releases/1.0.29/RELEASE-NOTES.txt) · [Track Lab guide](docs/TRACK_LAB.md)
+
+### Multiplayer
+
+- Let each Adventure player choose a vehicle at Taj while the rest of the party keeps driving. Accept world keys from any racer and use the leader's camera during hub cinematics.
+- Keep individual view preferences with up to four active views. Assign the boss to the last-placed human only in an eight-human field.
+- Transfer a disconnected guest's racer to the CPU after the remaining players agree on a checkpoint. Preserve lap times and suppress a second starting signal on handover.
+- Offer eligible returning players a choice of rejoining immediately or after the race in private Adventure. Losing the host still ends the session.
+- Improve spectator playback during catch-up and retain continuous spectator feeds where possible during a seat change.
+- Require matching v1.0.29 expanded clients and US game revisions.
+
+### Launcher and graphics
+
+- Add Player Stats with local activity and separate choices for account sync, community totals and platform sharing.
+- Add scenery placement, 3D model creation, UV editing, vertex painting and per-camera billboards to the [desktop Track Lab](docs/TRACK_LAB.md). Resolve supported ROM sprites locally during races and replays.
+- Let players dismiss failed downloads, collapse texture filters and review changed Custom Magic Code settings. Restore keyboard focus when reopening a code.
+- Require a fresh 800 ms hold on B or Escape to cancel startup. Exclude known non-Valve controllers from the Steam Deck gyro fallback.
+- Improve offline Modern rendering of mesh-only Tune-Up profiles, foliage, translucent materials and compatible custom vehicle parts.
+
+## 1.0.28
+
+[Release notes](docs/releases/1.0.28/RELEASE-NOTES.txt)
+
+- Introduced the redesigned launcher, opened desktop Track Lab to players and updated fullscreen, startup and multiplayer rendering.
+- Improved handling of interrupted Windows updates and temporarily locked files.
+
 ## 1.0.27
 
 [Release notes](docs/releases/1.0.27/RELEASE-NOTES.txt)

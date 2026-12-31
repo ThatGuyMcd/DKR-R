@@ -170,6 +170,7 @@ void Service::run(std::function<void(std::stop_token)> action) {
         std::scoped_lock lock(mutex);
         if (view.busy)
             return;
+        discard_partial = false;
         view.busy = true;
     }
     if (worker.joinable())
@@ -179,9 +180,30 @@ void Service::run(std::function<void(std::stop_token)> action) {
         try {
             action(stop);
         } catch (const std::exception& e) {
-            publish(State::Failed, stop.stop_requested()
-                                       ? "Update work paused. You can check or resume from the launcher."
-                                       : e.what());
+            bool discard;
+            {
+                std::scoped_lock lock(mutex);
+                discard = discard_partial && view.state == State::Downloading;
+                view.state = State::Failed;
+                view.message = stop.stop_requested() ? "Update work paused. You can check or resume from the launcher."
+                                                     : e.what();
+            }
+            if (discard) {
+                // The transport has unwound. Only remove the active partial and
+                // its resume marker. Never remove a verified or installed file.
+                try {
+                    const auto directory = package.parent_path();
+                    require_private_tree(directory);
+                    std::filesystem::remove(directory / "etag.txt");
+                    std::filesystem::remove(directory / "package.part");
+                    std::scoped_lock lock(mutex);
+                    view.received = 0;
+                    view.state = State::Available;
+                    view.message = "Download cancelled. Start again whenever you like.";
+                } catch (const std::exception&) {
+                    publish(State::Failed, "Download stopped. Could not clear the partial download.");
+                }
+            }
         }
         std::scoped_lock lock(mutex);
         view.busy = false;
@@ -416,10 +438,20 @@ void Service::download() {
                     throw std::runtime_error("Package download failed (HTTP " + std::to_string(response.status) + ").");
                 if (std::filesystem::file_size(partial) != a.bytes || hash_file(partial, a.bytes) != a.sha256)
                     throw std::runtime_error("Downloaded update failed checksum verification. Nothing was installed.");
+                // A late stop can arrive while the checksum is being read.
+                std::scoped_lock lock(mutex);
+                if (discard_partial || stop.stop_requested())
+                    throw std::runtime_error("Download stopped.");
                 replace_file(partial, package);
-                publish(State::Ready, "Verified update is ready. Install and restart when you are finished playing.");
+                view.state = State::Ready;
+                view.message = "Verified update is ready. Install and restart when you are finished playing.";
                 return;
             } catch (const std::exception&) {
+                {
+                    std::scoped_lock lock(mutex);
+                    if (discard_partial)
+                        throw;
+                }
                 if (stop.stop_requested() || attempt == 2)
                     throw;
                 for (unsigned i = 0; i < 20 && !stop.stop_requested(); ++i)
@@ -431,6 +463,15 @@ void Service::download() {
 void Service::cancel() {
     if (worker.joinable())
         worker.request_stop();
+}
+void Service::cancel_download() {
+    {
+        std::scoped_lock lock(mutex);
+        if (!view.busy || view.state != State::Downloading)
+            return;
+        discard_partial = true;
+    }
+    cancel();
 }
 void Service::preferences(Preferences p) {
     if (snapshot().busy)

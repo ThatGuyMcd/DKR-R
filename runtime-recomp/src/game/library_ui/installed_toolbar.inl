@@ -78,17 +78,19 @@ void DrawInstalledToolbar(float width, const std::function<void(float)>& search,
         PaddockGap(8.F);
         return;
     }
-    const float caption = PaddockFieldLabelType().line + 6.F;
+    const bool compact = width >= 700.F;
+    const float caption = compact ? 0.F : PaddockFieldLabelType().line + 6.F;
     const auto layout = installed_toolbar(width, caption);
-    PaddockText(PaddockFieldLabelType(), PaddockRgb(0xABC0CC), "Search", layout.search_width);
+    if (!compact)
+        PaddockText(PaddockFieldLabelType(), PaddockRgb(0xABC0CC), "Search", layout.search_width);
     ImGui::SetCursorScreenPos({at.x, at.y + caption});
     search(layout.search_width);
     ImGui::SetCursorScreenPos({at.x + layout.status_x, at.y + layout.status_y});
-    PaddockSelect("status", dkr::localisation::source("Status").data(), &status, LocalisedUi::enum_items(states),
-                  layout.status_width);
+    PaddockSelect("status", compact ? "" : dkr::localisation::source("Status").data(), &status,
+                  LocalisedUi::enum_items(states), layout.status_width);
     ImGui::SetCursorScreenPos({at.x + layout.sort_x, at.y + layout.sort_y});
-    PaddockSelect("sort", dkr::localisation::source("Sort by").data(), &sort, LocalisedUi::enum_items(sorts),
-                  layout.sort_width);
+    PaddockSelect("sort", compact ? "" : dkr::localisation::source("Sort by").data(), &sort,
+                  LocalisedUi::enum_items(sorts), layout.sort_width);
     ImGui::SetCursorScreenPos(at);
     ImGui::Dummy({width, layout.height});
     PaddockGap(ControlGap);

@@ -1,9 +1,25 @@
 #include "observer_playback.hpp"
+#include "online_presentation/local_pass.hpp"
 #include <algorithm>
 #include <exception>
 
 namespace dkr::runtime::spectators {
 namespace {
+// Observers advance confirmed history without entering RollbackDriver. Tell
+// the local renderer which tick owns the picture before guest drawing begins.
+// Restore the previous value on rejection or a throwing adapter as well.
+class ObserverPicture final {
+    bool previous_;
+
+  public:
+    explicit ObserverPicture(bool visible)
+        : previous_(online_presentation::presentation_tick.exchange(visible, std::memory_order_relaxed)) {}
+    ~ObserverPicture() {
+        online_presentation::presentation_tick.store(previous_, std::memory_order_relaxed);
+    }
+    ObserverPicture(const ObserverPicture&) = delete;
+    ObserverPicture& operator=(const ObserverPicture&) = delete;
+};
 constexpr auto Tick = std::chrono::nanoseconds(1000000000 / 30);
 }
 ObserverPlayback::ObserverPlayback(ObserverWorld& world, std::uint64_t match, HashState hash, unsigned buffer_frames)
@@ -115,7 +131,10 @@ Work ObserverPlayback::fail(std::string message, std::string& error) {
     error = view_.status;
     return Work::Failed;
 }
-Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
+Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) {
+    return advance(now, error, false);
+}
+Work ObserverPlayback::advance(Clock::time_point now, std::string& error, bool returning) try {
     if (clock_started_ && now < last_poll_)
         return fail("Spectator pacing clock moved backwards.", error);
     clock_started_ = true;
@@ -140,6 +159,7 @@ Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
         view_.phase = PlaybackPhase::CatchingUp;
         view_.status = "Catching up";
         next_tick_ = now;
+        next_preview_ = now;
         return Work::Ready;
     }
     if (view_.phase == PlaybackPhase::SceneBoundary) {
@@ -155,6 +175,10 @@ Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
         return Work::Ready;
     }
     if (queue_.empty()) {
+        // A poll between two on-time packets is not a missed playback tick.
+        // Refill only after the deadline actually passes without a frame.
+        if (!returning && !buffering_ && now < next_tick_)
+            return Work::Pending;
         buffering_ = true;
         view_.phase = PlaybackPhase::Watching;
         view_.status = buffer_frames_ ? "Buffering the race" : "Watching";
@@ -169,7 +193,11 @@ Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
     buffering_ = false;
     // Catch up without an unbounded inner loop. UI and incoming traffic get a
     // turn between every tick. Near the head, keep a small confirmed delay.
-    const bool catchup = queue_.size() > (buffer_frames_ ? buffer_frames_ + 30U : 8U);
+    // An admitted driver approaching a handback must execute every queued
+    // tick, but only needs the newest picture. Ordinary viewers retain their
+    // full presentation cadence. Keep one tick per pulse for network service.
+    const auto threshold = returning ? 1U : (buffer_frames_ ? buffer_frames_ + CatchupMargin : 8U);
+    const bool catchup = queue_.size() > threshold;
     if (!catchup && now < next_tick_)
         return Work::Pending;
     const auto& frame = queue_.front();
@@ -183,8 +211,16 @@ Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
             return work;
         prepared_ = true;
     }
-    if (!world_.tick_and_commit(frame, error))
-        return fail(error.empty() ? "Confirmed spectator playback failed." : error, error);
+    // A viewer may be behind for an entire results screen or hub visit.
+    // Present an occasional confirmed picture without pacing the simulation.
+    // During a seat transfer only the final frame may be presented.
+    const bool preview = buffer_frames_ && !returning && now >= next_preview_;
+    const bool show = !frame.scene_boundary && (!catchup || preview);
+    {
+        const ObserverPicture picture(show);
+        if (!world_.tick_and_commit(frame, error))
+            return fail(error.empty() ? "Confirmed spectator playback failed." : error, error);
+    }
     const auto completed = frame.cursor;
     const bool boundary = frame.scene_boundary;
     queued_bytes_ -= 48 + frame.command.size();
@@ -200,10 +236,11 @@ Work ObserverPlayback::pulse(Clock::time_point now, std::string& error) try {
                   : catchup ? PlaybackPhase::CatchingUp
                             : PlaybackPhase::Watching;
     view_.status = boundary ? "Changing scene" : catchup ? "Catching up" : "Watching";
-    // Rendering intermediate fast-forward ticks wastes GPU time and can fill
-    // immutable mailbox leases. Publish only near the confirmed live head.
-    if (!boundary && !catchup && !world_.publish(completed, error))
-        return fail(error.empty() ? "Spectator presentation failed." : error, error);
+    if (show) {
+        if (!world_.publish(completed, error))
+            return fail(error.empty() ? "Spectator presentation failed." : error, error);
+        next_preview_ = now + std::chrono::milliseconds(100);
+    }
     next_tick_ = catchup ? now : std::max(next_tick_ + Tick, now - Tick);
     return Work::Ready;
 } catch (const std::exception& e) {

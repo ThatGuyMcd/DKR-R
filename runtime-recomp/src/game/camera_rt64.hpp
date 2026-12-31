@@ -60,7 +60,9 @@ class RenderPass final {
     std::vector<Range> ranges_;
     struct ShadowOwner {
         std::uint32_t object, header, asset, kind, view, continuity;
-        std::uint64_t history;
+        // A centre pass, the left eye and the right eye each need their
+        // own previous contact surface. Their object ownership is shared.
+        std::array<std::uint64_t, 3> histories{};
     };
     void capture_shadows(const Range&);
     std::vector<ShadowOwner> shadow_owners_;
@@ -75,6 +77,7 @@ class RenderPass final {
     bool full_screen_ = false;
     bool pair_ = false, original_eye_ = false, eye_complete_ = false;
     float native_pitch_ = 0;
+    std::uint8_t shadow_eye_ = 0;
     display::Eye eye_{};
     float aspect_ = 4.F / 3.F;
 };

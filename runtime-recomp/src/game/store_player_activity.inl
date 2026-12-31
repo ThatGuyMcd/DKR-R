@@ -21,6 +21,8 @@ void StoreDownloads(float width, bool locked, const dkr::store::Snapshot& store)
         StorePanel card(width);
         const float inner = card.inner();
         StoreHeading(job.title, inner, 18);
+        if (section == 1 && !job.version.empty())
+            StoreNote("Version " + job.version, inner);
         StoreBadge(job.state, inner,
                    section == 1   ? PaddockTone::Warning
                    : section == 2 ? PaddockTone::On
@@ -62,6 +64,13 @@ void StoreDownloads(float width, bool locked, const dkr::store::Snapshot& store)
                 g_mod_store.page = 4;
                 g_mod_store.installed_section = 0;
             }
+        }
+        if (job.state == "Failed" || job.state == "Install failed") {
+            if (inner >= 480.F && !(locked && job.state == "Install failed"))
+                ImGui::SameLine();
+            if (StoreButton("Dismiss") && dkr::store::service().dismiss_failed_download(job))
+                g_mod_store.install_after_download.erase(job.key);
+            StoreNote("Dismiss clears this failed entry. Installed versions and saved files stay in place.", inner);
         }
         if (const auto* item = StoreFind(StoreItems(store), job.item)) {
             if (StoreButton("View mod")) {

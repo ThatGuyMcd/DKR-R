@@ -49,7 +49,7 @@ bool ReplayLibraryFile(const std::filesystem::path& file) {
     return std::filesystem::symlink_status(file, ec).type() == std::filesystem::file_type::regular;
 }
 
-dkr::store::Json ReadReplaySidecar(const std::filesystem::path& file) {
+dkr::store::Json ReadReplaySidecar(const std::filesystem::path& file, bool require_readable = false) {
     const auto path = ReplaySidecar(file);
     if (ReplayLibraryFile(path)) {
         try {
@@ -61,6 +61,9 @@ dkr::store::Json ReadReplaySidecar(const std::filesystem::path& file) {
             // Sidecar errors must not hide a playable replay.
         }
     }
+    // A missing sidecar is normal. An unreadable receipt must never look like permission to link again.
+    if (require_readable && std::filesystem::symlink_status(path).type() != std::filesystem::file_type::not_found)
+        throw std::runtime_error("Could not check this recording's receipt. Check the replay folder and try again.");
     return dkr::store::Json::object();
 }
 

@@ -92,6 +92,11 @@ void DrawUpdateActions(float width, bool launcher) {
         if (DetailRaceButton(snapshot.state == dkr::updates::State::Downloading ? "PAUSE DOWNLOAD" : "CANCEL CHECK",
                              width))
             updates->cancel();
+        if (snapshot.state == dkr::updates::State::Downloading) {
+            PaddockGap(8.0F);
+            if (DetailRaceButton("CANCEL DOWNLOAD", width, 0xAE423C))
+                updates->cancel_download();
+        }
     }
     if (locked) {
         PaddockGap(8.0F);

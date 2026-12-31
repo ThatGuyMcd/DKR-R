@@ -30,6 +30,7 @@ struct Options {
     float depth = 1, density = 1, width = 1, distance = 1;
     bool vegetation = true, wheels = true, diagnostics = false;
     unsigned tyre_rgb = 0xc82b36;
+    bool detailed_parts = false;
 };
 // Match the order in the Billboard++ manifest. The final selection is
 // composed from the three 8-bit controls at session start.
@@ -51,6 +52,7 @@ struct Mesh {
     bool solid = false;
     // Only materials bound to a native sprite have a pack lookup key.
     std::uint64_t rice_alias = 0;
+    unsigned opacity = 255;
 };
 struct EmblemSelection {
     const void* cache = nullptr;
@@ -137,6 +139,28 @@ inline bool opaque_texel(std::uint8_t low, unsigned format) {
 inline bool foliage(Shape shape) {
     return shape >= Shape::Conifer && shape <= Shape::Blades;
 }
+// The native quad has no depth. Its affine Z row changes clip Z alone,
+// which pushes a positive canopy bulge through the far plane. Derive the
+// camera-facing Z and W increments together from the current world MVP.
+// The anchor, the two screen axes and flat tile seams stay untouched.
+template <class Matrix> void project_sprite_depth(Matrix& local, const Matrix& world, float scale) {
+    float ww = 0, wz = 0;
+    for (unsigned row = 0; row < 3; ++row) {
+        const float w = float(world[row][3]);
+        ww += w * w;
+        wz += w * float(world[row][2]);
+    }
+    float dz = 0, dw = 0;
+    if (ww > 1e-12F && std::isfinite(ww) && std::isfinite(wz)) {
+        // Local positive Z faces the viewer. Orthographic draws retain
+        // native sprite depth if no perspective axis can be recovered.
+        const float norm = std::sqrt(ww);
+        dz = -scale * (wz / norm);
+        dw = -scale * norm;
+    }
+    local[2][2] = dz;
+    local[2][3] = dw;
+}
 // One shallow curved surface in the original sprite's coordinate system.
 // Tiles are texture pages, not individual plants. Keep every alpha gap and
 // share the same depth and lighting at every overlapping row.
@@ -213,15 +237,33 @@ inline Mesh revolve(const Rect& r, Shape shape, const Options& opt, unsigned lod
                                                                 {.4F, .52F, 220},
                                                                 {.31F, .25F, 94},
                                                                 {.39F, 0, 215}}};
-        const unsigned n = resolution * 2, stride = n + 1;
+        // Machined hub, raised bead, soft shoulders and a pair of
+        // recessed tread channels. Keep the far mesh and older packages cheap.
+        constexpr std::array<std::array<float, 3>, 35> polished{
+            {{-.41F, 0, 255},     {-.415F, .108F, 245}, {-.39F, .154F, 136}, {-.37F, .20F, 238},  {-.33F, .27F, 160},
+             {-.316F, .40F, 56},  {-.38F, .45F, 187},   {-.415F, .49F, 251}, {-.42F, .54F, 155},  {-.42F, .60F, 24},
+             {-.435F, .74F, 44},  {-.402F, .89F, 38},   {-.35F, .96F, 40},   {-.27F, .998F, 43},  {-.154F, 1, 40},
+             {-.128F, .962F, 19}, {-.102F, 1, 40},      {0, 1, 40},          {.102F, 1, 40},      {.128F, .962F, 19},
+             {.154F, 1, 40},      {.27F, .998F, 43},    {.35F, .96F, 40},    {.402F, .89F, 38},   {.435F, .74F, 44},
+             {.42F, .60F, 24},    {.42F, .54F, 155},    {.415F, .49F, 251},  {.38F, .45F, 187},   {.316F, .40F, 56},
+             {.33F, .27F, 160},   {.37F, .20F, 238},    {.39F, .154F, 136},  {.415F, .108F, 245}, {.41F, 0, 255}}};
+        const bool detailed = opt.detailed_parts && !lod;
+        using Profile = std::span<const std::array<float, 3>>;
+        const auto profile = detailed ? Profile{polished} : Profile{section};
+        const unsigned n = detailed ? 24U + opt.quality * 8U : resolution * 2, stride = n + 1;
         const float radius = r.h * .5F;
-        for (unsigned j = 0; j < section.size(); ++j) {
+        for (unsigned j = 0; j < profile.size(); ++j) {
             for (unsigned i = 0; i <= n; ++i) {
                 const float a = tau * float(i % n) / n;
-                const auto [x, t, c] = section[j];
+                const auto [x, t, c] = profile[j];
                 float s = c * (.89F + .11F * std::cos(a));
-                if ((j == 6 || j == 7) && (i & 1))
+                if (detailed && t > .98F) {
+                    // Chevron tread, swept forward along the centre line.
+                    s *= .86F + .14F * std::cos(12.F * a + 6.F * std::abs(x));
+                } else if (!detailed && (j == 6 || j == 7) && (i & 1))
                     s *= .81F;
+                if (detailed && t > .19F && t < .45F)
+                    s = std::min(255.F, s * (.83F + .44F * std::cos(6.F * a)));
                 // The road tyre sprite is cherry red with a gold hub.
                 // Carry a broad reflection around the rounded shoulders.
                 const float reflection = 103.F * std::pow(std::max(0.F, std::cos(a + .65F)), 7.F);
@@ -232,7 +274,7 @@ inline Mesh revolve(const Rect& r, Shape shape, const Options& opt, unsigned lod
                                           : (paint(16) << 16 | paint(8) << 8 | paint(0));
                 const float u = t ? float(i) / n : (std::min(i, n - 1) + .5F) / n;
                 m.vertices.push_back({x * radius * opt.width, t * radius * std::cos(a), t * radius * std::sin(a), u,
-                                      float(j) / (section.size() - 1), tint});
+                                      float(j) / (profile.size() - 1), tint});
                 if (j && i) {
                     unsigned k = j * stride + i - 1, p = k - stride;
                     if (j > 1)

@@ -180,6 +180,38 @@ int main(int argc, char** argv) {
     paused->cancel();
     idle(*paused);
     assert(paused->snapshot().state == State::Failed);
+    Feed interrupted;
+    auto transfer = test("interrupt", interrupted);
+    transfer->check();
+    idle(*transfer);
+    interrupted.blocked = true;
+    const auto digest = hash(std::span(reinterpret_cast<const std::uint8_t*>(interrupted.package.data()),
+                                       interrupted.package.size()));
+    auto partial = root / "interrupt" / "updates" / ("download-" + digest);
+    for (bool discard : {false, true}) {
+        transfer->download();
+        auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (transfer->snapshot().state != State::Downloading) {
+            assert(std::chrono::steady_clock::now() < end);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        durable_write(partial / "package.part", "exam");
+        durable_write(partial / "etag.txt", "partial");
+        durable_write(partial / "keep.txt", "unrelated");
+        if (discard)
+            transfer->cancel_download();
+        else
+            transfer->cancel();
+        idle(*transfer);
+        assert(std::filesystem::exists(partial / "package.part") == !discard);
+        assert(std::filesystem::exists(partial / "etag.txt") == !discard);
+        assert(std::filesystem::exists(partial / "keep.txt"));
+        assert(transfer->snapshot().state == (discard ? State::Available : State::Failed));
+    }
+    interrupted.blocked = false;
+    transfer->download();
+    idle(*transfer);
+    assert(transfer->snapshot().state == State::Ready);
     Feed off;
     auto disabled = test("disabled", off);
     auto pref = disabled->snapshot().preferences;

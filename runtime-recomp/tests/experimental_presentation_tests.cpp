@@ -21,6 +21,10 @@ void dedicated_host_view() {
     namespace op = dkr::runtime::online_presentation;
     for (unsigned players = 2; players <= 8; ++players) {
         const auto layout = std::min(4U, players) - 1;
+        assert(op::adventure_split(true, false, players, layout) == (players <= 4));
+        assert(!op::adventure_split(false, false, players, layout));
+        assert(!op::adventure_split(true, true, players, layout));
+        assert(!op::adventure_split(true, false, players, 0));
         for (unsigned port = 0; port < 8; ++port) {
             const auto banked = players > 4 ? players : 0U;
             assert(op::playable_view(0, port, layout, banked) == (port < players));

@@ -68,9 +68,18 @@ class Residency {
         if (part == tiles)
             batches.insert(pending.begin(), pending.end());
     }
-    void model(unsigned id, unsigned p) {
-        if (p > end - 0x80 || half(p + 0x18) || half(p + 0x48) || half(p + 0x50))
+    void model(unsigned id, unsigned p, const Catalogue& assets) {
+        if (p > end - 0x80 || half(p + 0x48) || half(p + 0x50))
             return;
+        // The projectile's single attachment emits the native trail.
+        // Only its rigid draw is replaced. Keep the host vertex and all
+        // emitters intact, and reject vehicles and animated attachments.
+        if (const auto sockets = half(p + 0x18)) {
+            const auto* r = assets.find(false, id, -1, {});
+            if (sockets != 1 || !r || r->shape != Shape::Model || r->owner != "billboard-sculpted" ||
+                (r->source != "ASSET_OBJECTMODEL_MISSILE" && r->source != "ASSET_OBJECTMODEL_LASERBOLT"))
+                return;
+        }
         unsigned base = physical(word(p + 8)), list = physical(word(p + 0x38)), n = half(p + 0x28),
                  count = half(p + 0x26);
         if (!base || !list || !n || n > 2048 || list > end - (n + 1) * 12 || base > end - count * 16 ||
@@ -102,11 +111,12 @@ class Residency {
             for (unsigned i = 0; i < n; ++i) {
                 auto id = word(base + i * 8), p = physical(word(base + i * 8 + 4));
                 if (p && p < end &&
-                    (assets.rules.contains({isSprite, id}) || (!isSprite && assets.diagnostics && id < 1024))) {
+                    (assets.rules.contains({isSprite, id}) || (isSprite && assets.character_parts.contains(id)) ||
+                     (!isSprite && assets.diagnostics && id < 1024))) {
                     if (isSprite)
                         sprite(id, p);
                     else
-                        model(id, p);
+                        model(id, p, assets);
                 }
             }
         }

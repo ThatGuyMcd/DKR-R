@@ -10,6 +10,8 @@ struct SDL_Renderer;
 namespace dkr::track_lab {
 
 struct ViewOptions {
+    const Mesh* scene{};
+    const std::vector<Tile>* sceneTiles{};
     bool wire{}, route{}, ai{}, objects{true}, grid{}, collision{};
     int selectedPoint{-1}, selectedFace{-1}, selectedVertex{-1}, selectedObject{-1}, selectedGate{-1};
     float brushRadius{};                       // world units, drawn at the cursor if positive
@@ -51,6 +53,7 @@ class Viewport {
     Pick pick(float x, float y) const;
     Vec3 focus() const;
     float distance() const;
+    float heading() const;
 
     // Same software path used by the launcher and headless tests. Returns true
     // if pixels changed. Projects may be edited in place between calls.

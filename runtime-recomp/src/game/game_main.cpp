@@ -71,6 +71,7 @@
 #endif
 #if DKR_RUNTIME_HAS_RT64
 #include "custom_tracks.hpp"
+#include "track_lab/race_sprite.hpp"
 #include "application_layout.hpp"
 #include "graphics_launch.hpp"
 #include "runtime_enhancements.hpp"
@@ -1695,6 +1696,12 @@ int DkrMain(int argc, char** argv) {
         // A lobby's accepted manifest, not later overlay preferences, owns
         // the simulation selection on every peer.
         const bool online_content = dkr::runtime::netplay::session().active();
+#if DKR_RUNTIME_HAS_RT64
+        // Artwork is local to the private renderer decoder in every session.
+        // Peers and replay readers retain identical course references.
+        const bool local_art = !rom_path.empty() && dkr::runtime::rom::inspect(rom_path).supported();
+        dkr::track_lab::begin_race_sprites(local_art ? rom_path : std::filesystem::path{});
+#endif
         const bool content_enabled =
             !time_trial::active() &&
             (online_content && dkr::runtime::netplay::session().view().host ? dkr::session_content::host_enabled.load()

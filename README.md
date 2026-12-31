@@ -11,23 +11,21 @@
   <a href="https://discord.com/invite/AMWfXdBjNP"><img src="docs/images/button-discord.png" width="140" alt="Join Discord"></a>
 </p>
 
-<h2 align="center">v1.0.28 · The launcher overhaul, Track Lab and multiplayer fixes</h2>
+<h2 align="center">v1.0.29 · Online Adventure and Track Lab</h2>
 
-Thanks to everyone who tested the new launcher, put together a mod or helped us track down a problem in multiplayer!
+**Choose your own ride.** Talk to Taj while the rest of your group keeps driving. You can leave the hub in different vehicles. If a guest disconnects during a player-hosted Adventure race, a CPU can keep their racer moving while they reconnect.
 
-**Launcher.** The new layout keeps the main tabs in place as you scroll. Find your ROMs on Play, manage packs under Installed Mods and see the people behind the project in About DKR-R → Credits.
+**Build the scenery.** Open **Installed Mods → Track Lab → Objects → Scenery** on desktop. Place a palm by the start line, build an arch from a freeform profile or paint a sign that turns towards each player's camera. [Create your first prop](docs/TRACK_LAB.md)
 
-**Track Lab.** Build, export and drive tracks offline on Windows and Linux. The desktop editor is now open to everyone. Community submissions require review before publication.
+**Manage your mods.** Open **Downloads → Needs attention** and choose **Dismiss** to clear a failed attempt. The installed version and saved files stay in place. Texture filters now take up less room above the list.
 
-**Display and startup.** Choose Exclusive Fullscreen, restore normal window borders or keep the borderless options. Skip Intro and texture pack warm-up now wait for the opening scene.
+**Find your playtime.** Go to **Play → My Game → Player Stats** for offline, hosted and public playtime. Guest activity stays local. Account sync, contributing to community totals and sharing your platform are separate choices.
 
-**Multiplayer.** My Racer Fullscreen uses the single-player camera, lighting and HUD in battles and challenges. Custom karts stay visible when looking back and driving through loops.
-
-**Online.** Accepting one player keeps other pending requests open. Game audio follows the playback device to keep it in sync during longer sessions.
-
-[Read the v1.0.28 release notes](docs/releases/1.0.28/RELEASE-NOTES.txt) · [Previous update · v1.0.27](docs/releases/1.0.27/RELEASE-NOTES.txt)
+[What's new in v1.0.29](docs/releases/1.0.29/RELEASE-NOTES.txt) · [Previous update · v1.0.28](docs/releases/1.0.28/RELEASE-NOTES.txt) · [Downloads](#downloads)
 
 <h2 align="center">Playing online</h2>
+
+**Check versions before joining.** Expanded play in v1.0.29 requires a matching game build and the same supported US ROM revision. Check the host and browser versions before inviting players. Older expanded rooms use different game rules.
 
 **Join a public lobby.** Lobby 1 uses stock karts. In Lobbies 2 and 3, review the 13 custom karts before downloading them. Select **Join** and ready up once inside the lobby.
 
@@ -39,11 +37,13 @@ Thanks to everyone who tested the new launcher, put together a mod or helped us 
 
 **Host a race for up to eight players.** Choose a character and vehicle, race with your own full-screen view and see all eight positions in the results. For minigames, the first four play and the rest watch until the next race. Thanks to [leite-matheus](https://github.com/leite-matheus) for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229) and [#230](https://github.com/ThatGuyMcd/DKR-R/pull/230).
 
-**Play Adventure together.** In an expanded player-hosted lobby, choose Adventure after character select. Explore the hub with your own camera. The leader opens doors. Ordinary eight-player races wait for everyone to finish, and the best human finisher leads the next event. Share your profile picture to make your racer easier to spot. Choose Race chat or Proximity to use voice.
+**Play Adventure together.** Choose Adventure after character selection in an expanded player-hosted lobby. The leader opens doors, and any racer can collect a world key. One player at a time can talk to Taj. In an eight-human boss race, the last-placed racer controls the boss. With fewer human racers, the computer takes that role.
+
+**Return to a race.** If you lose your connection in a supported private Adventure, reconnect with the same account and join as a spectator. When your reserved seat is offered, choose **Rejoin now** or **Return after this race**. The CPU drives until the host confirms the handover. If the host disconnects, the session ends.
 
 **Try stereoscopic 3D.** In Modern graphics on Windows and Linux, choose **Side by side** or **Red/cyan** for a local single-player race with hardware rendering. The default is **Off**.
 
-**Choose the right race.** Select **Join**. In expanded official rooms the first racer to join who is still present at launch chooses **Adventure** or **Tracks** in game after character selection. If that racer disconnects before choosing, the next racer in join order takes over. At least two racers must remain. Official Adventure has every door unlocked. Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. Desktop (v1.0.22 through v1.0.28) and the Web Launcher follow older players into four-racer Compatibility Mode when the group fits. A late arrival waits for the next race. You can also host a separate public or private race for up to eight racers and eight spectators. In a full eight-racer field, the last winner picks the next track. In official rooms, if the winner leaves before choosing, the highest remaining finisher takes over. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
+**Choose the right race.** Select **Join**. In expanded official rooms the first racer to join who is still present at launch chooses **Adventure** or **Tracks** in game after character selection. If that racer disconnects before choosing, the next racer in join order takes over. At least two racers must remain. Official Adventure has every door unlocked. Public Lobby 1, 2 and 3 support up to eight racers and eight spectators. A late arrival waits for the next race. You can also host a separate public or private race for up to eight racers and eight spectators. In a full eight-racer field, the last winner picks the next track. In official rooms, if the winner leaves before choosing, the highest remaining finisher takes over. The first pick works as before. Everyone needs the same supported US ROM revision. GameCube adapters can stay plugged in during the countdown.
 
 <p align="center">
   <a href="docs/releases/1.0.22/RELEASE-NOTES.txt">v1.0.22 release notes</a> ·
@@ -53,9 +53,9 @@ Thanks to everyone who tested the new launcher, put together a mod or helped us 
 
 <h2 align="center"><a name="downloads"></a>Downloads</h2>
 
-**[Download the latest published release](https://github.com/ThatGuyMcd/DKR-R/releases/latest)** for Windows, Linux and Steam Deck. The links below point to the versions shown. The new Windows, Linux and Steam Deck downloads become available when v1.0.28 is published. The latest signed Mac build is v1.0.22.
+**[Get the latest published build](https://github.com/ThatGuyMcd/DKR-R/releases/latest)**. Choose the file for your platform and check the version on the release page. The links below keep previous downloads available. Use matching versions for online play.
 
-| Platform | Download | Getting started |
+| Platform | Earlier download | Getting started |
 | --- | :---: | --- |
 | Windows x64 | [ZIP v1.0.28](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.28/DKR-R-1.0.28-Windows-x64.zip) | Extract the entire ZIP and open **DKR-R.exe**. |
 | macOS 12+ · Apple silicon | [Mac ZIP v1.0.22](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | Unzip the download and drag **DKR-R.app** to **Applications**. |
@@ -145,7 +145,9 @@ Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for com
 
 - **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
 - **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
-- **Built-in Track Lab** is available under Installed Mods in the desktop launcher. Create a track, use the sticks to move the 3D view and test your course locally. Community submissions go through moderator or admin review before publication.
+- **Built-in Track Lab** is under **Installed Mods** on Windows and Linux. Use **Model Studio** to shape objects, map textures and paint vertices. Each camera sees its own side of a billboard in local split screen. Save your project before exporting a race ZIP. [Track Lab creator guide](docs/TRACK_LAB.md)
+- **Custom Magic Codes** can be configured while disabled. In **Installed Mods**, open **Settings** on an approved code. Use **Changed only** and **Review** to check your edits, then choose **Save settings**. Press **Esc** to return to the list and **Enter** on Settings to resume at the same field.
+
 - **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.28/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
 - **[Modding SDK 2.2](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.28/DKR-R-Modding-SDK-2.2.zip)** adds support for PNG textures and rigid GLB meshes.
 - **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.28/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
@@ -172,7 +174,7 @@ Just practising? Race your best ghost, watch your inputs in Replay Theatre or pa
 | **Missing Adventure progress** | Check **Session Mods** and **Portable mode** before restoring a backup. Portable mode changes the profile location on restart and leaves existing data in place. |
 | **Graphics startup** | Copy the adapter, driver and failed stage from Play. On Windows, try Vulkan if Direct3D 12 fails. [Troubleshooting](docs/TROUBLESHOOTING.md) covers driver and renderer checks. |
 
-The [Mac download](#downloads) requires Apple silicon and macOS 12 or later. There are no Intel Mac, Android or iOS packages for v1.0.28.
+The [Mac download](#downloads) requires Apple silicon and macOS 12 or later. There are no Intel Mac, Android or iOS downloads listed here.
 
 **About DKR-R → Support** lets you manage optional crash reporting and preview storage cleanup. Raw dumps require separate consent and can contain personal data.
 

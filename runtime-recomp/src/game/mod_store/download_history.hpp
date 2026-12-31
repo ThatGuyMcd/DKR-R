@@ -11,6 +11,26 @@
 namespace dkr::store::history {
 inline constexpr std::uint64_t max_package_bytes = 2ULL * 1024 * 1024 * 1024;
 
+inline bool failed(std::string_view state) {
+    return state == "Failed" || state == "Install failed";
+}
+
+// The row can have changed since the UI snapshot. Never dismiss a retry,
+// another edition or an installation that needs a genuine repair.
+template <class Job> bool dismiss_failure(std::vector<Job>& jobs, const Job& shown) {
+    if (!failed(shown.state) || shown.key.empty())
+        return false;
+    const auto it = std::find_if(jobs.begin(), jobs.end(), [&](const Job& current) {
+        return current.key == shown.key && current.item == shown.item && current.release == shown.release &&
+               current.instance == shown.instance && current.version == shown.version && current.digest == shown.digest &&
+               current.state == shown.state && current.intent == shown.intent && current.error == shown.error;
+    });
+    if (it == jobs.end())
+        return false;
+    jobs.erase(it);
+    return true;
+}
+
 template <class Json> std::string field(const Json& value, const char* name, std::size_t limit) {
     if (!value.is_object())
         return {};

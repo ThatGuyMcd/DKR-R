@@ -19,6 +19,7 @@ struct DriveRequest {
     std::filesystem::path file;
     int vehicle{-1}; // -1 uses the unmodified package, including every review drive.
 };
-DriveRequest draw_editor(SDL_Renderer* renderer, bool playable, ImFont* display = nullptr, ImFont* logo = nullptr);
+DriveRequest draw_editor(SDL_Renderer* renderer, bool playable, ImFont* display = nullptr, ImFont* logo = nullptr,
+                         const std::filesystem::path& selectedRom = {});
 void report_test(const std::filesystem::path& file, bool started, const std::string& reason);
 } // namespace dkr::track_lab

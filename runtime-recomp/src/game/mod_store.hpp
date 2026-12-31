@@ -113,6 +113,7 @@ class Service {
     void verify_release(const Json& item, const Json& release, bool download_after = false);
     void pause_download(std::string key);
     void resume_download(std::string key);
+    bool dismiss_failed_download(const Download& shown);
     void clear_completed_history();
     void clear_messages();
     bool begin_install(std::string key);
@@ -130,6 +131,7 @@ class Service {
                           const cloud_saves::ProgressBatch* progress, std::stop_token stop);
     void publish_progress(std::stop_token stop);
 
+    friend struct ManualLogs;
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

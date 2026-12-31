@@ -17,6 +17,19 @@ void party_approve_swap(const void* s, unsigned port, MemberId incoming) {
     if (h->host && h->running && port < RacingPorts && incoming)
         h->approved_swap = {{port, incoming}};
 }
+bool party_choose_return(const void* session, const ReturnOffer& shown, bool after_race) {
+    auto link = party_link(session);
+    std::scoped_lock lock(link->mutex);
+    const auto& offer = link->recovery;
+    if (!link->enabled || !link->running || link->host || link->stopping || !link->local_watching() ||
+        !offer.current(link->party.snapshot()) || offer.choice || link->requested_recovery.choice ||
+        offer.port != shown.port || offer.lease != shown.lease || offer.generation != shown.generation ||
+        offer.epoch != shown.epoch || (after_race && !offer.race))
+        return false;
+    link->requested_recovery = offer;
+    link->requested_recovery.choice = after_race ? 2 : 1;
+    return true;
+}
 void party_cancel_swap(const void* s) {
     auto h = party_link(s);
     std::scoped_lock lock(h->mutex);
@@ -134,6 +147,8 @@ bool PartyLink::participant(MemberId id) const {
     return m && m->connected && (m->host || m->role == Role::Racer);
 }
 void PartyLink::reset_connection() {
+    departed.fill(0);
+    returns = {};
     host_routes_only = false;
     coordinator = false;
     links.reset();
@@ -160,6 +175,7 @@ void PartyLink::reset_connection() {
     status.clear();
     swap_requests.clear();
     requested_swap.reset();
+    recovery = requested_recovery = {};
     approved_swap.reset();
     cancel_swap = false;
     maximum_racers = RacingPorts;
@@ -284,7 +300,7 @@ LinkView party_link_view(const void* session) {
     auto p = party_link(session);
     std::scoped_lock lock(p->mutex);
     return {p->enabled,          p->host,  p->admitted, p->running, p->stopping, p->local,
-            p->party.snapshot(), p->ready, p->status,   p->camera,  p->target,   p->swap_requests};
+            p->party.snapshot(), p->ready, p->status,   p->camera,  p->target,   p->swap_requests, p->recovery};
 }
 bool party_enabled(const void* session) {
     auto p = party_link(session);

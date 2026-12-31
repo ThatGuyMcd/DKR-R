@@ -1,4 +1,5 @@
 #include "viewport.hpp"
+#include "props.hpp"
 
 #include <algorithm>
 #include <array>
@@ -528,6 +529,9 @@ void Viewport::top() {
     }
     s.dirty = true;
 }
+float Viewport::heading() const {
+    return state_->cam.yaw * 180.f / pi;
+}
 float Viewport::distance() const {
     return state_->cam.distance;
 }
@@ -581,14 +585,19 @@ bool Viewport::render(const Project& project, const ViewOptions& opt, int width,
         s.faces.resize(w * h);
         s.dirty = true;
     }
-    if (different(s.mesh.vertices, project.mesh.vertices) || different(s.mesh.faces, project.mesh.faces)) {
-        s.mesh = project.mesh;
+    Mesh combined;
+    if (!opt.scene && !project.instances.empty())
+        combined = scene_mesh(project, true);
+    const auto& visible = opt.scene ? *opt.scene : (project.instances.empty() ? project.mesh : combined);
+    if (different(s.mesh.vertices, visible.vertices) || different(s.mesh.faces, visible.faces)) {
+        s.mesh = visible;
         s.dirty = true;
     }
+    const auto& visibleTiles = opt.sceneTiles ? *opt.sceneTiles : project.tiles;
     if (!std::equal(
-            s.tiles.begin(), s.tiles.end(), project.tiles.begin(), project.tiles.end(),
+            s.tiles.begin(), s.tiles.end(), visibleTiles.begin(), visibleTiles.end(),
             [](const Tile& a, const Tile& b) { return a.pixels == b.pixels && a.textureSides == b.textureSides; })) {
-        s.tiles = project.tiles;
+        s.tiles = visibleTiles;
         s.dirty = true;
     }
     if (opt.marked && opt.marked->size() == project.mesh.faces.size()) {

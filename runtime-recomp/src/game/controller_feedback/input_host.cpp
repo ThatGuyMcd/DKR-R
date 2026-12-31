@@ -3,7 +3,9 @@
 #include <SDL3/SDL.h>
 
 #include "input_protocol.hpp"
+#include "poll_timing.hpp"
 #include "../controller_face_etiquette.hpp"
+#include "../input_backend_policy.hpp"
 #include "signals.hpp"
 
 #include <algorithm>
@@ -200,10 +202,11 @@ HostDevice* SteamDeckGyroTarget(std::vector<HostDevice>& devices) {
     if (named_match != devices.end())
         return &*named_match;
 
-    // Some SteamOS revisions expose the builtin controls with a generic
-    // evdev name. The presence of the physical Deck HID endpoint makes a
-    // single connected gamepad unambiguous, but never guess among several.
-    return devices.size() == 1U ? &devices.front() : nullptr;
+    // A lone external pad can also be the only visible device. Avoid a
+    // repeated raw HID probe and feature report for an unrelated controller.
+    if (devices.empty() || !dkr::runtime::platform::generic_deck_gyro_candidate(devices.size(), devices.front().vendor))
+        return nullptr;
+    return &devices.front();
 }
 
 class SteamDeckRawGyro {
@@ -838,6 +841,7 @@ int main(int argc, char** argv) {
     constexpr auto kHeartbeatInterval = std::chrono::milliseconds{100};
     bool running = true;
     while (running) {
+        dkr::input::PollTiming timing;
         SDL_Event event{};
         bool refresh = false;
         while (SDL_PollEvent(&event)) {
@@ -855,11 +859,15 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        timing.mark<5>("sdl3-events");
         if (refresh)
             RefreshDevices(devices, next_public_instance);
+        timing.mark<6>("sdl3-inventory");
         raw_deck_gyro.Pump(devices);
+        timing.mark<7>("sdl3-deck-gyro");
         for (auto& device : devices)
             FeedbackPump(device);
+        timing.mark<8>("sdl3-feedback");
         const CommandResult command = ProcessCommand(socket_handle, options->token, devices);
         if (command != CommandResult::Continue) {
             running = false;

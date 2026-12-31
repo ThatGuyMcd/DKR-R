@@ -11,6 +11,7 @@
 #include "runtime_legacy_mods.hpp"
 #include "online_presentation/local_pass.hpp"
 #include "achievements.hpp"
+#include "player_activity.hpp"
 #include "time_trial/session.hpp"
 #include "vehicle_binding.hpp"
 #include "vehicle_world.hpp"
@@ -2177,6 +2178,8 @@ extern "C" void dkr_achievements_observe(std::uint8_t* ram, unsigned revision) n
         const auto assets = legacy::session.load();
         sample.custom = sample.level >= 65 || legacy::owns_level(sample.level) ||
                         (assets && !assets->current_content().empty()) || !legacy::selected_trophy().empty();
+        if (!time_trial::watching())
+            dkr::play_stats::observe(sample, 0, false);
         achievements::submit(sample);
     } catch (...) {
         std::fprintf(stderr, "[achievements] Read-only observer unavailable at this boundary\n");

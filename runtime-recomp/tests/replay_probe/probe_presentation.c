@@ -290,13 +290,18 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
         const int rank = hub ? 1 : (int16_t)MEM_H(0x1AE, addr(racer));
         /* A negative player index is a computer racer. The own view knows all
            eight ports; the split screen has four. */
-        if (viewer >= 0 && owner >= 0)
+        /* The confirmed replacement lookup uses object + racer data and
+           returns a physical port. Never translate that port a second time. */
+        const int replacement = adventure && owner < 0 ? dkr_probe_replaced_port(rdram, obj) : -1;
+        if (replacement >= 0)
+            owner = replacement;
+        else if (viewer >= 0 && owner >= 0)
             owner = (int)dkr_own_view_port(i, (unsigned)viewer);
         if (owner < 0 || owner > (viewer >= 0 ? 7 : 3) || rank < 1 || rank > 8 || (MEM_H(6, addr(obj)) & 0x5000))
             continue;
         /* Split-screen views use Settings slots. Own-view observations
            retain physical owners across Adventure's post-race reorder. */
-        if (adventure)
+        if (adventure && replacement < 0)
             owner = (int)dkr_probe_jv_slot_port(rdram, (unsigned)owner);
         dkr_owned_draw_event e = {DKR_OWNED_ONLINE_RACER, p, view, {0}};
         e.parameters[0] = (uint32_t)owner;
@@ -305,6 +310,9 @@ void dkr_probe_online_racers(uint8_t* rdram, uint32_t holder, dkr_owned_emit emi
             e.parameters[2 + j] = read32(rdram, obj + 12 + j * 4);
         e.parameters[5] = read32(rdram, obj + 8);
         e.parameters[6] = adventure ? dkr_probe_jv_slot_port(rdram, (unsigned)viewer) + 1U : (uint32_t)(viewer + 1);
+        if (replacement >= 0 && e.parameters[6] == (uint32_t)replacement + 1U)
+            continue;
+        e.parameters[7] = replacement >= 0;
         emit(&e);
     }
 }

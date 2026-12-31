@@ -1,4 +1,5 @@
 #include "time_trial/session.hpp"
+#include "controller_feedback/poll_timing.hpp"
 #include "runtime_hud_layout.hpp"
 #if defined(__APPLE__) && !defined(DKR_IOS)
 #include <atomic>
@@ -592,7 +593,8 @@ void RefreshControllers(bool force = true) {
             ++iterator;
         }
     }
-    for (int index = 0; index < SDL_NumJoysticks(); ++index) {
+    const int device_count = SDL_NumJoysticks();
+    for (int index = 0; index < device_count; ++index) {
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(index);
         const bool already_open =
             std::any_of(g_controller_devices.begin(), g_controller_devices.end(),
@@ -2046,8 +2048,11 @@ void dkr::runtime::platform::update_ui_gamepad_navigation(bool reserve_camera) {
         return;
     }
     std::scoped_lock lock(g_platform_mutex);
+    dkr::input::PollTiming timing;
     SDL_GameControllerUpdate();
+    timing.mark<0>("sdl2-launcher-poll");
     RefreshControllers(false);
+    timing.mark<1>("sdl2-launcher-inventory");
 
     SDL_GameController* controller = g_controllers[0];
     const bool connected = controller != nullptr;
@@ -2532,11 +2537,15 @@ void dkr::runtime::platform::poll_input() {
     }
     std::scoped_lock lock(g_platform_mutex);
     const bool sdl3_native = active_input_backend() == InputBackend::SDL3Native;
+    dkr::input::PollTiming timing;
     if (sdl3_native) {
         RefreshSdl3Controllers();
+        timing.mark<2>("sdl3-client-state");
     } else {
         SDL_GameControllerUpdate();
+        timing.mark<3>("sdl2-game-poll");
         RefreshControllers(false);
+        timing.mark<4>("sdl2-game-inventory");
     }
     // A confirm/back press used by the invitation must be released before
     // it can become racing input. Read the already refreshed physical state;

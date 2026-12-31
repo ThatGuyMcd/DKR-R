@@ -1,4 +1,6 @@
 #include "workshop.hpp"
+#include "props.hpp"
+#include "prop_overrides.hpp"
 #include "arena.hpp"
 #include "import.hpp"
 #include "scenery.hpp"
@@ -690,7 +692,41 @@ std::vector<Issue> inspect(const Project& p) {
         addIssue(false, "Loops use car handling. Test the entrance and exit in every allowed vehicle.");
     if (p.mesh.faces.empty())
         addIssue(true, "Add road faces or generate a road from the route.");
-    if (p.mesh.faces.size() > 3500)
+    size_t triangles = p.mesh.faces.size(), vertices = p.mesh.vertices.size();
+    size_t unresolved = 0;
+    for (const auto& item : p.instances) {
+        auto model = find_prop(p, item.model);
+        if (!model || (model->romIndex < 0 && model->mesh.faces.empty()))
+            ++unresolved;
+        else {
+            triangles += model->mesh.faces.size();
+            vertices += model->mesh.vertices.size();
+        }
+    }
+    if (unresolved)
+        addIssue(true, std::to_string(unresolved) +
+                           " missing scenery copies. Replace or delete them under Objects > Scenery.");
+    if (vertices > 200000)
+        addIssue(true, "Reduce the compiled scene by " + std::to_string(vertices - 200000) + " vertices.");
+    if (!unresolved && vertices <= 200000 && triangles <= 24576 && !p.instances.empty()) {
+        try {
+            Project preview;
+            preview.tiles = p.tiles;
+            if (std::any_of(p.models.begin(), p.models.end(), [](const auto& m) { return m.spriteIndex >= 0; })) {
+                auto local = p;
+                prepare_race_sprites(local);
+                preview.mesh = scene_mesh(local);
+                preview.tiles = std::move(local.tiles);
+            } else
+                preview.mesh = scene_mesh(p);
+            bind_prop_colours(preview, p.mesh.faces.size());
+        } catch (const std::exception& e) {
+            addIssue(true, e.what());
+        }
+    }
+    if (triangles > 24576)
+        addIssue(true, "Reduce course and scenery by " + std::to_string(triangles - 24576) + " triangles.");
+    if (triangles > 3500)
         addIssue(false, "Dense mesh. Watch segment and memory limits at export.");
     if (p.laps < 1 || p.laps > 5)
         addIssue(true, "Choose between 1 and 5 laps.");
@@ -814,8 +850,10 @@ std::vector<Issue> inspect(const Project& p) {
     return result;
 }
 void History::record(const Project& p, std::string action) {
-    while (past.size() >= 40 ||
-           (!past.empty() && past.size() * (p.mesh.vertices.size() + p.mesh.faces.size()) > 800000))
+    size_t cost = p.mesh.vertices.size() + p.mesh.faces.size() + p.instances.size();
+    for (const auto& model : p.models)
+        cost += model.mesh.vertices.size() + model.mesh.faces.size();
+    while (past.size() >= 40 || (!past.empty() && past.size() * cost > 800000))
         past.pop_front();
     past.push_back({std::move(action), p});
     future.clear();
@@ -877,6 +915,53 @@ Json encode(const Project& p) {
         data["vertices"].push_back(Json::array({v.pos.x, v.pos.y, v.pos.z, v.u, v.v, v.color}));
     for (auto& f : p.mesh.faces)
         data["faces"].push_back(Json::array({f.a, f.b, f.c, f.material, f.surface, f.renderFlags}));
+    if (!p.models.empty() || !p.instances.empty()) {
+        data["schema"] = 2;
+        auto& models = data["models"] = Json::array();
+        auto& instances = data["instances"] = Json::array();
+        for (const auto& model : p.models) {
+            auto& pivot = model.pivot;
+            Json item{{"id", model.id},
+                      {"name", model.name},
+                      {"pivot", {pivot.x, pivot.y, pivot.z}},
+                      {"revision", model.revision},
+                      {"favourite", model.favourite}};
+            if (model.billboard)
+                item["billboard"] = true;
+            if (model.spriteIndex != -1) {
+                prop_overrides::check(model.billboard && model.spriteIndex >= 0 && model.spriteIndex < 193 &&
+                                      model.romIndex == -1);
+                data["schema"] = 3;
+                item["spriteIndex"] = model.spriteIndex;
+            }
+            if (model.romIndex != -1) {
+                prop_overrides::check(model.romIndex >= 0 && model.romIndex < 390);
+                data["schema"] = 3;
+                item["romIndex"] = model.romIndex;
+                auto edits = prop_overrides::encode(model);
+                if (!edits.is_null()) {
+                    prop_overrides::validate(edits, p.tiles.size());
+                    item["edits"] = std::move(edits);
+                }
+                models.push_back(std::move(item));
+                continue;
+            }
+            prop_overrides::check(!model.original && model.pendingEdits.empty());
+            item["vertices"] = Json::array();
+            item["faces"] = Json::array();
+            for (auto& v : model.mesh.vertices)
+                item["vertices"].push_back({v.pos.x, v.pos.y, v.pos.z, v.u, v.v, v.color});
+            for (auto& f : model.mesh.faces) {
+                if (f.renderFlags & localPropTexture)
+                    prop_overrides::check(model.spriteIndex >= 0 && f.material == 0);
+                item["faces"].push_back({f.a, f.b, f.c, f.material, f.surface, f.renderFlags});
+            }
+            models.push_back(std::move(item));
+        }
+        for (const auto& i : p.instances)
+            instances.push_back({i.model, i.pos.x, i.pos.y, i.pos.z, i.rotation.x, i.rotation.y, i.rotation.z,
+                                 i.scale.x, i.scale.y, i.scale.z, i.group, i.material, i.surface});
+    }
     for (auto& o : p.objects)
         data["objects"].push_back(Json::array({o.type, o.pos.x, o.pos.y, o.pos.z, o.yaw, o.value}));
     for (auto& t : p.tiles) {
@@ -892,7 +977,7 @@ void require(bool valid) {
         throw std::runtime_error("The project has incomplete or unsupported data. The open draft is safe.");
 }
 Project decode(const Json& j) {
-    require(j.at("schema") == 1);
+    require(j.at("schema") == 1 || j.at("schema") == 2 || j.at("schema") == 3);
     Project p;
     j.at("id").get_to(p.id);
     j.at("name").get_to(p.name);
@@ -990,18 +1075,76 @@ Project decode(const Json& j) {
             hd.at(i).get_to(p.tiles[i].hdPath);
     }
     require(!p.tiles.empty() && p.tiles.size() <= 512 && p.roadMaterial >= 0 && p.roadMaterial < int(p.tiles.size()));
-    for (auto& a : j.at("vertices")) {
-        Vertex v{pos(a), a.at(3), a.at(4), a.at(5)};
-        require(std::abs(v.u) < 1e6f && std::abs(v.v) < 1e6f);
-        p.mesh.vertices.push_back(v);
-    }
-    for (auto& a : j.at("faces")) {
-        Face f{a.at(0), a.at(1), a.at(2), a.at(3), a.at(4)};
-        if (a.size() > 5)
-            f.renderFlags = a.at(5);
-        require(std::min({f.a, f.b, f.c, f.material}) >= 0 && std::max({f.a, f.b, f.c}) < int(p.mesh.vertices.size()) &&
-                f.material < int(p.tiles.size()));
-        p.mesh.faces.push_back(f);
+    auto read_mesh = [&](const Json& source, Mesh& mesh, bool localSprite = false) {
+        require(source.at("vertices").is_array() && source.at("faces").is_array());
+        require(source.at("vertices").size() <= 200000 && source.at("faces").size() <= 100000);
+        for (auto& a : source.at("vertices")) {
+            Vertex v{pos(a), a.at(3), a.at(4), a.at(5)};
+            require(std::abs(v.u) < 1e6f && std::abs(v.v) < 1e6f);
+            mesh.vertices.push_back(v);
+        }
+        for (auto& a : source.at("faces")) {
+            Face f{a.at(0), a.at(1), a.at(2), a.at(3), a.at(4)};
+            if (a.size() > 5)
+                f.renderFlags = a.at(5);
+            require(std::min({f.a, f.b, f.c, f.material}) >= 0 &&
+                    std::max({f.a, f.b, f.c}) < int(mesh.vertices.size()));
+            if (f.renderFlags & localPropTexture)
+                require(localSprite && f.material == 0);
+            else
+                require(f.material < int(p.tiles.size()));
+            mesh.faces.push_back(f);
+        }
+    };
+    read_mesh(j, p.mesh);
+    if (j.at("schema") != 1) {
+        require(j.at("models").is_array() && j.at("models").size() <= 1024 && j.at("instances").is_array() &&
+                j.at("instances").size() <= 10000);
+        size_t vertices = 0, faces = 0;
+        for (const auto& item : j.at("models")) {
+            PropModel model;
+            item.at("id").get_to(model.id);
+            item.at("name").get_to(model.name);
+            item.at("revision").get_to(model.revision);
+            item.at("favourite").get_to(model.favourite);
+            model.pivot = pos(item.at("pivot"));
+            require(valid_slug(model.id) && !find_prop(p, model.id) && model.name.size() <= 160 && model.revision > 0);
+            model.billboard = item.value("billboard", false);
+            if (item.contains("spriteIndex")) {
+                require(j.at("schema") == 3 && model.billboard && !item.contains("romIndex"));
+                model.spriteIndex = prop_overrides::integer(item.at("spriteIndex"), 0, 192);
+            }
+            if (item.contains("romIndex")) {
+                require(j.at("schema") == 3 && !item.contains("faces") && !item.contains("vertices"));
+                model.romIndex = prop_overrides::integer(item.at("romIndex"), 0, 389);
+                if (item.contains("edits")) {
+                    const auto& edits = item.at("edits");
+                    prop_overrides::validate(edits, p.tiles.size());
+                    model.pendingEdits = edits.dump();
+                    vertices += edits.at("vertexCount").get<size_t>();
+                    faces += edits.at("faceCount").get<size_t>();
+                }
+            } else {
+                require(!item.contains("edits"));
+                read_mesh(item, model.mesh, model.spriteIndex >= 0);
+            }
+            for (const auto& face : model.mesh.faces)
+                require(face.surface >= 0 && (face.surface <= 18 || face.surface == 255));
+            vertices += model.mesh.vertices.size();
+            faces += model.mesh.faces.size();
+            require(vertices <= 200000 && faces <= 100000);
+            p.models.push_back(std::move(model));
+        }
+        for (const auto& a : j.at("instances")) {
+            require(a.is_array() && a.size() == 13 && a.at(10).is_number_integer() && a.at(11).is_number_integer() &&
+                    a.at(12).is_number_integer());
+            PropInstance item{a.at(0), pos(a, 1), pos(a, 4), pos(a, 7), a.at(10), a.at(11), a.at(12)};
+            require(std::abs(item.scale.x) <= 100 && std::abs(item.scale.y) <= 100 && std::abs(item.scale.z) <= 100);
+            require(valid_slug(item.model) && item.material >= -1 && item.material < int(p.tiles.size()) &&
+                    item.surface >= -1 && (item.surface <= 18 || item.surface == 255) && item.group >= 0 &&
+                    item.group <= 10000 && item.scale.x != 0 && item.scale.y != 0 && item.scale.z != 0);
+            p.instances.push_back(item);
+        }
     }
     for (auto& a : j.at("objects")) {
         Object o{a.at(0), pos(a, 1), a.at(4), a.at(5)};
@@ -1047,6 +1190,14 @@ bool save_project(const Project& p, const fs::path& file, std::string& message) 
             return false;
         if (fs::exists(file))
             fs::copy_file(file, prev, fs::copy_options::overwrite_existing);
+        if (fs::exists(file) && (!p.models.empty() || !p.instances.empty())) {
+            auto backup = file;
+            backup += ".before-scenery";
+            require(!fs::is_symlink(backup));
+            std::ifstream previous(file, std::ios::binary);
+            if (!fs::exists(backup) && Json::parse(previous).at("schema") == 1)
+                fs::copy_file(file, backup);
+        }
         fs::rename(temp, file);
         message = "Saved " + p.name;
         return true;

@@ -111,6 +111,12 @@ int main() {
             check(!vacant_seats, "ordinary parties do not have official reservations");
         }
         check(!vacant_seats, "no stale reservation on the next tick");
+        {
+            PickerScope hosted(0, 4);
+            check(!confirmed_picker && !vacant_seats && departed_drivers == 4,
+                  "private handoff stays out of official menus");
+        }
+        check(!departed_drivers, "hosted handoff cannot leak between games");
         check(!valid_picker(2, 2, 2), "one remaining racer cannot continue");
         check(!valid_picker(4, 12, 2), "disconnected seat cannot choose");
         check(!valid_picker(4, 31, 2), "reject unknown seat");

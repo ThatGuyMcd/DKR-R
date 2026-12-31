@@ -68,52 +68,53 @@ bool DetailSectionSign(const char* label, bool& open, float width) {
 
 // ------------------------------------------------------------ textures
 
+bool g_texture_filters_open = false;
+
+void DrawTexturePackToolbar(float width) {
+    static const std::vector<std::string> kState{"All", "On", "Off"};
+    static const std::vector<std::string> kSort{"Name A-Z",     "Name Z-A",      "Largest first", "Smallest first",
+                                                "Newest first", "Oldest first", "Type",          "Priority"};
+    DrawInstalledToolbar(
+        width,
+        [](float available) {
+            if (PaddockSearch("##texture-search", g_texture_pack_search, sizeof(g_texture_pack_search),
+                              "Search texture packs...", available) == PaddockFieldResult::GamepadActivated)
+                RequestTextEntryKeyboard(TextEntryTarget::TexturePackSearch);
+        },
+        g_texture_pack_state_filter, kState, g_texture_pack_sort, kSort);
+    const int count = int(g_texture_pack_compatibility_filter != 0) + int(g_texture_pack_type_filter != 0) +
+                      int(g_texture_pack_visibility_filter != 0);
+    std::vector<InstalledResultAction> actions;
+    actions.push_back({count ? "Filters (" + std::to_string(count) + ")##textures" : "Filters##textures",
+                       g_texture_filters_open ? PaddockButtonKind::SettingsSelected : PaddockButtonKind::Settings,
+                       [] { g_texture_filters_open = !g_texture_filters_open; }});
+    constexpr int default_sort = static_cast<int>(dkr::runtime::texture_browser::SortMode::Priority);
+    if (count || g_texture_pack_state_filter || g_texture_pack_sort != default_sort || g_texture_pack_search[0])
+        actions.push_back({"Clear filters##textures", PaddockButtonKind::Link, [] {
+                               g_texture_pack_search[0] = '\0';
+                               g_texture_pack_state_filter = 0;
+                               g_texture_pack_sort = default_sort;
+                               g_texture_pack_compatibility_filter = g_texture_pack_type_filter = 0;
+                               g_texture_pack_visibility_filter = 0;
+                           }});
+    DrawInstalledResults(
+        width, dkr::localisation::source("Enable multiple packs. Lower priority numbers win when textures overlap.").data(),
+        actions);
+}
+
 void DrawTexturePackLibrary(float width) {
     using namespace dkr::runtime;
     using namespace dkr::runtime::texture_browser;
     texture_packs::request_background_refresh();
-    DrawToolIntro("Enable multiple packs. Lower priority numbers win when textures overlap.", width);
 
-    // Search (.field): a field that opens the on-screen keyboard.
-    PaddockText(PaddockReading(16.0F, false, 1.5F), PaddockRgb(kSetText), "Search", width);
-    PaddockGap(13.0F);
-    {
-        const PaddockPress press = PaddockBeginPress("##texture-search", {width, 48.0F});
-        if (press.pressed)
-            RequestTextEntryKeyboard(TextEntryTarget::TexturePackSearch);
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        const PaddockRadii radii = PaddockRound(12.0F);
-        PaddockFill(draw, press.min, press.max, radii, PaddockCol(0x0B2E40, 245U));
-        PaddockStroke(draw, press.min, press.max, radii,
-                      PaddockApply(PaddockMix(PaddockRgb(kSetBorder), PaddockRgb(0x5A97B1), press.hover)), 1.0F);
-        const bool empty = g_texture_pack_search[0] == '\0';
-        const PaddockType type = PaddockReading(16.0F, false, 1.4F);
-        const std::string shown =
-            PaddockEllipsize(type, empty ? "Search texture packs..." : g_texture_pack_search, width - 34.0F);
-        PaddockDrawRun(draw, type, {press.min.x + 17.0F, std::round(press.min.y + (48.0F - type.line) * 0.5F)},
-                       PaddockCol(empty ? 0x7F9DABU : kSetText), shown.data(), shown.data() + shown.size());
-        PaddockEndPress(press, 12.0F, 0.98F);
-        PaddockGap(13.0F);
-    }
-
-    // The filters (.texture-filters): five, three or two to a row.
-    {
+    if (g_texture_filters_open) {
         struct Filter {
             const char* id;
             const char* label;
             int* value;
             std::vector<SettingsChoice> items;
         };
-        const std::array<Filter, 5> kFilters{{
-            {"sort",
-             "Sort",
-             &g_texture_pack_sort,
-             {"Name A-Z", "Name Z-A", "Largest first", "Smallest first", "Newest first", "Oldest first", "Type",
-              "Priority"}},
-            {"state",
-             "State",
-             &g_texture_pack_state_filter,
-             {{"All", {}, false}, {"Active", {}, false}, {"Inactive", {}, false}}},
+        const std::array<Filter, 3> kFilters{{
             {"compatibility",
              "Compatibility",
              &g_texture_pack_compatibility_filter,
@@ -127,7 +128,7 @@ void DrawTexturePackLibrary(float width) {
              &g_texture_pack_visibility_filter,
              {"Visible", "All", "Hidden", "Track packs"}},
         }};
-        const int per_row = width >= 1100.0F ? 5 : width >= 700.0F ? 3 : width >= 460.0F ? 2 : 1;
+        const int per_row = width >= 700.0F ? 3 : width >= 460.0F ? 2 : 1;
         const float column =
             std::floor((width - 12.0F * static_cast<float>(per_row - 1)) / static_cast<float>(per_row));
         const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -193,6 +194,8 @@ void DrawTexturePackLibrary(float width) {
         cache.filters[0] = -1;
     }
     if (cache.filters != current || cache.query != g_texture_pack_search) {
+        if (cache.filters[0] >= 0)
+            ImGui::SetScrollY(0.F);
         cache.shown = select(cache.all, filters, static_cast<SortMode>(current[0]));
         cache.filters = current;
         cache.query = g_texture_pack_search;
@@ -357,11 +360,6 @@ void DrawTexturesPage(float width, bool embedded = false) {
     const bool modern = dkr::runtime::enhancements::modern_presentation_enabled();
     ++g_settings_regular_labels;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
-    if (!embedded)
-        DrawPageHeading("TEXTURE PACKS");
-    else
-        PaddockHeading("Texture packs", 30.F, 0xFFCD67, width);
-    PaddockGap(8.F);
     {
         if (modern) {
             DrawTexturePackLibrary(width);
@@ -546,6 +544,7 @@ void DrawSupportActionRow(float width) {
 }
 
 #include "crash_reports/ui.inl"
+#include "diagnostic_logs/ui.inl"
 
 void DrawAboutSupport(float width) {
     PollSupportSystemSummary();
@@ -566,7 +565,11 @@ void DrawAboutSupport(float width) {
         storage = true;
     PaddockGap(12.F);
     AboutSectionTitle(storage ? "Storage & reports   2 / 2" : "Support summary   1 / 2", width);
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    DrawManualLogs(width);
+#else
     DetailText("System information and tools for reporting problems.", width, kSetMuted, 0.0F);
+#endif
     PaddockGap(8.F);
     DetailCard(width, {20.0F, 18.0F}, [&](float inner) {
         // The facts (.launcher-detail-facts): a muted label, then its value.

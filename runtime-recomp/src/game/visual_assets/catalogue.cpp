@@ -156,12 +156,16 @@ Rect tile_rect(View texture, int ax, int ay) {
     }
     return r;
 }
-void profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, const Json& config, unsigned priority) {
+using Authored = std::map<Catalogue::Key, Rule>;
+Authored profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, const Json& config,
+                  unsigned priority) {
+    Authored authored;
     Options o;
     const auto opt = [&](const char* name, int lo, int hi, int def) {
         return std::clamp(config.value(name, double(def)), double(lo), double(hi));
     };
     o.vegetation = opt("vegetation", 0, 1, 1) > 0;
+    o.detailed_parts = opt("detailed_parts", 0, 1, 0) > 0;
     o.wheels = opt("wheels", 0, 1, 1) > 0;
     const auto custom = (unsigned(opt("tyre_red", 0, 255, 200)) << 16) |
                         (unsigned(opt("tyre_green", 0, 255, 43)) << 8) | unsigned(opt("tyre_blue", 0, 255, 54));
@@ -184,6 +188,21 @@ void profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, 
     for (const auto& row : rows) {
         try {
             auto r = binding(row, bank);
+            if (row.at("shape") == "mesh") {
+                // A selector for packaged geometry only. Never install an
+                // empty fallback if the pack fails validation or is absent.
+                require(r.slot == -1 && r.course == -1 && !r.position, "mesh profile must target a whole object");
+                const auto option = row.at("category").get<std::string>();
+                require(option == "weapons" || option == "hazards" || option == "props" || option == "vegetation" ||
+                            option == "relief",
+                        "unknown mesh category");
+                if (opt(option.c_str(), 0, 1, 1) > 0) {
+                    r.settings = o;
+                    r.vegetation = option == "vegetation";
+                    authored.emplace(Catalogue::Key{r.sprite, r.index}, std::move(r));
+                }
+                continue;
+            }
             require(r.sprite && r.slot == -1, "a generator needs a whole sprite");
             r.priority = priority;
             r.owner = p.id;
@@ -246,14 +265,34 @@ void profiles(Catalogue& result, const AssetBank& bank, const code::Package& p, 
             std::fprintf(stderr, "[visual-assets] skipped profile in %s (%s)\n", p.id.c_str(), e.what());
         }
     }
+    return authored;
 }
-void cache_file(const fs::path& path, View bytes) {
-    if (fs::exists(path)) {
-        require(!fs::is_symlink(path) && fs::is_regular_file(path) &&
-                    sha256(read_file(path, bytes.size())) == sha256(bytes),
-                "cache entry differs");
-    } else
+// File creation can race a second game process. A create failure alone
+// never makes the existing file trustworthy. Compare it with the pack.
+struct CacheUnavailable {};
+bool cache_file(const fs::path& path, View bytes) {
+    const auto file = private_storage_path(path);
+    auto matches = [&] {
+        require(!fs::is_symlink(file) && fs::is_regular_file(file), "invalid visual cache entry");
+        if (fs::file_size(file) != bytes.size())
+            return false;
+        try {
+            return sha256(read_file(path, bytes.size())) == sha256(bytes);
+        } catch (const Error&) {
+            throw CacheUnavailable{};
+        }
+    };
+    require(!fs::is_symlink(file), "invalid visual cache entry");
+    if (fs::exists(file))
+        return matches();
+    try {
         write_new_file(path, bytes);
+    } catch (const Error&) {
+        if (fs::exists(file) && matches())
+            return true;
+        throw CacheUnavailable{};
+    }
+    return matches();
 }
 } // namespace
 void Catalogue::add(Rule r) {
@@ -280,13 +319,61 @@ void Catalogue::sort() {
             return a.slot < b.slot;
         });
 }
+void Catalogue::bind_character_parts(const AssetBank::Overrides& additions,
+                                     const std::function<View(unsigned, unsigned)>& record) {
+    character_parts.clear();
+    // allocate_characters relocates the first texture index of each sprite.
+    // Compare the rest of the descriptor and every directional image. An
+    // authored skin, a different crop or an ambiguous phase stays native.
+    std::vector<unsigned> parts;
+    for (const auto& [key, group] : rules)
+        if (key.first && std::any_of(group.begin(), group.end(), [](const Rule& r) {
+                return (r.shape == Shape::Wheel || rotor(r.shape)) &&
+                       r.source.starts_with("ASSET_SPRITE_VEHICLE_PARTS_");
+            }))
+            parts.push_back(key.second);
+    for (const auto& [key, bytes] : additions) {
+        if (key.first != 12 || rules.contains({true, key.second}) || bytes.size() < 29 || be16(bytes, 2) != 16 ||
+            bytes[12] != 0 || bytes[28] != 16)
+            continue;
+        std::optional<unsigned> match;
+        for (auto id : parts) {
+            const auto source = record(12, id);
+            if (source.size() != bytes.size() || !std::ranges::equal(source.subspan(2), View(bytes).subspan(2)))
+                continue;
+            bool identical = true;
+            for (unsigned tile = 0; tile < 16; ++tile) {
+                const auto copy = additions.find({4, be16(bytes, 0) + tile});
+                if (copy == additions.end() || copy->second.empty() ||
+                    !std::ranges::equal(copy->second, record(4, be16(source, 0) + tile))) {
+                    identical = false;
+                    break;
+                }
+            }
+            if (!identical)
+                continue;
+            if (match) {
+                match.reset();
+                break;
+            }
+            match = id;
+        }
+        if (match)
+            character_parts.emplace(key.second, *match);
+    }
+}
 const Rule* Catalogue::find(bool sprite, unsigned index, int level, const std::array<int, 3>& xyz, int slot) const {
+    const auto alias = sprite ? character_parts.find(index) : character_parts.end();
+    if (alias != character_parts.end())
+        index = alias->second;
     auto it = rules.find({sprite, index});
     if (it != rules.end())
         for (const auto& r : it->second)
             if (r.matches(level, xyz)) {
                 // Decide geometry once for the whole owner. A winning repaint on
                 // a later batch keeps every batch on the native mesh.
+                if (alias != character_parts.end() && !(r.shape == Shape::Wheel || rotor(r.shape)))
+                    return nullptr;
                 if (r.slot == slot)
                     return &r;
                 if (slot < 0 || r.slot < 0)
@@ -372,6 +459,8 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
                 unsigned triangles = 0;
                 for (const auto& group : lod) {
                     auto& mesh = groups.emplace_back();
+                    if (group.contains("opacity"))
+                        mesh.opacity = unsigned(bounded(group.at("opacity"), 1, 255));
                     mesh.texture = key(group.at("texture"));
                     if (r.sprite && id == "billboard-sculpted" && group.contains("name") &&
                         ((r.source == "ASSET_SPRITE_OBJECTS_SILVERCOIN" && group.at("name") == "stock-coin-face") ||
@@ -419,19 +508,60 @@ Catalogue read_pack(View data, const AssetBank& bank, const fs::path& cache) {
     auto folder = sha256(data);
     if (!emblems.empty())
         folder += "-" + std::string(bank.revision());
-    const auto dir = cache / folder;
-    require(!fs::is_symlink(cache) && !fs::is_symlink(dir), "invalid visual cache path");
-    fs::create_directories(dir);
-    for (const auto& [digest, img] : images.items())
-        cache_file(dir / (digest + ".png"), span(img));
-    for (const auto& [source, emblem] : emblems)
-        cache_file(dir / (emblem.digest + ".png"), emblem.pixels);
-    auto database = db.dump();
-    cache_file(dir / "rt64.json", View(reinterpret_cast<const std::uint8_t*>(database.data()), database.size()));
+    const auto database = db.dump();
+    const auto populate = [&](const fs::path& directory) {
+        const auto target = private_storage_path(directory);
+        require(!fs::is_symlink(private_storage_path(directory.parent_path())) && !fs::is_symlink(target),
+                "invalid visual cache path");
+        fs::create_directories(target);
+        for (const auto& [digest, img] : images.items())
+            if (!cache_file(directory / (digest + ".png"), span(img)))
+                return false;
+        for (const auto& [source, emblem] : emblems)
+            if (!cache_file(directory / (emblem.digest + ".png"), emblem.pixels))
+                return false;
+        return cache_file(directory / "rt64.json",
+                          View(reinterpret_cast<const std::uint8_t*>(database.data()), database.size()));
+    };
+    auto dir = cache / folder;
+    // An interrupted write to one image or the index used to discard every
+    // model in the pack. Rebuild from verified bytes in one bounded sibling.
+    // Never overwrite an existing file, follow a link or publish a partial set.
+    bool ready = false;
+    try {
+        ready = populate(dir);
+        if (!ready) {
+            dir = cache / (folder + "-recovered");
+            ready = populate(dir);
+            if (ready)
+                std::fprintf(stderr, "[visual-assets] recovered damaged cache for %s\n", id.c_str());
+        }
+    } catch (const CacheUnavailable&) {
+        std::fprintf(stderr, "[visual-assets] primary image cache unavailable for %s\n", id.c_str());
+    } catch (const fs::filesystem_error& e) {
+        std::fprintf(stderr, "[visual-assets] primary cache filesystem error %d for %s\n", e.code().value(), id.c_str());
+    }
+    if (!ready) {
+        // A read-only mods folder or a locked image must not discard every
+        // mesh. Use one short, per-profile location, never a shared temp dir.
+        const auto art = cache.parent_path();
+        const bool profile = cache.filename() == "cache" && art.filename() == "visual-assets" &&
+                             art.parent_path().filename() == "mods" && !art.parent_path().parent_path().empty();
+        const auto root = profile ? art.parent_path().parent_path() : art;
+        require(!root.empty() && !fs::is_symlink(private_storage_path(root)), "invalid visual cache root");
+        dir = root / "visual-cache" / (folder.substr(0, 32) + (emblems.empty() ? "" : "-" + std::string(bank.revision())));
+        try {
+            require(populate(dir), "visual recovery copy differs");
+        } catch (const CacheUnavailable&) {
+            throw Error("The profile's visual cache is not writable or is locked.");
+        }
+        std::fprintf(stderr, "[visual-assets] verified alternate image cache for %s\n", id.c_str());
+    }
     result.directories.push_back(dir);
     return result;
 }
-std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& bank, const code::FrozenSet* packages) {
+std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& bank, const code::FrozenSet* packages,
+                                         const AssetBank::Overrides* character_assets) {
     auto out = std::make_shared<Catalogue>();
     out->v80 = bank.revision() == "us.v80";
     std::vector<fs::path> packs;
@@ -442,7 +572,7 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
     }
     std::sort(packs.begin(), packs.end());
     unsigned priority = 0;
-    auto include_pack = [&](View bytes, unsigned rank, unsigned profile_rank = 0) {
+    auto include_pack = [&](View bytes, unsigned rank, unsigned profile_rank = 0, const Authored* authored = nullptr) {
         auto pack = read_pack(bytes, bank, root / "cache");
         require(pack.bytes <= 256 * MiB - out->bytes, "aggregate visual budget");
         const auto& directory = pack.directories.at(0);
@@ -452,14 +582,23 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
         for (auto& [target, group] : pack.rules) {
             // Bundled art may refine only a profile enabled by this package.
             // A disabled category must not reappear through its model.
-            if (profile_rank) {
-                auto it = out->rules.find(target);
-                if (it == out->rules.end() || std::none_of(it->second.begin(), it->second.end(), [&](const auto& rule) {
-                        return rule.priority == profile_rank;
-                    }))
-                    continue;
-            }
             for (auto& rule : group) {
+                if (profile_rank) {
+                    const Rule* selector = nullptr;
+                    if (auto it = out->rules.find(target); it != out->rules.end())
+                        for (const auto& candidate : it->second)
+                            if (candidate.priority == profile_rank && candidate.source == rule.source)
+                                selector = &candidate;
+                    if (!selector && authored && rule.shape == Shape::Model) {
+                        auto it = authored->find(target);
+                        if (it != authored->end() && it->second.source == rule.source)
+                            selector = &it->second;
+                    }
+                    if (!selector)
+                        continue;
+                    rule.settings = selector->settings;
+                    rule.vegetation = selector->vegetation || foliage(selector->shape);
+                }
                 rule.priority = rank;
                 out->rules[target].push_back(std::move(rule));
                 used = true;
@@ -484,8 +623,9 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
             if (p->modules.contains("visual-assets")) {
                 const auto art_rank = ++priority;
                 const auto profile_rank = ++priority;
+                Authored authored;
                 try {
-                    profiles(*out, bank, *p, packages->settings.at(p->id), profile_rank);
+                    authored = profiles(*out, bank, *p, packages->settings.at(p->id), profile_rank);
                 } catch (const std::exception& e) {
                     std::fprintf(stderr, "[visual-assets] %s disabled (%s)\n", p->id.c_str(), e.what());
                     continue;
@@ -493,7 +633,7 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
                 const auto art = p->resources.find("visual_pack");
                 if (art != p->resources.end() && out->directories.size() < 32) {
                     try {
-                        include_pack(art->second, art_rank, profile_rank);
+                        include_pack(art->second, art_rank, profile_rank, &authored);
                     } catch (const std::exception& e) {
                         std::fprintf(stderr, "[visual-assets] %s using generated profiles (%s)\n", p->id.c_str(),
                                      e.what());
@@ -501,8 +641,19 @@ std::shared_ptr<const Catalogue> prepare(const fs::path& root, const AssetBank& 
                 }
             }
     out->sort();
-    std::fprintf(stderr, "[visual-assets] %s, %zu targets, %zu packs\n", bank.revision().c_str(), out->rules.size(),
-                 out->directories.size());
+    if (character_assets) {
+        out->bind_character_parts(*character_assets,
+                                  [&](unsigned section, unsigned id) { return bank.record(section, id); });
+        if (out->diagnostics)
+            std::fprintf(stderr, "[visual-assets] %zu relocated character vehicle parts\n",
+                         out->character_parts.size());
+    }
+    std::size_t models = 0;
+    for (const auto& [target, group] : out->rules)
+        if (!group.empty() && group.front().shape == Shape::Model)
+            ++models;
+    std::fprintf(stderr, "[visual-assets] %s, %zu targets, %zu packs, %zu model targets\n", bank.revision().c_str(),
+                 out->rules.size(), out->directories.size(), models);
     return out;
 }
 } // namespace dkr::visual

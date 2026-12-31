@@ -52,6 +52,33 @@ struct Lathe {
         ++ring;
     }
 };
+// A guard is fixed to the barrel, never to the spinning hub. Run the
+// ends of each wire just into the inside wall to avoid exposed ends.
+inline void fan_guard(Mesh& guard, bool distant) {
+    guard.solid = true;
+    const unsigned sides = distant ? 4 : 8;
+    for (bool vertical : {false, true}) {
+        for (float offset : {-.582F, -.194F, .194F, .582F}) {
+            const float length = std::sqrt(.905F * .905F - offset * offset);
+            const unsigned base = unsigned(guard.vertices.size());
+            for (unsigned end = 0; end < 2; ++end) {
+                for (unsigned j = 0; j <= sides; ++j) {
+                    const float a = turn * (j % sides) / sides;
+                    const float r = distant ? .025F : .019F;
+                    const float across = offset + r * std::sin(a);
+                    const float along = end ? length : -length;
+                    const float height = (vertical ? .374F : .339F) + r * std::cos(a);
+                    const float sheen = 101.F * std::pow(std::max(0.F, std::cos(a - .64F)), 10.F);
+                    unsigned colour = tint(0x394154, .76F + .24F * std::cos(a), sheen);
+                    guard.vertices.push_back({vertical ? across : along, vertical ? along : across, height,
+                                              float(j) / sides, float(end), colour});
+                    if (end && j)
+                        join(guard, base + j - 1, base + j, base + j + sides, base + j + sides + 1);
+                }
+            }
+        }
+    }
+}
 } // namespace detail
 
 // Local XY is the rotor disc. Z runs along the vehicle, independently of
@@ -60,11 +87,29 @@ struct Lathe {
 inline std::vector<Mesh> make_rotor(Shape shape, unsigned lod, const Options& opt, float radius) {
     using namespace detail;
     const bool fan = shape == Shape::Fan;
-    std::vector<Mesh> parts(fan ? 2 : 1);
+    const bool guarded = fan && opt.detailed_parts;
+    std::vector<Mesh> parts(guarded ? 3 : fan ? 2 : 1);
     Mesh& m = parts.front();
     m.solid = true;
-    const unsigned n = lod ? 6U : 8U + opt.quality;
-    if (fan) {
+    const bool fine = opt.detailed_parts && !lod;
+    const unsigned n = fine ? 24U + opt.quality * 6U : lod ? 6U : 8U + opt.quality;
+    if (guarded) {
+        // Rolled pale lip, deep cool inner wall and an open square guard.
+        parts[1].solid = true;
+        Lathe shell{parts[1], lod ? 12U : n + 8U};
+        shell.row(.874F, -.315F, 0x687795);
+        shell.row(.96F, -.315F, 0xc8daef);
+        if (!lod)
+            shell.row(1, -.265F, 0xe8efff, true);
+        shell.row(1, .338F, 0xd6dfef, true);
+        if (!lod)
+            shell.row(.979F, .395F, 0xffffff, true);
+        shell.row(.899F, .395F, 0xf9fcff);
+        if (!lod)
+            shell.row(.874F, .351F, 0xb1c5dc, true);
+        shell.row(.874F, -.315F, 0x687795);
+        fan_guard(parts[2], lod != 0);
+    } else if (fan) {
         parts.back().solid = true;
         Lathe duct{parts.back(), n};
         duct.row(.80F, -.23F, 0x354055);
@@ -80,28 +125,68 @@ inline std::vector<Mesh> make_rotor(Shape shape, unsigned lod, const Options& op
         duct.row(.80F, .23F, 0x9daec6);
         duct.row(.80F, -.23F, 0x354055);
     }
-    Lathe hub{m, lod || fan ? 5U : 7U};
+    Lathe hub{m, fine ? 18U : lod || fan ? 5U : 7U};
     hub.row(0, -.17F, 0x2e3143);
-    hub.row(.225F, -.13F, 0x672233);
-    hub.row(.225F, .10F, 0xed343a, true);
+    hub.row(guarded ? .181F : .225F, -.13F, 0x672233);
+    hub.row(guarded ? .19F : .225F, .10F, 0xed343a, true);
     if (!lod)
-        hub.row(.155F, fan ? .21F : .31F, 0xff684a);
+        hub.row(.155F, fan ? .21F : .31F, guarded ? 0xff3239 : 0xff684a, true);
     const float tip = fan ? .24F : .38F;
     if (!lod) {
-        hub.row(.094F, tip, 0x761329);
-        hub.row(.074F, tip + .021F, 0xffbf25);
+        hub.row(.094F, tip, guarded ? 0xe0232d : 0x761329);
+        hub.row(.074F, tip + .021F, guarded ? 0xbe1727 : 0xffbf25);
     }
-    hub.row(0, tip + .039F, 0xfff4af);
+    hub.row(0, tip + .039F, guarded ? 0xff6256 : 0xfff4af);
     // Closed diamond sections describe the leading edge, crown, trailing
     // edge and back. Twist decreases towards the swept, painted tips.
-    for (unsigned b = 0; b < 3; ++b) {
-        const float a = turn * b / 3, c = std::cos(a), s = std::sin(a);
+    const unsigned blades = guarded ? 5 : 3;
+    for (unsigned b = 0; b < blades; ++b) {
+        const float a = turn * b / blades, c = std::cos(a), s = std::sin(a);
         const unsigned first = unsigned(m.vertices.size());
+        if (fine) {
+            // Rounded airfoil sections, with a narrowing swept tip. The
+            // last ring is capped independently to keep its UV area.
+            constexpr unsigned sides = 10;
+            const auto ring = [&](float reach, float sweep, float width, float pitch, unsigned paint) {
+                const unsigned start = unsigned(m.vertices.size());
+                for (unsigned i = 0; i <= sides; ++i) {
+                    const float angle = turn * (i % sides) / sides;
+                    const float u = -std::cos(angle) * width * (fan ? 1.15F : 1.F), v = std::sin(angle);
+                    const float x = sweep + u, y = reach * (fan ? .815F : 1.F);
+                    const float z = pitch * u + v * std::min(.045F, width * .36F);
+                    auto rgb = tint(paint, .71F + .26F * std::abs(v) - .10F * std::cos(angle),
+                                    70.F * std::pow(std::abs(v), 9.F));
+                    m.vertices.push_back({x * c - y * s, x * s + y * c, z, float(i) / sides, reach, rgb});
+                    if (start != first && i) {
+                        unsigned k = start + i;
+                        join(m, k - sides - 2, k - sides - 1, k - 1, k);
+                    }
+                }
+            };
+            ring(.12F, 0, .075F, .76F, fan ? 0x9c1026 : 0x415276);
+            ring(.29F, .005F, .106F, .61F, fan ? 0xb31427 : 0x89b0e2);
+            ring(.50F, .034F, fan ? .17F : .136F, .48F, fan ? 0xe5202b : 0xd1e7ff);
+            ring(.68F, .081F, fan ? .193F : .133F, .33F, fan ? 0xff4330 : 0xf2faff);
+            ring(.825F, .116F, fan ? .169F : .112F, .22F, fan ? 0xf62c25 : 0xf7faff);
+            ring(.836F, .118F, fan ? .166F : .110F, .21F, fan ? 0xf62c25 : 0x14912d);
+            ring(.926F, .153F, fan ? .121F : .093F, .18F, fan ? 0xe62129 : 0x50dd1a);
+            ring(.97F, .165F, .066F, .14F, fan ? 0xdf1a24 : 0x79fb3f);
+            ring(.982F, .168F, .031F, .12F, fan ? 0xab1632 : 0x41bc1b);
+            const unsigned last = unsigned(m.vertices.size()) - sides - 1;
+            for (unsigned i = 0; i < sides; ++i) {
+                const auto k = unsigned(m.vertices.size());
+                const float y = fan ? .811F : .99F;
+                m.vertices.push_back(
+                    {.17F * c - y * s, .17F * s + y * c, 0, (i + .5F) / sides, 1, m.vertices[last + i].color});
+                m.indices.insert(m.indices.end(), {last + i, last + i + 1, k});
+            }
+            continue;
+        }
         auto section = [&](float reach, float sweep, float half, float pitch, unsigned rgb) {
             for (unsigned column = 0; column <= 4; ++column) {
                 const unsigned side = column % 4;
                 const float u = side == 0 ? -half : side == 2 ? half : 0.F;
-                const float x = u + sweep, y = reach * (fan ? (lod ? .71F : .755F) : 1);
+                const float x = u + sweep, y = reach * (guarded ? .94F : fan ? (lod ? .71F : .755F) : 1);
                 const float z = pitch * u + (side == 1 ? .052F : side == 3 ? -.052F : 0);
                 const unsigned color = tint(rgb, side == 1 ? 1.F : side == 2 ? .54F : .76F, side == 1 ? 24 : 0);
                 m.vertices.push_back({x * c - y * s, x * s + y * c, z, column * .25F, reach, color});
@@ -114,7 +199,7 @@ inline std::vector<Mesh> make_rotor(Shape shape, unsigned lod, const Options& op
         section(.14F, 0, .077F, .76F, fan ? 0x9c1026 : 0x415276);
         if (!lod)
             section(.61F, .06F, fan ? .189F : .133F, .39F, fan ? 0xf42828 : 0xd9ecff);
-        section(.83F, .12F, fan ? .135F : .10F, .22F, fan ? 0xff5932 : 0xf7faff);
+        section(.83F, .12F, guarded ? .17F : fan ? .135F : .10F, .22F, fan ? 0xff5932 : 0xf7faff);
         unsigned k = unsigned(m.vertices.size()) - 5;
         if (!fan) {
             // A hard paint boundary, with no extra coplanar faces.

@@ -59,6 +59,10 @@
 #include "hle/rt64_state.h"
 #include "visual_assets/pass_rt64.hpp"
 #include "live_fov/billboard.hpp"
+#include "track_lab/race_billboard.hpp"
+#include "track_lab/race_sprite.hpp"
+#include "track_lab/prop_billboard.hpp"
+#include "track_lab/prop_rom_tile.hpp"
 #include <SDL.h>
 
 #include <algorithm>
@@ -76,6 +80,52 @@
 #include <span>
 #include <string_view>
 #include <unordered_map>
+
+namespace dkr::track_lab {
+namespace {
+// Session changes occur after the previous renderer stops.
+std::filesystem::path sprite_source;
+std::shared_ptr<const mods::AssetBank> sprite_bank;
+
+} // namespace
+
+void begin_race_sprites(const std::filesystem::path& selected) {
+    sprite_bank.reset();
+    sprite_source = selected;
+}
+// Restrict all writes to the exact marked texel range of a private frame.
+// Texture preparation can update the runtime header. Only compare the
+// immutable format fields and the complete versioned fallback artwork.
+static void resolve_race_sprite(const std::uint8_t* source, std::uint32_t address){
+    auto pixels=private_sprite_pixels(source,address);
+    if(pixels.empty() || pixels[3]!='T' || sprite_source.empty())return;
+    std::array<std::uint8_t,race_sprite_size> payload{32,32,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,8,32};
+    for(unsigned k:{0u,1u,2u})
+        if(sprite_workspace[(address-32+k)^3]!=payload[k])return;
+    for(unsigned i=0;i<2048;++i)payload[32+i]=pixels[i^3];
+    const auto logical=race_sprite_id(payload);
+    if(!logical)return;
+    try {
+        if (!sprite_bank)
+            sprite_bank = mods::AssetBank::stock(mods::read_file(sprite_source, mods::MaxImage));
+        const auto& bank = *sprite_bank;
+        const auto texture = sprite_texture(bank, sprite_record(bank, *logical));
+        const auto tile = rom_detail::first_tile(bank, bank.record(4, texture));
+
+        int offset = 32;
+        for (const auto rgba : tile.pixels) {
+            const unsigned pixel = ((rgba & 0xf8) << 8) | ((rgba >> 5) & 0x7c0) | ((rgba >> 18) & 62) | (rgba >> 31);
+
+            pixels[(offset-32)^3] = static_cast<std::uint8_t>(pixel >> 8);
+            ++offset;
+            pixels[(offset-32)^3] = static_cast<std::uint8_t>(pixel);
+            ++offset;
+        }
+    } catch (const std::exception&) {
+        // Unsupported frame or missing local bank: keep the authored fallback.
+    }
+}
+} // namespace dkr::track_lab
 
 namespace {
 
@@ -2879,12 +2929,38 @@ void dkr::runtime::F3DDKRRT64Bridge::Vertex(RT64::State* state, RT64::DisplayLis
         RejectTask(display_list);
         return;
     }
+    // Only change the decoder scratch copy. Each split-screen view loads
+    // the same level vertices with its own current view-projection matrix.
+    using namespace dkr::track_lab::race_sign;
+    Frame facing;
+    Anchor pivot{};
+    bool turnSign=false;
+    if(!canonical_shadow && !append && destination==0 && count>=5 && !data.billboard && data.selected_matrix<=2){
+        const auto tail=source+(count-2)*10U;
+        // DKR packs vertices at a ten-byte stride, so a colour can straddle words.
+        const auto tag=[&](std::uint32_t a, std::uint32_t expected){
+            for(unsigned i=0;i<4;++i)
+                if(ReadU8(state->RDRAM,a+i)!=std::uint8_t(expected>>(24-i*8)))return false;
+            return true;
+        };
+        if(tag(tail+6,tagA) && tag(tail+16,tagB)){
+            pivot={ReadS16(state->RDRAM,tail),ReadS16(state->RDRAM,tail+2),ReadS16(state->RDRAM,tail+4)};
+            turnSign=pivot[0]==ReadS16(state->RDRAM,tail+10) && pivot[1]==ReadS16(state->RDRAM,tail+12) &&
+                     pivot[2]==ReadS16(state->RDRAM,tail+14) && facing.from_view(rsp.modelMatrixStack[data.selected_matrix]);
+        }
+    }
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t address = source + i * 10U;
         RT64::RSP::Vertex vertex{};
         vertex.x = ReadS16(state->RDRAM, address + 0U);
         vertex.y = ReadS16(state->RDRAM, address + 2U);
         vertex.z = ReadS16(state->RDRAM, address + 4U);
+        if(turnSign && i<count-2){
+            auto rotated=facing.turn({vertex.x,vertex.y,vertex.z},pivot);
+            vertex.x=static_cast<std::int16_t>(rotated[0]);
+            vertex.y=static_cast<std::int16_t>(rotated[1]);
+            vertex.z=static_cast<std::int16_t>(rotated[2]);
+        }
         vertex.color.r = ReadU8(state->RDRAM, address + 6U);
         vertex.color.g = ReadU8(state->RDRAM, address + 7U);
         vertex.color.b = ReadU8(state->RDRAM, address + 8U);
@@ -3510,6 +3586,8 @@ void dkr::runtime::F3DDKRRT64Bridge::SetTextureImage(RT64::State* state, RT64::D
             data.texture_count = 0;
         }
     }
+    if(format==G_IM_FMT_RGBA && size==2u)
+        dkr::track_lab::resolve_race_sprite(state->RDRAM,address);
     state->rdp->setTextureImage(format, size, width, address);
 }
 

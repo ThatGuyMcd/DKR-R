@@ -1012,7 +1012,7 @@ void ScanLibrary(bool cache_only, bool force_deep, std::stop_token stop_token = 
         if (error)
             g_status = "The texture-pack folder could not be scanned: " + error.message();
         else if (g_packs.empty())
-            g_status = "No texture packs imported yet.";
+            g_status.clear(); // The library already displays its empty state.
         else if (placeholders > 0U)
             g_status = "Texture-pack details will be indexed when the library is opened.";
         else if (report_completion)

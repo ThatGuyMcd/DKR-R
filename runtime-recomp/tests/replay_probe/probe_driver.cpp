@@ -22,6 +22,10 @@ void install(legacy::ModWorld&, std::uint8_t*);
 #include "online_presentation/local_pass.hpp"
 #include "eight_humans/policy.hpp"
 #include "netplay/jointventure_policy.hpp"
+#include "netplay/jointventure_drivers.hpp"
+#include "online_presentation/taj_label.hpp"
+#include "netplay/jointventure_model_cache.h"
+#include "resident_assets_symbols.hpp"
 #include "voice_positions.hpp"
 #include "netplay/session_chat/race_faces.hpp"
 #include "eight_humans/rankings_layout.hpp"
@@ -72,6 +76,8 @@ void install(legacy::ModWorld&, std::uint8_t*);
 namespace {
 using namespace dkr::runtime::netplay;
 using namespace dkr::runtime::netplay::experimental;
+constexpr auto model_symbols = dkr::runtime::resident_assets_symbols::for_revision(DKR_PROBE_REVISION == 80).models;
+constexpr jointventure::ModelCache hub_models{model_symbols.count, model_symbols.table};
 struct ComponentAudio {
     std::uint32_t rate = 0, remainder = 0, next_frame = 0, epoch_remainder = 0;
     std::array<std::uint8_t, 4096> dmem{};
@@ -169,6 +175,10 @@ class Component final : public SceneSimulation {
                         eight_humans_ = boot.players;
                     if (jointventure && !dkr_probe_jv_construct(ram_.data(), boot.players))
                         throw std::runtime_error("The owned JOINTVENTURE guest state could not be constructed.");
+                    // ModWorld owns its immutable asset namespace and cache limits.
+                    stock_adventure_ = jointventure && !boot.mods;
+                    if (stock_adventure_ && !hub_models.install(ram_))
+                        throw std::runtime_error("The Adventure model cache could not be admitted.");
                     if (jointventure)
                         std::fprintf(stderr, "[jointventure][boot] Adventure for %u racers\n", boot.players);
                 }
@@ -600,6 +610,7 @@ class Component final : public SceneSimulation {
         confirmed_scene_ = 0;
         commits_.clear();
         achievement_frames_.clear();
+        taj_label_ = {};
         scenery_.reset(native_.presentation.scene);
         published_preview_loads_ = native_.preview_loads;
         observer_retired_.reset();
@@ -643,6 +654,7 @@ class Component final : public SceneSimulation {
     void observer_read_only(bool enabled) {
         observer_read_only_ = enabled;
         achievement_frames_.clear();
+        taj_label_ = {};
     }
     std::uint32_t observer_magic_actions() const {
         return magic_.confirmed_actions();
@@ -674,7 +686,8 @@ class Component final : public SceneSimulation {
             // The block may be used by plain Tracks or Adventure. A restore
             // can change the lead and seats, never the accepted launch mode.
             if (!dkr_probe_eight_valid(ram, block_humans_) || !dkr_probe_jv_valid(ram, block_humans_) ||
-                bool(dkr_probe_jv_active(ram)) != jointventure_launch_)
+                bool(dkr_probe_jv_active(ram)) != jointventure_launch_ ||
+                !hub_models.valid({ram, ram_.size()}, stock_adventure_))
                 return false;
         }
         ComponentAudio audio{};
@@ -760,6 +773,7 @@ class Component final : public SceneSimulation {
             magic_ = std::move(staged_magic);
         }
         draw_events_.clear();
+        taj_label_.rewind(current_epoch_, audio_phases_ ? audio_.next_frame : 0U);
         retiring_.reset();
         preparing_tick_.reset();
         prepared_menu_tick_.reset();
@@ -794,7 +808,7 @@ class Component final : public SceneSimulation {
     }
     bool tick(std::uint32_t frame, const FrameInputs& inputs, TickOutput& output, std::string& error) override {
         display_capture_ = {};
-        dkr_probe_local_pass_reset();
+        dkr_probe_local_pass_reset(observer_read_only_);
         dkr_probe_local_pass_bind(memory_.get());
         std::array<dkr::runtime::driving::Pedals, dkr::runtime::driving::Players> driving_inputs{};
         for (unsigned p = 0; p < driving_inputs.size(); ++p)
@@ -848,6 +862,7 @@ class Component final : public SceneSimulation {
         dkr_probe_menu_prediction_configure(menu_tick && !prepared_menu_agreed_);
         dkr_probe_menu_preview_configure(menu_tick && scene_sessions_ && independent_restore_);
         dkr_probe_effects_begin();
+        dkr::faces::portrait_draws = {};
         dkr::faces::observations = {};
         if (game_select_owner_ && eight_humans_ == 8)
             dkr::faces::vehicle_badges = {};
@@ -1188,6 +1203,25 @@ class Component final : public SceneSimulation {
         } else {
             by_port(badges.dots);
         }
+        const auto& drawn = dkr::faces::portrait_draws;
+        auto vacant = unsigned(dkr::runtime::netplay::links::menu_control::vacant_seats);
+        if (dkr_probe_jv_active(ram_.data()))
+            vacant |= dkr_eight_word(ram_.data(), DKR_EIGHT_JV_DEPARTED);
+        if (menu_tick_active() && drawn.standings) {
+            badges = {};
+            badges.rankings = true;
+            for (unsigned slot = 0; slot < drawn.trophies.size(); ++slot) {
+                const auto port = dkr_probe_jv_slot_port(ram_.data(), slot);
+                if (drawn.trophies[slot].valid && port < badges.dots.size() && (racer_mask_ & (1U << port)))
+                    badges.dots[port] = drawn.trophies[slot];
+            }
+        } else if (!menu_tick_active() && drawn.leader < badges.dots.size() &&
+                   (racer_mask_ & (1U << drawn.leader)) && !(vacant & (1U << drawn.leader))) {
+            badges.leader = drawn.leader;
+        }
+        for (unsigned port = 0; port < badges.dots.size(); ++port)
+            if (vacant & (1U << port))
+                badges.dots[port] = {};
         dkr::faces::publish(badges);
         if (dkr::voice::room.wants_positions.load(std::memory_order_relaxed)) {
             namespace jv = dkr::runtime::netplay::jointventure;
@@ -1203,6 +1237,22 @@ class Component final : public SceneSimulation {
             sample.adventure = !observer_read_only_ && dkr_probe_jv_active(ram_.data()) &&
                                (transition || scene == jv::Scene::Hub || scene == jv::Scene::Race);
             by_port(sample.locations);
+        }
+        // Read a candidate after the tick, but display only a prior committed
+        // visit that still belongs to this same physical controller lease.
+        const int visit = authored_cpu_ && !menu_tick_active() ? dkr_probe_jv_taj_port(ram_.data()) : -1;
+        const auto visit_lease = visit >= 0 && visit < 8
+                                     ? dkr::runtime::netplay::jointventure::DriverHandoff::generation(
+                                           ram_.data(), static_cast<unsigned>(visit))
+                                     : 0U;
+        taj_label_.record(current_epoch_, frame, visit, visit_lease);
+        const int visitor = taj_label_.port(current_epoch_, visit, visit_lease);
+        if (visitor >= 0 && !sdk2_idle) {
+            const auto port = static_cast<unsigned>(visitor);
+            for (auto& event : draw_events_)
+                if (event.kind == DKR_OWNED_ONLINE_RACER && event.parameters[6] &&
+                    event.parameters[6] != port + 1U && event.parameters[0] == port && !event.parameters[7])
+                    event.parameters[7] = 2U;
         }
         return true;
     }
@@ -1421,6 +1471,7 @@ class Component final : public SceneSimulation {
                 return false;
             }
         }
+        taj_label_.commit(epoch, frame, boundary);
         return true;
     }
     const auto& commits() const {
@@ -1438,6 +1489,7 @@ class Component final : public SceneSimulation {
         independent_restore_ = independent_restore;
         scenery_.reset(native_.presentation.scene);
         achievement_frames_.clear();
+        taj_label_ = {};
         dkr_probe_scenery_observe(
             [](void* user, const std::uint8_t* ram, std::uint32_t object, std::uint32_t scene, std::uint32_t table) {
                 auto& capture = static_cast<Component*>(user)->scenery_;
@@ -1519,7 +1571,7 @@ class Component final : public SceneSimulation {
         // separate buffer: never copy it through the RAM mirror stamp. Its own
         // source (written_image.hpp) knows which of its pages changed; without
         // one the image is copied whole.
-        const auto* local_image = dkr_probe_local_pass_image(ram_.data(), ram_.size());
+        const auto* local_image = dkr_probe_local_pass_image(ram_.data(), ram_.size(), word(base + slot * 4));
         const bool published =
             local_image
                 ? box.publish(epoch,
@@ -1937,6 +1989,7 @@ class Component final : public SceneSimulation {
         audio_.next_frame = 0;
         audio_.epoch_remainder = audio_.remainder;
         current_epoch_ = next_epoch;
+        taj_label_ = {};
         native_.video_frames = 0;
         // The playable adapter discards private comparison proofs. Keep every
         // journal/capacity check above, but do not allocate/copy another entire
@@ -2251,6 +2304,7 @@ class Component final : public SceneSimulation {
     unsigned eight_humans_ = 0; // Racers in a normal boot with more than four; 0 otherwise.
     unsigned block_humans_ = 0; // Racers when the eight-racer block is constructed (eight or JOINTVENTURE), else 0.
     bool jointventure_launch_ = false; // Construction policy, independent of the changing scene/seat order.
+    bool stock_adventure_ = false;
     std::uint32_t host_control_ = 0;
     unsigned game_select_owner_ = dkr::runtime::netplay::links::menu_control::creating_game_select_owner();
     unsigned menu_owner_port_ = dkr::runtime::netplay::links::menu_control::creating_port();
@@ -2260,6 +2314,7 @@ class Component final : public SceneSimulation {
     std::uint32_t reported_scenery_scene_ = UINT32_MAX;
     bool observer_read_only_ = false, observer_epoch_advanced_ = false;
     std::optional<dkr::runtime::spectators::Cursor> observer_retired_;
+    dkr::runtime::online_presentation::TajLabel taj_label_{};
     std::array<dkr::voice::Picture, 32> voice_samples_{};
     std::uint32_t confirmed_count_ = 0;         // Non-rewinding, independent of test proof retention.
     std::uint32_t published_preview_loads_ = 0; // Presentation-only cursor; never captured or used for CPU admission.

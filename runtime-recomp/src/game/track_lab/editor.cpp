@@ -11,6 +11,13 @@
 #include "modelling.hpp"
 #include "uv_editor.hpp"
 #include "scenery.hpp"
+#include "props.hpp"
+#include "prop_shapes.hpp"
+#include "prop_placement.hpp"
+#include "prop_import.hpp"
+#include "model_studio.hpp"
+#include "prop_overrides.hpp"
+#include "prop_billboard.hpp"
 #include "library_ui.hpp"
 #include "export.hpp"
 #include "import.hpp"
@@ -119,6 +126,28 @@ template <typename T> int fit(int index, const std::vector<T>& v) {
 struct Editor {
     Project p;
     ProjectIo tasks;
+    ModelStudio creator;
+    int profileX{10}, profileY{10};
+    bool drawingProfile{};
+    float boardSize[2]{160, 160};
+    std::map<int, std::vector<Tile>> localTiles;
+    std::vector<Tile> sceneTiles;
+
+    bool localPending{};
+    std::optional<PropModel> libraryModel;
+    std::vector<Tile> libraryTiles;
+    std::string libraryName;
+    bool sceneryMode{}, placingProp{}, favouritesOnly{};
+    int selectedProp{-1}, movingProp{-1};
+    char modelKey[49]{};
+    int modelFace{};
+    std::uint64_t sceneRevision{};
+    Mesh cachedScene;
+    float sceneHeading{};
+    std::string activeModel;
+    char searchProp[80]{}, importPath[512]{};
+    std::vector<Vec3> outline;
+    float extrusion{60}, spacing{500}, verge{140}, scatter{}, propGrid{10};
     std::uint64_t revision{1};
     bool driveOnReady{}, saveFailed{}, userSave{};
     std::uint64_t pendingWrite{};
@@ -150,6 +179,9 @@ struct Editor {
         if (stage == 1 && !uses_gates(p))
             return "Press R3 to choose the mode and vehicles. Shape the floor in Mesh.";
         if (stage == 4) {
+            if (sceneryMode)
+                return placingProp ? "Choose a course surface. Grid 0 turns snapping off."
+                                   : "Choose a model, then place it on the course. Drag a copy to move it.";
             if (p.mode == "bananas")
                 return "Use one chest per player. Put each near a different AI node.";
             if (p.mode == "eggs")
@@ -247,6 +279,7 @@ struct Editor {
     }
     std::vector<Issue> issues;
     FixPreview fixes;
+    FixSelection fixSelection;
     std::vector<fs::path> files;
     std::vector<std::pair<fs::path, bool>> choices;
     std::uint32_t ink() const {
@@ -280,6 +313,7 @@ struct Editor {
                     targets.push_back(i);
             }
         gate = targets.empty() ? fit(gate, p.samples) : fit(gate, targets);
+        selectedProp = fit(selectedProp, p.instances);
         object = fit(object, p.objects);
         material = fit(material, p.tiles);
     }
@@ -413,6 +447,29 @@ struct Editor {
             }
         }
     }
+    bool linkLocal(PropModel& model, size_t tileCount) {
+        if (model.romIndex < 0 && model.spriteIndex < 0)
+            return true;
+        auto& shelf = creator.rom.shelf;
+        if (!shelf.bank)
+            return false;
+        try {
+            if (model.romIndex >= 0) {
+                auto reference = std::make_shared<const Mesh>(rom_preview(shelf, model.romIndex));
+                auto art = rom_tiles(shelf, model.romIndex);
+                resolve_override(model, reference, tileCount);
+                localTiles[model.romIndex] = std::move(art);
+            } else {
+                auto& bank = *shelf.bank;
+                auto sprite = sprite_record(bank, model.spriteIndex);
+                localTiles[1000 + model.spriteIndex] = {
+                    rom_detail::first_tile(bank, bank.record(4, sprite_texture(bank, sprite)))};
+            }
+            return true;
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
     void load(Project in, std::string msg, bool fresh) {
         ++revision;
         testVehicle = -1;
@@ -423,6 +480,16 @@ struct Editor {
         clear_modelling();
         clear_uv();
         p = std::move(in);
+        localPending = true;
+        localTiles.clear();
+        sceneTiles.clear();
+        libraryModel.reset();
+        activeModel.clear();
+        placingProp = sceneryMode = false;
+        selectedProp = movingProp = -1;
+        sceneRevision = 0;
+        cachedScene = {};
+        outline.clear();
         undo = {};
         point = face = vertex = gate = object = material = kind = 0;
         dirty = fresh;
@@ -466,7 +533,7 @@ struct Editor {
     void inspectNow() {
         issues = inspect(p);
         if (stage == 6)
-            fixes = preview_fixes(p, revision);
+            fixes = preview_fixes(p, revision, fixSelection);
         changed = false;
     }
     void applyFixes() {
@@ -490,6 +557,15 @@ struct Editor {
     }
     void fixPanel() {
         heading("Review fixes");
+        bool refresh = ui::Checkbox("Collision", &fixSelection.collision);
+        if (uses_gates(p)) {
+            refresh |= ui::Checkbox("Race line", &fixSelection.raceLine);
+            refresh |= ui::Checkbox("Checkpoints", &fixSelection.checkpoints);
+        }
+        refresh |= ui::Checkbox("Vehicle starts", &fixSelection.starts);
+        refresh |= ui::Checkbox("Course details and pickups", &fixSelection.course);
+        if (refresh)
+            inspectNow();
         if (button("Run checks again")) {
             inspectNow();
             tourTask = true;
@@ -511,7 +587,7 @@ struct Editor {
             if (action("Apply safe fixes"))
                 applyFixes();
         } else if (!issues.empty()) {
-            info("These need your judgement. Use the tools on the left to inspect them.", gold);
+            info("No safe fixes selected for these issues. Check the options or inspect them manually.", gold);
         } else {
             info("No repairs needed.", mint);
         }
@@ -557,7 +633,8 @@ struct Editor {
                 ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             bool dir = it->is_directory(ec);
             if (dir || (fileKind == 3 && ext == ".png") ||
-                (fileKind == 1 && (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp")) ||
+                ((fileKind == 1 || fileKind == 4) &&
+                 (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp")) ||
                 (fileKind == 2 && ext == ".wav"))
                 choices.emplace_back(f, dir);
         }
@@ -626,14 +703,28 @@ struct Editor {
             message = "This image could not be decoded.";
             return;
         }
-        record("Import texture");
-        p.tiles[material].edit_pixels();
+        Tile decoded;
+        decoded.edit_pixels();
         for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++) {
                 auto* q = img + 4 * ((y * h / 32) * w + x * w / 32);
-                p.tiles[material].pixels[y * 32 + x] = IM_COL32(q[0], q[1], q[2], q[3]);
+                decoded.pixels[y * 32 + x] = IM_COL32(q[0], q[1], q[2], q[3]);
             }
         stbi_image_free(img);
+        if (fileKind == 4) {
+            auto& art = creator.canvas.tiles;
+            if (art.size() >= 255) {
+                message = "Free a tile slot before importing.";
+                return;
+            }
+            creator.tile = int(art.size());
+            art.push_back(std::move(decoded));
+            creator.notice = "Image imported. Choose Apply texture to assign it.";
+            creator.changed = true;
+            return;
+        }
+        record("Import texture");
+        p.tiles[material] = std::move(decoded);
         modeTile = true;
         message = "Converted to a 32 x 32 tile. Undo restores the previous art.";
     }
@@ -804,10 +895,10 @@ struct Editor {
             if (editRules())
                 close();
         } else if (dialog == 1) {
-            heading(fileKind == 3   ? "Choose an HD PNG"
-                    : fileKind == 1 ? "Choose an image"
-                    : fileKind == 2 ? "Choose a PCM WAV"
-                                    : "Choose a .dkrmap folder");
+            heading(fileKind == 3                      ? "Choose an HD PNG"
+                    : (fileKind == 1 || fileKind == 4) ? "Choose an image"
+                    : fileKind == 2                    ? "Choose a PCM WAV"
+                                                       : "Choose a .dkrmap folder");
             info(str(browser));
             if (button("Up one level", false, 0))
                 folder(browser.parent_path());
@@ -1715,7 +1806,614 @@ struct Editor {
         ui::SetNextItemWidth(-1);
         return ui::Combo("##zipType", &value, "Ground\0Water\0Air\0");
     }
+    bool fitsScene(size_t extra, size_t triangles) {
+        if (p.instances.size() + extra > 10000 || triangles > 24576) {
+            message = "Scenery needs " + std::to_string(p.instances.size() + extra) + " copies and " +
+                      std::to_string(triangles) + " triangles. Limits are 10000 and 24576.";
+            return false;
+        }
+        return true;
+    }
+    void addModel(std::string name, Mesh mesh) {
+        size_t vertices = mesh.vertices.size(), faces = mesh.faces.size();
+        for (const auto& m : p.models) {
+            vertices += m.mesh.vertices.size();
+            faces += m.mesh.faces.size();
+        }
+        if (mesh.faces.empty() || p.models.size() >= 1024 || vertices > 200000 || faces > 100000) {
+            message = "Check the outline and model count.";
+            return;
+        }
+        record("Create scenery model");
+        activeModel = prop_id(p);
+        p.models.push_back({activeModel, std::move(name), std::move(mesh)});
+        placingProp = true;
+    }
+    void assetTools() {
+        if (button("Back to scenery") ||
+            (creator.controller && !creator.padAim && !creator.justSwitched && dialog == 0 &&
+             !ui::GetIO().WantTextInput && !ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) &&
+             key(ImGuiKey_GamepadFaceRight))) {
+            if (creator.shelf() || !creator.changed)
+                creator.mode = ModelStudio::Screen::Course;
+            else
+                ui::OpenPopup("Discard model edits?");
+        }
+        if (ui::BeginPopupModal("Discard model edits?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (button("Discard draft")) {
+                creator.mode = ModelStudio::Screen::Course;
+                ui::CloseCurrentPopup();
+            }
+            if (button("Keep editing"))
+                ui::CloseCurrentPopup();
+            ui::EndPopup();
+        }
+        if (!creator.active())
+            return;
+        if (!creator.shelf() && ui::CollapsingHeader("Freeform profile"))
+            drawProfile(true);
+        creator.palette();
+    }
+    void assetInspector() {
+        if (creator.shelf()) {
+            if (creator.loadedPreview >= 0 && !creator.draft.mesh.faces.empty() && action("Edit local copy")) {
+                auto mesh = creator.draft.mesh;
+                auto label = creator.draft.name;
+                auto shown = creator.loadedPreview;
+                auto local = std::move(creator.localArt);
+                auto sprite = creator.sprites;
+                creator.begin(std::move(mesh), label, ModelStudio::Screen::Model);
+                creator.localArt = std::move(local);
+                creator.canvas.tiles = p.tiles;
+                if (sprite) {
+                    creator.element = 0;
+                    creator.draft.billboard = true;
+                    creator.draft.spriteIndex = shown;
+                } else {
+                    creator.draft.romIndex = shown;
+                    creator.draft.original = std::make_shared<const Mesh>(creator.draft.mesh);
+                }
+                creator.changed = true;
+                creator.element = 0;
+                creator.frame();
+                return;
+            }
+            creator.properties(p);
+            return;
+        }
+        auto& draft = creator.draft;
+        auto commit = [&](bool replace) {
+            if (!creator.name[0] || !prop_edit::valid_mesh(draft.mesh) ||
+                draft.revision == std::numeric_limits<int>::max()) {
+                creator.notice = "Check the name, face geometry and dimensions.";
+                return;
+            }
+            if (replace) {
+                auto model = std::find_if(p.models.begin(), p.models.end(), [&](auto& m) { return m.id == draft.id; });
+                if (model == p.models.end()) {
+                    creator.notice = "Model missing. Save a new copy.";
+                    return;
+                }
+                size_t vs = draft.mesh.vertices.size(), fs = draft.mesh.faces.size();
+                for (auto& other : p.models)
+                    if (other.id != draft.id) {
+                        vs += other.mesh.vertices.size();
+                        fs += other.mesh.faces.size();
+                    }
+                if (vs > 200000 || fs > 100000) {
+                    creator.notice = "Simplify this model to fit the project.";
+                    return;
+                }
+                record("Edit linked model");
+                draft.name = creator.name;
+                ++draft.revision;
+                *model = draft;
+                activeModel = model->id;
+                placingProp = false;
+            } else {
+                auto count = p.models.size();
+                addModel(creator.name, draft.mesh);
+                if (p.models.size() == count) {
+                    creator.notice = message;
+                    return;
+                }
+                p.models.back().pivot = draft.pivot;
+                p.models.back().revision = draft.revision;
+                searchProp[0] = 0;
+                favouritesOnly = false;
+            }
+            if (creator.canvas.tiles.size() > p.tiles.size())
+                p.tiles.insert(p.tiles.end(), creator.canvas.tiles.begin() + p.tiles.size(),
+                               creator.canvas.tiles.end());
+            if (draft.romIndex >= 0 || draft.spriteIndex >= 0) {
+                localTiles[draft.romIndex >= 0 ? draft.romIndex : 1000 + draft.spriteIndex] = creator.localArt;
+                if (!replace) {
+                    auto& authored = p.models.back();
+                    authored.romIndex = draft.romIndex;
+                    authored.original = draft.original;
+                    authored.spriteIndex = draft.spriteIndex;
+                    authored.billboard = draft.billboard;
+                }
+            } else if (!replace)
+                p.models.back().billboard = draft.billboard;
+            creator.mode = ModelStudio::Screen::Course;
+        };
+        if (draft.romIndex >= 0 || draft.spriteIndex >= 0) {
+            info("Local override. Shared courses require your own portable artwork.", gold);
+        }
+        if (!draft.id.empty() && action("Update linked copies")) {
+            commit(true);
+            return;
+        }
+        if (button(draft.id.empty() ? "Create and place" : "Save as new model")) {
+            commit(false);
+            return;
+        }
+        creator.properties(p);
+        if (creator.importTile) {
+            creator.importTile = false;
+            browse(4);
+        }
+    }
+    void drawProfile(bool modelling) {
+
+        const bool pad = creator.controller;
+        if (!pad || creator.padAim)
+            drawingProfile = false;
+        info(pad ? (drawingProfile ? "D-pad  Move   Y  Add point   A  Stop"
+                                   : "A  Draw profile   /   25 units per square")
+                 : "Click around the outline. One square = 25 units.");
+        if (pad && button(drawingProfile ? "Stop drawing" : "Draw profile"))
+            drawingProfile = !drawingProfile;
+        if (!ui::IsItemFocused())
+            drawingProfile = false;
+        auto start = ui::GetCursorScreenPos();
+        float width = std::max(32.f, ui::GetContentRegionAvail().x);
+        ui::InvisibleButton("##outline", {width, width});
+        auto draw = ui::GetWindowDrawList();
+        auto screen = [&](Vec3 v) {
+            return ImVec2{start.x + width * (.5f + v.x / 500), start.y + width * (1 - v.y / 500)};
+        };
+        draw->AddRectFilled(start, {start.x + width, start.y + width}, 0xff302016);
+        for (int i = 0; i <= 20; ++i) {
+            float x = width * i / 20;
+            draw->AddLine({start.x + x, start.y}, {start.x + x, start.y + width}, 0xff553d2a);
+            draw->AddLine({start.x, start.y + x}, {start.x + width, start.y + x}, 0xff553d2a);
+        }
+        bool gamepad = drawingProfile;
+        if (gamepad) {
+            if (ui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
+                profileX = std::max(0, profileX - 1);
+            if (ui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
+                profileX = std::min(20, profileX + 1);
+            if (ui::IsKeyPressed(ImGuiKey_GamepadDpadUp))
+                profileY = std::max(0, profileY - 1);
+            if (ui::IsKeyPressed(ImGuiKey_GamepadDpadDown))
+                profileY = std::min(20, profileY + 1);
+            draw->AddCircle({start.x + width * profileX / 20, start.y + width * profileY / 20}, 6, 0xff5bcaff, 16, 2);
+        }
+        if (gamepad && key(ImGuiKey_GamepadFaceUp) && outline.size() < 512)
+            outline.push_back({25.f * (profileX - 10), 25.f * (20 - profileY), 0});
+        else if (ui::IsItemClicked() && outline.size() < 512) {
+            auto at = ui::GetMousePos();
+            outline.push_back({25 * std::round(20 * (at.x - start.x) / width - 10),
+                               25 * std::round(20 * (1 - (at.y - start.y) / width)), 0});
+        }
+        for (size_t i = 0; i < outline.size(); ++i) {
+            draw->AddCircleFilled(screen(outline[i]), 3, 0xffffffff);
+            draw->AddLine(screen(outline[i]), screen(outline[(i + 1) % outline.size()]), 0xff70efad, 2);
+        }
+        if (button("Clear outline"))
+            outline.clear();
+        if (button("Remove last point") && !outline.empty())
+            outline.pop_back();
+        ui::SliderFloat("Depth", &extrusion, 1, 500, "%.0f");
+
+        if (button("Extrude outline")) {
+            auto shape = extrude_profile(outline, extrusion);
+            if (modelling) {
+                if (shape.faces.empty())
+                    creator.notice = "Use a closed outline without overlapping edges.";
+                else
+                    creator.appendPart(std::move(shape), false);
+            } else
+                addModel("Custom profile", std::move(shape));
+        }
+    }
+    void sceneryBrowser() {
+        heading("Scenery");
+        if (action("Create 3D model")) {
+            creator.create(4);
+            creator.canvas.tiles = p.tiles;
+            return;
+        }
+        if (button("Create billboard")) {
+            creator.begin(billboard_mesh(boardSize[0], boardSize[1]), "Billboard", ModelStudio::Screen::Model);
+            creator.tile = 0;
+            creator.draft.billboard = true;
+            creator.canvas.tiles = p.tiles;
+            creator.element = 0;
+            creator.tab = 1;
+            return;
+        }
+        if (button("ROM objects")) {
+            creator.rom.sprites = false;
+            creator.rom.choice = -1;
+            creator.rom.query[0] = 0;
+            creator.sprites = false;
+            creator.begin({}, "", ModelStudio::Screen::Shelf);
+            creator.loadRom();
+            return;
+        }
+        ui::SetNextItemWidth(-1);
+        ui::InputTextWithHint("##propsearch", "Search models", searchProp, sizeof(searchProp));
+        if (*searchProp && button("Clear search"))
+            searchProp[0] = 0;
+        ui::Checkbox("Favourites only", &favouritesOnly);
+        auto matches = [&](const std::string& name) {
+            return !searchProp[0] || ImStristr(name.c_str(), nullptr, searchProp, nullptr) != nullptr;
+        };
+        constexpr const char* labels[] = {"Palm", "Boulder", "Arrow sign", "Buoy", "Crate", "Ramp"};
+        if (!favouritesOnly) {
+            for (int i = 0; i < 6; ++i)
+                if (matches(labels[i])) {
+                    ui::PushID(i);
+                    float available = ui::GetContentRegionAvail().x;
+                    auto chosen = asset_ui::card(labels[i], asset_ui::starters()[i], false, available * .70f);
+                    ui::SameLine();
+                    bool customize = button("Edit", false, -1, ui::GetFontSize() * 2.35f + 10);
+                    auto edit = ui::IsItemHovered() && ui::IsMouseDoubleClicked(0);
+
+                    ui::PopID();
+                    if (edit || customize) {
+                        creator.begin(asset_ui::starters()[i], labels[i], ModelStudio::Screen::Model);
+                        creator.canvas.tiles = p.tiles;
+                        return;
+                    }
+                    if (!chosen)
+                        continue;
+                    for (const auto& existing : p.models)
+                        if (existing.name == labels[i]) {
+                            activeModel = existing.id;
+                            placingProp = true;
+                            return;
+                        }
+                    addModel(labels[i], asset_ui::starters()[i]);
+                }
+        }
+        if (ui::CollapsingHeader("My models")) {
+            ui::SetNextItemWidth(-1);
+            ui::InputTextWithHint("##modelname", "short-name", modelKey, sizeof(modelKey));
+            if (libraryName != modelKey)
+                libraryModel.reset();
+            if (valid_slug(modelKey)) {
+                auto file = home / "Models" / (std::string(modelKey) + ".tracklab");
+                if (button("Save chosen model")) {
+                    libraryModel.reset();
+                    if (auto model = find_prop(p, activeModel)) {
+                        auto library = starter(0, modelKey);
+                        library.tiles = p.tiles;
+                        library.models.push_back(*model);
+                        library.models.front().name = modelKey;
+                        if (save_project(library, file, message))
+                            message = "Saved to My models.";
+                    } else
+                        message = "Choose a project model first.";
+                }
+                if (button("Preview saved model")) {
+                    Project library;
+                    if (open_project(file, library, message) && library.models.size() == 1) {
+                        auto model = library.models.front();
+                        libraryModel.reset();
+                        if (!linkLocal(model, library.tiles.size())) {
+                            message = "Browse the verified local ROM before loading this linked model.";
+                            return;
+                        }
+                        libraryName = modelKey;
+                        libraryTiles = std::move(library.tiles);
+                        libraryModel = std::move(model);
+                    }
+                }
+                if (libraryModel && asset_ui::card("Load a copy", libraryModel->mesh, false)) {
+                    auto count = p.models.size();
+                    auto mesh = libraryModel->mesh;
+                    auto target = p.tiles;
+                    try {
+                        import_prop_tiles(mesh, libraryTiles, target);
+                    } catch (const std::exception& e) {
+                        message = e.what();
+                        return;
+                    }
+                    addModel(libraryModel->name, std::move(mesh));
+                    if (count < p.models.size()) {
+                        p.tiles = std::move(target);
+                        p.models.back().pivot = libraryModel->pivot;
+                        p.models.back().revision = libraryModel->revision;
+                        p.models.back().romIndex = libraryModel->romIndex;
+                        p.models.back().spriteIndex = libraryModel->spriteIndex;
+                        p.models.back().original = libraryModel->original;
+                        p.models.back().billboard = libraryModel->billboard;
+                    }
+                }
+            } else
+                info("Use lowercase letters, numbers or dashes.");
+        }
+        heading("Project models");
+        if (auto current = find_prop(p, activeModel)) {
+            ui::Text("%zu triangles per copy", current->mesh.faces.size());
+            if (button("Edit current asset") && !current->mesh.faces.empty()) {
+                creator.openExisting(*current);
+                creator.canvas.tiles = p.tiles;
+                if (current->romIndex >= 0 || current->spriteIndex >= 0)
+                    creator.localArt =
+                        localTiles[current->romIndex >= 0 ? current->romIndex : 1000 + current->spriteIndex];
+            }
+            if (asset_ui::card("Place another", current->mesh, placingProp))
+                placingProp = true;
+        }
+        for (auto it = p.models.rbegin(); it != p.models.rend(); ++it) {
+            if (!matches(it->name) || (favouritesOnly && !it->favourite))
+                continue;
+            ui::PushID(it->id.c_str());
+            if (asset_ui::card(it->name.c_str(), it->mesh, activeModel == it->id)) {
+                activeModel = it->id;
+                placingProp = true;
+            }
+            if (ui::BeginDragDropSource()) {
+                ui::SetDragDropPayload("SCENERY", it->id.c_str(), it->id.size() + 1);
+                ui::TextUnformatted(it->name.c_str());
+                ui::EndDragDropSource();
+            }
+            if (button("Edit model", false, ui::GetContentRegionAvail().x * .62f)) {
+                if (it->mesh.faces.empty()) {
+                    message = "Select the original ROM and reopen this project.";
+                } else {
+                    creator.openExisting(*it);
+                    if (it->romIndex >= 0 || it->spriteIndex >= 0)
+                        creator.localArt = localTiles[it->romIndex >= 0 ? it->romIndex : 1000 + it->spriteIndex];
+                }
+                creator.canvas.tiles = p.tiles;
+            }
+            ui::SameLine();
+            if (button(it->favourite ? "Unstar" : "Star")) {
+                record("Favourite model");
+                it->favourite = !it->favourite;
+            }
+            ui::PopID();
+        }
+        if (placingProp && !find_prop(p, activeModel))
+            placingProp = false;
+        if (placingProp) {
+            info("Choose a surface to place. Use X to aim with the controller.", mint);
+            if (button("Cancel placement"))
+                placingProp = false;
+        }
+        ui::SliderFloat("Grid", &propGrid, 0, 100, "%.0f");
+        if (ui::CollapsingHeader("Billboard size")) {
+            ui::SetNextItemWidth(-1);
+            ui::DragFloat2("##boardSize", boardSize, 1, 1, 30000, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+            info("Width and height of new billboards.");
+        }
+        if (ui::CollapsingHeader("Import static OBJ")) {
+            info("Geometry and UVs only. Choose the tile after placement.");
+            ui::InputTextWithHint("##obj", "Local .obj path", importPath, sizeof(importPath));
+            if (button("Import geometry")) {
+                try {
+                    auto path = fs::path(reinterpret_cast<const char8_t*>(importPath));
+                    creator.begin(import_prop(path), "Imported prop", ModelStudio::Screen::Model);
+                    creator.canvas.tiles = p.tiles;
+                } catch (const std::exception& e) {
+                    message = e.what();
+                }
+            }
+        }
+        if (ui::CollapsingHeader("Draw a profile"))
+            drawProfile(false);
+    }
+    void sceneryInspector() {
+        heading("Scene");
+        size_t triangles = p.mesh.faces.size();
+        bool scrolling = p.instances.size() > 3;
+        if (scrolling)
+            ui::BeginChild("##copies", {0, ui::GetFrameHeightWithSpacing() * 3.2f}, false);
+        ImGuiListClipper clip;
+        clip.Begin(int(p.instances.size()), ui::GetFrameHeightWithSpacing());
+        while (clip.Step()) {
+            for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+                const auto& copy = p.instances[i];
+                auto model = find_prop(p, copy.model);
+                std::string label = std::to_string(i + 1) + "  " + (model ? model->name : "Missing model");
+                ui::PushID(i);
+                if (button(label.c_str(), selectedProp == i)) {
+                    selectedProp = i;
+                    activeModel = copy.model;
+                    placingProp = false;
+                }
+                ui::PopID();
+            }
+        }
+        if (scrolling)
+            ui::EndChild();
+        for (int i = 0; i < int(p.instances.size()); ++i) {
+            auto model = find_prop(p, p.instances[i].model);
+            if (model)
+                triangles += model->mesh.faces.size();
+        }
+        ui::Text("%zu / 24576 triangles", triangles);
+        if (unsigned(selectedProp) >= p.instances.size()) {
+            info("Choose a model and place it on the course.");
+            return;
+        }
+        auto& item = p.instances[selectedProp];
+        if (auto model = find_prop(p, item.model)) {
+            ui::Text("Copy %d  /  revision %d", selectedProp + 1, model->revision);
+            if (model->billboard)
+                info("Billboard: faces each race camera independently. No collision.", mint);
+            if (model->spriteIndex >= 0)
+                info("Race uses the local ROM sprite by ID. Only its reference travels with the track.", mint);
+            else if (model->romIndex >= 0)
+                info("Local model. Replace it with original art before sharing.", gold);
+            if (!model->mesh.faces.empty() && action("Edit in Model Studio")) {
+                creator.openExisting(*model);
+                creator.canvas.tiles = p.tiles;
+                if (model->romIndex >= 0 || model->spriteIndex >= 0)
+                    creator.localArt = localTiles[model->romIndex >= 0 ? model->romIndex : 1000 + model->spriteIndex];
+            }
+        }
+        if (find_prop(p, activeModel) && item.model != activeModel && button("Replace with chosen model")) {
+            record("Replace model");
+            item.model = activeModel;
+            placingProp = false;
+        }
+        if (!find_prop(p, item.model)) {
+            info("Missing model. Choose a replacement from the browser.", gold);
+        } else {
+            if (button("Make unique") && p.models.size() < 1024) {
+                record("Make unique");
+                make_unique(p, selectedProp);
+                activeModel = item.model;
+            }
+            auto edit = [&](const char* label, Vec3& v, float step, float limit) {
+                float values[]{v.x, v.y, v.z};
+                if (ui::DragFloat3(label, values, step, -limit, limit, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
+                    if (!gesture || ui::IsItemActivated()) {
+                        record(label);
+                        gesture = true;
+                    }
+                    touch();
+                    v = {values[0], values[1], values[2]};
+                }
+                if (ui::IsItemDeactivated())
+                    gesture = false;
+            };
+            edit("Position", item.pos, 1, 30000);
+            edit("Rotation", item.rotation, 1, 360);
+            edit("Scale", item.scale, .01f, 100);
+            for (auto value : {&item.scale.x, &item.scale.y, &item.scale.z})
+                if (std::abs(*value) < .01f)
+                    *value = .01f;
+            int tile = item.material, surface = item.surface;
+            bool finish = ui::SliderInt("Tile", &tile, -1, int(p.tiles.size()) - 1);
+            bool decorative = surface == 255;
+            if (ui::Checkbox("Pass through", &decorative)) {
+                surface = decorative ? 255 : -1;
+                finish = true;
+            }
+            if (!decorative)
+                finish |= ui::SliderInt("Surface", &surface, -1, 18);
+            if (finish) {
+                record("Override finish");
+                item.material = tile;
+                item.surface = surface;
+            }
+            info("Tile -1 keeps starter colours. A chosen tile tints them.");
+            if (item.group && button("Detach from row")) {
+                record("Detach scenery");
+                item.group = 0;
+            }
+            if (!prop_clear(p, item.pos, 64))
+                info("Check road and start clearance.", gold);
+            if (button("Duplicate") && fitsScene(1, triangles + find_prop(p, item.model)->mesh.faces.size())) {
+                record("Duplicate scenery");
+                auto copy = item;
+                copy.pos.x += 100;
+                copy.group = 0;
+                p.instances.push_back(copy);
+                selectedProp = int(p.instances.size()) - 1;
+                return;
+            }
+            if (ui::CollapsingHeader("Along route")) {
+                ui::SliderFloat("Spacing", &spacing, 100, 3000);
+                ui::SliderFloat("Verge", &verge, -1000, 1000);
+                ui::SliderFloat("Scatter", &scatter, 0, 1000);
+                auto row = prop_row(p, item, spacing, verge, scatter);
+                auto model = find_prop(p, item.model);
+                size_t total = triangles + row.size() * model->mesh.faces.size();
+                ui::Text("%zu copies, %zu triangles total", row.size(), total);
+                if (!row.empty() && button("Place row") && fitsScene(row.size(), total)) {
+                    record("Place scenery row");
+                    int group = 1;
+                    for (auto& other : p.instances)
+                        group = std::max(group, other.group + 1);
+                    if (group > 10000) {
+                        message = "Remove an old scenery row first.";
+                        return;
+                    }
+                    for (auto& copy : row)
+                        copy.group = group;
+                    p.instances.insert(p.instances.end(), row.begin(), row.end());
+                    return;
+                }
+            }
+            if (ui::CollapsingHeader("Edit all copies")) {
+                auto& model =
+                    *std::find_if(p.models.begin(), p.models.end(), [&](auto& m) { return m.id == item.model; });
+                auto pivot = model.pivot;
+                edit("Pivot", model.pivot, 1, 30000);
+                if (length(sub(model.pivot, pivot)) > 0)
+                    ++model.revision;
+                if (!model.mesh.faces.empty()) {
+                    modelFace = fit(modelFace, model.mesh.faces);
+                    ui::SliderInt("Face", &modelFace, 0, int(model.mesh.faces.size()) - 1);
+                    auto& f = model.mesh.faces[modelFace];
+                    ui::Text("Vertices %d, %d, %d", f.a, f.b, f.c);
+                    constexpr Operation actions[] = {Operation::Divide, Operation::Extrude, Operation::Inset,
+                                                     Operation::Flip, Operation::ProjectUV};
+                    constexpr const char* names[] = {"Subdivide", "Extrude face", "Inset", "Flip winding",
+                                                     "Project UV"};
+                    for (int i = 0; i < 5; ++i)
+                        if (button(names[i])) {
+                            Project part;
+                            part.mesh = model.mesh;
+                            if (operate(part, modelFace, actions[i], 32, {})) {
+                                record(names[i]);
+                                model.mesh = std::move(part.mesh);
+                                ++model.revision;
+                            }
+                            break;
+                        }
+                }
+                if (!model.mesh.vertices.empty()) {
+                    static int corner = 0;
+                    corner = fit(corner, model.mesh.vertices);
+                    ui::SliderInt("Vertex", &corner, 0, int(model.mesh.vertices.size()) - 1);
+                    auto& v = model.mesh.vertices[corner];
+                    auto old = v.pos;
+                    edit("Local XYZ", v.pos, 1, 30000);
+                    if (length(sub(v.pos, old)) > 0)
+                        ++model.revision;
+                    float uv[]{v.u, v.v};
+                    if (ui::DragFloat2("UV", uv, .01f, -1000, 1000)) {
+                        record("Model UV");
+                        v.u = uv[0];
+                        v.v = uv[1];
+                        ++model.revision;
+                    }
+                }
+            }
+        }
+        if (item.group && button("Delete whole row")) {
+            record("Remove scenery row");
+            int group = item.group;
+            std::erase_if(p.instances, [group](const auto& copy) { return copy.group == group; });
+            selectedProp = -1;
+            return;
+        }
+        if (button("Delete copy")) {
+            record("Delete scenery");
+            p.instances.erase(p.instances.begin() + selectedProp);
+            selectedProp = -1;
+        }
+    }
     void objectTools() {
+        if (button(sceneryMode ? "Back to objects" : "Scenery", sceneryMode)) {
+            sceneryMode = !sceneryMode;
+            placingProp = false;
+        }
+        if (sceneryMode) {
+            sceneryBrowser();
+            return;
+        }
         heading("Place objects");
         for (int i = 0; i < int(std::size(tools)); i++) {
             if (!canPlace(kinds[i]))
@@ -2052,7 +2750,10 @@ struct Editor {
                 palette();
             break;
         case 4:
-            objectPanel();
+            if (sceneryMode)
+                sceneryInspector();
+            else
+                objectPanel();
             break;
         case 5:
             aiPanel();
@@ -2123,6 +2824,24 @@ struct Editor {
     void pickScene(Pick hit, bool dragging) {
         if (!hit.valid)
             return;
+        if (hit.face >= int(p.mesh.faces.size())) {
+            if (stage == 4 && sceneryMode) {
+                size_t offset = hit.face - p.mesh.faces.size();
+                for (size_t i = 0; i < p.instances.size(); ++i) {
+                    auto model = find_prop(p, p.instances[i].model);
+                    if (!model)
+                        continue;
+                    if (offset < model->mesh.faces.size()) {
+                        selectedProp = int(i);
+                        activeModel = model->id;
+                        placingProp = false;
+                        break;
+                    }
+                    offset -= model->mesh.faces.size();
+                }
+            }
+            return;
+        }
         if (hit.face >= 0) {
             face = hit.face;
             vertex = hit.vertex;
@@ -2138,6 +2857,30 @@ struct Editor {
                 gate = hit.gate;
         }
         if (stage == 4) {
+            if (sceneryMode) {
+                if (placingProp && find_prop(p, activeModel)) {
+                    if (hit.face < 0) {
+                        message = "Choose a course surface.";
+                        return;
+                    }
+                    size_t count = p.mesh.faces.size();
+                    for (const auto& copy : p.instances)
+                        if (auto source = find_prop(p, copy.model))
+                            count += source->mesh.faces.size();
+                    if (!fitsScene(1, count + find_prop(p, activeModel)->mesh.faces.size()))
+                        return;
+                    auto at = hit.pos;
+                    if (propGrid > 0) {
+                        at.x = std::round(at.x / propGrid) * propGrid;
+                        at.z = std::round(at.z / propGrid) * propGrid;
+                    }
+                    record("Place scenery");
+                    p.instances.push_back({activeModel, at});
+                    selectedProp = int(p.instances.size()) - 1;
+                    placingProp = false;
+                }
+                return;
+            }
             if (!drawMode) {
                 if (hit.object >= 0)
                     object = hit.object;
@@ -2221,12 +2964,67 @@ struct Editor {
         if (stage == 3 && uvActive)
             opts.selectedFace = face;
         ImVec2 origin = ui::GetCursorScreenPos();
+        if (!p.instances.empty()) {
+            bool boards = std::any_of(p.models.begin(), p.models.end(), [](auto& model) { return model.billboard; });
+            float heading = boards ? view.heading() : 0;
+            if (sceneRevision != revision || sceneHeading != heading) {
+                sceneHeading = heading;
+                cachedScene = scene_mesh(p, true, heading);
+                sceneTiles.clear();
+                if (!localTiles.empty()) {
+                    sceneTiles = p.tiles;
+                    std::map<int, int> slots;
+                    for (auto& [id, tiles] : localTiles) {
+                        slots[id] = int(sceneTiles.size());
+                        sceneTiles.insert(sceneTiles.end(), tiles.begin(), tiles.end());
+                    }
+                    size_t offset = p.mesh.faces.size();
+                    for (auto& instance : p.instances) {
+                        auto model = find_prop(p, instance.model);
+                        if (!model || model->mesh.faces.empty())
+                            continue;
+                        if (offset + model->mesh.faces.size() > cachedScene.faces.size())
+                            break;
+                        auto key = model->romIndex >= 0 ? model->romIndex : 1000 + model->spriteIndex;
+                        if (model->romIndex >= 0 || model->spriteIndex >= 0) {
+                            for (size_t i = 0; i < model->mesh.faces.size(); ++i) {
+                                auto& f = cachedScene.faces[offset + i];
+                                if (instance.material < 0 && (f.renderFlags & localPropTexture)) {
+                                    auto found = localTiles.find(key);
+                                    f.material =
+                                        found != localTiles.end() && unsigned(f.material) < found->second.size()
+                                            ? slots.at(key) + f.material
+                                            : -1;
+                                }
+                            }
+                        }
+                        offset += model->mesh.faces.size();
+                    }
+                }
+                sceneRevision = revision;
+            }
+            opts.scene = &cachedScene;
+            if (!sceneTiles.empty())
+                opts.sceneTiles = &sceneTiles;
+        }
         view.draw(renderer, p, opts, w, h);
         auto& io = ui::GetIO();
         bool hovered = ui::IsItemHovered(), held = ui::IsItemActive();
         if (hovered && io.MouseWheel)
             view.zoom(io.MouseWheel);
         bool stroke = stage == 3 && !uvActive && !io.KeyShift;
+        if (stage == 4 && sceneryMode && ui::BeginDragDropTarget()) {
+            if (auto payload = ui::AcceptDragDropPayload("SCENERY")) {
+                auto hit = view.pick(io.MousePos.x, io.MousePos.y);
+                if (hit.valid && hit.face >= 0 && hit.face < int(p.mesh.faces.size())) {
+                    activeModel = static_cast<const char*>(payload->Data);
+                    placingProp = true;
+                    pickScene(hit, false);
+                } else
+                    message = "Drop on a course surface.";
+            }
+            ui::EndDragDropTarget();
+        }
         if (stage == 1 && hovered && ui::IsMouseClicked(0) && !p.customMesh && uses_gates(p) && !io.KeyShift) {
             auto hit = view.pick(io.MousePos.x, io.MousePos.y);
             dragIndex = fit(hit.point, p.route);
@@ -2239,7 +3037,21 @@ struct Editor {
                 grabY = io.MousePos.y;
             }
         }
-        if (dragIndex >= 0 && held && ui::IsMouseDragging(0) && dragIndex < int(p.route.size())) {
+        bool movingScenery = stage == 4 && sceneryMode;
+        if (movingScenery && hovered && ui::IsMouseClicked(0) && !placingProp && !io.KeyShift) {
+            auto hit = view.pick(io.MousePos.x, io.MousePos.y);
+            if (hit.face >= int(p.mesh.faces.size())) {
+                pickScene(hit, false);
+                if (unsigned(selectedProp) < p.instances.size()) {
+                    movingProp = selectedProp;
+                    original = p.instances[movingProp].pos;
+                    grabX = io.MousePos.x;
+                    grabY = io.MousePos.y;
+                }
+            }
+        }
+        bool movingCopy = movingScenery && unsigned(movingProp) < p.instances.size();
+        if ((movingCopy || (dragIndex >= 0 && dragIndex < int(p.route.size()))) && held && ui::IsMouseDragging(0)) {
             auto pos = original;
             if (io.KeyCtrl)
                 pos.y -= std::round((io.MousePos.y - grabY) * view.distance() / (h * snap)) * snap;
@@ -2258,13 +3070,17 @@ struct Editor {
                 }
             if (length(pos) < 30000 && length(sub(pos, original)) < 12000) {
                 if (!draggingPoint) {
-                    record("Drag road point");
+                    record(movingCopy ? "Move scenery" : "Drag road point");
                     draggingPoint = true;
                 }
                 pos.x = std::round(pos.x / snap) * snap;
                 pos.z = std::round(pos.z / snap) * snap;
-                p.route[dragIndex].pos = pos;
-                regenerate(p);
+                if (movingCopy)
+                    p.instances[movingProp].pos = pos;
+                else {
+                    p.route[dragIndex].pos = pos;
+                    regenerate(p);
+                }
                 touch();
             }
         } else if (held && ui::IsMouseDragging(ImGuiMouseButton_Left) && !stroke) {
@@ -2274,6 +3090,7 @@ struct Editor {
                 view.orbit(io.MouseDelta.x, io.MouseDelta.y);
         }
         if (!ui::IsMouseDown(0)) {
+            movingProp = -1;
             dragIndex = -1;
             draggingPoint = false;
         }
@@ -2417,8 +3234,24 @@ struct Editor {
         pollJobs(playable);
         if (!active)
             return;
+        if (localPending) {
+            localPending = false;
+            for (auto& model : p.models)
+                if (model.romIndex >= 0 || model.spriteIndex >= 0) {
+                    creator.rom.refresh();
+                    if (creator.rom.task.valid()) {
+                        localPending = true;
+                        break;
+                    }
+                    if (!linkLocal(model, p.tiles.size()))
+                        message =
+                            "Missing stock model. Choose a compatible ROM, then reopen the project or replace the copy.";
+                    sceneRevision = 0;
+                }
+        }
         clamp();
-        keys();
+        if (!creator.active())
+            keys();
         if (!active)
             return;
         auto size = ui::GetContentRegionAvail();
@@ -2440,6 +3273,76 @@ struct Editor {
         ui::SetWindowFontScale(1);
         float font = std::clamp((19 * s) / ui::GetFontSize(), .48f, 1.36f);
         ui::SetWindowFontScale(font);
+        if (creator.active()) {
+            if (creator.shelf() && creator.rom.source != creator.rom.loaded)
+                creator.rom.refresh();
+            auto& sticks = dkr::library_ui::navigation_axes;
+            auto& triggers = dkr::library_ui::navigation_triggers;
+            creator.padInput(dkr::library_ui::navigation_connected.load(std::memory_order_relaxed) == 1,
+                             {sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]}, dialog != 0);
+            if (!creator.shelf() && !ui::GetIO().WantTextInput &&
+                !ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
+                if (ui::GetIO().KeyCtrl && key(ImGuiKey_Z))
+                    creator.timeTravel(ui::GetIO().KeyShift);
+                if (ui::GetIO().KeyCtrl && key(ImGuiKey_Y))
+                    creator.timeTravel(true);
+                if (key(ImGuiKey_F))
+                    creator.frame();
+                if (key(ImGuiKey_W))
+                    creator.wire = !creator.wire;
+            }
+            ui::TextColored(gold, "TRACK LAB");
+            ui::SameLine();
+            ui::TextColored(mint,
+                            creator.shelf() ? "  /  SCENERY   /   ROM OBJECTS" : "  /  SCENERY   /   MODEL STUDIO");
+            if (creator.controller) {
+                ui::SameLine();
+                ui::TextColored(mint, creator.shelf() ? "LB Models    RB Billboards    X Orbit    L3 List    R3 Edit"
+                                                      : "L3 Tools   R3 Properties   X Aim   Menu Tabs   LB/RB History");
+            } else if (!creator.shelf()) {
+                ui::SameLine();
+                ui::TextDisabled("  %s  %s", creator.name, creator.changed ? "*" : "");
+                ui::SameLine();
+                ui::TextDisabled("   Ctrl + click to extend selection");
+            }
+            ui::Spacing();
+            ui::Separator();
+            auto width = ui::GetContentRegionAvail().x;
+            auto side = width * .218f;
+            auto rightSide = width * .243f;
+            auto gap = ui::GetStyle().ItemSpacing.x;
+            ui::BeginDisabled(creator.padAim);
+            ui::BeginChild("##assetBrowser", {side, 0}, true);
+            bool showingShelf = creator.shelf();
+            creator.panel(1);
+            assetTools();
+            ui::EndChild();
+            ui::EndDisabled();
+            ui::SameLine();
+            ui::BeginChild("##assetViewport", {width - side - rightSide - 2 * gap, 0}, true);
+            if (showingShelf && creator.active())
+                creator.loadRom();
+            if (creator.active())
+                creator.viewport(renderer);
+            ui::EndChild();
+            ui::SameLine();
+            ui::BeginChild("##assetInfo", {rightSide, 0}, true);
+            ui::BeginDisabled(creator.padAim);
+            creator.panel(2);
+            if (creator.active())
+                assetInspector();
+            ui::EndDisabled();
+            ui::EndChild();
+            ui::EndChild();
+            modal();
+            if (creator.importTile) {
+                creator.importTile = false;
+                browse(4);
+            }
+            ui::PopStyleColor(8);
+            ui::PopStyleVar(5);
+            return;
+        }
         if (button("< Installed mods", false, 0))
             pendingClose = true;
         ui::SameLine();
@@ -2667,18 +3570,22 @@ void interrupt() {
     studio->draggingPoint = false;
 }
 void release_renderer() {
+    if (studio)
+        studio->creator.viewer.release();
     clear_uv();
     if (studio) {
         studio->view.release();
         studio->thumbnail.release();
     }
 }
-DriveRequest draw_editor(SDL_Renderer* renderer, bool playable, ImFont* display, ImFont* logo) {
+DriveRequest draw_editor(SDL_Renderer* renderer, bool playable, ImFont* display, ImFont* logo,
+                         const fs::path& selectedRom) {
     signFont = display;
     logoFont = logo;
     if (!editing())
         return {};
     auto& e = *studio;
+    e.creator.rom.source = selectedRom;
     try {
         e.draw(renderer, playable);
     } catch (const std::filesystem::filesystem_error& ex) {

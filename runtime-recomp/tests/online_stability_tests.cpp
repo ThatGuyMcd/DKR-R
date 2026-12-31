@@ -10,6 +10,7 @@
 #include "online_stability/party_pacing.hpp"
 #include "online_stability/peer_clock.hpp"
 #include "online_stability/live_send_capacity.hpp"
+#include "online_stability/viewer_checkpoint.hpp"
 #include "online_stability/ping_window.hpp"
 #include "netplay/experimental_rollback.hpp"
 #include "netplay/session_transport.hpp"
@@ -18,12 +19,83 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <vector>
 
 using namespace dkr::online_stability;
 namespace {
 void background_budget_checks() {
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::time_point(std::chrono::seconds(100));
+    assert(viewer_checkpoint_rate(false, false, false, 0, 0) == 4096);
+    assert(viewer_checkpoint_rate(true, false, false, 0, 0) == 256);
+    assert(viewer_checkpoint_rate(true, true, true, 0, 0) == 256);
+    assert(viewer_checkpoint_rate(true, true, false, 1, 0) == 256);
+    assert(viewer_checkpoint_rate(true, true, false, 0, 32 * 1024) == 256);
+    struct Pending {
+        unsigned target;
+        bool viewer;
+    };
+    std::vector<Pending> queued;
+    auto parallel = [&] {
+        return parallel_viewer_checkpoints(queued, [](const Pending& item) { return item.viewer; });
+    };
+    assert(!parallel());
+    queued = {{1, true}, {1, true}, {2, false}};
+    assert(!parallel());
+    queued.push_back({3, true});
+    assert(parallel());
+    queued.front().viewer = false;
+    assert(!parallel());
+    queued.assign(checkpoint_batch, {1, true});
+    queued.push_back({2, true});
+    assert(!parallel());
+    assert(viewer_checkpoint_rate(true, false, false, false, 0, true) == 256);
+    assert(viewer_checkpoint_rate(true, true, true, false, 0, true) == 256);
+    assert(viewer_checkpoint_rate(true, true, false, true, 0, true) == 256);
+    assert(viewer_checkpoint_rate(true, true, false, false, 32 * 1024, true) == 256);
+    // R8b standings payload per Web viewer, one shared bucket including headers.
+    const auto pair_duration = [&](bool simultaneous) {
+        auto at = start;
+        std::size_t credit = 0, remaining[2] = {4103828, 4103828};
+        unsigned next = 0;
+        for (unsigned ms = 1; ms <= 12000; ++ms) {
+            const auto rate = viewer_checkpoint_rate(true, true, false, false, 0,
+                                                     simultaneous && remaining[0] && remaining[1]);
+            refill_background_budget(start + std::chrono::milliseconds(ms), at, credit, 16384, rate);
+            assert(credit <= 16384);
+            const auto bytes = std::min<std::size_t>(11264, remaining[next]);
+            if (credit >= bytes + 64) {
+                credit -= bytes + 64;
+                remaining[next] -= bytes;
+                if (!remaining[0] && !remaining[1])
+                    return ms;
+                next ^= 1;
+            }
+        }
+        return 12001U;
+    };
+    assert(pair_duration(false) > 8000 && pair_duration(true) < 5000);
+    // Replay the 4,092,804-byte round transition at 1 ms service intervals.
+    // Count headers and never exceed the old burst. Replica/normal racing
+    // cannot spend the faster rate.
+    const auto duration = [&](bool viewer) {
+        auto at = start;
+        std::size_t credit = 0, remaining = 4092804;
+        for (unsigned tick = 1; tick < 20000; ++tick) {
+            const auto rate = viewer_checkpoint_rate(true, viewer, false, 0, 0);
+            refill_background_budget(start + std::chrono::milliseconds(tick), at, credit, 16384, rate);
+            assert(credit <= 16384);
+            const auto chunk = std::min<std::size_t>(remaining, 11264);
+            if (credit >= chunk + 64) {
+                credit -= chunk + 64;
+                remaining -= chunk;
+                if (!remaining)
+                    return tick;
+            }
+        }
+        return 20000U;
+    };
+    assert(duration(false) > 15000 && duration(true) < 4500);
     auto anchor = start;
     std::size_t tokens = 0, total = 0;
     for (unsigned i = 1; i <= 1000; ++i) {

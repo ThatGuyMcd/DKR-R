@@ -34,6 +34,7 @@ class Service {
     std::optional<Manifest> release;
     std::filesystem::path package;
     bool startup_checked = false;
+    bool discard_partial = false;
     std::uint64_t retry_after{};
     void publish(State, std::string);
     void save_preferences();
@@ -50,6 +51,7 @@ class Service {
     void check();
     void download();
     void cancel();
+    void cancel_download();
     void preferences(Preferences);
     void skip();
     // This only stages and starts a helper; it never shuts the caller down.

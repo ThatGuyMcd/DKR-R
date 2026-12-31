@@ -34,6 +34,8 @@ Start here for DKR-R v1.0.22. See the [release notes](releases/1.0.22/RELEASE-NO
 
 ## Track Lab and development
 
+- [Build scenery and edit models in the desktop Track Lab](TRACK_LAB.md)
+
 - [Modders Guide to Custom Magic Code Creation](../modding/MODDERS-GUIDE.txt):
   complete API 1/API 2 authoring book, settings, native hooks, trophies and online rules.
   The packaged SDK also includes a navigable HTML edition with the full headers.

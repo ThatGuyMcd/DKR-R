@@ -800,7 +800,9 @@ REVIEWED_MAIN_MERGE_HASH = {
     # Top Four draws on the offline HUD path only. Replay, online and owned sessions are excluded.
     # The personal camera maps the HUD portrait back to its original racer.
     # The two guest reads are unchanged. No guest writes or input changes.
-    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "1ee446b0099c2441009b5c8a02e7068a153e5af6cf352ee8697fda9324b973f1",
+    # Player Stats consumes the existing offline achievement sample when no replay
+    # is being watched. No new guest reads or writes, input edits or ABI changes.
+    "runtime-recomp/src/game/runtime_legacy_mods.cpp": "a3fb4054464e3b9b30f3312842bada9c996be11221ca17d4741e8ba47d3ca24f",
 }
 
 

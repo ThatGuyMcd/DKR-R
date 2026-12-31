@@ -1,4 +1,5 @@
 #include "setup_policy.hpp"
+#include "netplay/observer_message.hpp"
 #include "netplay/session_chat/chat.hpp"
 #include "netplay/session_chat/voice.hpp"
 #include "netplay/session_chat/race_faces.hpp"
@@ -11,6 +12,7 @@
 #include "netplay/session_links/transport.hpp"
 #include "start_cancel_message.hpp"
 #include "online_stability/qualification_delivery.hpp"
+#include "online_stability/viewer_checkpoint.hpp"
 #include "../policy.hpp"
 #include "../owner_state.hpp"
 #include "../online_stability/control.hpp"
@@ -1464,6 +1466,14 @@ bool DirectSession::approve_join_locked(std::uint64_t request_id, std::string& e
             return false;
         party->peers.push_back({pending->sender_id, pending->address, pending->key, pending->next_sequence,
                                 std::chrono::steady_clock::now()});
+        // Retain only the directory identity after a real authenticated admission.
+        // Never copy capabilities or accept an identity from a displayed name.
+        if (const auto owner = dkr::online::native::owner(this); owner->guarded) {
+            const auto* auth = dkr::online::native::binding(*owner, pending->sender_id);
+            if (auth && auth->epoch == owner->epoch && auth->privacy == owner->privacy &&
+                auth->watching == kind->second && !owner->blocked.contains(auth->account))
+                party->returns.admitted(pending->sender_id, {auth->account, auth->epoch, auth->privacy});
+        }
         party->ready[pending->sender_id] = false;
         if (!pending->mod_route_retained)
             transport_->retain_peer_route(pending->address);
@@ -6134,8 +6144,19 @@ void DirectSession::pump_locked() {
         // The authority worker must keep the simulation roster stable until all
         // survivors have verified the same boundary. Remove the route and key
         // immediately so the retired principal cannot submit further samples.
-        const bool reserve = live && party->coordinator && party->host_routes_only && party->running &&
-                             party->local_watching() && !party->party.snapshot().handover;
+        const bool hosted = live && party->running && !party->coordinator && !party->host_routes_only &&
+                            party->authority == party->local && !party->local_watching() && party->launch->adventure &&
+                            !party->launch->development && !party->launch->game_select_owner &&
+                            !party->party.snapshot().handover && member->port &&
+                            *member->port < party->launch->player_count && *member->port < party->departed.size();
+        const bool reserve = hosted || (live && party->coordinator && party->host_routes_only && party->running &&
+                                        party->local_watching() && !party->party.snapshot().handover);
+        if (hosted) {
+            party->departed[*member->port] = id;
+            party->returns.retire(*member->port, party->party.snapshot().controls[*member->port],
+                                  party->room_id, party->launch_serial);
+        }
+        party->returns.forget(id);
         std::string reason;
         if (!reserve && !party->party.remove(id, reason)) {
             party->stopping = party->stop_requested = true;
@@ -6500,10 +6521,7 @@ void DirectSession::pump_locked() {
                     if (observer) {
                         // Watchers can acknowledge playback or request a seat, never
                         // supply racing input, membership, scene votes or host state.
-                        if (message.body.size() < 21 || message.body.size() > 128)
-                            break;
-                        const auto kind = message.body[4];
-                        if (kind != 1 && kind != 4 && kind != 13 && kind != 15 && kind != 16 && kind != 17)
+                        if (!watch::observer_runtime_message(message.body))
                             break;
                     }
                     party->admit_incoming(packet_sender, message.body);
@@ -6892,6 +6910,27 @@ void DirectSession::pump_locked() {
                 // Send Stop first. An earlier save refresh would correctly be
                 // rejected by peers still holding the committed launch.
                 if (party->returned && !party->stop_requested) {
+                    // A requested return which missed the final checkpoint is safe
+                    // in the waiting room. Never inherit Ready from either connection.
+                    for (unsigned p = 0; p < party->departed.size(); ++p) {
+                        auto& retired = party->departed[p];
+                        const auto claim = party->returns.pending(party->party, p, party->room_id, party->launch_serial);
+                        if (!claim || !retired || retired != claim->previous || !party->peer(claim->incoming))
+                            continue;
+                        auto resumed = watch::returned_roster(party->party, p, claim->incoming, {91, 0});
+                        std::string reason;
+                        if (resumed && party->party.replace_verified(std::move(*resumed), reason))
+                            retired = 0;
+                    }
+                    party->returns.end_round();
+                    for (auto& retired : party->departed) {
+                        std::string reason;
+                        if (retired && party->party.find(retired) && !party->party.remove(retired, reason)) {
+                            fail_locked("Could not release a disconnected Adventure seat.");
+                            return;
+                        }
+                        retired = 0;
+                    }
                     if (party->seed.size() == 512) {
                         session_save_ = party->seed;
                         manifest_.session_save_hash =
@@ -7265,11 +7304,38 @@ void DirectSession::pump_locked() {
             // The active race shares one aggregate background allowance across
             // all observers. Independent peer budgets alone can saturate Wi-Fi.
             const std::size_t burst = party->running ? 16 * 1024 : 256 * 1024;
-            const std::size_t per_ms = party->running ? 256 : 4096;
-            dkr::online_stability::refill_background_budget(now, party->budget_at, party->bulk_tokens, burst, per_ms);
             for (unsigned lane : {0U, 2U, 1U, 3U, 4U}) {
+                // Refill once, after serving all live lanes. Only a playing
+                // host sending a checkpoint to an admitted spectator may
+                // borrow idle capacity. Replica traffic keeps its old rate.
+                if (lane == 3) {
+                    const auto& q = party->outgoing;
+                    const bool quiet = q[0].empty() && q[1].empty() && q[2].empty() && q[3].empty();
+                    const bool candidate = party->running && is_host_ && !party->coordinator && !party->stopping &&
+                                           !party->host_routes_only && quiet && !q[4].empty() &&
+                                           q[4].front().kind == watch::LinkKind::Runtime;
+                    const auto* member = candidate ? party->party.find(q[4].front().target) : nullptr;
+                    const bool viewer = member && member->connected && member->role == watch::Role::Spectator;
+                    using Traffic = TransportTrafficClass;
+                    const bool urgent = viewer && (transport_->buffered_bytes(Traffic::Control) ||
+                                                   transport_->buffered_bytes(Traffic::Authoritative) ||
+                                                   transport_->buffered_bytes(Traffic::Realtime) ||
+                                                   transport_->buffered_bytes(Traffic::Replica));
+                    const auto pending_bytes = viewer ? transport_->buffered_bytes(Traffic::Checkpoint) : 0U;
+                    const bool parallel = viewer && !host_backpressure_active_ && !urgent && pending_bytes < 32 * 1024 &&
+                                          dkr::online_stability::parallel_viewer_checkpoints(q[4], [&](const auto& item) {
+                                              if (!item.target || item.kind != watch::LinkKind::Runtime ||
+                                                  item.traffic != Traffic::Checkpoint)
+                                                  return false;
+                                              const auto* peer = party->party.find(item.target);
+                                              return peer && peer->connected && peer->role == watch::Role::Spectator;
+                                          });
+                    const auto rate = dkr::online_stability::viewer_checkpoint_rate(
+                        party->running, viewer, host_backpressure_active_, urgent, pending_bytes, parallel);
+                    dkr::online_stability::refill_background_budget(now, party->budget_at, party->bulk_tokens, burst, rate);
+                }
                 auto& pending = party->outgoing[lane];
-                unsigned allowance = lane == 4 ? 8 : 16;
+                unsigned allowance = lane == 4 ? dkr::online_stability::checkpoint_batch : 16;
                 for (unsigned n = 0; n < allowance && !pending.empty(); ++n) {
                     auto item = std::move(pending.front());
                     pending.pop_front();

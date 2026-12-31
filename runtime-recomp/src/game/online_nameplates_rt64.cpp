@@ -117,12 +117,33 @@ struct Nameplates::Impl {
         std::vector<std::uint8_t> pixels;
     };
     std::array<std::string, 8> own_names{};
-    std::array<std::array<Cached, 9>, 9> own_cache{}; // [port][rank], plus rank-only row and hub column.
+    std::array<Cached, 8> talking{};
+    std::array<std::array<Cached, 9>, 10> own_cache{}; // Ports, position-only and CPU rows. Last column is the hub.
     std::array<std::uint32_t, 8> portraits{};
-    void prepare_portraits(const Session& session, std::span<std::uint8_t> decoder, std::uint32_t used) noexcept {
+    void prepare_portraits(const Session& session, std::span<std::uint8_t> decoder, std::uint32_t used,
+                           unsigned replaced = 0) noexcept {
         portraits.fill(0);
         if (plan.labels != Labels::NameAndPosition || used > kLabelTextureEnd - portraits.size() * PortraitBytes)
             return;
+        // Draw a local disconnected badge even after the member leaves the roster.
+        // Never write this into the shared pictures or use it for ordinary AI.
+        for (unsigned port = 0; port < portraits.size(); ++port) {
+            if (!(replaced & (1U << port)))
+                continue;
+            static constexpr auto disconnected = [] {
+                dkr::faces::Image icon{};
+                for (unsigned y = 0; y < dkr::faces::Size; ++y)
+                    for (unsigned x = 0; x < dkr::faces::Size; ++x) {
+                        const unsigned z = dkr::faces::Size - 1 - y;
+                        const bool cross = (x + 1 >= y && x <= y + 1) || (x + 1 >= z && x <= z + 1);
+                        icon[y * dkr::faces::Size + x] = cross ? 0xFFFFU : 0xC982U;
+                    }
+                return icon;
+            }();
+            const auto address = kLabelTextureEnd - (port + 1U) * PortraitBytes;
+            write_portrait(decoder.data() + address, disconnected, false);
+            portraits[port] = address;
+        }
         try {
             const auto pictures = dkr::faces::room.view();
             if (!pictures.mask)
@@ -130,7 +151,7 @@ struct Nameplates::Impl {
             const auto speaking = dkr::voice::room.view(dkr::voice::Clock::now()).speaking;
             for (unsigned slot = 0; slot < session.players && slot < session.ports.size(); ++slot) {
                 const unsigned port = session.ports[slot];
-                if (port >= pictures.faces.size() || !(pictures.mask & (1U << port)))
+                if (port >= pictures.faces.size() || (replaced & (1U << port)) || !(pictures.mask & (1U << port)))
                     continue;
                 const auto address = kLabelTextureEnd - (port + 1U) * PortraitBytes;
                 write_portrait(decoder.data() + address, pictures.faces[port], (speaking & (1U << port)) != 0);
@@ -276,24 +297,34 @@ void Nameplates::prepare_own_view(const Session& session, const Plan& plan,
             if (port < p.own_names.size() && p.own_names[port] != session.names[slot]) {
                 p.lifts[port] = {};
                 p.own_cache[port].fill({});
+                p.talking[port] = {};
                 p.own_names[port] = session.names[slot];
             }
         }
         std::uint32_t used = kLabelTextureBegin;
+        unsigned replaced = 0;
         for (const auto& e : events) {
             if (e.kind != DKR_OWNED_ONLINE_RACER)
                 continue;
             const auto port = e.parameters[0], rank = e.parameters[1]; // Bounds checked by own_view_plan.
-            if (session.slot_for_port(port) >= session.players)
+            const bool cpu = e.parameters[7] == 1;
+            if (port >= p.own_names.size() || (!cpu && session.slot_for_port(port) >= session.players))
                 continue;
-            auto& cached = p.own_cache[plan.labels == Labels::NameAndPosition ? port : 8][plan.hub ? 8 : rank - 1];
+            if (cpu)
+                replaced |= 1U << port;
+            const unsigned row = !plan.hub && plan.labels != Labels::NameAndPosition ? 8 : (cpu ? 9 : port);
+            const bool visiting = plan.hub && e.parameters[7] == 2 && e.parameters[6] != port + 1U;
+            auto& cached = visiting ? p.talking[port] : p.own_cache[row][plan.hub ? 8 : rank - 1];
             if (!cached.label.tiles) {
                 stbtt_fontinfo font{};
                 if (!stbtt_InitFont(&font, reinterpret_cast<const unsigned char*>(dkr_selawik_semibold_font), 0))
                     return;
-                auto text = plan.hub ? display_name(p.own_names[port], port) : std::to_string(rank);
+                const auto name = cpu ? std::string("CPU") : display_name(p.own_names[port], port);
+                auto text = plan.hub ? name : std::to_string(rank);
+                if (visiting)
+                    text = "Talking to Taj  ·  " + name;
                 if (!plan.hub && plan.labels == Labels::NameAndPosition)
-                    text += ". " + display_name(p.own_names[port], port);
+                    text += ". " + name;
                 cached.pixels.clear();
                 cached.label = Impl::raster(font, text, cached.pixels);
             }
@@ -304,7 +335,7 @@ void Nameplates::prepare_own_view(const Session& session, const Plan& plan,
             p.own[port].address = used;
             used += std::uint32_t(cached.pixels.size());
         }
-        p.prepare_portraits(session, decoder, used);
+        p.prepare_portraits(session, decoder, used, replaced);
         p.ready = true;
     } catch (...) {
         p.ready = false;

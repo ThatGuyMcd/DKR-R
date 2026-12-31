@@ -547,6 +547,12 @@ void DrawTextureDumping(float width) {
     --g_settings_regular_labels;
 }
 void DrawTexturesPage(float width, bool embedded = false) {
+    if (!embedded)
+        DrawPageHeading("TEXTURE PACKS");
+    if (dkr::runtime::enhancements::modern_presentation_enabled())
+        DrawTexturePackToolbar(width);
+    // Keep the shared controls fixed and scroll packs and dump tools together.
+    PageScrollBody results("##texture-results", dkr::library_ui::TexturesSection, width, embedded);
     DrawTexturesPageWithoutDump(width, embedded);
     DrawTextureDumping(width);
 }

@@ -33,22 +33,35 @@ inline unsigned creating_port() {
 // A confirmed controller boundary may replace the initial picker. Bind the
 // exact port to the current simulation call, including spectator catch-up.
 inline thread_local unsigned confirmed_picker = 0, vacant_seats = 0;
+// A hosted Adventure keeps its original ports. Only an agreed departure can
+// retire a driver. Never feed these bits to the official Game Select picker.
+inline thread_local unsigned departed_drivers = 0;
 using SeatLeases = std::array<std::uint64_t, 8>;
 inline thread_local SeatLeases seat_leases{};
+// Physical leases from the confirmed Adventure roster. Never populated for
+// offline play, ordinary rotations, or the official Game Select picker.
+inline thread_local SeatLeases adventure_leases{};
 class PickerScope final {
+    SeatLeases previous_adventure_ = adventure_leases;
     SeatLeases previous_leases_ = seat_leases;
     unsigned previous_ = confirmed_picker, previous_vacancies_ = vacant_seats;
+    unsigned previous_departed_ = departed_drivers;
 
   public:
-    explicit PickerScope(unsigned port, unsigned vacancies = 0, const SeatLeases& leases = {}) {
+    explicit PickerScope(unsigned port, unsigned vacancies = 0, const SeatLeases& leases = {},
+                         bool adventure = false) {
+        adventure_leases = adventure && !port ? leases : SeatLeases{};
         seat_leases = port ? leases : SeatLeases{};
         vacant_seats = port ? vacancies : 0;
+        departed_drivers = port ? 0 : vacancies;
         confirmed_picker = port;
     }
     ~PickerScope() {
         confirmed_picker = previous_;
         vacant_seats = previous_vacancies_;
+        departed_drivers = previous_departed_;
         seat_leases = previous_leases_;
+        adventure_leases = previous_adventure_;
     }
     PickerScope(const PickerScope&) = delete;
     PickerScope& operator=(const PickerScope&) = delete;

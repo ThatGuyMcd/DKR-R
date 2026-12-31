@@ -933,11 +933,31 @@ payloads = ["owned"]
 entry = "{ extern int dkr_experimental_v{revision}_eight_input(uint8_t*, recomp_context*, unsigned); if (dkr_experimental_v{revision}_eight_input(rdram, ctx, 4)) { input_clamp_stick_mag(rdram, ctx); return; } }"
 
 [[hook]]
+id = "owned-jv-replacement-clock"
+function = "update_AI_racer"
+payloads = ["owned"]
+entry = '''extern uint32_t dkr_experimental_v{revision}_jv_replacement_clock(uint8_t*, uint32_t, uint32_t, int32_t);
+      const uint32_t clock_object = (uint32_t)ctx->r4, clock_data = (uint32_t)ctx->r5;
+      const uint32_t clock_laps = dkr_experimental_v{revision}_jv_replacement_clock(rdram, clock_object, clock_data, (int32_t)ctx->r6);'''
+returns = '''if (clock_laps) {
+      extern void dkr_experimental_v{revision}_jv_replacement_split(uint8_t*, uint32_t, uint32_t, uint32_t);
+      dkr_experimental_v{revision}_jv_replacement_split(rdram, clock_object, clock_data, clock_laps);
+    }'''
+
+[[hook]]
 id = "owned-eight-camera"
 function = "update_player_racer"
 payloads = ["owned"]
-entry = "const uint32_t eight_racer = (uint32_t)ctx->r4; { extern void dkr_experimental_v{revision}_eight_camera_enter(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_camera_enter(rdram, eight_racer); }"
-returns = "{ extern void dkr_experimental_v{revision}_eight_camera_leave(uint8_t*, uint32_t); dkr_experimental_v{revision}_eight_camera_leave(rdram, eight_racer); }"
+entry = '''const uint32_t eight_racer = (uint32_t)ctx->r4;
+    uint32_t jv_driver[4] = {0};
+    { extern void dkr_experimental_v{revision}_eight_camera_enter(uint8_t*, uint32_t);
+      extern void dkr_experimental_v{revision}_jv_taj_racer_enter(uint8_t*, uint32_t, uint32_t*);
+      dkr_experimental_v{revision}_eight_camera_enter(rdram, eight_racer);
+      dkr_experimental_v{revision}_jv_taj_racer_enter(rdram, eight_racer, jv_driver); }'''
+returns = '''{ extern void dkr_experimental_v{revision}_eight_camera_leave(uint8_t*, uint32_t);
+      extern void dkr_experimental_v{revision}_jv_taj_racer_leave(uint8_t*, const uint32_t*);
+      if (jv_driver[0]) dkr_experimental_v{revision}_jv_taj_racer_leave(rdram, jv_driver);
+      dkr_experimental_v{revision}_eight_camera_leave(rdram, eight_racer); }'''
 
 # Host "Full detail" rule: the chase cameras read the viewport layout only to
 # choose their split-screen distance, height and angle. With the rule on every
@@ -1350,8 +1370,22 @@ entry = "{ extern void dkr_experimental_v{revision}_jv_finish_begin(uint8_t*); d
 returns = "{ extern void dkr_experimental_v{revision}_jv_finish_end(uint8_t*); dkr_experimental_v{revision}_jv_finish_end(rdram); }"
 [hook.vars.77]
 award = "80019CF0"
+all_done = "8001A438"
+end_race = "8001A470"
+continue_race = "8001A7B4"
 [hook.vars.80]
 award = "80019D24"
+all_done = "8001A46C"
+end_race = "8001A4A4"
+continue_race = "8001A7E8"
+# After retail updates lap counts and places, before its two early exits.
+# Keep the remaining-racer path until a substituted driver has crossed too.
+[[hook.edits]]
+match = '''// 0x{all_done}: beq         $t6, $t9, L_{end_race}
+    if (ctx->r14 == ctx->r25) {'''
+replace = '''// 0x{all_done}: beq         $t6, $t9, L_{end_race}
+    { extern int dkr_experimental_v{revision}_jv_wait_for_driver(uint8_t*); if (dkr_experimental_v{revision}_jv_wait_for_driver(rdram)) goto L_{continue_race}; }
+    if (ctx->r14 == ctx->r25) {'''
 [[hook.edits]]
 match = '''// 0x{award}: lh          $t8, 0x1AC($t9)
     ctx->r24 = MEM_H(ctx->r25, 0X1AC);'''
@@ -1418,11 +1452,100 @@ entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*)
 returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
 
 [[hook]]
-id = "owned-jv-lead-worldkey"
+id = "owned-jv-worldkey"
 function = "obj_loop_worldkey"
 payloads = ["owned"]
-entry = "{ extern void dkr_experimental_v{revision}_jv_lead_only_begin(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_begin(rdram); }"
-returns = "{ extern void dkr_experimental_v{revision}_jv_lead_only_end(uint8_t*); dkr_experimental_v{revision}_jv_lead_only_end(rdram); }"
+entry = "{ extern void dkr_experimental_v{revision}_jv_worldkey(uint8_t*, uint32_t); dkr_experimental_v{revision}_jv_worldkey(rdram, (uint32_t)ctx->r4); }"
+
+# The NPC still runs the retail approach, dialogue and exit. Bind its
+# player lookup and menu controls to one admitted visitor for this call.
+[[hook]]
+id = "owned-jv-taj"
+function = "obj_loop_parkwarden"
+payloads = ["owned"]
+entry = '''uint32_t jv_visit[4] = {0};
+    extern unsigned dkr_experimental_v{revision}_jv_taj_enter(uint8_t*, uint32_t, uint32_t*);
+    unsigned jv_visitor = dkr_experimental_v{revision}_jv_taj_enter(rdram, (uint32_t)ctx->r4, jv_visit);'''
+returns = "{ extern void dkr_experimental_v{revision}_jv_taj_leave(uint8_t*, const uint32_t*); if (jv_visit[0]) dkr_experimental_v{revision}_jv_taj_leave(rdram, jv_visit); }"
+[[hook.edits]]
+match = "    get_racer_object(rdram, ctx);"
+replace = '''    if (jv_visit[0]) ctx->r4 = jv_visitor;
+    get_racer_object(rdram, ctx);'''
+[[hook.edits]]
+match = "    npc_dialogue_loop(rdram, ctx);"
+replace = '''    npc_dialogue_loop(rdram, ctx);
+    { extern void dkr_experimental_v{revision}_jv_taj_choice(uint8_t*, recomp_context*);
+      if (jv_visit[0]) dkr_experimental_v{revision}_jv_taj_choice(rdram, ctx); }'''
+# These three effects are hard-wired to viewport zero. Never tint the
+# leader's world for another racer, or index the four fog banks with 4..7.
+[[hook.edits]]
+match = '''    slowly_change_fog(rdram, ctx);
+        goto after_14;'''
+replace = '''    if (!jv_visitor) slowly_change_fog(rdram, ctx);
+        goto after_14;'''
+[[hook.edits]]
+match = '''    slowly_change_fog(rdram, ctx);
+        goto after_31;'''
+replace = '''    if (!jv_visitor) slowly_change_fog(rdram, ctx);
+        goto after_31;'''
+[[hook.edits]]
+match = '''    slowly_change_fog(rdram, ctx);
+        goto after_55;'''
+replace = '''    if (!jv_visitor) slowly_change_fog(rdram, ctx);
+        goto after_55;'''
+
+# Keep the visitor alive across Taj's four-tick transition. Only the owned
+# Adventure hub needs a transaction around retail's one-player replacement.
+[[hook]]
+id = "owned-jv-hold-lead"
+function = "despawn_player_racer"
+payloads = ["owned"]
+entry = '''extern int dkr_experimental_v{revision}_jv_hold_lead(uint8_t*, uint32_t, uint32_t);
+    int jv_held = dkr_experimental_v{revision}_jv_hold_lead(rdram, (uint32_t)ctx->r4, (uint32_t)ctx->r5);
+    if (jv_held < 0) return;'''
+returns = "{ extern void dkr_experimental_v{revision}_jv_restore_count(uint8_t*, int); if (jv_held) dkr_experimental_v{revision}_jv_restore_count(rdram, jv_held); }"
+[[hook.edits]]
+match = "    free_object(rdram, ctx);"
+replace = "    if (!jv_held) free_object(rdram, ctx);"
+
+[[hook]]
+id = "owned-jv-replace-lead"
+function = "transform_player_vehicle"
+payloads = ["owned"]
+entry = "uint32_t jv_swap[35] = {0};"
+returns = "{ extern void dkr_experimental_v{revision}_jv_finish_switch(uint8_t*, recomp_context*, uint32_t*, void (*)(uint8_t*, recomp_context*)); if (jv_swap[28]) dkr_experimental_v{revision}_jv_finish_switch(rdram, ctx, jv_swap, free_object); }"
+[hook.vars.77]
+restore = "L_8000E4AC"
+[hook.vars.80]
+restore = "L_8000E4AC"
+[[hook.edits]]
+match = "    get_settings(rdram, ctx);"
+replace = '''    get_settings(rdram, ctx);
+    { extern int dkr_experimental_v{revision}_jv_begin_switch(uint8_t*, uint32_t*);
+      if (!dkr_experimental_v{revision}_jv_begin_switch(rdram, jv_swap)) goto {restore}; }'''
+# Bias both character reads to the visitor's row. No Settings writes.
+[[hook.edits]]
+match = "    ctx->r25 = MEM_B(ctx->r2, 0X59);"
+replace = "    ctx->r25 = MEM_B(ctx->r2, 0X59 + jv_swap[30]);"
+[[hook.edits]]
+match = "    ctx->r9 = MEM_B(ctx->r25, 0X59);"
+replace = "    ctx->r9 = MEM_B(ctx->r25, 0X59 + jv_swap[30]);"
+[[hook.edits]]
+match = "    set_level_default_vehicle(rdram, ctx);"
+replace = "    if (!jv_swap[0]) set_level_default_vehicle(rdram, ctx);"
+[[hook.edits]]
+match = "    spawn_object(rdram, ctx);"
+replace = '''    spawn_object(rdram, ctx);
+    if (jv_swap[0]) {
+        extern int dkr_experimental_v{revision}_jv_accept_switch(uint8_t*, uint32_t*, uint32_t);
+        if (!dkr_experimental_v{revision}_jv_accept_switch(rdram, jv_swap, (uint32_t)ctx->r2)) goto {restore};
+        if (!jv_swap[29]) {
+            gpr jv_object = ctx->r2;
+            ctx->r4 = (jv_swap[31] >> 16) & 255U;
+            set_level_default_vehicle(rdram, ctx);
+            ctx->r2 = jv_object;
+        }
+    }'''
 
 [[hook]]
 id = "owned-jv-lead-trigger"
@@ -1578,3 +1701,26 @@ replace = '''    hud_race_position(rdram, ctx);
         dkr_offline_top_four(rdram, ctx, top_four_viewer, &top_four, hud_element_render);
     }
 #endif'''
+
+# Only the owned engine. Slot 1 is retail's second player. In online Adventure
+# the actual group leader controls the first driver, including after a reorder.
+[[hook]]
+id = "owned-hub-lead-portrait"
+function = "hud_main_hub"
+payloads = ["owned"]
+[[hook.edits]]
+match = "dkr_legacy_character_hud_bind(rdram, ctx, (uint32_t)ctx->r7 + 0U, (uint32_t)(1U));"
+replace = '''extern unsigned dkr_experimental_v{revision}_eight_results_hub_face(uint8_t*, recomp_context*);
+      const unsigned slot = dkr_experimental_v{revision}_eight_results_hub_face(rdram, ctx);
+      dkr_legacy_character_hud_bind(rdram, ctx, (uint32_t)ctx->r7 + 0U, slot);'''
+
+# Observe the actual animated rectangle, only for an identified trophy row.
+[[hook]]
+id = "owned-trophy-portrait"
+function = "draw_menu_elements"
+payloads = ["owned"]
+[[hook.edits]]
+match = "texrect_draw(rdram, ctx);"
+replace = '''{ extern void dkr_experimental_v{revision}_eight_results_trophy_face(uint8_t*, recomp_context*);
+      dkr_experimental_v{revision}_eight_results_trophy_face(rdram, ctx); }
+    texrect_draw(rdram, ctx);'''

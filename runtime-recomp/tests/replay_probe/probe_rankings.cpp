@@ -7,6 +7,9 @@
 // columns. The title, the options under the table and the flow stay retail's.
 // With 2 to 4 racers every hook returns at once and nothing is written.
 #include "probe_eight.h"
+#include "jointventure_symbols.hpp"
+#include "netplay/jointventure_policy.hpp"
+#include "netplay/session_chat/race_faces.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include "eight_humans/policy.hpp"
 #include "eight_humans/race_extras.hpp"
@@ -344,4 +347,46 @@ extern "C" void DKR_RANKINGS_NAME(draw)(uint8_t* rdram, recomp_context* ctx, Gue
     call(sprite_opaque, 1);
     MEM_B(0, guest(s.gui_green)) = static_cast<std::int8_t>(255);
     MEM_B(0, guest(s.gui_blend)) = 0;
+}
+
+// The retail callbacks for this menu use s0 for MenuElement, a2/a3 for
+// the top-left of the portrait. Each row has portrait, place and points.
+extern "C" void DKR_RANKINGS_NAME(trophy_face)(uint8_t* rdram, recomp_context* ctx) {
+    const auto& s = dkr::runtime::jointventure::symbols::for_revision(DKR_PROBE_REVISION == 80);
+    const auto offset = std::uint32_t(ctx->r16) - s.trophy_rows;
+    constexpr unsigned stride = 3 * 32;
+    if (offset >= stride * kPlaces || offset % stride)
+        return;
+    const unsigned row = offset / stride;
+    const auto count = unsigned(MEM_W(0, guest(s.rankings_count)));
+    const auto stage = unsigned(MEM_W(0, guest(s.menu_stage)));
+    if (count > kPlaces || row >= count || stage > 3)
+        return;
+    const auto slot = unsigned(MEM_BU(row, guest(stage == 0 ? s.finish_ids : s.rankings_ids)));
+    const auto x = std::int32_t(ctx->r6), y = std::int32_t(ctx->r7);
+    if (slot >= count || x < -40 || x >= 320 || y < -40 || y >= 240)
+        return;
+    dkr::faces::portrait_draws.standings = true;
+    dkr::faces::portrait_draws.trophies[slot] = {float(x + 38 - 160), float(y + 2 - 120), true};
+}
+
+// This call occurs immediately before the HUD sprite store in both US
+// revisions. Keep the retail operand and slot unless Adventure owns this hub.
+extern "C" unsigned DKR_RANKINGS_NAME(hub_face)(uint8_t* rdram, recomp_context* ctx) {
+    namespace jv = dkr::runtime::netplay::jointventure;
+    if (dkr_probe_jv_scene(rdram) != unsigned(jv::Scene::Hub))
+        return 1;
+    const auto& s = dkr::runtime::jointventure::symbols::for_revision(DKR_PROBE_REVISION == 80);
+    const auto settings = std::uint32_t(ctx->r2);
+    if (!guest_pointer(settings, kRacers + kRacerBytes * kPlaces) ||
+        std::uint32_t(MEM_W(0, guest(s.settings))) != settings)
+        return 1;
+    const auto port = dkr_probe_jv_slot_port(rdram, 0);
+    if (port >= dkr_probe_jv_humans(rdram) || (dkr_eight_word(rdram, DKR_EIGHT_JV_DEPARTED) & (1U << port)))
+        return 1;
+    // The active controller inherits driver zero immediately on a retirement.
+    // The row changes only when the game reorders the group at a transition.
+    ctx->r25 = ADD32(MEM_B(kRacers + kCharacter, guest(settings)), 0x38);
+    dkr::faces::portrait_draws.leader = port;
+    return 0;
 }

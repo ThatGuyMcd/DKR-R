@@ -41,7 +41,7 @@
     "runtime-recomp/src/game/save_storage.hpp",
     "runtime-recomp/src/game/runtime_save_routing.*"
   ],
-  "identity": "73cd96c00f2e625b1e003ada538a2882a90121de7c4fce3a49cd672879fabcb0",
+  "identity": "1e99b90c889d0af3ae58d79dd8a5861c166605443eb29815e1f8dc9af68478fa",
   "inputs": {
     "modding/reference-us-v77/game_symbols.inc": {
       "sha256": "8051c44ebda26973ab921d71e90cd15f44d6b93ce00f0fb2fac80253b20dbcb5",
@@ -72,8 +72,8 @@
       "reason": "online identity changed to cfc1d8e0d92c"
     },
     "runtime-recomp/guest-hooks/hooks.toml": {
-      "sha256": "afa99d6027707ea685050c2a3ecf61fc0d09e9dfde06ff9501db8a7cc7f7741b",
-      "reason": "The owned sound handler skips only null states that previously aborted the match before its next checkpoint. No change to valid sounds, race logic, input or wire format."
+      "sha256": "7e134e0eb076a3e9144539ca2b58875f0f90c96d39c35ce5eab9b1453b853cba",
+      "reason": "online identity changed to 1e99b90c889d"
     },
     "runtime-recomp/legacy-character-menu.v77.recomp-fragment.json": {
       "sha256": "82db39e16f1e30eff1851d74eaf443cd962a2b65517d95f531f4cc0924357ce0",
@@ -180,8 +180,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_draw_events.h": {
-      "sha256": "228e13bce2549475fdb824b3c5cdee175f1fa0585505d52aaed15fe3d1bb9bca",
-      "reason": "online identity changed to d2cf94350d8a"
+      "sha256": "48e775c7a1d812c0bc91feea2d4f3987df3ac0a571b172393cffb38ae4d21521",
+      "reason": "online identity changed to d8034fabf767"
     },
     "runtime-recomp/src/game/netplay/experimental_eeprom.cpp": {
       "sha256": "8d63623c2e36726da9bbc5c1fcd73da47a85b6fc461b9e7f4c479e89caec27a2",
@@ -304,8 +304,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/netplay/experimental_race_frontend.cpp": {
-      "sha256": "6223a033bcbbc51417d850e6d1acb359d2d987b172daf32de28b615e44228b61",
-      "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+      "sha256": "2992d110d157025204b83bbee1fc693ca03e6755725e50df5400d4651756dabd",
+      "reason": "The experimental SDL status panel changes window focus, clipboard feedback and exit confirmation only. The visiting player's local Taj counter moves for the camera draw and restores each original HUD word before caching. Network input, canonical gameplay ticks, packets and replay state are unchanged."
     },
     "runtime-recomp/src/game/netplay/experimental_rollback.cpp": {
       "sha256": "877acb0b48f41ae2a31ddfdebdbaea384711e8c9c6629f79bb014f02882273fe",
@@ -316,8 +316,8 @@
       "reason": "Public eight-racer recovery reserves only private speculative images on a long gap. Confirmed simulation, input admission, wire, save and proof formats are unchanged. Local camera undo reuses a validated RAM mirror stamp with full-copy fallback."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "665a611ca1714c66903bf05dfc683a0388ef0bae4fbcfe3dfe8d6b95dcd56b0b",
-      "reason": "Only the restored personal camera selects high detail and repositions animated lap text. Auto relays send the same immutable inputs closer to their live deadline during rollback. No guest rules, wire fields, ownership, canonical frame history or confirmation criteria changed."
+      "sha256": "0ef77afff330e08d4a46d291ee2d7d9ddfb79f002a4e115967bf5ded1e0ff6af",
+      "reason": "Correct the zero-based island number used only by the optional P2 controller in scripted local launcher tests. No simulation, packet or live input change."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "6cdd4979ce74c155eb79a020d22e7518325d41e212e5a9b3933e2c44187cda06",
-      "reason": "Prioritize one initial host repair for an eight-racer confirmation hole beyond rolling redundancy. Same input bytes, messages, leases, per-owner limits and retry interval. Formatting also changed. The network contract is unchanged."
+      "sha256": "011e1a3b3add73c43db26d393bb6e3de3492ceeb7c7f453df045cf015f8a2c73",
+      "reason": "Hosted Adventure waits for the earliest reachable departure before opening the existing vote, counting the wait within its original timeout. No wire, controller sample, simulation, lease or confirmation rule changes."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -476,8 +476,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/symbols/jointventure_symbols.toml": {
-      "sha256": "778a6ac1b58b5e0012aa19e3b8d579135a80edbf9f0e75c675000253e960e9fc",
-      "reason": "Same jointventure-eight-v1 change set (never released): leftover dialogue window closed at level load, level fades cover the whole own view"
+      "sha256": "9d7e23f2563b9261224b8bcf375efc3f239526437272067378f7ae35a060c7d3",
+      "reason": "online identity changed to d8034fabf767"
     },
     "runtime-recomp/symbols/legacy_world_symbols.toml": {
       "sha256": "0a3451072470727f05744fd2cf3d6e4b26dec7f5f425376ad7328ccc38934b9c",
@@ -522,6 +522,10 @@
     "runtime-recomp/symbols/startup_symbols.toml": {
       "sha256": "e4bf2f3fc699742f73ad2ac84445e0651b480bef53f26675454a7090d91ef7d2",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
+    },
+    "runtime-recomp/symbols/taj_visit_symbols.toml": {
+      "sha256": "f22b611fcf0e1416680c17dd13cabc2524e425b10e3735ce17113cec5ab41e53",
+      "reason": "online identity changed to ee5572aed2a2"
     },
     "runtime-recomp/symbols/time_trial_symbols.toml": {
       "sha256": "cff8034acdb874dc87e28432e557d98845d72e66d97a6c136106817cdb3a89e2",
@@ -584,8 +588,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "a336224bc2a0d62c463c118e1fc386aa338443624201eacbb0bfe10aa539164f",
-      "reason": "Presentation-only local music and screenshots, a bounded retry before initial route admission, and wall-clock scheduling of existing queued input. No changed simulation, checkpoint representation, verification or wire format."
+      "sha256": "fe5f40ea61be62254884a066470f2bb63fb15589da1f539318f1233f5479219a",
+      "reason": "Observe the Taj window per picture and omit that visitor-only draw on other displays. Canonical memory, controllers, lease logic, guest hooks, timing and wire data are unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -600,12 +604,12 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.cpp": {
-      "sha256": "a3a61d1b14e8496837a6f09ea3bbd60a60d1557f7a7d66742e68d3de20f20d06",
-      "reason": "The v1.0.28 changes to per-file transfer and the arena presentation probe were line-wrapped by clang-format. Formatting does not change the payload limits, simulated state, packet layout or peer identities."
+      "sha256": "f18af664eb3cd1e25a48c11732b65f531dd2ac2bc94a58d1e5e554943777771c",
+      "reason": "The experimental SDL status panel changes window focus, clipboard feedback and exit confirmation only. The visiting player's local Taj counter moves for the camera draw and restores each original HUD word before caching. Network input, canonical gameplay ticks, packets and replay state are unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_eight.h": {
-      "sha256": "fd0c769ce2d1bc1d7c14a0e3b291ade4eb97ca8e898034f021e0c6bafba1c8c8",
-      "reason": "Only the restored personal camera selects high detail and repositions animated lap text. Auto relays send the same immutable inputs closer to their live deadline during rollback. No guest rules, wire fields, ownership, canonical frame history or confirmation criteria changed."
+      "sha256": "bd6bce5d3fec984f01f217fbfcdc7ee781833183e76c39b5377ef7cd60518a22",
+      "reason": "Observe the Taj window per picture and omit that visitor-only draw on other displays. Canonical memory, controllers, lease logic, guest hooks, timing and wire data are unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_extras.cpp": {
       "sha256": "52b55c749a771724f50456e16cec3b11d57e27c25300e3f7b7b513414b76817c",
@@ -624,8 +628,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "e26c6f5281df8d88d73e3b69195330b415d5f932e0e2ec0422551c0fbdcfc5f1",
-      "reason": "Fullscreen HUD anchors and extra sky draws affect only private presentation copies. Canonical multiplayer updates, roster, input, checkpoints and wire format remain unchanged."
+      "sha256": "9fb1ff371639e21dabbb3aee540d5ccd037b847a04a8e9d561ab4e4f2a43def0",
+      "reason": "online identity changed to 1e99b90c889d"
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -660,8 +664,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_native.c": {
-      "sha256": "9611247b6b56474115fb6b9bffa7a516680ea480d17c11f41bdb254430b09536",
-      "reason": "Sample model detail once per private camera pass, preserve its shaded UVs, avoid duplicate writes in composed presentation RAM, and count forward steps for the overlay only. No canonical simulation, inputs, packets, checkpoint or peer hash changes."
+      "sha256": "17ac42bd592def0b1ea071519180939a391ae35059c6438faaa1c5a4790d54d3",
+      "reason": "Observe the Taj window per picture and omit that visitor-only draw on other displays. Canonical memory, controllers, lease logic, guest hooks, timing and wire data are unchanged."
     },
     "runtime-recomp/tests/replay_probe/probe_native_entry.h": {
       "sha256": "a568110526ac68de5a9a1056c82c4fab67c92eb1d5a3c954999b2e8b6940749d",
@@ -700,16 +704,16 @@
       "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "0d2993f505afd4e74761359c49f6fc04ba9628ec7e691a3ce95e93830f9b70be",
-      "reason": "Formatting only. The pinned formatters preserve C and C++ tokens, guest logic, packet contents and every network identity."
+      "sha256": "c766de0994c6341a282eb0a52c96330e24b7bf234a1020bbb983711d161e7540",
+      "reason": "online identity changed to d8034fabf767"
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_rankings.cpp": {
-      "sha256": "41d4f2900e9131a7b9e59a6e03cd8a1ca212a8ef33056f34d37c116ce4c9af23",
-      "reason": "OfficialRollbackVersion 4 gates official finish-order handoff, seat generations and spectator metadata before admission. Peer-hosted lobbies have no picker and unchanged bytes, simulation and ownership."
+      "sha256": "2acbd08cb32506825a06de0cf4aaabe536d57cd07eb13b73bb3fb8e8b82aa90f",
+      "reason": "online identity changed to d8034fabf767"
     },
     "runtime-recomp/tests/replay_probe/probe_save.c": {
       "sha256": "f42a69f93fc95136015431bc2729e3d2db8c613142aa01e213801779ac855133",
@@ -764,8 +768,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "2baa6064953281cc086fcf77f08425db99e2f3aecd1c9d0673e493048a93e8d8",
-      "reason": "Only the reviewed host portrait lookup source pin changed. The local camera resolves the original player slot for HUD portraits. Generator output, guest reads, inputs and packets are unchanged."
+      "sha256": "5c188aa3134af1d1252b7927e53a0e35179ea3291be2e3eb156b22ef68713777",
+      "reason": "online identity changed to 24890eb8b9fa"
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

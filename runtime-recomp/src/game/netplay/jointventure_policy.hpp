@@ -135,7 +135,17 @@ constexpr unsigned boss_racer(unsigned humans) {
     return counts(Scene::Boss, humans).racers - 1;
 }
 constexpr bool boss_driven_by_human(unsigned humans) {
-    return humans >= kRaceRacers;
+    return humans == kRaceRacers;
+}
+constexpr bool key_candidate(int player, unsigned humans, float distance_squared) {
+    return valid_humans(humans) && player >= 0 && unsigned(player) < humans && distance_squared >= 0 &&
+           distance_squared < 50.F * 50.F;
+}
+constexpr bool can_switch(unsigned humans, unsigned racers, unsigned vehicle, bool visitor, bool busy) {
+    return valid_humans(humans) && racers == humans && vehicle <= 2 && visitor && !busy;
+}
+constexpr std::uint32_t replace_lead(std::uint32_t object, std::uint32_t old_lead, std::uint32_t replacement) {
+    return object == old_lead ? replacement : object;
 }
 // Retail gives spawn 0 the player vehicle and every later spawn the boss
 // vehicle. Humans 1 .. boss_racer-1 must get the player vehicle as well.
@@ -221,6 +231,32 @@ constexpr Order order_by_place(const std::array<std::int8_t, kMaxHumans>& places
     }
     return order;
 }
+// An agreed vacancy is a physical port. Keep the whole Settings row with
+// that port while giving active players priority over the vacant seats.
+constexpr Order active_first(Order order, const Ports& mapping, unsigned n, unsigned vacant) {
+    if (!vacant || !valid_ports(mapping, n))
+        return order;
+    Order sorted = order;
+    unsigned at = 0;
+    for (unsigned retired = 0; retired < 2; ++retired)
+        for (unsigned i = 0; i < n; ++i) {
+            if (order[i] >= n)
+                return order;
+            if (((vacant >> mapping[order[i]]) & 1U) == retired)
+                sorted[at++] = order[i];
+        }
+    return sorted;
+}
+// While the hub is already loaded, lend the lead's input and camera to
+// the first remaining player. Never write borrowed ownership to the save.
+constexpr unsigned hub_slot(unsigned slot, const Ports& mapping, unsigned n, unsigned vacant) {
+    if (!vacant || slot >= n || !valid_ports(mapping, n) || !(vacant & (1U << mapping[0])))
+        return slot;
+    for (unsigned s = 1; s < n; ++s)
+        if (!(vacant & (1U << mapping[s])))
+            return !slot ? s : slot == s ? 0U : slot;
+    return slot;
+}
 constexpr bool is_identity(const Order& order, unsigned humans) {
     for (unsigned i = 0; i < humans && i < kMaxHumans; ++i)
         if (order[i] != i)
@@ -280,6 +316,14 @@ struct Point {
     std::int16_t angle = 0;
 };
 inline constexpr float kGridSide = 28.0F, kGridBack = 48.0F;
+constexpr bool nearby_hub_start(Point first, Point point, unsigned mask, unsigned slot) {
+    if (!slot || slot >= kMaxHumans || !(mask & (1U << slot)))
+        return false;
+    const auto dx = std::int64_t(point.x) - first.x, dz = std::int64_t(point.z) - first.z;
+    const auto dy = std::int64_t(point.y) - first.y;
+    return dy >= -48 && dy <= 48 && dx >= -192 && dx <= 192 && dz >= -192 && dz <= 192 &&
+           dx * dx + dz * dz >= 32 * 32 && dx * dx + dz * dz <= 192 * 192;
+}
 inline Point grid_point(const Point& first, unsigned racer, bool ahead = false) {
     if (racer == 0)
         return first;

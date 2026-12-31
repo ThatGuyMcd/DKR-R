@@ -229,7 +229,16 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
         if (PaddockButton(sections[i], page == i ? PaddockButtonKind::Selected : PaddockButtonKind::Settings, 148.F))
             page = i;
     }
-    ImGui::BeginChild(sections[page], {0, std::max(40.F, ImGui::GetContentRegionAvail().y - 60)}, false);
+    const auto codes = g_code_library.view();
+    const auto* cups = CodeEditorEdition(codes->items, "dkr_custom_trophies");
+    const auto* analogue = CodeEditorEdition(codes->items, dkr::library_ui::AnalogueId);
+    const bool links = (cups || analogue) && !g_library_controls_check && !dkr::runtime::magic_menu::selection();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const bool paired = cups && analogue && width >= 660.F;
+    const float rows = !links ? 0.F : (cups && analogue && !paired ? 2.F : 1.F);
+    const float footer = 64.F + 64.F * rows;
+    ImGui::BeginChild(sections[page], {0, std::max(40.F, ImGui::GetContentRegionAvail().y - footer)}, false,
+                      ImGuiWindowFlags_NavFlattened);
     if (page == 0) {
         for (unsigned i = 0; i < draft.watches.size();) {
             ImGui::PushID(int(i));
@@ -353,7 +362,33 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
     }
     ImGui::EndChild();
     ImGui::Separator();
-    if (PaddockButton("Done", PaddockButtonKind::Confirm) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight))
+    // Match the in-game code editor. A live online or timed session may
+    // inspect cups but cannot edit them. Bindings stay local to this device.
+    const bool locked = dkr::runtime::legacy::frozen_online_resources() || dkr::runtime::time_trial::active() ||
+                        dkr::runtime::netplay::session().active();
+    bool requested = false;
+    if (links) {
+        const auto shortcut = [&](const auto* item, const char* title) {
+            if (!item || !PaddockButton(title, PaddockButtonKind::Settings, paired ? (width - 12.F) * .5F : width))
+                return;
+            g_code_details = item->digest;
+            g_code_scroll_to_settings = false;
+            g_code_details_request = true;
+            requested = true;
+        };
+        ImGui::BeginDisabled(codes->busy || DialogJobRunning() || g_code_details_request || g_cup_editor.save_pending ||
+                             g_code_settings_pending || soundtrack_ui::busy());
+        shortcut(cups, "Custom Trophy Races");
+        if (paired)
+            ImGui::SameLine(0.F, 12.F);
+        shortcut(analogue, "Analogue driving controls");
+        ImGui::EndDisabled();
+    }
+    if (PaddockButton("Done", PaddockButtonKind::Confirm) || CodeEditorBack())
         ImGui::CloseCurrentPopup();
+    if (requested || ImGui::IsPopupOpen("###code-mod-details"))
+        DrawCustomMagicCodeDetails(locked, true);
+    else
+        DrawTextEntryKeyboard();
     ImGui::EndPopup();
 }

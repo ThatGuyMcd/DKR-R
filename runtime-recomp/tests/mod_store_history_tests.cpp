@@ -119,6 +119,30 @@ int main(int argc, char** argv) try {
         jobs = load(saved(failed), receipt());
         check(jobs[0].state == "Failed" && jobs[0].error == failed["error"].get<std::string>());
         check(load(Json::parse(save<Json>(jobs).dump()), receipt())[0].error == failed["error"].get<std::string>());
+        // Same mod, new edition installed after the earlier attempt failed.
+        jobs[0].state = state;
+        const auto stale = jobs.front();
+        auto update = row("Installed");
+        update["release"] = "release_two";
+        update["version"] = "1.1.0";
+        jobs.push_back(load(saved(update))[0]);
+        for (auto other : {"Queued", "Paused", "Downloading", "Verifying", "Preparing download", "Installing",
+                           "Ready to install", "Installed", "Needs repair", "Paused for gameplay"}) {
+            auto active = jobs;
+            active[0].state = other;
+            check(!dismiss_failure(active, stale) && active.size() == 2);
+            check(!dismiss_failure(active, active.front()));
+        }
+        for (auto field : {&Job::instance, &Job::digest, &Job::version, &Job::release, &Job::error, &Job::intent}) {
+            auto changed = stale;
+            (changed.*field) += "changed";
+            check(!dismiss_failure(jobs, changed) && jobs.size() == 2);
+        }
+        check(dismiss_failure(jobs, stale));
+        check(!dismiss_failure(jobs, stale) && jobs.size() == 1);
+        const auto restarted = load(Json::parse(save<Json>(jobs).dump()), receipt());
+        check(restarted.size() == 1 && restarted[0].state == "Installed" && restarted[0].version == "1.1.0" &&
+              restarted[0].release == "release_two" && restarted[0].digest == hash);
     }
     for (const auto& malformed : {Json(), Json::array(), Json("invalid"), Json{{"jobs", "invalid"}}, saved(row(), 99)})
         check(load(malformed).empty());

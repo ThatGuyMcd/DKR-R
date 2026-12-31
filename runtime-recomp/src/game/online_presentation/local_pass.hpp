@@ -33,6 +33,11 @@ constexpr bool restore_challenge_anchor(int type, unsigned element) {
         return true;
     return type == 65 && ((element >= 7 && element <= 9) || element == 18 || element == 27 || element == 28);
 }
+// Adventure reorders Settings slots independently of controller assignment.
+// A four-seat challenge is still a four-viewport scene in a larger party.
+constexpr bool adventure_split(bool requested, bool cinematic, unsigned seated, unsigned layout) {
+    return requested && !cinematic && seated >= 2 && seated <= 4 && layout == seated - 1;
+}
 constexpr bool playable_view(int type, unsigned port, unsigned layout, unsigned banked_players) {
     if (layout < 1 || layout > 3 || port >= 8)
         return false;

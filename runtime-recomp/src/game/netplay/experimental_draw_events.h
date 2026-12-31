@@ -168,12 +168,13 @@ static inline int dkr_owned_draw_event_valid(const dkr_owned_draw_event* e) {
             /* parameters[0] is the racer's port. Split screen: the token is the
                view and parameters[6] is 0. Own view (local presentation pass):
                one view, parameters[6] is the viewer's port + 1, and the viewer's
-               own racer is never observed. */
+               own racer is never observed. Local parameter 7 is zero, 1 for
+               a CPU replacement or 2 for the confirmed visitor to Taj. */
             if (e->token > 3 || e->parameters[0] > 7 || e->parameters[1] < 1 || e->parameters[1] > 8 ||
-                e->parameters[6] > 8 ||
+                e->parameters[6] > 8 || e->parameters[7] > (e->parameters[6] != 0U ? 2U : 0U) ||
                 (e->parameters[6] ? e->token || e->parameters[0] + 1 == e->parameters[6] : e->parameters[0] > 3))
                 return 0;
-            used = 7;
+            used = 8;
             break;
         case DKR_OWNED_ONLINE_HUD_WIDGET_BEGIN:
             if (e->token > 3 || e->parameters[2] > 59)

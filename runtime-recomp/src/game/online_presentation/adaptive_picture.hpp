@@ -7,6 +7,9 @@ namespace dkr::runtime::online_presentation {
 // Only the optional second camera pass is expendable. No game ticks, checkpoints,
 // input samples or corrected frames may be dropped to catch up.
 struct PictureBudget {
+    static constexpr bool eligible(unsigned racers, bool development, bool authority, bool watching) {
+        return racers == 8 || (racers >= 2 && racers < 8 && !development && !authority && !watching);
+    }
     unsigned skipped = 0, pressure = 0, samples = 0, drawn = 0;
     std::uint64_t draw_us = 0, plain_us = 0;
 

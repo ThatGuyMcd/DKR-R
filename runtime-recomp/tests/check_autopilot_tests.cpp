@@ -728,6 +728,32 @@ void arena_case() {
     assert(moves == 1 && confirms == 1);
 }
 
+void taj_visit_case() {
+    static_assert(check_taj_visit_due(1, 0, 5, 7));
+    static_assert(check_taj_visit_due(1, 0, 5, 819));
+    static_assert(!check_taj_visit_due(1, 0, 5, 820));
+    static_assert(!check_taj_visit_due(1, 1, 5, 7));
+    static_assert(!check_taj_visit_due(1, 0, 0, 7));
+    for (unsigned port = 0; port < 8; ++port)
+        assert(check_taj_visit_due(port, 0, 5, 355) == (port == 1));
+
+    unsigned calls = 0, accepts = 0, back = 0, down = 0;
+    for (unsigned f = 0; f < 820; ++f) {
+        const auto pad = check_taj_visit_input(f);
+        assert(valid_input(pad) && pad.stick_x == 0);
+        calls += pad.buttons == 0x2000;
+        accepts += pad.buttons == 0x8000;
+        back += pad.buttons == 0x4000;
+        down += pad.stick_y == -72;
+    }
+    assert(calls == 75 && accepts == 20 && back == 10 && down == 5);
+    assert(check_taj_visit_input(355).buttons == 0x8000);
+    assert(check_taj_visit_input(475).stick_y == -72);
+    assert(check_taj_visit_input(480).stick_y == 0);
+    assert(check_taj_visit_input(509).buttons == 0x8000);
+    assert(packed_input_bits(check_taj_visit_input(769)) == 0);
+}
+
 // DKR_OWNED_CHECK_TRACK: the host moves the cursor one row per pulse, nobody
 // presses A before it is there, and then every peer does.
 void course_select_case() {
@@ -834,6 +860,7 @@ int main() {
     capture_case();
     capture_extras_case();
     arena_case();
+    taj_visit_case();
     course_select_case();
     minigame_select_case();
     minigame_seats_case();

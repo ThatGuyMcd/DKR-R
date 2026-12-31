@@ -15,6 +15,8 @@
 #include "localisation/save_preview.hpp"
 #include "localisation/service.hpp"
 #include "crash_reports/reporting.hpp"
+#include "diagnostic_logs/native.hpp"
+#include "diagnostic_logs/panel.hpp"
 #include "controller_feedback/settings.hpp"
 #include "library_ui/policy.hpp"
 #include "library_ui/presentation.hpp"
@@ -69,6 +71,7 @@
 #include "graphics_launch.hpp"
 #include "software_renderer.hpp"
 #include "achievements.hpp"
+#include "player_stats.hpp"
 #include <cfloat>
 #include <ctime>
 #include <utility>
@@ -754,8 +757,15 @@ bool g_online_full_detail = false;
 // 2 to 8 racers), off by default: a lobby plays Tracks unless the host picks it.
 int g_sdk2_tools_key = SDL_SCANCODE_F2;
 bool g_sdk2_key_capture = false, g_sdk2_tools_chord = true;
+struct SdkShortcutDraft {
+    int key = SDL_SCANCODE_UNKNOWN;
+    bool chord = true;
+    bool active = false;
+    bool cancel = false;
+} g_sdk2_shortcut;
 std::map<SDL_JoystickID, unsigned> g_sdk2_chord_held;
 bool g_online_development_consent = false;
+bool g_online_development_prompted = false;
 std::uint64_t g_online_development_room = 0;
 int g_online_save_seed_mode = static_cast<int>(dkr::runtime::saves::OnlineSaveSeedMode::ContinuePreviousSession);
 bool g_shared_online_policy_loaded = false;
@@ -6633,9 +6643,12 @@ void DrawSavingProgress() {
                    caption.data(), caption.data() + caption.size());
 }
 
-void DrawOnlineNotification(bool example = false) {
+void DrawCommunityNotification(float& occupied);
+void DrawOnlineNotification(bool example = false, bool community = false) {
     float occupied = 0.F;
     DrawInviteUi(occupied, example);
+    if (community && !example)
+        DrawCommunityNotification(occupied);
     const auto now = std::chrono::steady_clock::now();
     std::optional<dkr::runtime::ui_notifications::Queue> sample;
     if (example) {
@@ -6862,6 +6875,7 @@ bool DrawTexturePackManagementModal(const std::vector<dkr::runtime::texture_pack
 #include "library_ui/header_layout.inl"
 void DrawToolIntro(std::string_view, float);
 void DrawInstalledAnalogueSettings(const dkr::mods::code::LibraryItem&);
+void LibraryCancelAnalogueCapture();
 void DrawSessionAnalogueCard(float);
 #include "runtime_code_mods_ui.inl"
 bool StoreVehiclesBusy();
@@ -8135,12 +8149,15 @@ void DrawModsHacks(float available_width, bool game_running = false) {
                         std::max(1.F, ImGui::GetContentRegionAvail().x));
             ImGui::EndDisabled();
             const bool paired = inner >= 420.F;
-            const float cell = paired ? (inner - 10.F) * .5F : inner;
+            const bool single_row = inner >= 600.F;
+            const float cell = single_row ? (inner - 20.F) / 3.F : paired ? (inner - 10.F) * .5F : inner;
             const bool my_mods = PaddockButton("My mods", PaddockButtonKind::Settings, cell);
             if (paired)
-                ImGui::SameLine();
+                ImGui::SameLine(0.F, 10.F);
             const bool codes = PaddockButton("Magic Codes", PaddockButtonKind::Settings, cell);
-            const bool custom_codes = PaddockButton("Custom codes", PaddockButtonKind::Settings, cell);
+            if (single_row)
+                ImGui::SameLine(0.F, 10.F);
+            const bool custom_codes = PaddockButton("Custom codes", PaddockButtonKind::Settings, single_row ? cell : inner);
             if (my_mods || codes || custom_codes) {
                 g_mods_page.section = codes ? kModsSectionMagic : kModsSectionLibrary;
                 if (custom_codes) {
@@ -8171,9 +8188,11 @@ void DrawModsHacks(float available_width, bool game_running = false) {
                     ImGui::EndChild();
                 }
             } else {
-                ImGui::TextDisabled("Required mods and missing files appear when a lobby offers content.");
+                PaddockText(PaddockReading(15.F), PaddockRgb(0xABC0CC),
+                            "Required mods and missing files appear when a lobby offers content.", inner);
             }
-            if (PaddockButton("Back") || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
+            if (PaddockButton("Back") || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false))
                 ImGui::CloseCurrentPopup();
             ImGui::PopStyleVar();
             ImGui::EndPopup();
@@ -8295,7 +8314,8 @@ void DrawModsHacks(float available_width, bool game_running = false) {
     if (g_mods_page.section >= 0) {
         PaddockGap(12.0F);
         PageScrollBody section_body("##installed-tools", g_mods_page.section, width,
-                                    g_mods_page.section != kModsSectionLibrary);
+                                    g_mods_page.section != kModsSectionLibrary &&
+                                        g_mods_page.section != dkr::library_ui::TexturesSection);
         const bool tools_locked = mods_locked;
         if (g_mods_page.section == kModsSectionLibrary) {
             DrawModsLibrarySection(width, mods, mods_locked, dkr_tracks);
@@ -8329,6 +8349,24 @@ void DrawModsHacks(float available_width, bool game_running = false) {
                 PaddockGap(12.F);
                 DrawModHelpSection(width, mods, mods_locked);
                 PaddockGap(16.F);
+                const auto codes = g_code_library.view();
+                const auto editor_link = [&](std::string_view id, const char* title) {
+                    const auto found = std::find_if(codes->items.begin(), codes->items.end(), [&](const auto& item) {
+                        return item.id == id && item.selected && item.approved && item.compatibility.empty();
+                    });
+                    if (found == codes->items.end())
+                        return;
+                    ImGui::BeginDisabled(mods_locked || picking || codes->busy);
+                    if (PaddockButton(title, PaddockButtonKind::Settings, std::min(width, 360.F))) {
+                        g_code_details = found->digest;
+                        g_code_scroll_to_settings = true;
+                        g_code_details_request = true;
+                    }
+                    ImGui::EndDisabled();
+                    PaddockGap(8.F);
+                };
+                editor_link("dkr_custom_trophies", "Custom Trophy Races");
+                editor_link(dkr::library_ui::AnalogueId, "Analogue Acceleration & Braking");
                 ImGui::BeginDisabled(!game_running || !dkr::sdk2::available());
                 if (PaddockImportButton("Custom Magic Code tools",
                                         std::min(width, PaddockImportButtonWidth("Custom Magic Code tools")))) {
@@ -9597,18 +9635,9 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             if (dkr::runtime::platform::handle_window_shortcut(&event, false)) {
                 return;
             }
-            if ((automatic_start.active() || online_start_pending) &&
-                ((event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE) ||
-                 (event.type == SDL_CONTROLLERBUTTONDOWN && event.cbutton.button == SDL_CONTROLLER_BUTTON_B))) {
-                if (online_start_pending) {
-                    online_start_pending = false;
-                    dkr::runtime::netplay::session().disconnect("Game startup cancelled.");
-                }
-                automatic_start.cancel();
-                g_mod_launch.cancel();
-                launch_fade.clear();
+            if ((automatic_start.active() || online_start_pending || (g_time_trial_request && launch_fade.started())) &&
+                HandleLaunchCancel(event))
                 return;
-            }
             if ((automatic_start.active() || online_start_pending) &&
                 (event.type == SDL_KEYDOWN || event.type == SDL_CONTROLLERBUTTONDOWN))
                 return;
@@ -9640,7 +9669,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                     } else {
                         request_quit_popup = true;
                     }
-                } else if (!g_rom_browser.open && page == kPagePlay && rom_ready &&
+                } else if (!g_rom_browser.open && page == kPagePlay && !player_page::open && rom_ready &&
                            event.cbutton.button == SDL_CONTROLLER_BUTTON_START && !LibrarySidebarInputBlocked()) {
                     launch_requested = true;
                 }
@@ -9887,6 +9916,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         // The opaque cloud backdrop (or opaque missing-asset fallback) covers
         // this entire undecorated window. Drawing ImGui's background underneath
         // it wastes a full software-rendered viewport every frame.
+        if (!automatic_start.active() && !online_start_pending && !(g_time_trial_request && launch_fade.started()))
+            dkr::library_ui::launch_cancel.reset();
         if (capture_return_frame) {
             DrawAutomaticStart(automatic_start, launcher_background, renderer, launcher_background_scroll,
                                bounded_software_return, launcher_theme.theme(), launcher_theme.seconds(), nullptr,
@@ -9928,7 +9959,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 !OnlineModSelectionLocked() && !dkr::runtime::netplay::session().active();
             ImGui::PushFont(PaddockReading(16.F, true).font);
             auto [file, vehicle] =
-                dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title);
+                dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title,
+                                            rom_ready ? selected_rom : std::filesystem::path{});
             ImGui::PopFont();
             ImGui::End();
             if (!file.empty() && playable && lab_verified()) {
@@ -10174,7 +10206,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 DrawTimeTrialHud(false, &example);
             }
         }
-        DrawOnlineNotification(hud_check);
+        DrawCommunityEvents();
+        DrawOnlineNotification(hud_check, true);
         DrawOlToast();
         DrawOnlineStartCountdown();
         if (!online_start_pending)
@@ -10194,7 +10227,6 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             dkr::runtime::mobile::editor();
         }
 #endif
-        DrawCommunityEvents();
         DrawAchievementToast(hud_check);
         if (g_display_preview.deadline) {
             const auto now = SDL_GetTicks64();
@@ -10516,7 +10548,7 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         // Capture builds only the controller overlay before each authored present.
         return;
     PumpFriendPresence();
-    if (!g_overlay_visible.load())
+    if (!g_overlay_visible.load() && !dkr::sdk2::tools_open.load() && !dkr::runtime::magic_menu::selection())
         LibraryCancelAnalogueCapture();
     if (g_store_overlay_test && std::chrono::steady_clock::now() >= g_store_overlay_test_after) {
         g_overlay_visible = true;
@@ -10807,7 +10839,6 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         if (show_overlay)
             DrawLauncherSignIn();
         DrawSessionAnalogueModal();
-        LibraryFinishUiFrame();
         PumpFeedbackUi(true);
         DrawTextEntryKeyboard();
     }
@@ -10819,12 +10850,17 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
     DrawSdk2Debug();
     if (dkr::sdk2::tools_open.load())
         DrawSdk2Tools();
+    LibraryFinishUiFrame();
     DrawFpsOverlay(application);
     DrawNetworkOverlay();
     DrawWindowGrip();
     DrawSessionChatOverlay(show_overlay);
     DrawRaceFaces();
-    g_session_voice.overlay(show_overlay);
+    // The compact grid already owns the voice controls for this frame.
+    const bool grid_has_voice = show_overlay && g_online_page.context == ImGui::GetCurrentContext() &&
+                                g_online_page.last_frame == ImGui::GetFrameCount() && g_online_page.quick_lobby;
+    if (!grid_has_voice)
+        g_session_voice.overlay(show_overlay);
     DrawControllerInputOverlay();
     DrawRaceStatusNotice(show_overlay);
     DrawOnlineStartCountdown();
@@ -10926,14 +10962,8 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
         trial::confirm_restart(false);
         return true;
     }
-    if (dkr::library_ui::runtime_intro_visible.load() &&
-        ((event->type == SDL_KEYDOWN && event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) ||
-         (event->type == SDL_CONTROLLERBUTTONDOWN && event->cbutton.button == SDL_CONTROLLER_BUTTON_B))) {
-        g_lifecycle_request.store(dkr::runtime::ui::LifecycleRequest::StopGame);
-        g_overlay_visible = false;
-        ultramodern::quit();
+    if (dkr::library_ui::runtime_intro_visible.load() && HandleLaunchCancel(*event))
         return true;
-    }
     if (HandleSessionChatEvent(event))
         return true;
     if (dkr::runtime::invites::dialog()) {
@@ -10961,9 +10991,13 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
     }
     if (g_sdk2_key_capture && event->type == SDL_KEYDOWN && !event->key.repeat) {
         if (event->key.keysym.scancode != SDL_SCANCODE_ESCAPE)
-            g_sdk2_tools_key = event->key.keysym.scancode;
+            g_sdk2_shortcut.key = event->key.keysym.scancode;
         g_sdk2_key_capture = false;
-        SaveSettings();
+        return true;
+    }
+    if (g_sdk2_shortcut.active && dkr::sdk2::tools_open.load() && event->type == SDL_KEYDOWN &&
+        !event->key.repeat && event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+        g_sdk2_shortcut.cancel = true;
         return true;
     }
     if (dkr::sdk2::available() && g_sdk2_tools_chord &&
@@ -10977,14 +11011,15 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
                 held |= flag;
             else
                 held &= ~flag;
-            if (held == 3 && previous != 3) {
+            if (held == 3 && previous != 3 && !g_sdk2_shortcut.active) {
                 dkr::sdk2::tools_open = !dkr::sdk2::tools_open.load();
                 g_overlay_visible = false;
                 return true;
             }
         }
     }
-    if (g_sdk2_tools_key != SDL_SCANCODE_UNKNOWN && dkr::sdk2::available() && event->type == SDL_KEYDOWN &&
+    if (!g_sdk2_shortcut.active && g_sdk2_tools_key != SDL_SCANCODE_UNKNOWN && dkr::sdk2::available() &&
+        event->type == SDL_KEYDOWN &&
         !event->key.repeat && event->key.keysym.scancode == g_sdk2_tools_key) {
         dkr::sdk2::tools_open = !dkr::sdk2::tools_open.load();
         return true;

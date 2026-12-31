@@ -57,6 +57,8 @@
 #define dkr_probe_parity_sidecar_save dkr_experimental_v77_parity_sidecar_save
 #define dkr_probe_parity_sidecar_load dkr_experimental_v77_parity_sidecar_load
 #define dkr_probe_local_pass_reset dkr_experimental_v77_local_pass_reset
+#define dkr_probe_local_taj_choice dkr_experimental_v77_local_taj_choice
+#define dkr_probe_local_dialogue dkr_experimental_v77_local_dialogue
 #define dkr_probe_local_pass_bind dkr_experimental_v77_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v77_local_pass_ready
 #define dkr_probe_local_pass_viewer dkr_experimental_v77_local_pass_viewer
@@ -73,6 +75,8 @@
 #define dkr_probe_jv_port_slot dkr_experimental_v77_jv_native_port_slot
 #define dkr_probe_jv_seats dkr_experimental_v77_jv_native_seats
 #define dkr_probe_jv_check_tick dkr_experimental_v77_jv_native_check_tick
+#define dkr_probe_replaced_port dkr_experimental_v77_jv_replaced_port
+#define dkr_probe_jv_taj_port dkr_experimental_v77_jv_taj_port
 #define dkr_probe_jv_setup_begin dkr_experimental_v77_jv_native_setup_begin
 #define dkr_probe_jv_racer_init dkr_experimental_v77_jv_native_racer_init
 #define dkr_probe_jv_vehicle dkr_experimental_v77_jv_native_vehicle
@@ -108,6 +112,8 @@
 #define dkr_probe_parity_sidecar_save dkr_experimental_v80_parity_sidecar_save
 #define dkr_probe_parity_sidecar_load dkr_experimental_v80_parity_sidecar_load
 #define dkr_probe_local_pass_reset dkr_experimental_v80_local_pass_reset
+#define dkr_probe_local_taj_choice dkr_experimental_v80_local_taj_choice
+#define dkr_probe_local_dialogue dkr_experimental_v80_local_dialogue
 #define dkr_probe_local_pass_bind dkr_experimental_v80_local_pass_bind
 #define dkr_probe_local_pass_ready dkr_experimental_v80_local_pass_ready
 #define dkr_probe_local_pass_viewer dkr_experimental_v80_local_pass_viewer
@@ -124,6 +130,8 @@
 #define dkr_probe_jv_port_slot dkr_experimental_v80_jv_native_port_slot
 #define dkr_probe_jv_seats dkr_experimental_v80_jv_native_seats
 #define dkr_probe_jv_check_tick dkr_experimental_v80_jv_native_check_tick
+#define dkr_probe_replaced_port dkr_experimental_v80_jv_replaced_port
+#define dkr_probe_jv_taj_port dkr_experimental_v80_jv_taj_port
 #define dkr_probe_jv_setup_begin dkr_experimental_v80_jv_native_setup_begin
 #define dkr_probe_jv_racer_init dkr_experimental_v80_jv_native_racer_init
 #define dkr_probe_jv_vehicle dkr_experimental_v80_jv_native_vehicle
@@ -151,6 +159,9 @@ unsigned dkr_probe_jv_slot_port(const uint8_t* ram, unsigned slot);
 unsigned dkr_probe_jv_port_slot(const uint8_t* ram, unsigned port);
 unsigned dkr_probe_jv_seats(const uint8_t* ram);
 void dkr_probe_jv_check_tick(uint8_t* ram);
+int dkr_probe_replaced_port(const uint8_t* ram, uint32_t racer_object);
+/* Read from a confirmed image only. No current visitor returns -1. */
+int dkr_probe_jv_taj_port(const uint8_t* ram);
 unsigned dkr_probe_jv_scene(const uint8_t* ram);
 unsigned dkr_probe_jv_humans(const uint8_t* ram);
 /* render_scene entry and return of the canonical render (not the local pass):
@@ -222,13 +233,15 @@ void dkr_probe_draw_append(const struct dkr_owned_draw_event* events, unsigned c
 /* The world's RAM source (TrackedRam on Windows) for incremental snapshots;
    NULL or another allocation falls back to full copies. */
 void dkr_probe_local_pass_bind(void* source);
-void dkr_probe_local_pass_reset(void);
+void dkr_probe_local_pass_reset(int observer);
+void dkr_probe_local_taj_choice(const uint8_t* ram, uint32_t table_address, unsigned port);
+void dkr_probe_local_dialogue(const uint8_t* ram, uint32_t holder, int leaving);
 int dkr_probe_local_pass_ready(void);
 /* Port whose own view is being rendered right now, -1 outside that render. */
 int dkr_probe_local_pass_viewer(void);
 int dkr_probe_local_pass_detail(void);
 int dkr_probe_local_pass_compose_events(void);
-const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t bytes);
+const uint8_t* dkr_probe_local_pass_image(const uint8_t* ram, size_t bytes, uint32_t root);
 /* That image as a dkr::online_stability::RamSource* whose copies follow it page
    by page, or null when it must be copied whole. */
 void* dkr_probe_local_pass_source(void);

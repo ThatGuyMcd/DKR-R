@@ -26,7 +26,15 @@ struct Layout {
     bool rankings = false;
     bool personal = false, grouped = false;
     Clock::time_point at{};
+    unsigned leader = Slots;
 };
+// These draw observations never enter a checkpoint, packet or guest asset.
+struct PortraitDraws {
+    std::array<Dot, Slots> trophies{};
+    unsigned leader = Slots;
+    bool standings = false;
+};
+inline thread_local PortraitDraws portrait_draws;
 struct View {
     std::array<Image, Slots> faces{};
     unsigned mask = 0, local = Slots, revision = 0;

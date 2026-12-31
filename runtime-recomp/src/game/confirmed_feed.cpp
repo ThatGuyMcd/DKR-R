@@ -31,8 +31,14 @@ FeedResult ConfirmedFeed::baseline(Baseline next, bool retain_tail) {
     }
     // A fresh late-join snapshot must not discard confirmed inputs still in
     // flight to existing viewers. Keep the same bounded, contiguous tail.
-    const bool keep =
-        retain_tail && baseline_ && next.control_generation == baseline_->control_generation && covers(next.next);
+    // A verified Adventure return rebases the controller at the exact head.
+    // Earlier frames still carry their own leases. Never splice across a
+    // scene, a missing frame, or a generation jump.
+    const bool handback = baseline_ && next.next == next_ && next.next.frame && !tail_.empty() &&
+                          tail_.back().adventure_leases && !tail_.back().scene_boundary &&
+                          next.control_generation - baseline_->control_generation == 1;
+    const bool keep = retain_tail && baseline_ && covers(next.next) &&
+                      (next.control_generation == baseline_->control_generation || handback);
     auto retained = std::make_shared<const Baseline>(std::move(next));
     if (keep) {
         baseline_ = std::move(retained);

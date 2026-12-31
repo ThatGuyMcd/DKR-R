@@ -13,6 +13,22 @@ bool OlPartyWatching() {
 bool OlPartyLive() {
     return OlPartyActive() && (g_ol_party.launching || g_ol_party.link.running);
 }
+// Public rooms have an unseated coordinator. A player-hosted spectator
+// can be a real host, so hide only the official room authority from counts.
+bool OlManagedRoom() {
+    const auto directory = dkr::online::view();
+    return directory && !directory->official_room.empty();
+}
+bool OlVisibleObserver(const lobby_party::Member& m, bool managed) {
+    return m.connected && m.role == lobby_party::Role::Spectator && !(managed && m.host);
+}
+unsigned OlWatchingCount() {
+    const bool managed = OlManagedRoom();
+    const auto& members = g_ol_party.link.party.members;
+    return unsigned(std::count_if(members.begin(), members.end(),
+                                  [managed](const auto& m) { return OlVisibleObserver(m, managed); }));
+}
+// Admission counts the actual slots reserved by the party.
 unsigned OlPartySpectators() {
     return unsigned(std::count_if(g_ol_party.link.party.members.begin(), g_ol_party.link.party.members.end(),
                                   [](const auto& m) { return m.role == lobby_party::Role::Spectator; }));

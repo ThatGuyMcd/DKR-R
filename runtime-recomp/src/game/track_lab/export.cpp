@@ -1,4 +1,6 @@
 #include "export.hpp"
+#include "props.hpp"
+#include "race_billboard.hpp"
 #include "arena.hpp"
 #include "import.hpp"
 #include "workshop.hpp"
@@ -128,6 +130,8 @@ struct Triangle {
     Normal n{};
     int texture{}, flags{}, width{}, height{};
     std::uint8_t triangleFlags{};
+    int sign{-1};
+    Position pivot{};
 };
 struct Segment {
     std::vector<Triangle> faces;
@@ -144,12 +148,29 @@ void partition(std::vector<Segment>& out, std::vector<Triangle> faces, const std
         std::stable_sort(faces.begin(), faces.end(), [](const Triangle& a, const Triangle& b) {
             // The game draws solid batches first, then alpha-tested foliage,
             // fences and signs in its cutout pass.
-            return std::tuple{a.flags & 0x10, a.flags, a.texture} < std::tuple{b.flags & 0x10, b.flags, b.texture};
+            return std::tuple{a.flags & 0x10, a.flags, a.texture, a.sign} <
+                   std::tuple{b.flags & 0x10, b.flags, b.texture, b.sign};
         });
         std::vector<Position> corners;
         for (const auto& f : faces)
             for (int i : f.vertex)
                 corners.push_back(points[i]);
+        // Culling still uses static segment bounds. Enclose every orientation.
+        for (const auto& face : faces)
+            if (face.sign >= 0)
+                for (int index : face.vertex) {
+                    const auto& v = points[index];
+                    const auto& center = face.pivot;
+                    const int radius = int(std::ceil(std::hypot(v[0] - center[0], v[1] - center[1], v[2] - center[2])));
+                    for (int side : {-1, 1}) {
+                        Position extent = center;
+                        for (auto& coord : extent) {
+                            coord += side * radius;
+                            require(std::abs(coord) <= 32760, "Move this billboard further inside the course limits.");
+                        }
+                        corners.push_back(extent);
+                    }
+                }
         Box box = bounds(corners);
         if (box[1] == box[4])
             ++box[4];
@@ -277,9 +298,9 @@ void write_geometry(Bytes& blob, const Segment& seg, const Mesh& mesh, const std
             ++opaque;
         std::vector<int> local;
         const auto end = std::min(i + 16, seg.faces.size());
-        while (i < end && local.size() <= 21) {
+        while (i < end && local.size() <= (start.sign >= 0 ? 19u : 21u)) {
             const auto& face = seg.faces[i];
-            if (face.texture != start.texture || face.flags != start.flags)
+            if (face.texture != start.texture || face.flags != start.flags || face.sign != start.sign)
                 break;
             const auto at = triangles.size();
             triangles.resize(at + 16);
@@ -304,6 +325,15 @@ void write_geometry(Bytes& blob, const Segment& seg, const Mesh& mesh, const std
                 put16(triangles, at + 6 + 4 * k, v[k]);
             }
             ++i;
+        }
+        if (start.sign >= 0) {
+            for (auto tag : {race_sign::tagA, race_sign::tagB}) {
+                auto pos = vertices.size();
+                vertices.resize(pos + 10);
+                for (unsigned axis = 0; axis < 3; ++axis)
+                    put16(vertices, pos + 2 * axis, start.pivot[axis]);
+                put32(vertices, pos + 6, tag);
+            }
         }
     }
     const auto h = seg.header;
@@ -426,13 +456,24 @@ void minimap(Package& pack, Bytes& model, const Box& box, const std::vector<Poin
     pack.add("SPRITES", "minimap/sprite.bin", {0x70, 0, 0, 1, 0, 77, 0, 66, 0, 0, 0, 0, 0, 1, 0, 0});
 }
 
-void model_payload(Package& pack, const Project& project) {
+void model_payload(Package& pack, const Project& project, const std::vector<int>& sprites,
+                   const std::vector<int>& signs, const std::vector<Position>& pivots) {
     const auto& mesh = project.mesh;
     require(!mesh.faces.empty() && mesh.faces.size() <= 24576, "Build a mesh with 1 to 24576 triangles.");
     require(!project.tiles.empty() && project.tiles.size() <= 255, "Choose at least one texture tile.");
     std::vector<Bytes> artwork;
-    for (const auto& tile : project.tiles)
-        artwork.push_back(tile_payload(tile));
+    for (const auto& tile : project.tiles) {
+        const auto index = artwork.size();
+        if (index < sprites.size() && sprites[index] >= 0) {
+            auto fallback = tile_buffer(32, 32, true);
+            std::fill(fallback.begin() + 32, fallback.end(), 255);
+            constexpr std::string_view mark = "TL-SPRITE-01";
+            std::copy(mark.begin(), mark.end(), fallback.begin() + 32);
+            put16(fallback, 44, sprites[index]);
+            artwork.push_back(std::move(fallback));
+        } else
+            artwork.push_back(tile_payload(tile));
+    }
     std::vector<Position> points;
     for (const auto& vertex : mesh.vertices)
         points.push_back(quantize(vertex.pos));
@@ -472,6 +513,12 @@ void model_payload(Package& pack, const Project& project) {
                          tile[0],
                          tile[1],
                          triangle_flags(f, effective_sides(f, project.tiles, project.textureSides))});
+        if (!signs.empty()) {
+            auto& face = faces.back();
+            face.sign = signs[faces.size() - 1];
+            if (face.sign >= 0)
+                face.pivot = pivots[face.sign];
+        }
     }
     require(textures.size() <= 255, "Reduce the number of distinct texture and surface combinations below 256.");
     require(solids > 0, "Set at least one road surface to solid.");
@@ -496,6 +543,10 @@ void model_payload(Package& pack, const Project& project) {
     put16(blob, 0x1a, count);
     put16(blob, 0x1c, 1);
     put16(blob, 0x26, 9);
+    for (const auto& seg : segments) {
+        used.push_back({seg.box[0], seg.box[1], seg.box[2]});
+        used.push_back({seg.box[3], seg.box[4], seg.box[5]});
+    }
     const auto box = bounds(used);
     for (int i = 0; i < 3; ++i) {
         put16(blob, 0x3c + 4 * i, box[i]);
@@ -1229,9 +1280,28 @@ void publish_pair(const Package& pack, const fs::path& root, const std::string& 
 }
 } // namespace
 
-bool export_track(const Project& project, const std::filesystem::path& folder, std::string& error) {
+bool export_track(const Project& input, const std::filesystem::path& folder, std::string& error) {
     error.clear();
     try {
+        std::vector<int> sprites, signs;
+        std::vector<Position> pivots;
+        std::optional<Project> baked;
+        if (!input.instances.empty()) {
+            auto& compiled = baked.emplace(input);
+            prepare_race_sprites(compiled, &sprites);
+            compiled.mesh = scene_mesh(compiled);
+            bind_prop_colours(compiled, input.mesh.faces.size());
+            signs.resize(input.mesh.faces.size(), -1);
+            for (const auto& item : input.instances) {
+                const auto& model = *find_prop(input, item.model);
+                signs.insert(signs.end(), model.mesh.faces.size(), model.billboard ? int(pivots.size()) : -1);
+                if (model.billboard)
+                    pivots.push_back(quantize(item.pos));
+            }
+            compiled.instances.clear();
+            compiled.models.clear();
+        }
+        const Project& project = baked ? *baked : input;
         const auto& id = project.id;
         require(valid_slug(id), "Use a short track ID with lowercase letters, numbers or dashes.");
         require(!project.name.empty() && project.name.size() <= 160, "Give this track a short name.");
@@ -1262,7 +1332,7 @@ bool export_track(const Project& project, const std::filesystem::path& folder, s
             pack.manifest["description"] = project.description;
         const int song = !project.music.empty() && !project.musicId ? 37 : project.musicId;
         pack.add("LEVEL_HEADERS", "header.bin", level_header(project, song));
-        model_payload(pack, project);
+        model_payload(pack, project, sprites, signs, pivots);
         pair_hd(pack, project);
         object_payloads(pack, project);
         add_music(pack, project, song);

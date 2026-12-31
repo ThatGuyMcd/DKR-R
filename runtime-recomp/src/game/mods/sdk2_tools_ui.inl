@@ -85,6 +85,7 @@ void DrawSdk2Debug() {
     }
 }
 void DrawSdk2Tools() {
+    auto& binding = g_sdk2_shortcut;
     auto snapshot = dkr::sdk2::snapshot();
     bool open = true;
     const auto display = ImGui::GetIO().DisplaySize;
@@ -97,16 +98,19 @@ void DrawSdk2Tools() {
         ImGui::End();
         ImGui::PopStyleVar();
         if (!open) {
+            binding.active = false;
             dkr::sdk2::tools_open = false;
             g_sdk2_key_capture = false;
         }
         return;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+    if (CodeEditorBack())
         open = false;
-    if (!snapshot->active || snapshot->panels.empty())
+    if (!snapshot->active || snapshot->panels.empty()) {
+        binding.active = false;
+        g_sdk2_key_capture = false;
         ImGui::TextWrapped("Enable a Custom Magic Code with tools, then start a game.");
-    else {
+    } else {
         static unsigned selected = 0;
         if (selected >= snapshot->panels.size())
             selected = 0;
@@ -154,7 +158,10 @@ void DrawSdk2Tools() {
                 line_width += width + 8;
             }
         ImGui::Separator();
-        ImGui::BeginChild("sdk2-page", {0, std::max(48.F, ImGui::GetContentRegionAvail().y - 136.F)}, false);
+        ImGui::PushID(panel.digest.c_str());
+        ImGui::PushID(int(draft.page));
+        ImGui::BeginChild("sdk2-page", {0, std::max(48.F, ImGui::GetContentRegionAvail().y - 136.F)}, false,
+                          ImGuiWindowFlags_NavFlattened);
         const auto& page = pages[draft.page];
         for (const auto& field : page.at("fields")) {
             const auto id = field.at("id").get<std::string>(), label = field.at("label").get<std::string>(),
@@ -553,6 +560,8 @@ void DrawSdk2Tools() {
             ImGui::PopID();
         }
         ImGui::EndChild();
+        ImGui::PopID();
+        ImGui::PopID();
         ImGui::Separator();
         if (!snapshot->notice.empty())
             ImGui::TextWrapped("%s", snapshot->notice.c_str());
@@ -565,39 +574,49 @@ void DrawSdk2Tools() {
             ImGui::OpenPopup("Tools workspace");
         if (ImGui::GetContentRegionAvail().x > 200)
             ImGui::SameLine();
-        if (ImGui::Button("Shortcut settings", {200, 38}))
+        if (ImGui::Button("Shortcut settings", {200, 38})) {
+            binding = {g_sdk2_tools_key, g_sdk2_tools_chord, true, false};
             ImGui::OpenPopup("Tools shortcut settings");
+        }
         DrawSdk2Workspace(panel, *snapshot, draft);
         if (dkr::runtime::ui::begin_dialog_modal("Tools shortcut settings", nullptr,
                                                  ImGuiWindowFlags_AlwaysAutoResize)) {
             const std::string shortcut =
                 g_sdk2_key_capture ? "Press a key (Esc cancels)"
-                : g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN
+                : binding.key == SDL_SCANCODE_UNKNOWN
                     ? "Choose key"
-                    : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(g_sdk2_tools_key));
+                    : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(binding.key));
             if (PaddockButton(shortcut.c_str(), PaddockButtonKind::Settings, 270.F))
                 g_sdk2_key_capture = true;
             ImGui::SameLine();
-            ImGui::BeginDisabled(!g_sdk2_tools_chord || g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN);
+            ImGui::BeginDisabled(!binding.chord || binding.key == SDL_SCANCODE_UNKNOWN);
             if (PaddockButton("Clear binding", PaddockButtonKind::Plain)) {
                 g_sdk2_key_capture = false;
-                g_sdk2_tools_key = SDL_SCANCODE_UNKNOWN;
-                SaveSettings();
+                binding.key = SDL_SCANCODE_UNKNOWN;
             }
             ImGui::EndDisabled();
-            ImGui::BeginDisabled(g_sdk2_tools_key == SDL_SCANCODE_UNKNOWN);
-            if (ImGui::Checkbox("Back/Select + Y controller shortcut", &g_sdk2_tools_chord))
-                SaveSettings();
+            ImGui::BeginDisabled(binding.key == SDL_SCANCODE_UNKNOWN);
+            ImGui::Checkbox("Back/Select + Y controller shortcut", &binding.chord);
             ImGui::EndDisabled();
             if (PaddockButton("Restore defaults", PaddockButtonKind::Plain)) {
                 g_sdk2_key_capture = false;
-                g_sdk2_tools_key = SDL_SCANCODE_F2;
-                g_sdk2_tools_chord = true;
-                SaveSettings();
+                binding.key = SDL_SCANCODE_F2;
+                binding.chord = true;
             }
             ImGui::SameLine();
-            if (PaddockButton("Done", PaddockButtonKind::Confirm) ||
-                ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+            ImGui::BeginDisabled(g_sdk2_key_capture || (!binding.chord && binding.key == SDL_SCANCODE_UNKNOWN));
+            const bool save = PaddockButton("Save", PaddockButtonKind::Confirm);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain) || binding.cancel ||
+                                ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+            if (save || cancel) {
+                if (save && !cancel) {
+                    g_sdk2_tools_key = binding.key;
+                    g_sdk2_tools_chord = binding.chord;
+                    SaveSettings();
+                }
+                binding.active = false;
                 g_sdk2_key_capture = false;
                 ImGui::CloseCurrentPopup();
             }
@@ -607,6 +626,7 @@ void DrawSdk2Tools() {
     ImGui::End();
     ImGui::PopStyleVar();
     if (!open) {
+        binding.active = false;
         dkr::sdk2::tools_open = false;
         g_sdk2_key_capture = false;
     }

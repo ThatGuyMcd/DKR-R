@@ -1,0 +1,28 @@
+DKR-R v1.0.29
+Online Adventure, Track Lab scenery and Player Stats
+
+Playing with friends
+Use matching v1.0.29 builds and the same US ROM revision for expanded online play. Earlier expanded builds use different game rules. A browser client also needs the matching online engine. Public rooms and the browser launcher update separately.
+
+In Adventure, each player can visit Taj and choose a vehicle. Only one racer can talk to him at a time. The rest of the group can keep driving. Any racer can collect a world key, and the leader's camera follows hub cinematics. Players can choose their own layout with up to four active views. The last-placed human controls the boss only when there are eight human racers.
+
+If a guest disconnects during a player-hosted Adventure race, a CPU can take over once the remaining clients agree on a checkpoint. Lap time continues while the CPU drives. To reclaim an eligible seat in a private Adventure, reconnect on the same account as a spectator. When offered, choose Rejoin now or Return after this race. Control returns after the host confirms the handover. Losing the host ends the session.
+
+Spectators can follow a racer or switch back to automatic camera selection. Playback can show intermediate pictures while catching up. A late viewer may still miss brief standings between rounds.
+
+Track Lab on desktop
+Open Installed Mods > Track Lab, choose a course and select Objects > Scenery. Place a preset, build a model from a freeform profile, map a texture or paint vertex colours. Billboards face each camera separately in split screen.
+
+A ROM billboard uses a local sprite reference and a fallback. Each supported desktop client can draw its own local artwork in races and replay playback. Stock 3D models remain local and must be replaced before export. Save the editable project before building a race ZIP. Community submissions go through staff review.
+
+Launcher and mods
+Play > My Game > Player Stats shows offline, hosted and public playtime. Account sync, community totals and sharing your platform are separate choices. Guest activity stays on this device.
+
+Dismiss a failed install under Downloads > Needs attention without removing installed versions. The compact texture filters leave more space for packs. In an approved Custom Magic Code's Settings, use Changed only and Review before saving. You can save with the code disabled. Reopening Settings restores your selection.
+
+Hold B or Escape for 800 ms to cancel startup. The on-screen button still works immediately. The Linux input helper filters out known non-Valve controllers when detecting Steam Deck gyro input.
+
+Graphics
+Offline Modern mode loads mesh profiles for The Great 3D Tune-Up, including weapons and hazards. The renderer corrects curved foliage clipping, detail distance, translucent materials and matching vehicle parts. The mod is a separate download and remains offline only.
+
+Keep the files from your download together. Supply your own supported game image. No ROM or separate mod package is included.

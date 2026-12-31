@@ -95,6 +95,16 @@ struct Resource {
     }
 };
 void ownership() {
+    Resource leaf;
+    LocalSceneryCapture foliage;
+    foliage.reset(1);
+    leaf.half(object + 0x48, 2);
+    assert(leaf.capture(foliage));
+    leaf.half(object + 0x48, 5);
+    assert(!leaf.capture(foliage));
+    leaf.half(object + 0x48, 2);
+    leaf.half(header + 0x30, 0);
+    assert(!leaf.capture(foliage));
     Resource input(true);
     LocalSceneryCapture cache;
     cache.reset(1);

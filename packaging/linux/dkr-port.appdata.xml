@@ -16,6 +16,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.29" date="2026-12-30" type="development">
+      <description>
+        <p>Restore missing visual models and fix billboard depth in offline Modern mode.</p>
+      </description>
+    </release>
     <release version="1.0.28" date="2026-12-29" type="stable">
       <description>
         <p>Improve fullscreen battles, multiplayer skies, character portraits and online lobby admission.</p>

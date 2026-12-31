@@ -43,6 +43,8 @@ Digest digest(std::span<const std::uint8_t> bytes) {
 class FixtureWorld final : public ex::OwnedGame {
   public:
     std::array<std::uint8_t, 16> state{};
+    ex::OwnedSceneView scene{};
+    std::function<void(std::uint32_t)> on_tick;
     std::uint32_t committed = 0;
     unsigned captures = 0, preparations = 0;
     ex::SimulationContract contract() const override {
@@ -57,7 +59,9 @@ class FixtureWorld final : public ex::OwnedGame {
         std::copy(in.begin(), in.end(), state.begin());
         return true;
     }
-    bool tick(std::uint32_t, const net::FrameInputs&, ex::TickOutput&, std::string&) override {
+    bool tick(std::uint32_t frame, const net::FrameInputs&, ex::TickOutput&, std::string&) override {
+        if (on_tick)
+            on_tick(frame);
         return true;
     }
     bool commit(std::uint64_t, std::uint32_t frame, std::span<const std::uint8_t>, bool, std::string&) override {
@@ -76,7 +80,7 @@ class FixtureWorld final : public ex::OwnedGame {
         return ex::PreparationStep::Ready;
     }
     ex::OwnedSceneView scene_view() const override {
-        return {};
+        return scene;
     }
     bool publish_current(std::uint64_t, std::uint32_t, std::string&) override {
         return true;
@@ -136,7 +140,10 @@ struct Fixture {
     }
     void go(Cursor at, std::uint64_t generation = 1, MemberId sender = 1, std::optional<PartySnapshot> roster = {}) {
         Write body;
-        body.at(at).n(generation).data(wire::roster(roster.value_or(hub->party.snapshot())));
+        body.at(at).n(generation);
+        if (runtime->private_adventure())
+            body.n(vacancy_mask(runtime->neutral), 1);
+        body.data(wire::roster(roster.value_or(hub->party.snapshot())));
         Write packet;
         packet.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(Msg::Go), 1).n(runtime->match).n(99).data(body.b);
         runtime->message(sender, packet.b, Clock::now());

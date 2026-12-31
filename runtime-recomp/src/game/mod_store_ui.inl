@@ -507,11 +507,11 @@ void StoreStartQueuedInstall(bool locked) {
     for (const auto& job : store->downloads) {
         if (!g_mod_store.install_after_download.contains(job.key) && job.intent != "activate")
             continue;
-        if (job.state == "Failed" || job.state == "Paused") {
+        if (job.state == "Failed" || job.state == "Install failed" || job.state == "Paused") {
             g_mod_store.install_after_download.erase(job.key);
             continue;
         }
-        if (job.state == "Ready to install" || job.state == "Install failed") {
+        if (job.state == "Ready to install") {
             StoreInstall(job, false);
             if (!g_mod_store.pending_key.empty())
                 g_mod_store.install_after_download.erase(job.key);

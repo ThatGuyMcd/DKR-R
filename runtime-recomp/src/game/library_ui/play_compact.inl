@@ -64,7 +64,9 @@ bool PlayShortcut(float width, int index, const char* id, const char* name, cons
     draw->AddRectFilled({a.x + 15.F, a.y + 11.F}, {a.x + 57.F, a.y + 53.F}, PaddockCol(0x155164), 10.F);
     const auto ink = PaddockCol(0x6BE5D3);
     auto point = [centre](float x, float y) { return ImVec2{centre.x + x, centre.y + y}; };
-    if (index == 0) {
+    if (index == 3) {
+        for (int i=0;i<3;i++) draw->AddRectFilled(point(-10.F+8.F*i,2.F-6.F*i),point(-5.F+8.F*i,10.F),ink,1.F);
+    } else if (index == 0) {
         draw->AddRect(point(-10, -10), point(10, 10), ink, 2.F, 0, 2.F);
         draw->AddRect(point(-5, -10), point(4, -3), ink, 0.F, 0, 1.5F);
         draw->AddRect(point(-6, 2), point(6, 10), ink, 0.F, 0, 1.5F);
@@ -90,6 +92,8 @@ bool PlayShortcut(float width, int index, const char* id, const char* name, cons
     PaddockEndPress(press, 10.F);
     return press.pressed;
 }
+
+#include "player_stats.inl"
 
 void DrawCompactPlay(float width, const PlayPageContext& play, PlayPageState& state, bool live, bool lobby,
                      bool launch_modal, bool can_focus) {
@@ -163,7 +167,7 @@ void DrawCompactPlay(float width, const PlayPageContext& play, PlayPageState& st
     const auto at = ImGui::GetCursorScreenPos();
     const float card = std::floor((width - 15.F) * .5F);
     const float inner = card - 36.F;
-    const float height = std::max(310.F, ImGui::GetContentRegionAvail().y - 14.F);
+    const float height = std::max(367.F, ImGui::GetContentRegionAvail().y - 14.F);
     const float left = at.x + 18.F;
     auto* draw = ImGui::GetWindowDrawList();
     ImDrawListSplitter layers;
@@ -256,6 +260,8 @@ void DrawCompactPlay(float width, const PlayPageContext& play, PlayPageState& st
         state.section = 2;
         state.section_changed = true;
     }
+    PaddockGap(10.F);
+    player_page::entry(inner);
     ImGui::EndGroup();
     layers.SetCurrentChannel(draw, 0);
     for (int i = 0; i < 2; ++i) {

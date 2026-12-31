@@ -1494,14 +1494,14 @@
     },
     {
       "id": "COPY-214",
-      "file": "runtime_online_ui.inl",
+      "file": "directory_ui.inl",
       "previous": "Your controls stay yours, whatever player number you get.",
-      "approved": "Choose your local control profile.",
+      "approved": "Your controls · Player ",
       "verification": "literal"
     },
     {
       "id": "COPY-215",
-      "file": "runtime_online_ui.inl",
+      "file": "lobby_sidebar.inl",
       "previous": "You race with",
       "approved": "Your controls",
       "verification": "literal"
@@ -1515,21 +1515,21 @@
     },
     {
       "id": "COPY-217",
-      "file": "runtime_online_ui.inl",
+      "file": "lobby_sidebar.inl",
       "previous": "The host supplies a separate online save. Your single-player progress is kept.",
       "approved": "Uses the host's online save. Offline progress stays separate.",
       "verification": "literal"
     },
     {
       "id": "COPY-218",
-      "file": "runtime_online_ui.inl",
+      "file": "lobby_sidebar.inl",
       "previous": "None on. Friends need none on too.",
       "approved": "None enabled.",
       "verification": "literal"
     },
     {
       "id": "COPY-219",
-      "file": "runtime_online_ui.inl",
+      "file": "lobby_sidebar.inl",
       "previous": " on. Friends need the same ones.",
       "approved": " enabled.",
       "verification": "literal"

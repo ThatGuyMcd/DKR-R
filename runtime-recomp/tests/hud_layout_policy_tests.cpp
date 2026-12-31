@@ -1,4 +1,5 @@
 #include "hud_layout_policy.hpp"
+#include "hud_reference_layout.hpp"
 #include "runtime_hud_layout.hpp"
 #include "virtual_pak_policy.hpp"
 
@@ -10,6 +11,16 @@
 using namespace dkr::runtime;
 
 int main() {
+    for (float aspect : {4.F / 3.F, 16.F / 10.F, 16.F / 9.F}) {
+        for (auto element : {26U, 34U, 59U}) {
+            const auto shared =
+                hud::reference::anchor(element, hud::Widget::Stopwatch, hud::groups::Scenario::Adventure, false, true);
+            assert(hud::reference::transform(hud::LayoutMode::FitToViewport, aspect, shared, 0, false).x == 0.F);
+            const auto solo =
+                hud::reference::anchor(element, hud::Widget::Stopwatch, hud::groups::Scenario::TimeTrial, false, false);
+            assert(solo == -1);
+        }
+    }
     for (int layout : {0, 1, 2, 3}) {
         for (int owner = -1; owner <= 4; ++owner) {
             for (std::size_t element = 0; element < 59; ++element) {

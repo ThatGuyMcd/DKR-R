@@ -64,4 +64,24 @@ inline std::optional<PackedInput> check_minigame_select_input(int world, bool ho
     return std::nullopt;
 }
 
+// Scripted Adventure only. P2 calls Taj from the island spawn and selects
+// hovercraft with normal controller inputs. Hold each press for five ticks.
+inline constexpr bool check_taj_visit_due(unsigned port, int level, int race_type, std::uint32_t age) {
+    // SceneView uses zero-based level numbers. The Web UI displays level + 1.
+    return port == 1 && level == 0 && race_type == 5 && age < 820;
+}
+
+inline PackedInput check_taj_visit_input(std::uint32_t frame) {
+    if (frame >= 7 && frame < 300 && (frame - 7) % 20 < 5)
+        return {0x2000, 0, 0};
+    const auto pulse = [frame](std::uint32_t start) { return frame >= start && frame - start < 5; };
+    if (pulse(355) || pulse(399) || pulse(509) || pulse(555))
+        return {0x8000, 0, 0};
+    if (pulse(475))
+        return {0, 0, -72};
+    if (pulse(700) || pulse(764))
+        return {0x4000, 0, 0};
+    return {};
+}
+
 } // namespace dkr::runtime::netplay::experimental

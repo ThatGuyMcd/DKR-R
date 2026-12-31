@@ -29,6 +29,31 @@ bool AutomaticStartHasMods() {
     return dkr::runtime::magic_codes::selected_mask() != 0;
 }
 
+bool HandleLaunchCancel(const SDL_Event& event) {
+    auto& cancel = dkr::library_ui::launch_cancel;
+    if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+        cancel.reset();
+    if (event.type == SDL_CONTROLLERDEVICEREMOVED)
+        cancel.release(2U + unsigned(event.cdevice.which));
+    if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+        if (event.type == SDL_KEYUP)
+            cancel.release(1);
+        else if (!event.key.repeat)
+            cancel.press(1, SDL_GetTicks());
+        return true;
+    }
+    if ((event.type == SDL_CONTROLLERBUTTONDOWN || event.type == SDL_CONTROLLERBUTTONUP) &&
+        event.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
+        const auto owner = 2U + unsigned(event.cbutton.which);
+        if (event.type == SDL_CONTROLLERBUTTONDOWN)
+            cancel.press(owner, SDL_GetTicks());
+        else
+            cancel.release(owner);
+        return true;
+    }
+    return false;
+}
+
 bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool syncing, double seconds,
                          bool returning = false, std::string_view receipts = {}) {
     auto* draw = ImGui::GetWindowDrawList();
@@ -54,7 +79,10 @@ bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool 
     const float mod_height = mods ? 14.F * scale + loading_height + 11.F * scale + 10.F * scale +
                                         (stage_height > 0 ? 11.F * scale + stage_height : 0)
                                   : 0;
-    const float caption = 38.F * scale + title_height + mod_height + (returning ? 0.F : 14.F * scale + button_height);
+    const auto hint = dkr::localisation::source("Hold B or Esc to cancel");
+    const float hint_height = std::max(reading.size, measure(reading, hint).y);
+    const float caption =
+        38.F * scale + title_height + mod_height + (returning ? 0.F : 24.F * scale + button_height + hint_height);
     layout = dkr::library_ui::startup_layout(size.x, size.y, caption);
     ImGui::SetCursorPos({(size.x - layout.logo) * .5F, layout.top});
     BrandBlock(layout.logo, layout.logo, false);
@@ -116,7 +144,19 @@ bool DrawStartingContent(const dkr::mods::ModLaunchView& state, bool mods, bool 
     ImGui::PopStyleVar(2);
     ImGui::SetWindowFontScale(saved_scale);
     ImGui::PopFont();
-    return pressed;
+    auto& cancel = dkr::library_ui::launch_cancel;
+    cancel.show();
+    const auto now = SDL_GetTicks();
+    y += button_height + 10.F * scale;
+    line(reading, hint, hint_height);
+    const float progress = cancel.progress(now);
+    if (progress > 0.F)
+        draw->AddRectFilled({panel.x + padding, y + 4.F * scale},
+                            {panel.x + padding + inner * progress, y + 8.F * scale}, IM_COL32(255, 218, 112, 255));
+    if (!pressed && !cancel.consume(now))
+        return false;
+    cancel.reset();
+    return true;
 }
 
 bool DrawAutomaticStart(dkr::library_ui::AutomaticStart& automatic, LauncherBackgroundTexture& background,

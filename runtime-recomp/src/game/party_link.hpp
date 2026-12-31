@@ -1,5 +1,6 @@
 #pragma once
 #include "party.hpp"
+#include "seat_return.hpp"
 #include "netplay/netplay_types.hpp"
 #include "netplay/session_transport.hpp"
 #include "netplay/secure_channel.hpp"
@@ -67,6 +68,20 @@ struct LinkOutgoing {
     std::chrono::steady_clock::time_point queued = std::chrono::steady_clock::now();
 };
 enum class WatchCamera : unsigned { AllSplits, Follow, Director };
+// Private Adventure. Only the host validates the returning account. The
+// viewer can echo one short-lived offer, never select a port by itself.
+struct ReturnOffer {
+    unsigned port = RacingPorts;
+    std::uint64_t lease = 0, epoch = 0, generation = 0;
+    bool race = false;
+    unsigned choice = 0; // 0 available, 1 now, 2 after this race
+    std::chrono::steady_clock::time_point expires{};
+    bool current(const PartySnapshot& party) const {
+        return port < RacingPorts && epoch && lease && generation == party.generation &&
+               !party.handover && party.controls[port].generation == lease &&
+               std::chrono::steady_clock::now() < expires;
+    }
+};
 struct LinkView {
     bool enabled = false, host = false, admitted = false, running = false, stopping = false;
     MemberId local = 0;
@@ -76,6 +91,7 @@ struct LinkView {
     WatchCamera camera = WatchCamera::Follow;
     unsigned target = 0;
     std::vector<std::pair<unsigned, MemberId>> swaps;
+    ReturnOffer recovery;
 };
 // DirectSession retains ownership of authentication and the WebRTC transport.
 // Its member functions service this object while holding their existing lock;
@@ -93,6 +109,11 @@ struct PartyLink {
     // Only a dedicated, nonplaying authority may reserve an orphaned port
     // during a live match. Community hosts retain their normal teardown.
     bool coordinator = false;
+    // Player-hosted Adventure only. Keep the controller lease fixed until
+    // the survivors agree on a checkpoint. The transport retires immediately.
+    std::array<MemberId, RacingPorts> departed{};
+    SeatReturns returns;
+    ReturnOffer recovery, requested_recovery;
     bool running = false, stopping = false, returned = false, start_requested = false, ready_requested = false,
          ready_value = false;
     bool launch_sent = false, stop_requested = false;
@@ -153,6 +174,7 @@ bool prepare_racing_ports(Party& party, std::string& error);
 void party_request_swap(const void* session, unsigned port, MemberId incoming);
 void party_approve_swap(const void* session, unsigned port, MemberId incoming);
 void party_cancel_swap(const void* session);
+bool party_choose_return(const void* session, const ReturnOffer& shown, bool after_race);
 bool party_waiting_role(const void* session, MemberId member, bool racer, std::string& error);
 void party_bootstrap_seed(std::span<const std::uint8_t> seed);
 bool party_bootstrap_active();

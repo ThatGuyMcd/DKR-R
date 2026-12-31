@@ -240,10 +240,18 @@ std::vector<std::uint8_t> frames(std::span<const ConfirmedFrame> values) {
         w.cursor(f.cursor);
         for (auto p : f.inputs)
             input(w, p);
-        if (f.game_select_owner > RacingPorts)
+        if (f.game_select_owner > RacingPorts || (f.adventure_leases && f.game_select_owner))
             throw std::runtime_error("Invalid spectator Game Select owner.");
-        w.word((f.game_select_owner << 1U) | unsigned(f.scene_boundary), 1);
-        if (f.game_select_owner) {
+        const bool retired = !f.game_select_owner && !f.adventure_leases && f.vacant_seats;
+        if (retired && f.vacant_seats == 0xFF)
+            throw std::runtime_error("No Adventure driver left.");
+        w.word((f.game_select_owner << 1U) | unsigned(f.scene_boundary) | (retired ? 0x80U : 0U) |
+                   (f.adventure_leases ? 0x40U : 0U), 1);
+        if (retired)
+            w.word(f.vacant_seats, 1);
+        if (f.game_select_owner || f.adventure_leases) {
+            if (f.adventure_leases && (f.vacant_seats == 0xFF || !f.seat_leases[0]))
+                throw std::runtime_error("Invalid Adventure controller leases.");
             w.word(f.vacant_seats, 1);
             // Generation one is the original driver. Most frames need only the mask.
             unsigned changed = 0;
@@ -279,16 +287,28 @@ bool frames(std::span<const std::uint8_t> bytes, std::vector<ConfirmedFrame>& ou
             for (auto& p : f.inputs)
                 p = input(r);
             const auto scene = r.word(1);
-            if ((scene >> 1U) > RacingPorts)
+            const bool retired = (scene & 0x80U) != 0;
+            f.adventure_leases = (scene & 0x40U) != 0;
+            const auto picker = (scene & 0x3FU) >> 1U;
+            if (f.adventure_leases && (picker || retired))
+                throw std::runtime_error("Conflicting spectator controller modes.");
+            if (picker > RacingPorts || (retired && picker))
                 throw std::runtime_error("Invalid spectator Game Select owner.");
             f.scene_boundary = (scene & 1U) != 0;
-            f.game_select_owner = std::uint8_t(scene >> 1U);
-            if (f.game_select_owner) {
+            f.game_select_owner = std::uint8_t(picker);
+            if (retired) {
+                f.vacant_seats = std::uint8_t(r.word(1));
+                if (!f.vacant_seats || f.vacant_seats == 0xFF)
+                    throw std::runtime_error("Invalid Adventure departure mask.");
+            }
+            if (f.game_select_owner || f.adventure_leases) {
                 f.vacant_seats = std::uint8_t(r.word(1));
                 const auto changed = r.word(1);
                 for (unsigned p = 0; p < RacingPorts; ++p)
                     f.seat_leases[p] = (changed & (1U << p)) ? r.word(8) : 1;
-                if (f.vacant_seats & (1U << (f.game_select_owner - 1U)))
+                if (f.adventure_leases && (f.vacant_seats == 0xFF || !f.seat_leases[0]))
+                    throw std::runtime_error("Invalid Adventure controller leases.");
+                if (f.game_select_owner && (f.vacant_seats & (1U << (f.game_select_owner - 1U))))
                     throw std::runtime_error("Spectator picker is no longer racing.");
             }
             const auto n = r.word(2);

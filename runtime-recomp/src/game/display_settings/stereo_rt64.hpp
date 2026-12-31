@@ -4,6 +4,7 @@
 // global RT64 presenter. Each resolved image is copied while both maps
 // are pinned, and the composed target goes through the ordinary VI once.
 #include "policy.hpp"
+#include "../decode_snapshot_copy.hpp"
 #include "hle/rt64_application.h"
 #include "hle/rt64_present_queue.h"
 #include "hle/rt64_rdp.h"
@@ -280,7 +281,9 @@ class StereoPair final {
             for (unsigned eye = 0; eye < 2; ++eye) {
                 auto& arena = scratch_[eye];
                 arena.resize(DKR_CAMERA_KERNEL_BYTES);
-                std::memcpy(arena.data(), retained.data(), retained.size());
+                // Compare each eye against its own retired arena. This
+                // also repairs renderer writebacks on unchanged guest pages.
+                dkr::runtime::refresh_decode_snapshot(arena.data(), retained);
                 std::fill(arena.begin() + retained.size(), arena.end(), 0);
                 app.state->extended = guard.extended;
                 app.state->setRefreshRate(0); // A held, complete pair only. No intermediate frames.

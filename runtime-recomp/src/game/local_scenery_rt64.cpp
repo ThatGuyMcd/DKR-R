@@ -117,7 +117,7 @@ void LocalSceneryRT64Pass::prepare_live(std::span<const dkr_owned_draw_event> ev
             const auto object = word(list + i * 4), header = word(object + 0x40);
             const auto behaviour = half(object + 0x48), flags = half(object + 6);
             if (flags & 0xD080U || byte(header + 0x53) != 1 ||
-                (behaviour != 0 && !enhancements::is_animated_scenery_behaviour(behaviour) &&
+                (behaviour != 0 && behaviour != 2 && !enhancements::is_animated_scenery_behaviour(behaviour) &&
                  !enhancements::is_billboard_or_effect_behaviour(behaviour) &&
                  !enhancements::is_water_or_lava_behaviour(behaviour)))
                 continue;

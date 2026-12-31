@@ -71,6 +71,24 @@ bool OlPartySwap(unsigned port, lobby_party::MemberId outgoing, lobby_party::Mem
     return valid;
 }
 void DrawOlSpectatorChoices(float width) {
+    const auto& link = g_ol_party.link;
+    const auto& offer = link.recovery;
+    if (OlPartyWatching() && link.running && !link.stopping && !link.host && offer.current(link.party)) {
+        if (offer.choice) {
+            OlParagraph(offer.choice == 2 ? "The CPU will finish this race for you."
+                                          : "Syncing your place. Keep watching until control returns.",
+                        14.F, kOlCream, width);
+        } else {
+            OlParagraph("The CPU keeps driving until your game catches up.", 14.F, kOlCream, width);
+            const bool now = OlButton("Rejoin now");
+            const bool later = offer.race && OlButton("Return after this race");
+            if (now || later) {
+                const bool sent = lobby_party::party_choose_return(&dkr::runtime::netplay::session(), offer, later);
+                OlNotify(sent ? "Waiting for the host to confirm your return." : "The return offer changed.");
+            }
+        }
+        PaddockGap(8.F);
+    }
     static const std::vector<std::string> modes{"All splits", "Follow player", "T.T.-style director"};
     int camera = int(g_ol_party.link.camera);
     if (OlSelect("spectator-camera", "Watch camera", &camera, modes, width))
@@ -108,7 +126,7 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
     const char* action = OlPartyWatching() ? (OlPartyLive() ? "Request a place" : "View players") : "Manage players";
     const float button = OlButtonWidth(action);
     const bool pair = width - button - 12.F >= 230.F;
-    OlParagraph("SPECTATORS " + std::to_string(OlPartySpectators()) + " / 8", 17.F, kOlCream,
+    OlParagraph("SPECTATORS " + std::to_string(OlWatchingCount()) + " / 8", 17.F, kOlCream,
                 pair ? width - button - 12.F : width, true);
     const float label_height = ImGui::GetItemRectSize().y;
     ImGui::SetCursorScreenPos(pair ? ImVec2{at.x + width - button, at.y} : ImVec2{at.x, at.y + label_height + 8.F});
@@ -124,8 +142,9 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
     float x = 0, y = 0;
     unsigned count = 0;
     const auto routes = dkr::relay::view(&dkr::runtime::netplay::session());
+    const bool managed = OlManagedRoom();
     for (const auto& m : g_ol_party.link.party.members)
-        if (m.role == lobby_party::Role::Spectator) {
+        if (OlVisibleObserver(m, managed)) {
             ++count;
             ImGui::PushID(std::to_string(m.id).c_str());
             const std::string name =
@@ -184,6 +203,14 @@ void DrawOlPartySpectators(float width, const OnlineFrame& frame) {
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::SameLine();
+            }
+            if (frame.in_lobby) {
+                if (OlButton("Overlays")) {
+                    g_online_page.section = OlSection::Overlays;
+                    ImGui::CloseCurrentPopup();
+                }
+                if (ImGui::GetContentRegionAvail().x > 200.F)
+                    ImGui::SameLine();
             }
             if (OlButton("Back to watching") ||
                 (ImGui::IsWindowFocused() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
@@ -371,7 +398,10 @@ void DrawOlPartyDialogs(const OnlineFrame& frame) {
         const float height = std::min(62.F * g_ol_party.link.party.members.size(),
                                       std::max(100.F, ImGui::GetIO().DisplaySize.y * .6F - 140.F));
         ImGui::BeginChild("##restored-party-members", {width, height}, false);
+        const bool managed = OlManagedRoom();
         for (const auto& m : g_ol_party.link.party.members) {
+            if (m.role == lobby_party::Role::Spectator && !OlVisibleObserver(m, managed))
+                continue;
             ImGui::PushID(std::to_string(m.id).c_str());
             const float inner = std::max(1.F, ImGui::GetContentRegionAvail().x);
             const std::string label = m.name + (m.role == lobby_party::Role::Spectator

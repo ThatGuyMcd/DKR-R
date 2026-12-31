@@ -42,8 +42,18 @@ identities below in place for ordinary player-hosted sessions.
 
 | Revision | Define | Contract |
 |---|---|---|
-| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849` |
-| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50` |
+| US v1.0 (v77) | `DKR_OWNED_BUILD_ID_V77` | `b2c466f3e39d1caa4946e5b93736574db11845737638a3869ca6f51efcc10a9a` |
+| US v1.1 (v80) | `DKR_OWNED_BUILD_ID_V80` | `e908efa0bbb39d905c39e454e11de3b78c43f07a48616e334a881e0378d779c8` |
+
+Both owners approved a separate v1.0.29 contract for Adventure. The retained
+vehicle roster and human key contact rule change simulated state. All peers
+must use a matching engine. The eight-human boss rule stays in force.
+After a hosted Adventure departure, the last intact input cursor and its
+proof must agree. The inactive controller changes over to computer driving
+after the prediction window. A scene transition carries committed losses
+into the next epoch. Spectator frame bit 7 of the scene byte indicates one
+following physical-port mask when there is no official Game Select owner.
+It never grants control, changes a roster lease or moves the session save.
 
 Both owners approved first-racer control of Game Select for the three official
 rooms. The launch policy includes the first remaining racer's one-based port.
@@ -72,11 +82,48 @@ The rollback test frontend (`DKR-R-RollbackTest`, not shipped) negotiates
 An ordinary race with eight human drivers waits for the last driver before
 awarding progress and returning to the hub. Smaller groups, challenges and
 boss races keep their previous rules. This supersedes the private first-win
-Adventure test build on both ROM revisions.
+Adventure test build on both ROM revisions. In hosted Adventure a confirmed
+replacement continues to count towards the race finish. Its original player
+can resume on a confirmed lease transition. Stock CPU opponents keep their
+usual finish rules.
 
 ## Provenance
 
-For each revision the current contract is
+For each revision the first private Adventure candidate used
+`sha256("<v1.0.28 contract>|adventure-party-v29")`. Hash that lowercase
+hexadecimal result again with the suffix `|taj-model-cache-v1`. This
+separates peers with the stock Adventure checkpoint cache from the earlier
+candidate. Stock Adventure preserves the original model indices and moves the
+table into 100 reserved cells so Taj can create a vehicle before retiring the
+old one. ModWorld keeps its own asset namespace.
+For the next private candidate hash that result again with
+`|adventure-driver-lease-v1`. This separates the new checkpointed driver
+bindings, finish decisions and confirmed handbacks from older simulations.
+For the Taj visitor change, hash that lowercase hexadecimal result once more
+with the suffix `|adventure-taj-visitor-v1`. This separates peers using a
+single leader's inputs from peers with a checkpointed visitor, lease,
+dialogue camera and vehicle transition.
+The joint candidate hashes the visitor result with the suffix
+`|adventure-portrait-bindings-v1` to include the new owned guest hooks for
+the hub leader and Trophy rows on both US revisions.
+The private replacement-clock candidate hashes each lowercase hexadecimal
+portrait contract with the suffix `|adventure-replacement-clock-v1`. A CPU
+driving for a departed player now accrues time in that racer's lap counters.
+The next private candidate hashes each lowercase hexadecimal clock contract
+with `|adventure-replacement-splits-v1`. The crossing tick belongs to the
+old lap. The replacement advances the split index after AI movement, so
+drivers returning on a later lap keep their completed splits.
+The clock contracts were
+`44547efa2f2b12152ee8b0760de6c35471443a631cc0d71044bd322b9d2fb24f` (v77)
+and `967101753d776598d489ece0ddb672e06c1b8307e1b8efa27fb7ff16e8101bed` (v80).
+The portrait contracts were
+`08421a64d579c5a05a9581cb480533b0dd23773ed82b621b6f8615bc24f33322` (v77)
+and `567c48de5b3a240e432b8ab7627ca98a57a85a667f6fef144476451701f694a4` (v80).
+The preceding v1.0.28 values were
+`826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849` (v77)
+and `2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50` (v80).
+
+For each revision the v1.0.28 contract was
 `sha256("<previous contract>|official-game-select-first-racer-v1")`.
 Use the lowercase hexadecimal string from the previous build. Bits 3 through
 6 in the launch policy encode the one-based port. Zero preserves ordinary

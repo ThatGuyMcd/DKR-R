@@ -8,6 +8,11 @@
 #include <string_view>
 
 namespace dkr::runtime::platform {
+// Some evdev versions report no vendor at all. A known non-Valve
+// device must never be mistaken for the Deck's built-in IMU.
+constexpr bool generic_deck_gyro_candidate(std::size_t devices, std::uint16_t vendor) {
+    return devices == 1 && (vendor == 0 || vendor == 0x28de);
+}
 
 enum class InputBackend : std::uint8_t {
     Automatic = 0,

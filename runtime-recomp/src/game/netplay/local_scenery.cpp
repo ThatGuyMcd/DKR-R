@@ -168,7 +168,9 @@ LocalScenerySprite read_sprite(const Reader& r, std::uint32_t object, std::uint3
     r.physical(header, 0x60, 4);
     // BHV_SCENERY, MODEL_TYPE_SPRITE, NO_MULTIPLAYER only. Do not accidentally
     // cache collected balloons, weapons, cutscene actors or other freed objects.
-    if (r.byte(header + 0x53) != 1 || (removed && (r.half(object + 0x48) != 0 || !(r.half(header + 0x30) & 0x40U))))
+    const auto behaviour = r.half(object + 0x48);
+    if (r.byte(header + 0x53) != 1 ||
+        (removed && ((behaviour != 0 && behaviour != 2) || !(r.half(header + 0x30) & 0x40U))))
         throw std::runtime_error("not removed retail scenery");
     const auto model = r.byte(object + 0x3A), models = r.byte(header + 0x55);
     if (!models || models > 32 || model >= models)

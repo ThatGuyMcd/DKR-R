@@ -71,16 +71,20 @@ static void DrawRaceFaces() {
     if (scale <= 0)
         return;
     auto* draw = ImGui::GetBackgroundDrawList();
-    for (unsigned pass = 0; pass <= f::Slots; ++pass) {
-        const auto p = pass == f::Slots ? view.local : pass;
-        if (p >= f::Slots || (pass != f::Slots && p == view.local) || !(view.mask & (1U << p)))
+    for (unsigned pass = 0; pass <= f::Slots + 1; ++pass) {
+        const bool hub = pass == f::Slots + 1;
+        const auto p = hub ? layout.leader : pass == f::Slots ? view.local : pass;
+        if (p >= f::Slots || (pass < f::Slots && p == view.local) || !(view.mask & (1U << p)))
             continue;
         const auto& dot = layout.dots[p];
-        if (!dot.valid)
+        if (!hub && !dot.valid)
             continue;
-        const ImVec2 centre{size.x * .5f + (dot.x + anchor.x + mapShift) * scale,
-                            size.y * .5f + (dot.y + anchor.y) * scale};
-        const float rad = (layout.rankings ? 6.25f : 5.f) * scale;
+        const float gutter = modern && dkr::runtime::hud::mode() == dkr::runtime::hud::LayoutMode::FitToViewport
+                                 ? dkr::runtime::hud::fullscreen_gutter_authored(aspect)
+                                 : 0.f;
+        const ImVec2 centre{size.x * .5f + (hub ? 138.f + gutter : dot.x + anchor.x + mapShift) * scale,
+                            size.y * .5f + (hub ? -102.f : dot.y + anchor.y) * scale};
+        const float rad = (layout.rankings || hub ? 6.25f : 5.f) * scale;
         const float edge = std::max(1.f, .72f * scale);
         draw->AddCircleFilled(centre, rad + edge * 1.7f, IM_COL32(6, 26, 40, 244), 24);
         draw->AddCircleFilled(centre, rad + edge,

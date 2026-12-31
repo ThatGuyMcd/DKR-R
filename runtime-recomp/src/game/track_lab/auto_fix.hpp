@@ -101,7 +101,11 @@ inline bool restore_balloon(Project& p) {
 }
 } // namespace fix_detail
 
-inline FixPreview preview_fixes(const Project& source, std::uint64_t revision = 0) {
+struct FixSelection {
+    bool collision{true}, raceLine{true}, checkpoints{true}, starts{true}, course{true};
+};
+
+inline FixPreview preview_fixes(const Project& source, std::uint64_t revision = 0, FixSelection selected = {}) {
     FixPreview out;
     out.revision = revision;
     auto copy = std::make_unique<Project>(source);
@@ -110,26 +114,48 @@ inline FixPreview preview_fixes(const Project& source, std::uint64_t revision = 
         if (n)
             out.changes.push_back(what + " (" + std::to_string(n) + ")");
     };
-    if (p.name.empty() && valid_slug(p.id)) {
+    if (selected.course && p.name.empty() && valid_slug(p.id)) {
         p.name = p.id;
         out.changes.push_back("Use the course ID as its name");
     }
-    if (p.laps < 1 || p.laps > 5) {
+    if (selected.course && (p.laps < 1 || p.laps > 5)) {
         p.laps = std::clamp(p.laps, 1, 5);
         out.changes.push_back("Set lap count to " + std::to_string(p.laps));
     }
     if (p.sourceStructure.empty() && p.sourceCollectables.empty()) {
-        count("Remove repeated gates", fix_detail::repeated_gates(p));
-        count("Assign unused start slots", fix_detail::assign_grid(p));
-        if (fix_detail::restore_balloon(p))
+        if (selected.raceLine && uses_gates(p) &&
+            std::none_of(p.objects.begin(), p.objects.end(), [](const Object& o) {
+                return o.type == "checkpoint" || o.type == "loop_in" || o.type == "loop_out";
+            })) {
+            // Match the exporter. Never move a gate or resample the route here.
+            int adjusted = 0;
+            for (auto& point : p.samples) {
+                if (!std::isfinite(point.width) || point.width <= 0 || !std::isfinite(point.laneOffset))
+                    continue;
+                const auto limit = std::clamp(point.width, 120.f, 2200.f) * .25f;
+                const auto lane = std::clamp(point.laneOffset, -limit, limit);
+                if (lane != point.laneOffset) {
+                    point.laneOffset = lane;
+                    ++adjusted;
+                }
+            }
+            count("Bring racing lines within lane limits", adjusted);
+        }
+        if (selected.checkpoints)
+            count("Remove repeated gates", fix_detail::repeated_gates(p));
+        if (selected.starts)
+            count("Assign unused start slots", fix_detail::assign_grid(p));
+        if (selected.course && fix_detail::restore_balloon(p))
             out.changes.push_back("Restore one Nest Gardens balloon");
     }
-    auto mesh = repair_geometry(p);
-    count("Remove collapsed faces", mesh.collapsed);
-    count("Remove duplicate faces", mesh.duplicates);
-    count("Improve thin triangle pairs", mesh.flippedPairs);
-    if (mesh.collapsed || mesh.duplicates || mesh.flippedPairs)
-        p.customMesh = true;
+    if (selected.collision) {
+        auto mesh = repair_geometry(p);
+        count("Remove collapsed faces", mesh.collapsed);
+        count("Remove duplicate faces", mesh.duplicates);
+        count("Improve thin triangle pairs", mesh.flippedPairs);
+        if (mesh.collapsed || mesh.duplicates || mesh.flippedPairs)
+            p.customMesh = true;
+    }
     if (!out.changes.empty()) {
         for (const auto& issue : inspect(p))
             ++(issue.blocking ? out.blockers : out.warnings);

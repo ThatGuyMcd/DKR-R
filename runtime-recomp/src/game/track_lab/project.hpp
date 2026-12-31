@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <memory>
 #include <vector>
 
 namespace dkr::track_lab {
@@ -32,6 +33,7 @@ enum class TextureSides { Both, Front, Original, Inherit };
 // Face overrides travel with the existing editor-only attributes on split,
 // clone, import and save. These bits are never written to a game batch.
 constexpr unsigned sideMask = 0xc0000u;
+constexpr unsigned localPropTexture = 0x400000u; // Preview slot in a local ROM model or sprite, never a course tile.
 inline TextureSides face_sides(const Face& f) {
     switch (f.renderFlags & sideMask) {
     case 0x40000u:
@@ -84,7 +86,27 @@ struct Object {
     float yaw{};
     int value{};
 };
+struct PropModel {
+    std::string id, name;
+    Mesh mesh;
+    Vec3 pivot;
+    int revision{1};
+    bool favourite{};
+    int romIndex{-1};
+    std::shared_ptr<const Mesh> original;
+    std::string pendingEdits; // Sparse numeric edits until the stock bank is available.
+    bool billboard{};
+    int spriteIndex{-1};
+};
+struct PropInstance {
+    std::string model;
+    Vec3 pos, rotation, scale{1, 1, 1};
+    int group{};
+    int material{-1}, surface{255}; // Decorative by default. -1 inherits the model collision.
+};
 struct Project {
+    std::vector<PropModel> models;
+    std::vector<PropInstance> instances;
     std::string id, name, author, description;
     std::vector<Point> route;   // closed, y up, bank in degrees, width full road
     std::vector<Point> samples; // sampled center line at each mesh ring (no repeated end)

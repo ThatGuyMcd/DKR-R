@@ -143,6 +143,16 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertIn("Original graphics restored. Modern settings kept.", values)
         self.assertIn("UNDO", values)
 
+    def test_directory_pre_race_controls(self):
+        directory = source("directory_ui.inl").raw
+        self.assertIn('"Your controls · Player " + std::to_string(g_online_input_profile + 1)', directory)
+        self.assertIn('ImGui::OpenPopup("Before you race##directory")', directory)
+        self.assertIn("DrawOlSidebarReadiness(", directory)
+        sidebar = source("lobby_sidebar.inl").raw
+        self.assertIn('OlSelect("local-profile", "Your controls", &g_online_input_profile', sidebar)
+        self.assertIn('ImGui::OpenPopup("Your View##directory")', directory)
+        self.assertIn("DrawOlLocalView(", directory)
+
     def test_reviewed_inventory(self):
         inventory = json.loads((Path(__file__).with_name("launcher_copy_inventory.json")).read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(inventory["entries"]), 400)

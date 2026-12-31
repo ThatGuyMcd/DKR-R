@@ -27,8 +27,18 @@ inline constexpr std::uint32_t OfficialRollbackVersion = 4;
 // edit here, never because a source file changed, and a change makes this
 // build refuse older incompatible peers. cmake/OnlineIdentity.cmake reads them into
 // the DKR_OWNED_BUILD_ID_V77/V80 compile definitions.
-#define DKR_LEGACY_OWNED_BUILD_ID_V77 "826e882f2f2f7551673016269dc2e5a290e37db1845522c81564be4f23f41849"
-#define DKR_LEGACY_OWNED_BUILD_ID_V80 "2a501f3d67aa0460c131c5b102f678d96cd8489d6f055c80b379b70aa939ef50"
+// Both owners approved the .29 Adventure changes. Append |adventure-party-v29
+// to each .28 hexadecimal contract before hashing, as recorded in the contract.
+// The final .29 Adventure cache layout adds |taj-model-cache-v1 to that
+// digest before hashing again. Never mix with the earlier private candidate.
+// The confirmed driver handoff adds |adventure-driver-lease-v1 to the
+// cache identity before hashing. Checkpoints include physical seat leases.
+// After the visitor and portrait changes, hash each portrait contract with
+// |adventure-replacement-clock-v1. CPU replacements now keep the racer clock.
+// Hash each replacement-clock contract with |adventure-replacement-splits-v1.
+// CPU drivers now advance counted laps after crossing the line.
+#define DKR_LEGACY_OWNED_BUILD_ID_V77 "b2c466f3e39d1caa4946e5b93736574db11845737638a3869ca6f51efcc10a9a"
+#define DKR_LEGACY_OWNED_BUILD_ID_V80 "e908efa0bbb39d905c39e454e11de3b78c43f07a48616e334a881e0378d779c8"
 
 // The owned engine identity (experimental_runtime.cpp runtime_engine_identity,
 // the manifest's owned_engine_hash) is sha256 of the owned adapter identity

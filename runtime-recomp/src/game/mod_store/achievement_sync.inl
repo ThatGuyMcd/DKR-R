@@ -12,6 +12,9 @@ void bind_collection() {
     if (collection_owner != id) {
         badges::select_profile(id, ++collection_generation);
         collection_owner = std::move(id);
+        dkr::play_stats::reset_profile();
+        dkr::play_stats::panel.take();
+        dkr::play_stats::panel.show({});
         cv.notify_all();
     }
 }

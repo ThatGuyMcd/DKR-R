@@ -16,7 +16,7 @@ struct Board {
     std::array<char, 2001> details{}, comment{};
     std::array<char, 601> media{}, link{};
     Json events = Json::array(), comments = Json::array(), guests = Json::array();
-    std::set<std::string> seen;
+    std::set<std::string> seen, hidden_comments;
     std::vector<Notice> notices;
     Clock::time_point next{};
     Clock::time_point web_until{};
@@ -298,9 +298,23 @@ void show(Json& row) {
                 if (board.comments.empty())
                     ImGui::TextWrapped("No comments yet.");
                 for (const auto& c : board.comments) {
-                    ImGui::TextWrapped("%s · %s", c.value("name", "").c_str(), c.value("body", "").c_str());
-                    if (c.value("removable", 0) && ImGui::SmallButton(("Remove##" + c.value("id", "")).c_str()))
-                        send({{"action", "remove"}, {"event", id}, {"comment", c.at("id")}});
+                    const auto key = id + "/" + c.at("id").dump();
+                    ImGui::PushID(key.c_str());
+                    if (board.hidden_comments.contains(key)) {
+                        ImGui::TextWrapped("Hidden for you this session.");
+                        if (ImGui::SmallButton("Show"))
+                            board.hidden_comments.erase(key);
+                    } else {
+                        ImGui::TextWrapped("%s · %s", c.value("name", "").c_str(), c.value("body", "").c_str());
+                        if (ImGui::SmallButton("Hide for me"))
+                            board.hidden_comments.insert(key);
+                        if (c.value("removable", 0)) {
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Remove"))
+                                send({{"action", "remove"}, {"event", id}, {"comment", c.at("id")}});
+                        }
+                    }
+                    ImGui::PopID();
                     ImGui::Separator();
                 }
             }
@@ -420,26 +434,58 @@ void DrawCommunityEvents() {
         }
         ImGui::End();
     }
-    std::erase_if(board.notices, [](const auto& n) { return n.expires <= Clock::now(); });
-    if (!board.notices.empty()) {
-        const auto& n = board.notices.front();
-        ImGui::SetNextWindowPos({size.x - 18.F, size.y - 18.F}, ImGuiCond_Always, {1, 1});
-        ImGui::SetNextWindowSize({std::min(380.F, size.x * .85F), 0});
-        if (ImGui::Begin("##community-notice", nullptr,
-                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextWrapped("%s", n.title.c_str());
-            const bool selected = ImGui::Button(n.rom.empty() ? "View events" : "Join");
-            ImGui::SameLine();
-            if (ImGui::Button("Dismiss") || selected) {
-                if (selected) {
-                    if (n.rom.empty())
-                        OpenCommunityEvents();
-                    else
-                        join(n);
-                }
-                board.notices.erase(board.notices.begin());
-            }
-        }
-        ImGui::End();
+}
+
+void DrawCommunityNotification(float& occupied) {
+    using namespace community_ui;
+    const auto now = Clock::now();
+    std::erase_if(board.notices, [now](const auto& notice) { return notice.expires <= now; });
+    if (board.notices.empty())
+        return;
+
+    const auto& notice = board.notices.front();
+    const bool race = !notice.rom.empty();
+    const auto size = ImGui::GetIO().DisplaySize;
+    const int position = std::clamp(g_friend_online_notification_position, 0, 3);
+    const float offset = OverlayStackOffset(position, true, true) + occupied;
+    if (offset + 232.F > size.y)
+        return;
+    const bool right = position == 1 || position == 3, bottom = position >= 2;
+    const float width = std::min(std::max(1.F, size.x - 36.F), std::clamp(size.x * .30F, 330.F, 430.F));
+    ImGui::SetNextWindowPos({right ? size.x - 18.F : 18.F, bottom ? size.y - 18.F - offset : 18.F + offset},
+                            ImGuiCond_Always, {right ? 1.F : 0.F, bottom ? 1.F : 0.F});
+    ImGui::SetNextWindowSize({width, 0});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.F);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {17.F, 12.F});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.F);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, PaddockRgb(0x0A202D, 244));
+    ImGui::PushStyleColor(ImGuiCol_Border, kAccent);
+    ImGui::SetNextWindowBgAlpha(.94F);
+    bool selected = false, dismiss = false;
+    if (ImGui::Begin("##community-notice", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                                       ImGuiWindowFlags_NoSavedSettings |
+                                                       ImGuiWindowFlags_NoFocusOnAppearing)) {
+        PaddockText(PaddockSign(18.F, 1.16F), PaddockRgb(0xFFD075), race ? "QUICK RACE" : "COMMUNITY EVENT",
+                    width - 34.F);
+        PaddockText(PaddockReading(16.F, true, 1.2F), PaddockRgb(0xEFFBFF), notice.title, width - 34.F);
+        if (race && notice.mode == "compatibility")
+            PaddockText(PaddockReading(14.F, false, 1.2F), PaddockRgb(0xB9D2DF), "Compatibility Mode", width - 34.F);
+        ImGui::Dummy({0, 8});
+        const float button = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * .5F;
+        selected = PaddockButton(race ? "Join" : "View events", PaddockButtonKind::Confirm, button, 40.F);
+        ImGui::SameLine();
+        dismiss = PaddockButton("Dismiss", PaddockButtonKind::Plain, button, 40.F);
     }
+    occupied += std::max(ImGui::GetWindowHeight(), ImGui::GetCursorPosY() + 14.F) + 10.F;
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
+    if (selected) {
+        if (race)
+            join(notice);
+        else
+            OpenCommunityEvents();
+    }
+    if (selected || dismiss)
+        board.notices.erase(board.notices.begin());
 }

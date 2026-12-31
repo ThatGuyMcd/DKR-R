@@ -686,6 +686,24 @@ int main(int argc, char** argv) {
         io.IniFilename = nullptr;
         io.FontGlobalScale = 1.15F;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        // The opt-in harness owns this ImGui context. Do not install a race
+        // overlay or make the controller drive the status panel during play.
+        auto& style = ImGui::GetStyle();
+        style.WindowPadding = {16.F, 14.F};
+        style.ItemSpacing = {8.F, 8.F};
+        style.FramePadding = {10.F, 7.F};
+        style.FrameRounding = 8.F;
+        style.FrameBorderSize = 1.F;
+        style.Colors[ImGuiCol_WindowBg] = ImColor(8, 30, 44);
+        style.Colors[ImGuiCol_Text] = ImColor(215, 235, 245);
+        style.Colors[ImGuiCol_Border] = ImColor(49, 137, 158);
+        style.Colors[ImGuiCol_Button] = ImColor(12, 86, 120);
+        style.Colors[ImGuiCol_ButtonHovered] = ImColor(17, 111, 149);
+        style.Colors[ImGuiCol_ButtonActive] = ImColor(13, 69, 96);
+        SDL_SetWindowMinimumSize(status_window, 360, 270);
+        bool confirm_end = false, focus_game = true, focus_keep = false;
+        const char* copy_feedback = nullptr;
+        double feedback_until = 0.;
         require(ImGui_ImplSDL2_InitForSDLRenderer(status_window, ui_renderer), "Cannot initialise test status input");
         require(ImGui_ImplSDLRenderer2_Init(ui_renderer), "Cannot initialise test status drawing");
         // Owner/renderer lifetime is bounded by joining BEFORE SDL/window teardown.
@@ -697,11 +715,24 @@ int main(int argc, char** argv) {
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
                 if (event.type == SDL_QUIT ||
-                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) ||
-                    (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE))
+                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
                     shared.stop = true;
-                if (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_TAB)
+                if (event.type == SDL_KEYDOWN && !event.key.repeat &&
+                    event.key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+                    if (event.key.windowID != SDL_GetWindowID(status_window))
+                        shared.stop = true;
+                    else {
+                        confirm_end = !confirm_end;
+                        focus_keep = confirm_end;
+                        focus_game = !confirm_end;
+                    }
+                }
+                if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.windowID == SDL_GetWindowID(window) &&
+                    event.key.keysym.scancode == SDL_SCANCODE_TAB) {
+                    confirm_end = false;
+                    focus_game = true;
                     SDL_RaiseWindow(status_window);
+                }
                 // Game steering/accelerate keys must not activate buttons in the
                 // separate status panel (including End test) while it is unfocused.
                 const auto status_id = SDL_GetWindowID(status_window);
@@ -785,22 +816,47 @@ int main(int argc, char** argv) {
             ImGui::SetNextWindowSize(io.DisplaySize);
             ImGui::Begin("Connection", nullptr,
                          ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-            ImGui::TextColored({1.0F, 0.72F, 0.2F, 1.0F}, DKR_OWNED_FULL_SCENES
-                                                              ? "EXPERIMENTAL ROLLBACK - MENU INTEGRATION CANDIDATE"
-                                                              : "EXPERIMENTAL ROLLBACK - FIRST RACE TEST");
-            ImGui::TextWrapped(
-                DKR_OWNED_FULL_SCENES
-                    ? (o.adventure
-                           ? "Two players / fresh Adventure / US v 1.0 / no mods / separate session. Menus confirmed; gameplay rollback. Whole-game release qualification is NOT complete."
-                           : "Two players / retail Track Select / US v 1.0 / no mods / separate session. Menus confirmed; gameplay rollback. Whole-game release qualification is NOT complete.")
-                    : "Two players / Ancient Lake / US v 1.0 / no mods / separate session. Normal online play is unchanged.");
-            ImGui::Separator();
-            ImGui::Text("%s Quick Join code: %s", o.host ? "HOST" : "JOINING", o.code.c_str());
-            if (ImGui::Button("Copy code"))
-                SDL_SetClipboardText(o.code.c_str());
-            ImGui::SameLine();
-            if (ImGui::Button("Show game"))
-                SDL_RaiseWindow(window);
+            ImGui::TextColored({1.F, .8F, .36F, 1.F}, "CONNECTION");
+            ImGui::TextUnformatted("Experimental rollback test");
+            ImGui::TextUnformatted(o.host ? "Host" : "Guest");
+            const char* phase = shared.finished ? "Finished" : shared.confirmed.load() ? "Connected" : "Preparing";
+            ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(phase).x);
+            ImGui::TextColored({1.F, .95F, .81F, 1.F}, "%s", phase);
+            if (confirm_end) {
+                ImGui::TextWrapped("End this test and return to the launcher?");
+                if (focus_keep) {
+                    ImGui::SetKeyboardFocusHere();
+                    focus_keep = false;
+                }
+                if (ImGui::Button("Keep testing", {130.F, 42.F})) {
+                    confirm_end = false;
+                    focus_game = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("End test###confirm-end-test", {110.F, 42.F}))
+                    shared.stop = true;
+            } else {
+                const float cell = (ImGui::GetContentRegionAvail().x - 2.F * style.ItemSpacing.x) / 3.F;
+                ImGui::Text("Quick Join code: %s", o.code.c_str());
+                if (ImGui::Button("Copy code", {cell, 42.F})) {
+                    copy_feedback = SDL_SetClipboardText(o.code.c_str()) == 0 ? "Code copied." : "Could not copy code.";
+                    feedback_until = ImGui::GetTime() + 3.;
+                }
+                ImGui::SameLine();
+                if (focus_game) {
+                    ImGui::SetKeyboardFocusHere();
+                    focus_game = false;
+                }
+                if (ImGui::Button("Show game", {cell, 42.F}))
+                    SDL_RaiseWindow(window);
+                ImGui::SameLine();
+                if (ImGui::Button("End test", {cell, 42.F})) {
+                    confirm_end = true;
+                    focus_keep = true;
+                }
+                if (copy_feedback && ImGui::GetTime() < feedback_until)
+                    ImGui::TextUnformatted(copy_feedback);
+            }
             ImGui::Separator();
             if (!shared.finished)
                 ImGui::Text("Working %c", "|/-\\"[(SDL_GetTicks() / 125) % 4]);
@@ -811,16 +867,23 @@ int main(int argc, char** argv) {
             ImGui::Text("Frame: %u  Confirmed: %u  Corrections: %u", shared.frames.load(), shared.confirmed.load(),
                         shared.corrections.load());
             ImGui::Separator();
-            ImGui::TextWrapped(
-                "Controller: A accelerate, B brake, left stick steer, LB use item, RB drift. Keyboard: Space accelerate, Left Ctrl brake, arrows steer, Q use item, Left Shift drift. Tab shows this panel. Escape closes the test.");
+            ImGui::TextWrapped("Two players / %s / US v1.0 / no mods / separate session.",
+                               DKR_OWNED_FULL_SCENES ? (o.adventure ? "fresh Adventure" : "retail Track Select")
+                                                     : "Ancient Lake");
+            if (DKR_OWNED_FULL_SCENES)
+                ImGui::TextWrapped(
+                    "Menus use confirmed input. Gameplay uses rollback. Full game testing is incomplete.");
+            ImGui::TextWrapped("Tab in the game shows this panel. Escape in the game closes the test.");
             bool audible = shared.audio_enabled.load();
             if (ImGui::Checkbox("Enable quiet game audio (starts muted)", &audible)) {
                 shared.audio_enabled = audible;
                 if (!audible)
                     SDL_ClearQueuedAudio(audio);
             }
-            if (ImGui::Button("End test and return to the launcher"))
-                shared.stop = true;
+            if (ImGui::CollapsingHeader("Driving controls"))
+                ImGui::TextWrapped("Controller: A accelerate, B brake, left stick steer, LB use item, RB drift. "
+                                   "Keyboard: Space accelerate, Left Ctrl brake, arrows steer, Q use item, "
+                                   "Left Shift drift.");
             ImGui::End();
             ImGui::Render();
             SDL_SetRenderDrawColor(ui_renderer, 9, 25, 35, 255);

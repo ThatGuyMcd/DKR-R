@@ -804,6 +804,10 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 const char* value = std::getenv("DKR_OWNED_CHECK_ADVENTURE");
                 return value && std::string_view(value) == "1";
             }();
+            const bool check_taj = scripted_check && check_adventure && launch.adventure && [] {
+                const char* value = std::getenv("DKR_OWNED_CHECK_JV_TAJ");
+                return value && std::string_view(value) == "1";
+            }();
             // DKR_OWNED_CHECK_JV_DOOR=1 (probe_jointventure.cpp's door check):
             // the lead waits in the Dino Domain hub, then port 2 taps A.
             static const bool check_jv_door = [] {
@@ -872,6 +876,9 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         // whose port changes with the places: every port confirms.
                         if (check_adventure && scene.menu_id == 5 && scene.level != 0 && age >= 50 && age % 30 == 20)
                             sampled = {0x8000, 0, 0};
+                        if (check_adventure && (scene.menu_id == 20 || scene.menu_id == 21 || scene.menu_id == 17) &&
+                            std::getenv("DKR_OWNED_CHECK_JV_CUP") && age >= 60 && age % 30 == 20)
+                            sampled = {0x8000, 0, 0}; // Trophy round intro and rankings, test input only.
                         // A lobby whose codes hold JOINTVENTURE goes from
                         // character select to Game Select: the other checks
                         // go down to its last row, Tracks. Tracks lobbies
@@ -935,8 +942,13 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                             at.frame > scripted_frontier->frame) {
                             const auto port = local_port.load();
                             arena_played = arena_played || minigames::is_minigame(scene.race_type);
-                            if (check_arena_enabled() && scene.race_type == custom_tracks::kRaceTypeChallengeBattle &&
-                                port < scene.autopilot.size()) {
+                            if (check_taj && check_taj_visit_due(port, scene.level, scene.race_type, age)) {
+                                if (age == 7)
+                                    std::fprintf(stderr, "[check][jointventure][taj] P2 called Taj on the island\n");
+                                scripted_sample = check_taj_visit_input(age);
+                            } else if (check_arena_enabled() &&
+                                       scene.race_type == custom_tracks::kRaceTypeChallengeBattle &&
+                                       port < scene.autopilot.size()) {
                                 arena_played = true;
                                 const auto& racer = scene.autopilot[port];
                                 scripted_sample = check_arena_input(racer, port, age);
@@ -991,6 +1003,8 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                 const auto previous_cursor = runtime.next();
                 dkr::online_stability::ReplaySlice replay_slice(Network::Clock::now());
                 do {
+                    if (shared.stop || requested_stop)
+                        break;
                     if (!scripted_check)
                         sampled = unpack(shared.input.load());
                     if (!runtime.pulse(Network::Clock::now(), sampled, message)) {
@@ -1141,13 +1155,15 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
             (timeout_seconds && Network::Clock::now() - start >= std::chrono::seconds(timeout_seconds))) {
             std::fprintf(stderr, "[party][exit] role=%s requested=%u lifecycle=%d\n", initial.host ? "host" : "client",
                          unsigned(requested_stop.load()), int(lifecycle));
+            // Disconnect can block while the other racers close their windows. Stop
+            // polling the party before their departures become new controller votes.
+            shared.stop = true;
             if (lifecycle == ui::LifecycleRequest::Exit || lifecycle == ui::LifecycleRequest::Restart || requested_stop)
                 lobby.disconnect(initial.host ? "The host closed the lobby." : "Left the lobby.");
             else if (watching.load() && !initial.host)
                 lobby.disconnect("Stopped watching.");
             else
                 party::party_stop(&lobby, "Returned to the lobby.");
-            shared.stop = true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }

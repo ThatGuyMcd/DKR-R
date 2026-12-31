@@ -520,7 +520,10 @@ void ModSync::client_loop(const SyncSettings& settings, const RuntimePreparation
             saw_offer = true;
             dkr::lobby_stability::manifest(this, download.digest());
         }
-        if (network.lobby) {
+        // A late viewer can join directly into Loading or Running between
+        // polls. DirectSession has already admitted that client. End this
+        // job through the same manifest and preparation checks as a lobby.
+        if (network.lobby || (network.game_active && !network.joining && !network.host)) {
             if (!settings.official_manifest.empty() && !saw_offer)
                 throw Error("The official room did not supply its selected content.");
             if (saw_offer && (!prepared || download.phase() != TransferPhase::Verified))

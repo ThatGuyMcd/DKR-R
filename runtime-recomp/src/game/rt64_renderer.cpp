@@ -50,6 +50,7 @@
 #include "runtime_enhancements.hpp"
 #include "widescreen_policy.hpp"
 #include "track_select_draw_policy.hpp"
+#include "track_lab/race_sprite.hpp"
 #include "interpolation_state_policy.hpp"
 #include "runtime_hud_layout.hpp"
 #include "hud_reference_layout.hpp"
@@ -1033,6 +1034,7 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
         }
         decode_bytes = camera_decoder_.data();
     }
+    track_lab::SpriteWorkspace sign_scope(camera_decoder_);
     RendererSnapshotScope snapshot_scope(application_->core.RDRAM, application_->state->RDRAM, decode_bytes);
     const bool single_raster =
         !application_->emulatorConfig.framebuffer.renderToRAM && (!owned_mode_ || render_mode_ != Mode::Hardware);
@@ -1095,13 +1097,6 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
     if (camera_requested || try_stereo)
         camera_pass_->prepare({rdram_snapshot, 0x800000}, camera_decoder_, camera_frame, {}, camera_online.local_slot,
                               unsigned(platform::online_input_profile()), false, try_stereo);
-    // A submission snapshot is only 8 MiB. The existing private camera/car
-    // workspace supplies the disjoint 16-MiB decode arena; never write beyond
-    // the snapshot, live RDRAM, or the canonical guest's 8-MiB ownership.
-    static thread_local LocalModelRT64Pass ordinary_models;
-    ordinary_models.prepare(detail_requested ? detail::ordinary_events() : std::span<const dkr_owned_draw_event>{},
-                            detail_requested ? std::span<std::uint8_t>{camera_decoder_} : std::span<std::uint8_t>{},
-                            presentation::task_scene_generation());
     // DKR authors a new visual state at 30 Hz. Deriving that source cadence
     // from delayed VI history creates a positive feedback loop under load:
     // one late workload is misread as 20/15 Hz, RT64 schedules three or four
@@ -1118,6 +1113,7 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             stereo_pair_ = std::make_unique<StereoPair>();
         const auto retained = std::span<const std::uint8_t>(rdram_snapshot, 0x800000);
         auto draw_eye = [&](std::span<std::uint8_t> scratch, bool right) {
+            track_lab::SpriteWorkspace eye_signs(scratch);
             RendererSnapshotScope eye_snapshot(application_->core.RDRAM, application_->state->RDRAM, scratch.data());
             render_provenance::Scope eye_provenance(retained, scratch, task->t.data_ptr);
             camera_pass_->select_eye(scratch, stereo, right);
@@ -1142,6 +1138,15 @@ void dkr::runtime::RT64Renderer::render_dl_locked(const OSTask* task, std::uint8
             camera_pass_->select_eye(camera_decoder_, {display::StereoMode::Off, 0, 384}, false);
     }
 #endif
+    // Each successful eye already prepared its private model pass. Only
+    // mono or a failed pair can consume this separate centre preparation.
+    // A submission snapshot is only 8 MiB. The existing private camera/car
+    // workspace supplies the disjoint 16-MiB decode arena; never write beyond
+    // the snapshot, live RDRAM, or the canonical guest's 8-MiB ownership.
+    static thread_local LocalModelRT64Pass ordinary_models;
+    ordinary_models.prepare(detail_requested ? detail::ordinary_events() : std::span<const dkr_owned_draw_event>{},
+                            detail_requested ? std::span<std::uint8_t>{camera_decoder_} : std::span<std::uint8_t>{},
+                            presentation::task_scene_generation());
     if (dkr::runtime::graphics_health::failed())
         return;
     try {
@@ -1684,6 +1689,19 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                                               local_aspect, d.framebuffer, hud_mode);
         const auto view_decision = dkr::online_stability::view_eligibility(
             online_view_session_.owner, online_view_session_.players, lease->draw_events());
+        static const bool trace_view = std::getenv("DKR_VIEW_TIMING") != nullptr;
+        if (trace_view && online_view_session_.valid()) {
+            static thread_local unsigned count = 0;
+            if (count++ % 300 == 0)
+                std::fprintf(stderr,
+                             "[adventure-view] players=%u owner=%u output=%dx%d personal=%u focus=%u layout=%u "
+                             "aspect=%.3f scale=%.2f aa_mode=%u eligibility=%u\n",
+                             online_view_session_.players, online_view_session_.owner, width, height,
+                             unsigned(owned_decode_scratch_->online.personal()),
+                             unsigned(owned_decode_scratch_->online.focused()), unsigned(view_decision.layout),
+                             double(local_aspect), double(get_resolution_scale()),
+                             unsigned(application_->userConfig.antialiasing), unsigned(view_decision.reason));
+        }
         dkr::online_presentation::view(owned_decode_scratch_->online.focused(), unsigned(view_decision.reason),
                                        unsigned(std::max(0, width)), unsigned(std::max(0, height)), cover);
         // Salt BEFORE constructing any matrix/shadow identities. Layout changes
@@ -1956,6 +1974,9 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
             netplay::experimental::performance::Scope timing(netplay::experimental::performance::Stage::Process);
             try {
                 graphics_health::TaskBoundary boundary;
+                // Never lease the submitted frame. The private decoder copy is
+                // retired only after RT64 has consumed this display list.
+                track_lab::SpriteWorkspace signs(workspace->bytes());
                 f3ddkr_.process(*application_, task, &owned_decode_scratch_->local_scenery,
                                 &owned_decode_scratch_->online
 #if defined(DKR_LOCAL_MODEL_DETAIL)

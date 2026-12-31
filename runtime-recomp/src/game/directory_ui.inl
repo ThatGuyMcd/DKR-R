@@ -772,14 +772,16 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             if (OlButton("Before you race", OlTone::Plain, 156.F))
                 ImGui::OpenPopup("Before you race##directory");
             ImGui::SameLine(0.F, 8.F);
-            if (OlButton("Connection", OlTone::Plain, 136.F))
-                ImGui::OpenPopup("Connection##directory");
+            if (OlButton("Your View", OlTone::Plain, 136.F))
+                ImGui::OpenPopup("Your View##directory");
             if (dkr::runtime::ui::begin_dialog_popup("Before you race##directory")) {
                 DrawOlSidebarReadiness(425.F, frame);
                 ImGui::EndPopup();
             }
-            if (dkr::runtime::ui::begin_dialog_popup("Connection##directory")) {
-                DrawOlGuideCard(392.F, frame);
+            if (dkr::runtime::ui::begin_dialog_popup("Your View##directory")) {
+                DrawOlLocalView(392.F);
+                if (OlButton("Done", OlTone::Strong, 392.F))
+                    ImGui::CloseCurrentPopup();
                 ImGui::EndPopup();
             }
         }

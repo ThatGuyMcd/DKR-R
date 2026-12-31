@@ -212,6 +212,42 @@ int main(int argc, char** argv) {
         const auto before = sha256(pack_track_lab(lab));
         Hub hub;
         {
+            // A live viewer need never be observed in Lobby. Exercise the
+            // production worker thread and all normal verification gates.
+            struct LiveViewer : Link {
+                using Link::Link;
+                SyncNetworkView view() const override {
+                    auto network = Link::view();
+                    network.lobby = false;
+                    return network;
+                }
+            };
+            for (int scenario = 0; scenario < 3; ++scenario) {
+                Hub live;
+                live.admitted[1] = true;
+                live.game_active = true;
+                live.hosting = true;
+                LiveViewer link(live, 1);
+                ModSync client(link);
+                SyncSettings opts{root / ("viewer-" + std::to_string(scenario)), utf8_path(argv[2]),
+                                  {utf8_path(argv[1])}};
+                if (scenario == 1)
+                    opts.official_manifest = std::string(64, 'a');
+                if (scenario == 2)
+                    live.offer = SyncOffer{std::string(64, 'b'), 512};
+                check(client.watch_client(opts, [](auto, std::stop_token) -> std::shared_ptr<const RuntimeResources> {
+                    throw Error("No viewer content has been requested.");
+                }));
+                auto status = wait(client, scenario ? SyncPhase::Failed : SyncPhase::Verified, std::chrono::seconds(3));
+                if (scenario == 0)
+                    check(!status.manifest && !status.runtime && status.error.empty());
+                else if (scenario == 1)
+                    check(status.error == "The official room did not supply its selected content.");
+                else
+                    check(status.error == "Lobby admission preceded complete local mod preparation.");
+            }
+        }
+        {
             // Real sessions can reject settings before offering any mods.
             // Keep that rejection (and its one-click sync offer) intact rather
             // than disconnecting again with a generic mod-transfer message.
