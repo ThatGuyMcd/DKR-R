@@ -384,8 +384,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "011e1a3b3add73c43db26d393bb6e3de3492ceeb7c7f453df045cf015f8a2c73",
-      "reason": "Hosted Adventure waits for the earliest reachable departure before opening the existing vote, counting the wait within its original timeout. No wire, controller sample, simulation, lease or confirmation rule changes."
+      "sha256": "872a42bbd4fe1780d8f9901af96f222c69e20884229e725e829da4794cad7e7b",
+      "reason": "Only line wrapping and spacing changed in the v1.0.29 launcher and gameplay files. The format proof found identical C++ tokens. Both US contracts, message layouts and simulation inputs are unchanged."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
