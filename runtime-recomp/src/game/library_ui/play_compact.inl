@@ -65,7 +65,8 @@ bool PlayShortcut(float width, int index, const char* id, const char* name, cons
     const auto ink = PaddockCol(0x6BE5D3);
     auto point = [centre](float x, float y) { return ImVec2{centre.x + x, centre.y + y}; };
     if (index == 3) {
-        for (int i=0;i<3;i++) draw->AddRectFilled(point(-10.F+8.F*i,2.F-6.F*i),point(-5.F+8.F*i,10.F),ink,1.F);
+        for (int i = 0; i < 3; i++)
+            draw->AddRectFilled(point(-10.F + 8.F * i, 2.F - 6.F * i), point(-5.F + 8.F * i, 10.F), ink, 1.F);
     } else if (index == 0) {
         draw->AddRect(point(-10, -10), point(10, 10), ink, 2.F, 0, 2.F);
         draw->AddRect(point(-5, -10), point(4, -3), ink, 0.F, 0, 1.5F);

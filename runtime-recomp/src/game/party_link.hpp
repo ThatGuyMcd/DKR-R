@@ -77,9 +77,8 @@ struct ReturnOffer {
     unsigned choice = 0; // 0 available, 1 now, 2 after this race
     std::chrono::steady_clock::time_point expires{};
     bool current(const PartySnapshot& party) const {
-        return port < RacingPorts && epoch && lease && generation == party.generation &&
-               !party.handover && party.controls[port].generation == lease &&
-               std::chrono::steady_clock::now() < expires;
+        return port < RacingPorts && epoch && lease && generation == party.generation && !party.handover &&
+               party.controls[port].generation == lease && std::chrono::steady_clock::now() < expires;
     }
 };
 struct LinkView {

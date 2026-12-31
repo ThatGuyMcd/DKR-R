@@ -48,8 +48,7 @@ class PickerScope final {
     unsigned previous_departed_ = departed_drivers;
 
   public:
-    explicit PickerScope(unsigned port, unsigned vacancies = 0, const SeatLeases& leases = {},
-                         bool adventure = false) {
+    explicit PickerScope(unsigned port, unsigned vacancies = 0, const SeatLeases& leases = {}, bool adventure = false) {
         adventure_leases = adventure && !port ? leases : SeatLeases{};
         seat_leases = port ? leases : SeatLeases{};
         vacant_seats = port ? vacancies : 0;

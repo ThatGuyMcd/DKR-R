@@ -565,7 +565,7 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
     const int frame = ImGui::GetFrameCount();
     const bool entered = state.context != ImGui::GetCurrentContext() || state.last_frame != frame - 1;
     if (entered) {
-        player_page::open=player_page::restore=false;
+        player_page::open = player_page::restore = false;
         state.context = ImGui::GetCurrentContext();
         state.section = 0;
         state.section_changed = true;
@@ -595,8 +595,8 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         ImGui::GetCurrentContext()->OpenPopupStack.empty() && (live || dkr::crash_reports::view().consent.choice != -1);
 
     float width = std::max(available_width, 1.0F);
-    if(player_page::open){
-        player_page::draw(width,can_focus);
+    if (player_page::open) {
+        player_page::draw(width, can_focus);
         return;
     }
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});

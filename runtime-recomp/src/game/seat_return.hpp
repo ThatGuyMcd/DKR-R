@@ -19,6 +19,7 @@ class SeatReturns {
         std::uint64_t room, launch, generation;
         bool operator==(const Claim&) const = default;
     };
+
   private:
     struct Reservation {
         Principal principal;
@@ -42,7 +43,9 @@ class SeatReturns {
                 slot.wait_through_epoch = 0;
             }
     }
-    void end_round() { reserved_ = {}; }
+    void end_round() {
+        reserved_ = {};
+    }
     void retire(unsigned port, const ControlLease& lease, std::uint64_t room, std::uint64_t launch) {
         if (port >= RacingPorts)
             return;
@@ -52,8 +55,8 @@ class SeatReturns {
         if (it != peers_.end() && room && launch && lease.generation && lease.generation != UINT64_MAX)
             slot = {it->second, lease.member, 0, room, launch, lease.generation};
     }
-    std::optional<Claim> eligible(const Party& party, unsigned port, MemberId incoming,
-                                  std::uint64_t room, std::uint64_t launch) const {
+    std::optional<Claim> eligible(const Party& party, unsigned port, MemberId incoming, std::uint64_t room,
+                                  std::uint64_t launch) const {
         if (!room || !launch || !incoming || port >= RacingPorts || party.snapshot().handover)
             return {};
         const auto& slot = reserved_[port];
@@ -62,11 +65,10 @@ class SeatReturns {
         const auto* previous = party.find(slot.previous);
         const auto principal = peers_.find(incoming);
         if (slot.room != room || slot.launch != launch || slot.previous == incoming ||
-            lease.generation != slot.generation || lease.member != slot.previous ||
-            !previous || previous->host || previous->port != port || peers_.contains(slot.previous) ||
-            !viewer || !viewer->connected || viewer->host || viewer->port || viewer->role != Role::Spectator ||
-            principal == peers_.end() || principal->second != slot.principal ||
-            (slot.requested && slot.requested != incoming))
+            lease.generation != slot.generation || lease.member != slot.previous || !previous || previous->host ||
+            previous->port != port || peers_.contains(slot.previous) || !viewer || !viewer->connected || viewer->host ||
+            viewer->port || viewer->role != Role::Spectator || principal == peers_.end() ||
+            principal->second != slot.principal || (slot.requested && slot.requested != incoming))
             return {};
         // A duplicate connection is never grounds to evict an active driver.
         for (const auto& [id, value] : peers_)
@@ -118,8 +120,7 @@ class SeatReturns {
 
 // Both the host and each simulating client derive the same next roster.
 // No intermediate empty seat, no false acknowledgement by a departed member.
-inline std::optional<PartySnapshot> returned_roster(const Party& party, unsigned port, MemberId incoming,
-                                                    Cursor at) {
+inline std::optional<PartySnapshot> returned_roster(const Party& party, unsigned port, MemberId incoming, Cursor at) {
     if (port >= RacingPorts || !at.epoch || at.frame == UINT32_MAX)
         return {};
     auto next = party.snapshot();
@@ -127,8 +128,8 @@ inline std::optional<PartySnapshot> returned_roster(const Party& party, unsigned
     const auto* old = party.find(lease.member);
     const auto* fresh = party.find(incoming);
     if (!old || old->host || old->port != port || !fresh || !fresh->connected || fresh->host || fresh->port ||
-        fresh->role != Role::Spectator || next.handover || next.generation == UINT64_MAX ||
-        !lease.generation || lease.generation == UINT64_MAX)
+        fresh->role != Role::Spectator || next.handover || next.generation == UINT64_MAX || !lease.generation ||
+        lease.generation == UINT64_MAX)
         return {};
     std::erase_if(next.members, [previous = lease.member](const Member& m) { return m.id == previous; });
     for (auto& m : next.members)

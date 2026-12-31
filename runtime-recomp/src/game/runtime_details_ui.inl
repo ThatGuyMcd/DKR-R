@@ -72,7 +72,7 @@ bool g_texture_filters_open = false;
 
 void DrawTexturePackToolbar(float width) {
     static const std::vector<std::string> kState{"All", "On", "Off"};
-    static const std::vector<std::string> kSort{"Name A-Z",     "Name Z-A",      "Largest first", "Smallest first",
+    static const std::vector<std::string> kSort{"Name A-Z",     "Name Z-A",     "Largest first", "Smallest first",
                                                 "Newest first", "Oldest first", "Type",          "Priority"};
     DrawInstalledToolbar(
         width,
@@ -98,7 +98,8 @@ void DrawTexturePackToolbar(float width) {
                                g_texture_pack_visibility_filter = 0;
                            }});
     DrawInstalledResults(
-        width, dkr::localisation::source("Enable multiple packs. Lower priority numbers win when textures overlap.").data(),
+        width,
+        dkr::localisation::source("Enable multiple packs. Lower priority numbers win when textures overlap.").data(),
         actions);
 }
 

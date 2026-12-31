@@ -6153,8 +6153,8 @@ void DirectSession::pump_locked() {
                                         party->local_watching() && !party->party.snapshot().handover);
         if (hosted) {
             party->departed[*member->port] = id;
-            party->returns.retire(*member->port, party->party.snapshot().controls[*member->port],
-                                  party->room_id, party->launch_serial);
+            party->returns.retire(*member->port, party->party.snapshot().controls[*member->port], party->room_id,
+                                  party->launch_serial);
         }
         party->returns.forget(id);
         std::string reason;
@@ -6914,7 +6914,8 @@ void DirectSession::pump_locked() {
                     // in the waiting room. Never inherit Ready from either connection.
                     for (unsigned p = 0; p < party->departed.size(); ++p) {
                         auto& retired = party->departed[p];
-                        const auto claim = party->returns.pending(party->party, p, party->room_id, party->launch_serial);
+                        const auto claim =
+                            party->returns.pending(party->party, p, party->room_id, party->launch_serial);
                         if (!claim || !retired || retired != claim->previous || !party->peer(claim->incoming))
                             continue;
                         auto resumed = watch::returned_roster(party->party, p, claim->incoming, {91, 0});
@@ -7322,17 +7323,19 @@ void DirectSession::pump_locked() {
                                                    transport_->buffered_bytes(Traffic::Realtime) ||
                                                    transport_->buffered_bytes(Traffic::Replica));
                     const auto pending_bytes = viewer ? transport_->buffered_bytes(Traffic::Checkpoint) : 0U;
-                    const bool parallel = viewer && !host_backpressure_active_ && !urgent && pending_bytes < 32 * 1024 &&
-                                          dkr::online_stability::parallel_viewer_checkpoints(q[4], [&](const auto& item) {
-                                              if (!item.target || item.kind != watch::LinkKind::Runtime ||
-                                                  item.traffic != Traffic::Checkpoint)
-                                                  return false;
-                                              const auto* peer = party->party.find(item.target);
-                                              return peer && peer->connected && peer->role == watch::Role::Spectator;
-                                          });
+                    const bool parallel =
+                        viewer && !host_backpressure_active_ && !urgent && pending_bytes < 32 * 1024 &&
+                        dkr::online_stability::parallel_viewer_checkpoints(q[4], [&](const auto& item) {
+                            if (!item.target || item.kind != watch::LinkKind::Runtime ||
+                                item.traffic != Traffic::Checkpoint)
+                                return false;
+                            const auto* peer = party->party.find(item.target);
+                            return peer && peer->connected && peer->role == watch::Role::Spectator;
+                        });
                     const auto rate = dkr::online_stability::viewer_checkpoint_rate(
                         party->running, viewer, host_backpressure_active_, urgent, pending_bytes, parallel);
-                    dkr::online_stability::refill_background_budget(now, party->budget_at, party->bulk_tokens, burst, rate);
+                    dkr::online_stability::refill_background_budget(now, party->budget_at, party->bulk_tokens, burst,
+                                                                    rate);
                 }
                 auto& pending = party->outgoing[lane];
                 unsigned allowance = lane == 4 ? dkr::online_stability::checkpoint_batch : 16;

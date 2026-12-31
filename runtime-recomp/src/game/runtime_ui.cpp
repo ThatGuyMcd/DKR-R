@@ -8157,7 +8157,8 @@ void DrawModsHacks(float available_width, bool game_running = false) {
             const bool codes = PaddockButton("Magic Codes", PaddockButtonKind::Settings, cell);
             if (single_row)
                 ImGui::SameLine(0.F, 10.F);
-            const bool custom_codes = PaddockButton("Custom codes", PaddockButtonKind::Settings, single_row ? cell : inner);
+            const bool custom_codes =
+                PaddockButton("Custom codes", PaddockButtonKind::Settings, single_row ? cell : inner);
             if (my_mods || codes || custom_codes) {
                 g_mods_page.section = codes ? kModsSectionMagic : kModsSectionLibrary;
                 if (custom_codes) {
@@ -9958,9 +9959,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 dkr::store::installations().view()->ready && !dkr::store::installations().view()->busy &&
                 !OnlineModSelectionLocked() && !dkr::runtime::netplay::session().active();
             ImGui::PushFont(PaddockReading(16.F, true).font);
-            auto [file, vehicle] =
-                dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title,
-                                            rom_ready ? selected_rom : std::filesystem::path{});
+            auto [file, vehicle] = dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title,
+                                                               rom_ready ? selected_rom : std::filesystem::path{});
             ImGui::PopFont();
             ImGui::End();
             if (!file.empty() && playable && lab_verified()) {
@@ -10995,8 +10995,8 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
         g_sdk2_key_capture = false;
         return true;
     }
-    if (g_sdk2_shortcut.active && dkr::sdk2::tools_open.load() && event->type == SDL_KEYDOWN &&
-        !event->key.repeat && event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+    if (g_sdk2_shortcut.active && dkr::sdk2::tools_open.load() && event->type == SDL_KEYDOWN && !event->key.repeat &&
+        event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
         g_sdk2_shortcut.cancel = true;
         return true;
     }
@@ -11019,8 +11019,7 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
         }
     }
     if (!g_sdk2_shortcut.active && g_sdk2_tools_key != SDL_SCANCODE_UNKNOWN && dkr::sdk2::available() &&
-        event->type == SDL_KEYDOWN &&
-        !event->key.repeat && event->key.keysym.scancode == g_sdk2_tools_key) {
+        event->type == SDL_KEYDOWN && !event->key.repeat && event->key.keysym.scancode == g_sdk2_tools_key) {
         dkr::sdk2::tools_open = !dkr::sdk2::tools_open.load();
         return true;
     }

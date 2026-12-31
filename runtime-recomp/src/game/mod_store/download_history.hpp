@@ -22,8 +22,9 @@ template <class Job> bool dismiss_failure(std::vector<Job>& jobs, const Job& sho
         return false;
     const auto it = std::find_if(jobs.begin(), jobs.end(), [&](const Job& current) {
         return current.key == shown.key && current.item == shown.item && current.release == shown.release &&
-               current.instance == shown.instance && current.version == shown.version && current.digest == shown.digest &&
-               current.state == shown.state && current.intent == shown.intent && current.error == shown.error;
+               current.instance == shown.instance && current.version == shown.version &&
+               current.digest == shown.digest && current.state == shown.state && current.intent == shown.intent &&
+               current.error == shown.error;
     });
     if (it == jobs.end())
         return false;

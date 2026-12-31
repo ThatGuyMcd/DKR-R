@@ -462,9 +462,9 @@ void DrawCommunityNotification(float& occupied) {
     ImGui::PushStyleColor(ImGuiCol_Border, kAccent);
     ImGui::SetNextWindowBgAlpha(.94F);
     bool selected = false, dismiss = false;
-    if (ImGui::Begin("##community-notice", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                       ImGuiWindowFlags_NoSavedSettings |
-                                                       ImGuiWindowFlags_NoFocusOnAppearing)) {
+    if (ImGui::Begin("##community-notice", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoFocusOnAppearing)) {
         PaddockText(PaddockSign(18.F, 1.16F), PaddockRgb(0xFFD075), race ? "QUICK RACE" : "COMMUNITY EVENT",
                     width - 34.F);
         PaddockText(PaddockReading(16.F, true, 1.2F), PaddockRgb(0xEFFBFF), notice.title, width - 34.F);

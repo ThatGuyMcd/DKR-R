@@ -50,9 +50,9 @@ struct TajDialogue {
     }
 
     bool hide(unsigned physical, bool observer, std::uint32_t start, std::uint32_t end) const {
-        return visitor >= 0 && (observer || physical != static_cast<unsigned>(visitor)) &&
-               start >= base && end <= limit && end > start && !((start | end | first | last) & 7U) &&
-               first >= start && last > first && last - first < 0x40000U && last <= end - 16U;
+        return visitor >= 0 && (observer || physical != static_cast<unsigned>(visitor)) && start >= base &&
+               end <= limit && end > start && !((start | end | first | last) & 7U) && first >= start && last > first &&
+               last - first < 0x40000U && last <= end - 16U;
     }
 };
 } // namespace dkr::runtime::online_presentation
