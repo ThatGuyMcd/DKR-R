@@ -24,7 +24,9 @@ namespace {
 namespace fs = std::filesystem;
 using namespace std::string_view_literals;
 using Json = nlohmann::json;
-struct SelectionError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct SelectionError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 constexpr std::size_t Window = 256 * 1024;
 constexpr std::size_t MaxLog = 65536;
 
@@ -47,8 +49,7 @@ std::string read_tail(const Entry& entry, bool& cropped) {
     const auto unavailable = [] {
         return SelectionError("This log changed or is in use. Reopen Support or choose the previous session.");
     };
-    if (!direct(entry.path.parent_path(), fs::file_type::directory) ||
-        !direct(entry.path, fs::file_type::regular))
+    if (!direct(entry.path.parent_path(), fs::file_type::directory) || !direct(entry.path, fs::file_type::regular))
         throw unavailable();
     std::string data(std::min<std::uintmax_t>(Window, entry.size), '\0');
     const auto offset = entry.size - data.size();
@@ -66,8 +67,8 @@ std::string read_tail(const Entry& entry, bool& cropped) {
     LARGE_INTEGER at{};
     at.QuadPart = static_cast<LONGLONG>(offset);
     DWORD got = 0;
-    if (file.h == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(file.h, &info) ||
-        info.nNumberOfLinks != 1 || (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+    if (file.h == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(file.h, &info) || info.nNumberOfLinks != 1 ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
         !SetFilePointerEx(file.h, at, nullptr, FILE_BEGIN) ||
         !ReadFile(file.h, data.data(), static_cast<DWORD>(data.size()), &got, nullptr) || got != data.size())
         throw unavailable();
@@ -106,20 +107,27 @@ std::string event(std::string_view line) {
     // Make support test reports unmistakable. Never pass through free-form text.
     if (line == "[launcher] synthetic diagnostic test" || line == "[launcher] synthetic diagnostic test\r")
         return "[launcher] synthetic diagnostic test";
-    for (auto forbidden : {"chat", "message=", "nickname", "username", "account", "cookie", "token", "invite",
-                           "password", "authorization", "credential", "bearer", "ticket", "webhook", "secret",
-                           "session_id", "room code", "room_code", "lobby code", "[dm]", "discord", "email", "@",
-                           "://", "/home/", "/users/", "path=", "ip=", "private", "passcode", "pin="})
+    for (auto forbidden :
+         {"chat",      "message=",      "nickname",   "username", "account", "cookie",   "token",  "invite",
+          "password",  "authorization", "credential", "bearer",   "ticket",  "webhook",  "secret", "session_id",
+          "room code", "room_code",     "lobby code", "[dm]",     "discord", "email",    "@",      "://",
+          "/home/",    "/users/",       "path=",      "ip=",      "private", "passcode", "pin="})
         if (line.find(forbidden) != line.npos)
             return {};
     static constexpr std::string_view topics[]{
-        "boot", "renderer", "render", "graphics", "visual-assets", "textures", "texture", "assets",
-        "vulkan", "d3d12", "rt64", "video", "audio", "input", "controller", "gamepad", "online", "netplay",
-        "lobby", "party", "rollback", "rotation", "spectator", "adventure-view", "jointventure", "player",
-        "perf", "performance", "frame", "timing", "mod", "mods", "legacy", "magic", "cmc", "save", "storage",
-        "crash", "warning", "error", "runtime", "sdl", "loading", "update", "launcher", "race", "game",
-        "checkpoint", "checkpoint-send", "checkpoint-receive", "departure", "neutral", "continuity",
-        "input-rate", "present", "render-probe", "window", "device", "cache", "display", "memory", "rom"};
+        "boot",         "renderer", "render",      "graphics",        "visual-assets",
+        "textures",     "texture",  "assets",      "vulkan",          "d3d12",
+        "rt64",         "video",    "audio",       "input",           "controller",
+        "gamepad",      "online",   "netplay",     "lobby",           "party",
+        "rollback",     "rotation", "spectator",   "adventure-view",  "jointventure",
+        "player",       "perf",     "performance", "frame",           "timing",
+        "mod",          "mods",     "legacy",      "magic",           "cmc",
+        "save",         "storage",  "crash",       "warning",         "error",
+        "runtime",      "sdl",      "loading",     "update",          "launcher",
+        "race",         "game",     "checkpoint",  "checkpoint-send", "checkpoint-receive",
+        "departure",    "neutral",  "continuity",  "input-rate",      "present",
+        "render-probe", "window",   "device",      "cache",           "display",
+        "memory",       "rom"};
     std::string out;
     while (line.starts_with('[')) {
         auto end = line.find(']');
@@ -134,11 +142,37 @@ std::string event(std::string_view line) {
     }
     if (out.empty())
         return {};
-    for (auto word : {"keeping originals", "skipped profile", "recovered damaged cache", "cache unavailable",
-                      "alternate image cache", "using generated profiles", "pack skipped", "rejected", "failed",
-                      "failure", "disabled", "timeout", "expired", "disconnect", "dropped", "lost", "blocked",
-                      "unavailable", "fallback", "missing", "invalid", "warning", "error", "enabled", "restored",
-                      "connected", "loaded", "ready", "started", "complete", "persistent runtime log"}) {
+    for (auto word : {"keeping originals",
+                      "skipped profile",
+                      "recovered damaged cache",
+                      "cache unavailable",
+                      "alternate image cache",
+                      "using generated profiles",
+                      "pack skipped",
+                      "rejected",
+                      "failed",
+                      "failure",
+                      "disabled",
+                      "timeout",
+                      "expired",
+                      "disconnect",
+                      "dropped",
+                      "lost",
+                      "blocked",
+                      "unavailable",
+                      "fallback",
+                      "missing",
+                      "invalid",
+                      "warning",
+                      "error",
+                      "enabled",
+                      "restored",
+                      "connected",
+                      "loaded",
+                      "ready",
+                      "started",
+                      "complete",
+                      "persistent runtime log"}) {
         if (line.find(word) != line.npos) {
             out += " ";
             out += word;
@@ -152,10 +186,11 @@ std::string event(std::string_view line) {
         }
     }
     constexpr std::string_view keys[]{
-        "epoch", "frame", "frames", "confirmed", "frontier", "fps", "ms", "width", "height", "scale",
-        "samples", "jitter", "loss", "delay", "lag", "late", "bytes", "size", "count", "slot", "seat",
-        "level", "lap", "players", "view", "api", "chosen-api", "personal", "split", "errno",
-        "targets", "model-targets", "packs", "models", "queued", "dropped", "skipped", "received", "result"};
+        "epoch",  "frame",  "frames",     "confirmed", "frontier", "fps",      "ms",      "width",
+        "height", "scale",  "samples",    "jitter",    "loss",     "delay",    "lag",     "late",
+        "bytes",  "size",   "count",      "slot",      "seat",     "level",    "lap",     "players",
+        "view",   "api",    "chosen-api", "personal",  "split",    "errno",    "targets", "model-targets",
+        "packs",  "models", "queued",     "dropped",   "skipped",  "received", "result"};
     // Parse the renderer's positional counters as well as key=value metrics.
     auto number = [](std::string_view value) {
         return value.size() <= 9 && !value.empty() && value.find_first_not_of("0123456789") == value.npos;
@@ -185,8 +220,9 @@ std::string identifier() {
 }
 
 std::string date(fs::file_time_type modified) {
-    const auto time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(
-        std::chrono::system_clock::now() + (modified - fs::file_time_type::clock::now())));
+    const auto time =
+        std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+            std::chrono::system_clock::now() + (modified - fs::file_time_type::clock::now())));
     std::tm local{};
 #ifdef _WIN32
     localtime_s(&local, &time);
@@ -212,8 +248,10 @@ std::vector<Entry> discover(const fs::path& root) {
             return;
         const auto modified = fs::last_write_time(path, ec);
         if (!ec)
-            files.push_back({name, std::string(label) + "    " + date(modified) + "    " +
-                                     std::to_string((bytes + 1023) / 1024) + " KB", path, bytes, modified});
+            files.push_back(
+                {name,
+                 std::string(label) + "    " + date(modified) + "    " + std::to_string((bytes + 1023) / 1024) + " KB",
+                 path, bytes, modified});
     };
     add(root / "runtime.log", "runtime.log", "Current");
     add(root / "runtime-previous.log", "runtime-previous.log", "Previous");
@@ -237,9 +275,8 @@ Report prepare(const fs::path& root, const std::vector<Entry>& files, std::strin
     for (const auto& entry : files) {
         if (!entry.selected)
             continue;
-        const auto match = std::find_if(current.begin(), current.end(), [&](const Entry& f) {
-            return entry.name == f.name && entry.path == f.path;
-        });
+        const auto match = std::find_if(current.begin(), current.end(),
+                                        [&](const Entry& f) { return entry.name == f.name && entry.path == f.path; });
         if (match == current.end() ||
             (entry.name != "runtime.log" && (entry.size != match->size || entry.modified != match->modified)))
             throw SelectionError("The selected log changed. Close this window and choose it again.");
@@ -277,8 +314,13 @@ Report prepare(const fs::path& root, const std::vector<Entry>& files, std::strin
     }
     if (logs.empty())
         throw SelectionError("Select a log first.");
-    report.body = Json{{"schema", 1}, {"requestId", report.request_id}, {"consent", true},
-                       {"platform", report.platform}, {"version", report.version}, {"logs", std::move(logs)}}.dump();
+    report.body = Json{{"schema", 1},
+                       {"requestId", report.request_id},
+                       {"consent", true},
+                       {"platform", report.platform},
+                       {"version", report.version},
+                       {"logs", std::move(logs)}}
+                      .dump();
     if (report.body.size() > 196608)
         throw SelectionError("These logs are too large together. Select fewer sessions.");
     return report;
@@ -287,8 +329,8 @@ Report prepare(const fs::path& root, const std::vector<Entry>& files, std::strin
 Outcome interpret(const Response& response, bool cancelled) {
     if (response.status == 200 || response.status == 201) {
         const auto data = Json::parse(response.json, nullptr, false);
-        if (data.is_object() && data.contains("receipt") && data["receipt"].is_string() &&
-            data.contains("ok") && data["ok"] == true && data.contains("status") && data["status"] == "sent") {
+        if (data.is_object() && data.contains("receipt") && data["receipt"].is_string() && data.contains("ok") &&
+            data["ok"] == true && data.contains("status") && data["status"] == "sent") {
             auto receipt = data["receipt"].get<std::string>();
             if (receipt.size() == 32 && receipt.find_first_not_of("0123456789abcdef") == std::string::npos)
                 return {Stage::Sent, receipt};
@@ -342,9 +384,7 @@ void Session::open(fs::path directory, Account account) {
     owner = account;
     stale = false;
     root = std::move(directory);
-    start(Stage::Listing, [path = root](std::stop_token) {
-        return Result{{Stage::Select, {}}, discover(path), {}};
-    });
+    start(Stage::Listing, [path = root](std::stop_token) { return Result{{Stage::Select, {}}, discover(path), {}}; });
 }
 bool Session::selected() const {
     return std::any_of(entries.begin(), entries.end(), [](const Entry& e) { return e.selected; });

@@ -333,11 +333,21 @@ void confirmed_handback_pictures() {
         std::size_t bytes{};
         unsigned ticks{}, scenes{};
         std::vector<unsigned> shown;
-        std::uint64_t schema() const override { return schema_id; }
-        std::size_t state_bytes() const override { return bytes; }
-        Work retire(Cursor, std::string&) override { return Work::Ready; }
-        bool admit(const Baseline&, std::string&) override { return true; }
-        Work prepare(const ConfirmedFrame&, std::string&) override { return Work::Ready; }
+        std::uint64_t schema() const override {
+            return schema_id;
+        }
+        std::size_t state_bytes() const override {
+            return bytes;
+        }
+        Work retire(Cursor, std::string&) override {
+            return Work::Ready;
+        }
+        bool admit(const Baseline&, std::string&) override {
+            return true;
+        }
+        Work prepare(const ConfirmedFrame&, std::string&) override {
+            return Work::Ready;
+        }
         bool tick_and_commit(const ConfirmedFrame& frame, std::string&) override {
             check(frame.cursor == Cursor{91, ticks}, "all seat-recovery ticks stay in order");
             ++ticks;
@@ -432,8 +442,8 @@ void confirmed_handback_pictures() {
             check(!viewer.caught_up(cut), "no early handback");
             check(viewer.approach_cutover(late, f.error) == Work::Ready, "drain one confirmed handback tick");
         }
-        check(viewer.caught_up(cut) && world.ticks == next && world.shown.size() == 9 &&
-                  world.shown.back() == next - 1, "final confirmed handback picture");
+        check(viewer.caught_up(cut) && world.ticks == next && world.shown.size() == 9 && world.shown.back() == next - 1,
+              "final confirmed handback picture");
         check(viewer.approach_cutover(late, f.error) == Work::Pending && world.ticks == next,
               "waiting for control cannot invent an extra tick");
     }
@@ -521,16 +531,19 @@ void unrelated_viewer_at_return(bool lose_history) {
         return;
     }
     check(runtime.admitted_at && runtime.active_transfer == 17 && runtime.playback.view().queued == 1 &&
-              runtime.playback.view().resyncs == prior, "unrelated viewer retains queued frame and transfer");
+              runtime.playback.view().resyncs == prior,
+          "unrelated viewer retains queued frame and transfer");
     frame.cursor = at;
     frame.vacant_seats = 0;
     frame.seat_leases = seat_leases(runtime.roster);
     check(feed.append(frame) == FeedResult::Accepted, "first confirmed frame for new lease");
     const auto batch = feed.after({91, 1}, 2);
     check(batch.size() == 2 && batch[0].vacant_seats == 2 && !batch[1].vacant_seats &&
-              batch[0].seat_leases[1] + 1 == batch[1].seat_leases[1], "ordered frames retain distinct leases");
+              batch[0].seat_leases[1] + 1 == batch[1].seat_leases[1],
+          "ordered frames retain distinct leases");
     check(runtime.playback.append(batch, f.error) == FeedResult::Accepted &&
-              runtime.playback.view().received == Cursor{91, 3}, "continuous delivery crosses cutover");
+              runtime.playback.view().received == Cursor{91, 3},
+          "continuous delivery crosses cutover");
     // The next seat request must reference the newer generation. Verify that
     // playback actually consumes the retained, older frames before the new one.
     unsigned ticks = 0;
@@ -644,13 +657,15 @@ void return_after_two_losses(bool later_choice) {
                 }
         return false;
     };
-    register_owned_observer(&viewer.world, {&viewer, [](void*, Cursor, std::string&) { return Work::Ready; },
-        [](void* ptr, const Baseline& b, std::string& error) {
-            auto& w = static_cast<Fixture*>(ptr)->world;
-            if (!b.state || b.next.frame != w.committed || b.digest != digest(*b.state))
-                return false;
-            return w.restore(*b.state, error);
-        }, [](void*) -> std::uint32_t { return 0; }, [](void*, bool) {}});
+    register_owned_observer(&viewer.world,
+                            {&viewer, [](void*, Cursor, std::string&) { return Work::Ready; },
+                             [](void* ptr, const Baseline& b, std::string& error) {
+                                 auto& w = static_cast<Fixture*>(ptr)->world;
+                                 if (!b.state || b.next.frame != w.committed || b.digest != digest(*b.state))
+                                     return false;
+                                 return w.restore(*b.state, error);
+                             },
+                             [](void*) -> std::uint32_t { return 0; }, [](void*, bool) {}});
     viewer.initial();
     check(incoming.playback.pulse(now, viewer.error) == Work::Ready, "viewer admitted the real offered baseline");
     unregister_owned_observer(&viewer.world);
@@ -694,8 +709,7 @@ void return_after_two_losses(bool later_choice) {
     host.return_notices(later + std::chrono::seconds(2));
     check(relay(h, viewer, Msg::ReturnOfferView), "host acknowledges choice");
     incoming.return_notices(now + std::chrono::seconds(2));
-    check(!viewer.hub->requested_recovery.choice && !discard(viewer, Msg::ReturnChoice),
-          "stop on acknowledgement");
+    check(!viewer.hub->requested_recovery.choice && !discard(viewer, Msg::ReturnChoice), "stop on acknowledgement");
     viewer.hub->requested_recovery = recovery;
     viewer.hub->requested_recovery.choice = 1;
     viewer.hub->recovery = recovery;
@@ -756,8 +770,8 @@ void return_after_two_losses(bool later_choice) {
     tick();
     check(field[4].player == 4 && field[5].player == -1, "only P5 resumes driving");
     check(H::generation(ram, 4) == 2 && H::generation(ram, 5) == 1, "only P5 changes generation");
-    std::cout << "Trophy fixture: 8 ports, P5 " << (later_choice ? "deferred" : "immediate")
-              << " at epoch " << at.epoch << ", frame " << at.frame << ", P6 CPU\n";
+    std::cout << "Trophy fixture: 8 ports, P5 " << (later_choice ? "deferred" : "immediate") << " at epoch " << at.epoch
+              << ", frame " << at.frame << ", P6 CPU\n";
 }
 void replacement_input() {
     // A real PartyRuntime with the project's deterministic synthetic world.

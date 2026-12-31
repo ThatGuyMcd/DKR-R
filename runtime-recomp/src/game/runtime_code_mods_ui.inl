@@ -583,8 +583,8 @@ void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::m
     const float gap = ImGui::GetStyle().ItemSpacing.y;
     // EndChild and the rule each advance one item gap. The actions occupy
     // exactly one row, except when Close must wrap below the editor controls.
-    const float footer = panel ? 1.F + gap * 2.F + 44.F + (compact ? 44.F + gap : 0.F)
-                               : (settings_width < 500.F ? 155.F : 106.F);
+    const float footer =
+        panel ? 1.F + gap * 2.F + 44.F + (compact ? 44.F + gap : 0.F) : (settings_width < 500.F ? 155.F : 106.F);
     const float list_height = std::max(1.F, ImGui::GetContentRegionAvail().y - footer);
     const float rail = sidebar ? std::clamp(settings_width * .21F, 210.F, 268.F) : 0.F;
     const float rail_height = pages.size() * (44.F + gap) - gap;
@@ -860,8 +860,8 @@ void DrawGameMagicCodeSettings(const std::string& digest) {
     const bool fields = editable && !found->options.empty() && found->id != "dkr_custom_trophies" &&
                         found->id != dkr::runtime::soundtrack::PackageId && found->id != dkr::library_ui::AnalogueId;
     const float available = display.y - margin;
-    const float width = fields ? std::min(display.x - 2 * margin, found->options.size() < 4 ? 960.F : 1270.F)
-                               : display.x - 2 * margin;
+    const float width =
+        fields ? std::min(display.x - 2 * margin, found->options.size() < 4 ? 960.F : 1270.F) : display.x - 2 * margin;
     const float height = fields && editor_height > 0.F ? std::min(available, editor_height) : available;
     ImGui::SetCursorPos({(display.x - width) * .5F, (display.y - height) * .5F});
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(7, 25, 49, 238));
@@ -1003,7 +1003,7 @@ void DrawCustomMagicCodeDetails(bool locked, bool workspace = false) {
     const ImVec2 maximum{std::max(240.0F, display.x - 32.0F), std::max(200.0F, display.y - 32.0F)};
     const bool standard = !trophy && !workspace &&
                           (found == view->items.end() || (found->id != dkr::runtime::soundtrack::PackageId &&
-                                                         found->id != dkr::library_ui::AnalogueId));
+                                                          found->id != dkr::library_ui::AnalogueId));
     const float editor_width = has_settings && found->options.size() >= 4 ? 1270.F : 960.F;
     const float width = std::min(standard ? editor_width : trophy ? 1800.F : 1500.F, maximum.x);
     const float limit = std::min(standard ? 940.F : 1040.F, maximum.y);
@@ -1116,7 +1116,8 @@ void DrawCustomMagicCodeDetails(bool locked, bool workspace = false) {
                     if (PaddockButton("Update trophy mod", PaddockButtonKind::Primary)) {
                         auto package = RuntimeAssetPath("Custom-Magic-Codes/dkr_custom_trophies.nrm");
                         if (package.empty())
-                            package = RuntimeAssetPath("../share/doc/dkr-port/Custom-Magic-Codes/dkr_custom_trophies.nrm");
+                            package =
+                                RuntimeAssetPath("../share/doc/dkr-port/Custom-Magic-Codes/dkr_custom_trophies.nrm");
                         if (package.empty())
                             ImportMagicCodeWithDialog();
                         else if (g_code_library.update_trophies(std::move(package))) {
@@ -1124,7 +1125,8 @@ void DrawCustomMagicCodeDetails(bool locked, bool workspace = false) {
                             g_code_details_request = true;
                         }
                     }
-                    if (item.selected && item.enabled && PaddockButton("Turn off old edition", PaddockButtonKind::Plain))
+                    if (item.selected && item.enabled &&
+                        PaddockButton("Turn off old edition", PaddockButtonKind::Plain))
                         g_code_library.enable(item.digest, false);
                 } else if (!item.selected) {
                     PaddockModalText("Selecting this edition turns the previous edition off.");
@@ -1142,8 +1144,8 @@ void DrawCustomMagicCodeDetails(bool locked, bool workspace = false) {
                 } else {
                     bool enabled = item.enabled;
                     ImGui::BeginDisabled(item.id == "dkr_custom_trophies" && !item.data.contains("trophies"));
-                    if (PaddockCheckbox("##next-game", "Enabled for next game", &enabled, ImGui::GetContentRegionAvail().x,
-                                        PaddockCheckKind::Magic))
+                    if (PaddockCheckbox("##next-game", "Enabled for next game", &enabled,
+                                        ImGui::GetContentRegionAvail().x, PaddockCheckKind::Magic))
                         g_code_library.enable(item.digest, enabled);
                     ImGui::EndDisabled();
                     if (std::exchange(g_code_scroll_to_settings, false)) {
@@ -1157,8 +1159,8 @@ void DrawCustomMagicCodeDetails(bool locked, bool workspace = false) {
                         g_code_close_after_save = false;
                         close = true;
                     }
-                    const bool editing = g_code_settings_dirty || g_code_settings_pending || soundtrack_ui::editor.dirty ||
-                                         soundtrack_ui::busy();
+                    const bool editing = g_code_settings_dirty || g_code_settings_pending ||
+                                         soundtrack_ui::editor.dirty || soundtrack_ui::busy();
                     ImGui::BeginDisabled(editing);
                     if (PaddockButton("Revoke code permission", PaddockButtonKind::Link))
                         ImGui::OpenPopup("Revoke permission?");

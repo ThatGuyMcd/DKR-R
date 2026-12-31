@@ -299,8 +299,8 @@ void request_party_host(const void* session, bool enabled) {
 LinkView party_link_view(const void* session) {
     auto p = party_link(session);
     std::scoped_lock lock(p->mutex);
-    return {p->enabled,          p->host,  p->admitted, p->running, p->stopping, p->local,
-            p->party.snapshot(), p->ready, p->status,   p->camera,  p->target,   p->swap_requests, p->recovery};
+    return {p->enabled, p->host,   p->admitted, p->running, p->stopping,      p->local,   p->party.snapshot(),
+            p->ready,   p->status, p->camera,   p->target,  p->swap_requests, p->recovery};
 }
 bool party_enabled(const void* session) {
     auto p = party_link(session);

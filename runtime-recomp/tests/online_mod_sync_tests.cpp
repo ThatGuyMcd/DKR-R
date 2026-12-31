@@ -229,8 +229,8 @@ int main(int argc, char** argv) {
                 live.hosting = true;
                 LiveViewer link(live, 1);
                 ModSync client(link);
-                SyncSettings opts{root / ("viewer-" + std::to_string(scenario)), utf8_path(argv[2]),
-                                  {utf8_path(argv[1])}};
+                SyncSettings opts{
+                    root / ("viewer-" + std::to_string(scenario)), utf8_path(argv[2]), {utf8_path(argv[1])}};
                 if (scenario == 1)
                     opts.official_manifest = std::string(64, 'a');
                 if (scenario == 2)

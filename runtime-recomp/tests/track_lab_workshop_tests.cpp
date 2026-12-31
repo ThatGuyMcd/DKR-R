@@ -246,8 +246,20 @@ int main() {
         CHECK(!arch.faces.empty());
         CHECK(extrude_profile({{0, 0}, {1, 1}, {0, 1}, {1, 0}}, 1).faces.empty());
         auto obj = dir / "sample.obj";
-        std::ofstream(obj) << "v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n";
-        CHECK(import_prop(obj).faces.size() == 1);
+        std::ofstream(obj) << "v -0.25 0 0\nv 0 1.5e1 0\nv 1 0 0\nf 1 2 3\n";
+        const auto imported = import_prop(obj);
+        CHECK(imported.faces.size() == 1);
+        CHECK(imported.vertices[0].pos.x == -0.25f && imported.vertices[1].pos.y == 15.f);
+        for (auto invalid : {"0,25", "1x", "nan", "inf", "1e999", "32768"}) {
+            std::ofstream(obj) << "v " << invalid << " 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n";
+            bool rejected = false;
+            try {
+                import_prop(obj);
+            } catch (const std::exception&) {
+                rejected = true;
+            }
+            CHECK(rejected);
+        }
         std::ofstream(obj) << "v 0 0 0\nf 1 2 3\n";
         bool refused = false;
         try {

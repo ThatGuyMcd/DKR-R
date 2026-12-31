@@ -62,7 +62,8 @@ void DrawGridOptions(float width, const OnlineFrame& frame) {
         g_online_page.open_results = true;
     if (view.host && !OlManagedRoom()) {
         PaddockGap(10.F);
-        DrawOlDirectoryVisibility(width, frame.busy || !directory || !directory->connected || dkr::online::hosting_mode(&session()) != 2);
+        DrawOlDirectoryVisibility(width, frame.busy || !directory || !directory->connected ||
+                                             dkr::online::hosting_mode(&session()) != 2);
         bool locked = view.lobby_locked;
         if (OlSwitchRow("##grid-lock", "Lock lobby", "Prevents new players joining.", &locked, width, false,
                         OlPartyActive() ? OlPartyChanging(frame) : frame.busy)) {
@@ -161,11 +162,11 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
         DrawGridOptions(inside, frame);
     } else {
         const auto line = ImGui::GetCursorScreenPos();
-        OlHeading(("Starting grid   " + std::to_string(racers) + " / " + std::to_string(maximum)).c_str(), 24.F, kOlCream,
-                  inside);
+        OlHeading(("Starting grid   " + std::to_string(racers) + " / " + std::to_string(maximum)).c_str(), 24.F,
+                  kOlCream, inside);
         if (OlPartyActive())
-            OlParagraphAt(draw, {line.x + inside - 124.F, line.y + 3.F}, std::to_string(OlWatchingCount()) + " watching",
-                          14.F, kOlAmber, 124.F);
+            OlParagraphAt(draw, {line.x + inside - 124.F, line.y + 3.F},
+                          std::to_string(OlWatchingCount()) + " watching", 14.F, kOlAmber, 124.F);
         PaddockGap(7.F);
         if (requests && dock == 0.F) {
             DrawOlGate(inside, frame, true);
@@ -208,8 +209,9 @@ bool DrawCompactLobby(float width, const OnlineFrame& frame, bool launched) {
         const auto* vp = ImGui::GetMainViewport();
         const float edge = std::min(button_y - 10.F, vp->WorkPos.y + vp->WorkSize.y - 14.F);
         const float popup_width = std::min(476.F, vp->WorkSize.x - 28.F);
-        const float left = std::clamp(origin.x, vp->WorkPos.x + 14.F,
-                                      std::max(vp->WorkPos.x + 14.F, vp->WorkPos.x + vp->WorkSize.x - popup_width - 14.F));
+        const float left =
+            std::clamp(origin.x, vp->WorkPos.x + 14.F,
+                       std::max(vp->WorkPos.x + 14.F, vp->WorkPos.x + vp->WorkSize.x - popup_width - 14.F));
         ImGui::SetNextWindowPos({left, edge}, ImGuiCond_Always, {0.F, 1.F});
         ImGui::SetNextWindowSizeConstraints({popup_width, 80.F},
                                             {popup_width, std::max(80.F, edge - vp->WorkPos.y - 14.F)});

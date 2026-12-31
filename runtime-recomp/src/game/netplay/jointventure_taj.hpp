@@ -22,9 +22,15 @@ struct TajVisit {
         return (dkr_eight_word(ram, DKR_EIGHT_JV_TAJ) & 255U) - 1U;
     }
     static constexpr unsigned leased = 1U << 24;
-    static constexpr unsigned swap_slot(unsigned swap) { return (swap & 255U) - 1U; }
-    static constexpr unsigned original(unsigned swap) { return (swap >> 8) & 255U; }
-    static constexpr unsigned requested(unsigned swap) { return (swap >> 16) & 255U; }
+    static constexpr unsigned swap_slot(unsigned swap) {
+        return (swap & 255U) - 1U;
+    }
+    static constexpr unsigned original(unsigned swap) {
+        return (swap >> 8) & 255U;
+    }
+    static constexpr unsigned requested(unsigned swap) {
+        return (swap >> 16) & 255U;
+    }
     static constexpr unsigned pending(unsigned s, unsigned before, unsigned after, bool visitor) {
         return (s + 1U) | (before << 8) | (after << 16) | (visitor ? leased : 0U);
     }
@@ -50,9 +56,8 @@ struct TajVisit {
         const auto id = dkr_eight_word(ram, DKR_EIGHT_JV_TAJ);
         const auto gen = dkr_eight_word(ram, DKR_EIGHT_JV_TAJ_LEASE) |
                          (std::uint64_t(dkr_eight_word(ram, DKR_EIGHT_JV_TAJ_LEASE + 4)) << 32);
-        return ((id >> 8) & 255U) == mapped + 1 && gen && gen == DriverHandoff::generation(ram, mapped)
-                   ? int(mapped)
-                   : -1;
+        return ((id >> 8) & 255U) == mapped + 1 && gen && gen == DriverHandoff::generation(ram, mapped) ? int(mapped)
+                                                                                                        : -1;
     }
     static bool may_replace(const std::uint8_t* ram, unsigned n, unsigned swap, unsigned mapped) {
         const auto s = swap_slot(swap);

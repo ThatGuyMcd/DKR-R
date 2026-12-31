@@ -4,8 +4,11 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <locale>
 #include <map>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -32,6 +35,10 @@ inline Mesh import_prop(const std::filesystem::path& path) {
     Mesh mesh;
     // A shared position may have a different UV on each side of a seam.
     std::map<std::pair<int, int>, int> corners;
+    // OBJ uses a decimal point even in locales with a decimal comma. Some
+    // supported libc++ versions only provide integer std::from_chars.
+    std::istringstream decimal;
+    decimal.imbue(std::locale::classic());
     std::string_view remaining(data);
     for (int line = 1; !remaining.empty(); ++line) {
         auto check = [line](bool ok) {
@@ -55,10 +62,12 @@ inline Mesh import_prop(const std::filesystem::path& path) {
         };
         auto number = [&](float limit) {
             auto token = next();
-            check(!token.empty());
+            check(!token.empty() && token.front() != '+');
+            decimal.clear();
+            decimal.str(std::string(token));
             float value{};
-            auto result = std::from_chars(token.data(), token.data() + token.size(), value);
-            check(result.ec == std::errc{} && result.ptr == token.data() + token.size() && std::abs(value) <= limit);
+            decimal >> std::noskipws >> value;
+            check(decimal && decimal.eof() && std::isfinite(value) && std::abs(value) <= limit);
             return value;
         };
         auto index = [&](std::string_view token, int count) {

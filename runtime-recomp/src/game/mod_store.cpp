@@ -337,8 +337,9 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
         for (std::size_t pos = 0; pos < r.body.size();) {
             DWORD written = 0;
             if (stop.stop_requested() ||
-                !WinHttpWriteData(request, r.body.data() + pos, DWORD(std::min<std::size_t>(16384, r.body.size() - pos)),
-                                  &written) || written == 0)
+                !WinHttpWriteData(request, r.body.data() + pos,
+                                  DWORD(std::min<std::size_t>(16384, r.body.size() - pos)), &written) ||
+                written == 0)
                 throw TransportFailure("The report upload was interrupted.");
             pos += written;
             r.sent_percent->store(unsigned(pos * 100 / r.body.size()));
@@ -590,7 +591,8 @@ Response http_once(const Request& r, std::stop_token stop, const Sink& sink) {
     curl_easy_setopt(cleanup.curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(cleanup.curl, CURLOPT_XFERINFODATA, &transfer);
     curl_easy_setopt(
-        cleanup.curl, CURLOPT_XFERINFOFUNCTION, +[](void* p, curl_off_t, curl_off_t, curl_off_t total, curl_off_t sent) -> int {
+        cleanup.curl, CURLOPT_XFERINFOFUNCTION,
+        +[](void* p, curl_off_t, curl_off_t, curl_off_t total, curl_off_t sent) -> int {
             const auto& t = *static_cast<Transfer*>(p);
             if (t.request->sent_percent && total > 0 && sent >= 0)
                 t.request->sent_percent->store(unsigned(std::min<curl_off_t>(100, sent * 100 / total)));
@@ -1501,8 +1503,8 @@ diagnostics::Account ManualLogs::current() {
         return p.account;
     return {};
 }
-diagnostics::Response ManualLogs::post(const diagnostics::Report& report, unsigned generation,
-                                      std::stop_token stop, std::atomic<unsigned>& progress) {
+diagnostics::Response ManualLogs::post(const diagnostics::Report& report, unsigned generation, std::stop_token stop,
+                                       std::atomic<unsigned>& progress) {
     if (!enabled() || stop.stop_requested() || report.body.empty() || report.body.size() > 196608)
         return {403, {}};
     auto& p = *service().impl_;

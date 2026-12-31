@@ -59,8 +59,8 @@ void background_budget_checks() {
         std::size_t credit = 0, remaining[2] = {4103828, 4103828};
         unsigned next = 0;
         for (unsigned ms = 1; ms <= 12000; ++ms) {
-            const auto rate = viewer_checkpoint_rate(true, true, false, false, 0,
-                                                     simultaneous && remaining[0] && remaining[1]);
+            const auto rate =
+                viewer_checkpoint_rate(true, true, false, false, 0, simultaneous && remaining[0] && remaining[1]);
             refill_background_budget(start + std::chrono::milliseconds(ms), at, credit, 16384, rate);
             assert(credit <= 16384);
             const auto bytes = std::min<std::size_t>(11264, remaining[next]);

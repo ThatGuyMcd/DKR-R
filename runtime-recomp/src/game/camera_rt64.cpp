@@ -396,8 +396,7 @@ void RenderPass::capture_shadows(const Range& range) {
                    o.view == range.view && o.continuity == shadow_continuity_[range.view];
         });
         if (owner == shadow_owners_.end() && shadow_owners_.size() < 512U) {
-            shadow_owners_.push_back(
-                {object, header, asset, kind, range.view, shadow_continuity_[range.view], {}});
+            shadow_owners_.push_back({object, header, asset, kind, range.view, shadow_continuity_[range.view], {}});
             owner = shadow_owners_.end() - 1;
         }
         if (owner != shadow_owners_.end() && !range.pose.cut) {

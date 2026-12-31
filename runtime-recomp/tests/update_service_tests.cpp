@@ -185,8 +185,8 @@ int main(int argc, char** argv) {
     transfer->check();
     idle(*transfer);
     interrupted.blocked = true;
-    const auto digest = hash(std::span(reinterpret_cast<const std::uint8_t*>(interrupted.package.data()),
-                                       interrupted.package.size()));
+    const auto digest =
+        hash(std::span(reinterpret_cast<const std::uint8_t*>(interrupted.package.data()), interrupted.package.size()));
     auto partial = root / "interrupt" / "updates" / ("download-" + digest);
     for (bool discard : {false, true}) {
         transfer->download();

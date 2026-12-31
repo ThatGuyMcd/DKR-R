@@ -95,13 +95,13 @@
 #define DKR_EIGHT_JV_DEPARTED 0x4120U /* agreed inactive physical ports, independent of Settings order */
 /* 0x4124 is the model-cache reference. These arrays are indexed by physical
    port, not the standings or the local viewport. Only the leases span scenes. */
-#define DKR_EIGHT_JV_LEASES 0x4128U  /* eight u64 generations, low word first */
-#define DKR_EIGHT_JV_DRIVERS 0x4168U /* eight {racer object, racer data, original player + 1} */
-#define DKR_EIGHT_JV_TAJ 0x41C8U /* one visitor, slot + 1, port + 1 and active dialogue */
-#define DKR_EIGHT_JV_TAJ_LEASE 0x41CCU /* two u32 words, physical port generation */
+#define DKR_EIGHT_JV_LEASES 0x4128U      /* eight u64 generations, low word first */
+#define DKR_EIGHT_JV_DRIVERS 0x4168U     /* eight {racer object, racer data, original player + 1} */
+#define DKR_EIGHT_JV_TAJ 0x41C8U         /* one visitor, slot + 1, port + 1 and active dialogue */
+#define DKR_EIGHT_JV_TAJ_LEASE 0x41CCU   /* two u32 words, physical port generation */
 #define DKR_EIGHT_JV_TAJ_CONTEXT 0x41D4U /* menu input owner + 1, only during the warden loop */
-#define DKR_EIGHT_JV_TAJ_CAMERA 0x41D8U /* private dialogue camera angle and pending flags */
-#define DKR_EIGHT_JV_TAJ_SWAP 0x41DCU /* slot + 1, original and requested vehicles, visitor flag */
+#define DKR_EIGHT_JV_TAJ_CAMERA 0x41D8U  /* private dialogue camera angle and pending flags */
+#define DKR_EIGHT_JV_TAJ_SWAP 0x41DCU    /* slot + 1, original and requested vehicles, visitor flag */
 /* 0x5000 to 0x5FFF: rumble, fog and the custom-vehicle picker of players 5 to 8
    (probe_extras.cpp; the picker also vehicle_world.cpp). */
 #define DKR_EIGHT_RUMBLE 0x5000U       /* 4 x 16 bytes: s16 type, strength, timer, lingering, spin, u16 flags */

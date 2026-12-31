@@ -264,8 +264,8 @@ const Route& route() {
         // unlock, race position, controller lease or result.
         const char* local = std::getenv("DKR_OWNED_CHECK_LOCAL_SIGNAL");
         const char* cup = std::getenv("DKR_OWNED_CHECK_JV_CUP");
-        r.cup = local && std::strcmp(local, "1") == 0 && cup && std::strcmp(cup, "1") == 0 &&
-                std::strcmp(text, "12") == 0;
+        r.cup =
+            local && std::strcmp(local, "1") == 0 && cup && std::strcmp(cup, "1") == 0 && std::strcmp(text, "12") == 0;
         std::vector<int> step;
         std::string number;
         for (const char* c = text;; ++c) {
@@ -357,9 +357,9 @@ extern "C" int dkr_probe_jv_valid(const uint8_t* ram, unsigned humans_in_launch)
     // Hooks only run inside a guest tick: a checkpoint never holds hidden
     // followers or a boss driver's borrowed player index.
     return Handoff::valid(ram, humans_in_launch, p) && Visit::valid(ram, humans_in_launch) &&
-           dkr_eight_word(ram, DKR_EIGHT_JV_MASKED) == 0 &&
-           dkr_eight_word(ram, DKR_EIGHT_JV_RESULTS) == 0 && dkr_eight_word(ram, DKR_EIGHT_JV_TEXTBOX) == 0 &&
-           dkr_eight_word(ram, DKR_EIGHT_JV_BOSS_PLAYER) == ~0U && dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) <= 4;
+           dkr_eight_word(ram, DKR_EIGHT_JV_MASKED) == 0 && dkr_eight_word(ram, DKR_EIGHT_JV_RESULTS) == 0 &&
+           dkr_eight_word(ram, DKR_EIGHT_JV_TEXTBOX) == 0 && dkr_eight_word(ram, DKR_EIGHT_JV_BOSS_PLAYER) == ~0U &&
+           dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) <= 4;
 }
 
 extern "C" int dkr_probe_jv_active(const uint8_t* ram) {
@@ -590,7 +590,8 @@ Handoff::Field race_field(const std::uint8_t* ram) {
 bool transfer_drivers(std::uint8_t* ram, unsigned n, unsigned mask) {
     jv::Ports mapping{};
     for (unsigned s = 0; s < jv::kMaxHumans; ++s)
-        mapping[s] = static_cast<std::int8_t>(ram[((DKR_EIGHT_BLOCK - jv::ModelCache::base) + DKR_EIGHT_JV_PORTS + s) ^ 3U]);
+        mapping[s] =
+            static_cast<std::int8_t>(ram[((DKR_EIGHT_BLOCK - jv::ModelCache::base) + DKR_EIGHT_JV_PORTS + s) ^ 3U]);
     const auto before = race_field(ram);
     auto after = before;
     if (!Handoff::transfer(ram, n, mapping, after, mask))
@@ -607,8 +608,8 @@ bool transfer_drivers(std::uint8_t* ram, unsigned n, unsigned mask) {
             ram[(offset + 0x1C9U) ^ 3U] = 0;
             ram[(offset + 0x1CAU) ^ 3U] = 1;
         }
-        if (dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) == unsigned(jv::Scene::Boss) &&
-            jv::boss_driven_by_human(n) && i == jv::boss_racer(n))
+        if (dkr_eight_word(ram, DKR_EIGHT_JV_SCENE) == unsigned(jv::Scene::Boss) && jv::boss_driven_by_human(n) &&
+            i == jv::boss_racer(n))
             dkr_eight_set_word(ram, DKR_EIGHT_JV_BOSS, player < 0 ? ~0U : i);
         const auto slot = player < 0 ? before[i].player : player;
         std::fprintf(stderr, "[jointventure][driver] port=%d slot=%d control=%s\n", int(mapping[slot]), slot,
@@ -640,7 +641,8 @@ extern "C" uint32_t DKR_JV_NAME(replacement_clock)(uint8_t* rdram, uint32_t obje
         Handoff::replacement(rdram, {object, data, player, false}) < 0)
         return 0;
     namespace addresses = dkr::runtime::revision_addresses;
-    constexpr auto timer = DKR_PROBE_REVISION == 77 ? addresses::kUsV77.RaceStartTimer : addresses::kUsV80.RaceStartTimer;
+    constexpr auto timer =
+        DKR_PROBE_REVISION == 77 ? addresses::kUsV77.RaceStartTimer : addresses::kUsV80.RaceStartTimer;
     const auto header = word(rdram, sym().level_header);
     if (word(rdram, timer) || !guest_pointer(header, 0x4D))
         return 0;
@@ -983,8 +985,8 @@ extern "C" int dkr_probe_jv_input(uint8_t* rdram, recomp_context* ctx, unsigned 
     }
     if (!visitor && player == 0 && kind == 1 && current_scene(rdram) == jv::Scene::Hub && route().cup &&
         dkr_eight_word(rdram, DKR_EIGHT_JV_ROUTE) == 1 && dkr_eight_word(rdram, DKR_EIGHT_JV_CHECK) >= 120) {
-        const auto& symbols = DKR_PROBE_REVISION == 77 ? dkr::runtime::achievements::symbols77
-                                                      : dkr::runtime::achievements::symbols80;
+        const auto& symbols =
+            DKR_PROBE_REVISION == 77 ? dkr::runtime::achievements::symbols77 : dkr::runtime::achievements::symbols80;
         if (word(rdram, symbols.map) == 12 && !word(rdram, symbols.trophy_world)) {
             dkr_eight_set_word(rdram, DKR_EIGHT_JV_ROUTE, 2);
             dkr::runtime::GuestCallContext call(*ctx);
@@ -1168,8 +1170,8 @@ extern "C" void DKR_JV_NAME(finish_begin)(uint8_t* rdram) {
 }
 extern "C" void DKR_JV_NAME(finish_end)(uint8_t* rdram) {
     if (route().cup && adventure(rdram) && current_scene(rdram) == jv::Scene::Race) {
-        const auto& symbols = DKR_PROBE_REVISION == 77 ? dkr::runtime::achievements::symbols77
-                                                      : dkr::runtime::achievements::symbols80;
+        const auto& symbols =
+            DKR_PROBE_REVISION == 77 ? dkr::runtime::achievements::symbols77 : dkr::runtime::achievements::symbols80;
         const auto field = race_field(rdram);
         const auto round = word(rdram, symbols.trophy_round);
         const auto level = word(rdram, symbols.map);
@@ -1187,7 +1189,8 @@ extern "C" void DKR_JV_NAME(finish_end)(uint8_t* rdram) {
             for (const auto& r : field) {
                 if (const auto port = Handoff::replacement(rdram, r); port >= 0)
                     std::fprintf(stderr, "[check][cup] cpu=%d lap=%d finished=%d place=%d\n", port,
-                                 int(MEM_B(0x193, guest(r.data))), int(r.finished), int(MEM_H(kRacerFinish, guest(r.data))));
+                                 int(MEM_B(0x193, guest(r.data))), int(r.finished),
+                                 int(MEM_H(kRacerFinish, guest(r.data))));
             }
         }
     }
@@ -1438,8 +1441,7 @@ extern "C" void DKR_JV_NAME(taj_leave)(uint8_t* rdram, const std::uint32_t* save
     if (!saved[0])
         return;
     const unsigned mode = word(rdram, saved[0] + kObjProperties);
-    const auto flags = (unsigned(MEM_BU(0, guest(taj.blocked))) << 16) |
-                       (unsigned(MEM_BU(0, guest(taj.camera))) << 24);
+    const auto flags = (unsigned(MEM_BU(0, guest(taj.blocked))) << 16) | (unsigned(MEM_BU(0, guest(taj.camera))) << 24);
     MEM_B(0, guest(taj.blocked)) = static_cast<std::int8_t>(saved[2]);
     MEM_B(0, guest(taj.camera)) = static_cast<std::int8_t>(saved[3]);
     dkr_eight_set_word(rdram, DKR_EIGHT_JV_TAJ_CONTEXT, 0);
@@ -1518,8 +1520,7 @@ extern "C" int DKR_JV_NAME(begin_switch)(uint8_t* rdram, std::uint32_t* saved) {
     dkr_eight_set_word(rdram, DKR_EIGHT_JV_SWITCH, 0);
     dkr_eight_set_word(rdram, DKR_EIGHT_JV_TAJ_SWAP, 0);
     const auto n = racer_count(rdram);
-    if (current_scene(rdram) != jv::Scene::Hub || !n || n != humans(rdram) || s >= n ||
-        old != racer_object(rdram, s)) {
+    if (current_scene(rdram) != jv::Scene::Hub || !n || n != humans(rdram) || s >= n || old != racer_object(rdram, s)) {
         if (dkr::online_presentation::test_fixture::jointventure_check.load())
             std::fprintf(stderr, "[check][jointventure][switch] stale visitor or changed scene, count=%u\n", n);
         return 0;
@@ -1556,15 +1557,15 @@ extern "C" int DKR_JV_NAME(accept_switch)(uint8_t* rdram, std::uint32_t* saved, 
     bool reused = false;
     for (unsigned i = 0; i < saved[0]; ++i)
         reused |= replacement == saved[4 + i];
-    if (guest_pointer(replacement, 0x80) && !reused &&
-        MEM_HU(kObjBehaviour, guest(replacement)) == kBehaviourRacer && racer_data(rdram, replacement))
+    if (guest_pointer(replacement, 0x80) && !reused && MEM_HU(kObjBehaviour, guest(replacement)) == kBehaviourRacer &&
+        racer_data(rdram, replacement))
         return 1;
     if (dkr::online_presentation::test_fixture::jointventure_check.load()) {
         const bool valid = guest_pointer(replacement, 0x80);
-        std::fprintf(stderr, "[check][jointventure][switch] rejected spawn empty=%d valid=%d reused=%d type=%d data=%d\n",
-                     int(!replacement), int(valid), int(reused),
-                     valid ? int(MEM_HU(kObjBehaviour, guest(replacement))) : -1,
-                     int(valid && racer_data(rdram, replacement)));
+        std::fprintf(
+            stderr, "[check][jointventure][switch] rejected spawn empty=%d valid=%d reused=%d type=%d data=%d\n",
+            int(!replacement), int(valid), int(reused), valid ? int(MEM_HU(kObjBehaviour, guest(replacement))) : -1,
+            int(valid && racer_data(rdram, replacement)));
     }
     saved[0] = 0;
     return 0;

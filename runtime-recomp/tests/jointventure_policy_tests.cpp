@@ -96,8 +96,7 @@ void taj_visitors() {
             const auto other = (p + 1) % n;
             V::observe(ram, n, s, p, 10);
             V::observe(ram, n, (s + 1) % n, other, 4);
-            check(V::valid(ram, n) && V::slot(ram) == s && V::badge(ram, n, p) == int(p) &&
-                      V::badge(ram, n, other) < 0,
+            check(V::valid(ram, n) && V::slot(ram) == s && V::badge(ram, n, p) == int(p) && V::badge(ram, n, other) < 0,
                   "the first visitor owns the menu by port after a Trophy reorder");
             for (unsigned mode : {11U, 1U, 2U, 3U, 4U, 5U, 6U}) {
                 V::observe(ram, n, s, p, mode);
@@ -259,7 +258,8 @@ void model_cache() {
     check(!cache.install(std::span(ram).first(ram.size() - 1)), "reject short checkpoint");
     check(cache.install(ram) && cache.valid(ram, true) && !cache.install(ram), "one cold cache admission");
     check(memcmp(ram.data() + (original - ModelCache::base), ram.data() + (DKR_JV_MODEL_TABLE - ModelCache::base),
-                 69 * 8) == 0, "preserve sparse model indices and pointers");
+                 69 * 8) == 0,
+          "preserve sparse model indices and pointers");
     put(cache.count, 70);
     check(cache.valid(ram, true) && !cache.valid(ram, false), "Taj replacement fits with original still alive");
     put(cache.count, 100);

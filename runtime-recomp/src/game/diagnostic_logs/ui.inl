@@ -35,8 +35,8 @@ void DrawManualLogs(float width) {
     const auto stage = flow.stage;
     const float inner = SettingsDialogInner();
     const float body = std::clamp(ImGui::GetIO().DisplaySize.y - 448.F, 96.F, 370.F);
-    const bool back_key = ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                          ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+    const bool back_key =
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
     static Stage previous = Stage::Closed;
     const bool changed = previous != stage || ImGui::IsWindowAppearing();
     previous = stage;
@@ -64,16 +64,19 @@ void DrawManualLogs(float width) {
             ImGui::EndChild();
             ImGui::PopStyleVar();
             PaddockGap(12.F);
-            DetailText(flow.message.empty() ? "Only technical events and counters appear in the preview. Nothing has been sent." : flow.message,
+            DetailText(flow.message.empty()
+                           ? "Only technical events and counters appear in the preview. Nothing has been sent."
+                           : flow.message,
                        inner, flow.message.empty() ? kSetMuted : kSetWarm);
         }
     } else if (stage == Stage::Preview) {
         const auto& report = flow.preview;
         DetailHeading(panel.enabled ? "2 / 3    Check the report" : "2 / 2    Check the report", inner, kSetWarm);
-        const char* platform = report.platform == "steamdeck" ? "Steam Deck" :
-                               report.platform == "windows" ? "Windows" : "Linux";
-        DetailText("DKR-R " + report.version + "   /   " + platform + "   /   " +
-                       std::to_string(report.body.size()) + " bytes including the report reference",
+        const char* platform = report.platform == "steamdeck" ? "Steam Deck"
+                               : report.platform == "windows" ? "Windows"
+                                                              : "Linux";
+        DetailText("DKR-R " + report.version + "   /   " + platform + "   /   " + std::to_string(report.body.size()) +
+                       " bytes including the report reference",
                    inner);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16.F, 14.F});
         if (ImGui::BeginChild("##preview", {inner, body}, true)) {
@@ -105,10 +108,13 @@ void DrawManualLogs(float width) {
     } else if (stage == Stage::Confirm) {
         DetailHeading("3 / 3    Send the reviewed report?", inner, kSetWarm);
         DetailText("Your signed-in account will submit the previewed logs to DKR-R staff in the private "
-                   "#dkr-logs-and-crashdumps Discord channel.", inner);
+                   "#dkr-logs-and-crashdumps Discord channel.",
+                   inner);
         DetailText("The service schedules deletion after 7 days. Staff may keep copies. Sending this report does "
-                   "not change your automatic crash settings.", inner);
-        DetailText("Only send if you are comfortable sharing this report. Back returns to the preview.", inner, kSetMuted);
+                   "not change your automatic crash settings.",
+                   inner);
+        DetailText("Only send if you are comfortable sharing this report. Back returns to the preview.", inner,
+                   kSetMuted);
     } else if (stage == Stage::Sent) {
         DetailHeading("Report received", inner, 0x81E3AE);
         DetailText("Give this report ID to the staff member who asked for your logs.", inner);
@@ -126,22 +132,28 @@ void DrawManualLogs(float width) {
             DetailText("Retry uses the same report and reference. No automatic retries.", inner, kSetMuted);
     } else if (flow.busy()) {
         const unsigned value = flow.progress.load();
-        DetailText(flow.cancelling ? "Cancelling..." : stage == Stage::Listing ? "Finding your session logs..." :
-                   stage == Stage::Reading ? "Preparing a private preview..." :
-                   value >= 100 ? "Waiting for a staff delivery receipt..." : "Sending the approved report...", inner);
+        DetailText(flow.cancelling           ? "Cancelling..."
+                   : stage == Stage::Listing ? "Finding your session logs..."
+                   : stage == Stage::Reading ? "Preparing a private preview..."
+                   : value >= 100            ? "Waiting for a staff delivery receipt..."
+                                             : "Sending the approved report...",
+                   inner);
         if (stage == Stage::Sending) {
             ImGui::ProgressBar(float(value) / 100.F, {inner, 16.F});
             PaddockGap(12.F);
-            DetailText("Cancel stops the request. A report already delivered cannot be recalled here.", inner, kSetMuted);
+            DetailText("Cancel stops the request. A report already delivered cannot be recalled here.", inner,
+                       kSetMuted);
         }
     }
     const auto* next = panel.action(account);
     const float cell = next ? (inner - 12.F) * .5F : inner;
     if (changed)
         ImGui::SetKeyboardFocusHere();
-    const bool back = DetailRaceButton(flow.busy() ? "Cancel" :
-        stage == Stage::Sent || stage == Stage::Select || (stage == Stage::Failed && flow.entries.empty())
-            ? "Close" : "Back", cell, 0x0A6EA1, flow.cancelling);
+    const bool back = DetailRaceButton(
+        flow.busy()                                                                                          ? "Cancel"
+        : stage == Stage::Sent || stage == Stage::Select || (stage == Stage::Failed && flow.entries.empty()) ? "Close"
+                                                                                                             : "Back",
+        cell, 0x0A6EA1, flow.cancelling);
     if (next) {
         ImGui::SameLine(0.F, 12.F);
         if (DetailRaceButton(next, cell, 0x13705C) && !back_key && !back)

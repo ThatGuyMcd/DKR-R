@@ -246,7 +246,8 @@ std::vector<std::uint8_t> frames(std::span<const ConfirmedFrame> values) {
         if (retired && f.vacant_seats == 0xFF)
             throw std::runtime_error("No Adventure driver left.");
         w.word((f.game_select_owner << 1U) | unsigned(f.scene_boundary) | (retired ? 0x80U : 0U) |
-                   (f.adventure_leases ? 0x40U : 0U), 1);
+                   (f.adventure_leases ? 0x40U : 0U),
+               1);
         if (retired)
             w.word(f.vacant_seats, 1);
         if (f.game_select_owner || f.adventure_leases) {

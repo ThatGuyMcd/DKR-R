@@ -3351,8 +3351,8 @@ void DrawOlStartBar(float width, const OnlineFrame& frame, bool overview = false
         static std::uint64_t consent_room = 0;
         static bool at_join = false;
         // The guest first learns the authoritative rules from the admitted room.
-        const bool first_entry = !view.host && view.state == ConnectionState::Lobby &&
-                                 !g_online_development_prompted && !g_online_development_consent &&
+        const bool first_entry = !view.host && view.state == ConnectionState::Lobby && !g_online_development_prompted &&
+                                 !g_online_development_consent &&
                                  !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
         if (OlButton(g_online_development_consent ? "Review consent" : "Review development lobby") || first_entry) {
             at_join = first_entry;

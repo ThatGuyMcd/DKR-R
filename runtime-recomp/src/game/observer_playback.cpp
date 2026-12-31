@@ -21,7 +21,7 @@ class ObserverPicture final {
     ObserverPicture& operator=(const ObserverPicture&) = delete;
 };
 constexpr auto Tick = std::chrono::nanoseconds(1000000000 / 30);
-}
+} // namespace
 ObserverPlayback::ObserverPlayback(ObserverWorld& world, std::uint64_t match, HashState hash, unsigned buffer_frames)
     : world_(world), match_(match), hash_(std::move(hash)), buffer_frames_(std::min(buffer_frames, 120U)) {}
 bool ObserverPlayback::offer(Baseline b, std::string& error) {

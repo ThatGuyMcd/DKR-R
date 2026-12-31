@@ -233,8 +233,10 @@ class OffsetWorld final : public ex::Simulation {
 
   public:
     OffsetWorld(ex::OwnedGame& w, std::uint32_t base, const std::uint8_t& picker,
-                const std::array<bool, RacingPorts>& neutral, const Party& roster, const AdventureRetirements& retired, bool adventure)
-        : w_(w), base_(base), picker_(picker), roster_(roster), neutral_(neutral), retired_(retired), adventure_(adventure) {}
+                const std::array<bool, RacingPorts>& neutral, const Party& roster, const AdventureRetirements& retired,
+                bool adventure)
+        : w_(w), base_(base), picker_(picker), roster_(roster), neutral_(neutral), retired_(retired),
+          adventure_(adventure) {}
     ex::SimulationContract contract() const override {
         return w_.contract();
     }
@@ -242,7 +244,8 @@ class OffsetWorld final : public ex::Simulation {
         return w_.requires_confirmed_tick();
     }
     std::uint8_t input_dependencies() const override {
-        menu_pad::PickerScope scope(picker_, picker_ ? vacancy_mask(neutral_) : retired_.mask(base_), seat_leases(roster_), adventure_);
+        menu_pad::PickerScope scope(picker_, picker_ ? vacancy_mask(neutral_) : retired_.mask(base_),
+                                    seat_leases(roster_), adventure_);
         return w_.input_dependencies();
     }
     ex::RestoreStep prepare_tick(std::uint64_t e, std::uint32_t f, bool agreed, std::string& s) override {
@@ -798,7 +801,8 @@ struct PartyRuntime::Impl {
         have_live.fill(false);
         owned_observer_read_only(&world, watching());
         if (simulating()) {
-            offset = std::make_unique<OffsetWorld>(world, base, picker, neutral, roster, retired_drivers, private_adventure());
+            offset = std::make_unique<OffsetWorld>(world, base, picker, neutral, roster, retired_drivers,
+                                                   private_adventure());
             driver = std::make_unique<ex::Driver>(*offset);
             const auto bytes = world.contract().state_bytes;
             const auto budget = std::clamp<std::size_t>(bytes * (std::size_t(launch.rollback_window) + 2) + 65536U,
@@ -893,15 +897,14 @@ struct PartyRuntime::Impl {
         update_hub();
     }
     bool can_follow_return(Cursor at, std::uint64_t generation, const PartySnapshot& state) const {
-        if (!private_adventure() || !watching() || driver || phase != Phase::Freeze || !swap ||
-            swap->second == local || !at.frame || at != Cursor{cursor.epoch, freeze} ||
-            generation <= controls || generation - controls != 1 || !active_transfer ||
-            !admitted_at || admitted_at->epoch != at.epoch || admitted_at->frame > at.frame ||
+        if (!private_adventure() || !watching() || driver || phase != Phase::Freeze || !swap || swap->second == local ||
+            !at.frame || at != Cursor{cursor.epoch, freeze} || generation <= controls || generation - controls != 1 ||
+            !active_transfer || !admitted_at || admitted_at->epoch != at.epoch || admitted_at->frame > at.frame ||
             !held || held->next != *admitted_at || receiving || decoding.valid() || draining_previous_scene)
             return false;
         const auto& view = playback.view();
-        if (view.phase != PlaybackPhase::Watching || view.next.epoch != at.epoch ||
-            view.received.epoch != at.epoch || view.next.frame > at.frame)
+        if (view.phase != PlaybackPhase::Watching || view.next.epoch != at.epoch || view.received.epoch != at.epoch ||
+            view.next.frame > at.frame)
             return false;
         const auto expected = returned_roster(roster, swap->first, swap->second, at);
         return expected && !state.handover && expected->controls == state.controls &&
@@ -1349,8 +1352,8 @@ struct PartyRuntime::Impl {
             if (neutral[q] || received_next[q] >= at.frame)
                 continue;
             if (!departure_deadline)
-                std::fprintf(stderr, "[party][departure] port=%u boundary=%u waiting-for=%u received=%u\n", p,
-                             at.frame, q, received_next[q]);
+                std::fprintf(stderr, "[party][departure] port=%u boundary=%u waiting-for=%u received=%u\n", p, at.frame,
+                             q, received_next[q]);
             departure_deadline = deadline;
             return;
         }
@@ -1726,16 +1729,15 @@ struct PartyRuntime::Impl {
                 coordinator_viewer && std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
                     return m.id == local && m.role == Role::Racer;
                 });
-            const bool joining_adventure = private_adventure() && watching() &&
-                std::any_of(state.members.begin(), state.members.end(), [&](const Member& m) {
-                    return m.id == local && m.role == Role::Racer;
-                });
+            const bool joining_adventure =
+                private_adventure() && watching() &&
+                std::any_of(state.members.begin(), state.members.end(),
+                            [&](const Member& m) { return m.id == local && m.role == Role::Racer; });
             const bool reclaim = private_adventure() && at.frame && (simulating() || joining_adventure) &&
                                  state.controls != roster.snapshot().controls;
             if (reclaim) {
                 if (!swap || phase != Phase::Freeze || vote || swap->first >= launch.player_count ||
-                    (!joining_adventure && !neutral[swap->first]) ||
-                    (joining_adventure && swap->second != local) ||
+                    (!joining_adventure && !neutral[swap->first]) || (joining_adventure && swap->second != local) ||
                     retired >= (1U << launch.player_count) - 1U || (retired & (1U << swap->first)) ||
                     (!joining_adventure && retired != (vacancy_mask(neutral) & ~(1U << swap->first))))
                     throw std::runtime_error("Adventure controller return has no matching departure.");
@@ -1753,10 +1755,11 @@ struct PartyRuntime::Impl {
                     if (resume || phase != Phase::Freeze || !swap || swap->first != p ||
                         swap->second != incoming.member || !incoming.member || incoming.starts != at ||
                         at.epoch != cursor.epoch || freeze != at.frame || !held || held->next != at ||
-                        (!go && !taking_seat && !joining_adventure) || generation <= controls || generation - controls != 1 ||
-                        incoming.generation <= prior.generation || incoming.generation - prior.generation != 1 ||
-                        !frozen.contains(local) || frozen.at(local) != signature(*held) ||
-                        world.confirmed_count() != at.frame || (taking_seat && incoming.member != local))
+                        (!go && !taking_seat && !joining_adventure) || generation <= controls ||
+                        generation - controls != 1 || incoming.generation <= prior.generation ||
+                        incoming.generation - prior.generation != 1 || !frozen.contains(local) ||
+                        frozen.at(local) != signature(*held) || world.confirmed_count() != at.frame ||
+                        (taking_seat && incoming.member != local))
                         throw std::runtime_error("Unconfirmed controller transfer.");
                     if (!taking_seat && !reclaim && !neutral[p]) {
                         const bool remains =
@@ -1968,8 +1971,8 @@ struct PartyRuntime::Impl {
             r.end();
             offer.expires = now + std::chrono::seconds(5);
             std::scoped_lock lock(hub->mutex);
-            if (offer.choice <= 2 && offer.current(hub->party.snapshot()) &&
-                offer.epoch == next().epoch && hub->local_watching() && !hub->stopping)
+            if (offer.choice <= 2 && offer.current(hub->party.snapshot()) && offer.epoch == next().epoch &&
+                hub->local_watching() && !hub->stopping)
                 hub->recovery = offer;
             break;
         }
@@ -2539,9 +2542,18 @@ struct PartyRuntime::Impl {
                 if (!claim || claim->previous != hub->departed[p])
                     continue;
                 const auto pending = hub->returns.pending(hub->party, p, hub->room_id, hub->launch_serial);
-                const bool ready = pending && hub->returns.ready(hub->party, p, hub->room_id, hub->launch_serial, cursor.epoch);
+                const bool ready =
+                    pending && hub->returns.ready(hub->party, p, hub->room_id, hub->launch_serial, cursor.epoch);
                 Write body;
-                body.n(p, 1).n(claim->generation).n(cursor.epoch).n(generation).n(race, 1).n(!pending ? 0 : ready ? 1 : 2, 1);
+                body.n(p, 1)
+                    .n(claim->generation)
+                    .n(cursor.epoch)
+                    .n(generation)
+                    .n(race, 1)
+                    .n(!pending ? 0
+                       : ready  ? 1
+                                : 2,
+                       1);
                 send(id, Msg::ReturnOfferView, body.b);
                 break;
             }
@@ -2549,8 +2561,8 @@ struct PartyRuntime::Impl {
     }
     // Cut over only after baseline admission, history approval and explicit choice.
     void consider_return(Clock::time_point now) {
-        if (!server() || !hosted_adventure() || vote || !vacancy_mask(neutral) ||
-            driver->scene_boundary_pending() || driver->correcting())
+        if (!server() || !hosted_adventure() || vote || !vacancy_mask(neutral) || driver->scene_boundary_pending() ||
+            driver->correcting())
             return;
         std::scoped_lock lock(hub->mutex);
         if (hub->stopping || hub->party.snapshot().generation != roster.snapshot().generation)

@@ -317,9 +317,8 @@ class Pass {
             remaining -= faces;
             admitted = r;
             if (assets->diagnostics)
-                std::fprintf(stderr, "[visual-assets] map=%d %s frame=%u pos=%d,%d,%d lod=%u faces=%u owner=%s\n",
-                             map, r->source.c_str(), b.frame, anchor[0], anchor[1], anchor[2], lod, faces,
-                             r->owner.c_str());
+                std::fprintf(stderr, "[visual-assets] map=%d %s frame=%u pos=%d,%d,%d lod=%u faces=%u owner=%s\n", map,
+                             r->source.c_str(), b.frame, anchor[0], anchor[1], anchor[2], lod, faces, r->owner.c_str());
         }
         if (!whole)
             submit(state, scratch, frame[b.part], matrix, tile, u, v);

@@ -52,9 +52,9 @@ void observe(std::stop_token stop) {
         std::unique_lock guard(link->mutex);
         if (link->stopping)
             return;
-        if (!link->enabled || !link->admitted || link->host != host || link->coordinator ||
-            link->host_routes_only || !link->running || !link->launch || !link->launch->adventure ||
-            link->launch->player_count != 8 || link->launch->development || link->launch->game_select_owner)
+        if (!link->enabled || !link->admitted || link->host != host || link->coordinator || link->host_routes_only ||
+            !link->running || !link->launch || !link->launch->adventure || link->launch->player_count != 8 ||
+            link->launch->development || link->launch->game_select_owner)
             continue;
         const auto& state = link->party.snapshot();
         if (host) {
@@ -82,9 +82,8 @@ void observe(std::stop_token stop) {
                 log << "both departed, returning P5 spectator admitted" << std::endl;
             }
             if (identified && state.controls[4].member == returned) {
-                log << "P5 cutover generation " << state.controls[4].generation
-                    << " P6 still retired " << (link->departed[5] == second && !link->departed[4])
-                    << std::endl;
+                log << "P5 cutover generation " << state.controls[4].generation << " P6 still retired "
+                    << (link->departed[5] == second && !link->departed[4]) << std::endl;
                 return;
             }
         } else {
