@@ -1,6 +1,6 @@
 #pragma once
 
-#include "hud_group_layout.hpp"
+#include "hud/hud_group_layout.hpp"
 
 // Golden Balloon 83a847ccbd3e6334c9cc9c697122d5b3cddb91c1:
 // game/src/game_ui.c sHudWidescreenAnchor, platform/hud_layout.c.

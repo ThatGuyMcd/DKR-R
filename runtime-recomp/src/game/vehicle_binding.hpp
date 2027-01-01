@@ -1,5 +1,5 @@
 #pragma once
-#include "vehicle_resources.hpp"
+#include "vehicles/vehicle_resources.hpp"
 
 namespace dkr::mods::vehicles {
 // Immutable preparation attachments, not mutable gameplay or global choices.

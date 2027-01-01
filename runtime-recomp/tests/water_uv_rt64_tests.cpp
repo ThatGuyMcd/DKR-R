@@ -1,5 +1,5 @@
-#include "water_uv_rt64.hpp"
-#include "interpolation_state_policy.hpp"
+#include "water/water_uv_rt64.hpp"
+#include "rendering/interpolation_state_policy.hpp"
 #include "water_performance.hpp"
 #include "water_scroll_policy.hpp"
 #include <array>

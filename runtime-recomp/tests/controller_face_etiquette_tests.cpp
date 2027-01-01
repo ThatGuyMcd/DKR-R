@@ -1,4 +1,4 @@
-#include "controller_face_etiquette.hpp"
+#include "input/controller_face_etiquette.hpp"
 
 #include <array>
 #include <cassert>

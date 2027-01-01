@@ -1,7 +1,7 @@
 #pragma once
 
 #include "presentation_marker_policy.hpp"
-#include "hud_group_layout.hpp"
+#include "hud/hud_group_layout.hpp"
 #include "camera_clearance_policy.hpp"
 
 #include <algorithm>

@@ -1,6 +1,6 @@
-#include "graphics_launch.hpp"
+#include "rendering/graphics_launch.hpp"
 #if defined(__linux__) && !defined(__ANDROID__)
-#include "linux_software_renderer_install.hpp"
+#include "platform/linux_software_renderer_install.hpp"
 #endif
 #include "software_renderer.hpp"
 

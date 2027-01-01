@@ -12,8 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "runtime-recomp/src/game"
 # Reviewed copy that a release no longer ships: the named release layer replaced
 # that part of the launcher, and the fold wrote the shipped bytes back. Each
-# string must stay absent; docs/fold-in/launcher-copy-review.md lists them for
-# the Phase C copy review, which re-baselines them against the shipped strings.
+# string must stay absent; the original review is linked from docs/fold-in/REFERENCE.md.
 SUPERSEDED = {
     "COPY-053": "camera-plus, v1.0.11",
     "COPY-054": "camera-plus, v1.0.11",
@@ -130,7 +129,7 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertLessEqual(set(SUPERSEDED), {entry["id"] for entry in inventory["entries"]})
 
     def test_compact_graphics_controls(self):
-        values = literals(source("runtime_graphics_ui.inl").raw)
+        values = literals(source("launcher/runtime_graphics_ui.inl").raw)
         for retired in (
             "Display, effects and scenery.",
             "Advanced graphics",
@@ -144,11 +143,11 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertIn("UNDO", values)
 
     def test_directory_pre_race_controls(self):
-        directory = source("directory_ui.inl").raw
+        directory = source("lobby/directory_ui.inl").raw
         self.assertIn('"Your controls · Player " + std::to_string(g_online_input_profile + 1)', directory)
         self.assertIn('ImGui::OpenPopup("Before you race##directory")', directory)
         self.assertIn("DrawOlSidebarReadiness(", directory)
-        sidebar = source("lobby_sidebar.inl").raw
+        sidebar = source("lobby/lobby_sidebar.inl").raw
         self.assertIn('OlSelect("local-profile", "Your controls", &g_online_input_profile', sidebar)
         self.assertIn('ImGui::OpenPopup("Your View##directory")', directory)
         self.assertIn("DrawOlLocalView(", directory)
@@ -178,7 +177,7 @@ class LauncherCopyTests(unittest.TestCase):
                     self.assertNotIn(entry["previous"], values)
 
     def test_play_has_no_storage_paths(self):
-        play = source("runtime_play_ui.inl")
+        play = source("launcher/runtime_play_ui.inl")
         self.assertNotIn("PathUtf8(save.adventure.path)", play)
         self.assertNotIn("Current data folder:", play)
         self.assertIn("Existing saves aren't moved automatically.", play)
@@ -187,7 +186,7 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertNotIn("Your offline save needs attention.", play)
 
     def test_play_button_only_checks(self):
-        updates = source("runtime_updates_ui.inl")
+        updates = source("launcher/runtime_updates_ui.inl")
         button = updates.split("void DrawPlayUpdateButton", 1)[1].split("std::string UpdateDisplayMessage", 1)[0]
         self.assertIn("updates->check()", button)
         self.assertNotIn("updates->download()", button)
@@ -197,14 +196,14 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertIn("###play-update-check", button)
 
     def test_background_policy_is_preserved(self):
-        updates = source("runtime_updates_ui.inl")
+        updates = source("launcher/runtime_updates_ui.inl")
         self.assertIn("snapshot.version == snapshot.preferences.skipped", updates)
         self.assertIn("snapshot.version == g_update_notice_seen", updates)
         self.assertIn("open_update_result", updates)
         self.assertIn("Include preview updates", updates)
 
     def test_release_language(self):
-        files = [p for p in GAME.glob("runtime_*ui.inl")] + [GAME / "runtime_ui.cpp"]
+        files = [p for p in GAME.glob("launcher/runtime_*ui.inl")] + [GAME / "runtime_ui.cpp"]
         displayed = "\n".join(value for p in files for value in literals(p.read_text(encoding="utf-8")))
         for forbidden in (
             "playtest qualification",
@@ -224,15 +223,15 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertNotIn("This two-racer lobby is full", ui)
 
     def test_details_are_bounded_and_readable(self):
-        details = source("runtime_messages_ui.inl")
+        details = source("launcher/runtime_messages_ui.inl")
         self.assertIn('BeginChild("##technical-text"', details)
         self.assertIn("180.0F", details)
         self.assertIn("PaddockReading(14.0F", details)
         self.assertIn("Copy details", details)
 
     def test_unwanted_information_disclosures_are_removed(self):
-        online = source("runtime_online_ui.inl")
-        graphics = source("runtime_graphics_ui.inl")
+        online = source("launcher/runtime_online_ui.inl")
+        graphics = source("launcher/runtime_graphics_ui.inl")
         self.assertNotIn('CollapsingHeader("Connection details")', online)
         self.assertNotIn('"Device identity: "', online)
         self.assertNotIn('CollapsingHeader((player.display_name + " - details")', online)
@@ -245,7 +244,7 @@ class LauncherCopyTests(unittest.TestCase):
         self.assertIn("TEXTURE PACK COULDN'T BE IMPORTED", ui)
 
     def test_lava_glow_never_schedules_old_ray_lighting(self):
-        graphics = source("runtime_graphics_ui.inl")
+        graphics = source("launcher/runtime_graphics_ui.inl")
         adapter = source("enhanced_water_rt64.hpp")
         registry = adapter.split("inline const Registry& task_registry", 1)[1].split("struct CraftFrame", 1)[0]
         self.assertNotIn("lava_lighting_mode", registry)
@@ -258,7 +257,7 @@ class LauncherCopyTests(unittest.TestCase):
 
     def test_streamer_privacy_is_shared_and_persistent(self):
         ui = source("runtime_ui.cpp")
-        online = source("runtime_online_ui.inl")
+        online = source("launcher/runtime_online_ui.inl")
         self.assertIn('"online_hide_lobby_code="', ui)
         self.assertIn('key == "online_hide_lobby_code"', ui)
         self.assertIn('g_online_hide_lobby_code ? "*"', online)
@@ -272,7 +271,7 @@ class LauncherCopyTests(unittest.TestCase):
         # are COPY-166 and COPY-175 and are checked as superseded above.
         self.assertIn("COPY-166", SUPERSEDED)
         self.assertIn("COPY-175", SUPERSEDED)
-        mods = source("runtime_mod_library_ui.inl")
+        mods = source("launcher/runtime_mod_library_ui.inl")
         self.assertIn("Other mods, original source files and saves are kept.", mods)
         self.assertIn("mod_support(item.details", mods)
         self.assertIn('DrawTechnicalDetails(technical, "Compatibility details")', mods)

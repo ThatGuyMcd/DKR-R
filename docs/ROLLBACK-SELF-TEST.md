@@ -11,11 +11,11 @@ watch a rollback race without finding a second player.
 
 ## Running it
 
-`scripts/Test-IntegratedRollback.ps1` starts the peers, waits for them and
+`scripts/qa/Test-IntegratedRollback.ps1` starts the peers, waits for them and
 reads their logs:
 
 ```powershell
-scripts\Test-IntegratedRollback.ps1 `
+scripts\qa\Test-IntegratedRollback.ps1 `
     -Binary  C:\path\to\libexec\dkr-r\DKR-R-Runtime.exe `
     -Rom     C:\path\to\dkr-us-v77.z64 `
     -TestRoot C:\temp\rollback-check-1

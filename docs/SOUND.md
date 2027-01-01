@@ -11,9 +11,8 @@ original audio clock.
 ## Online differences
 
 Master volume remains local and live in Rollback. Individual category mixing
-still uses the authored mix there; saved category preferences remain available
-offline. The old online backend selector is no longer offered in v1.0.14. A separate output
-category mixer is deferred, not silently claimed complete.
+uses the authored mix during online play. The saved category settings apply
+again when you play offline.
 
 Confirmed audio is kept separate from replay. Correcting old inputs must not
 play the same event twice or write speculative save/audio state as confirmed
@@ -27,7 +26,7 @@ sound; DKR-R cannot invent a voice that isn't in the mod.
 
 Track Lab supports a track's own MP3/WAV music and converted MIDI/native
 sequences. Keep custom music with its matching track package.
-See [custom tracks](CUSTOM_TRACKS.md) and [legacy mods](LEGACY-MODS-BETA.md).
+See [custom tracks](CUSTOM_TRACKS.md) and [legacy mods](MOD_LIBRARY.md).
 
 ## Custom Soundtracks
 
@@ -58,5 +57,4 @@ returns at the title menu or on another track. Attach the relevant runtime
 log, not just the next clean launch. Use
 **About DKR-R → Support summary → Open logs**.
 
-Audio lifetime and restart fixes are included in 1.0.5, but a new dropout still
-needs its own evidence. Avoid deleting settings or saves as a first step.
+Keep your settings and saves while investigating a dropout.

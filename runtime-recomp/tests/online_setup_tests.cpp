@@ -3,7 +3,7 @@
 // of what v1.0.12 peers rely on (see netplay/setup_policy.hpp).
 #include "mods/online_mod_cache.hpp"
 #include "netplay/setup_policy.hpp"
-#include "runtime_log_handles.hpp"
+#include "diagnostics/runtime_log_handles.hpp"
 #include "updates/update_process.hpp"
 
 #include <algorithm>

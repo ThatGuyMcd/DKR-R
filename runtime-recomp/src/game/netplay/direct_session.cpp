@@ -10,19 +10,19 @@
 #include "netplay/peer_relay/transport.hpp"
 #include "netplay/session_links/registry.hpp"
 #include "netplay/session_links/transport.hpp"
-#include "start_cancel_message.hpp"
+#include "lobby/start_cancel_message.hpp"
 #include "online_stability/qualification_delivery.hpp"
 #include "online_stability/viewer_checkpoint.hpp"
 #include "../policy.hpp"
 #include "../owner_state.hpp"
 #include "../online_stability/control.hpp"
-#include "../departure.hpp"
-#include "../start_gate.hpp"
-#include "../rollback_check.hpp"
-#include "../lobby_adapter.hpp"
+#include "departure.hpp"
+#include "../lobby/start_gate.hpp"
+#include "rollback_check.hpp"
+#include "../lobby/lobby_adapter.hpp"
 #include "../rollback_policy.hpp"
 #include "party_link.hpp"
-#include "party_codec.hpp"
+#include "netplay/party_codec.hpp"
 #include "monocypher.h"
 #include "direct_session.hpp"
 #include "experimental_runtime_admission.hpp"
@@ -6858,7 +6858,7 @@ void DirectSession::pump_locked() {
         if (party->enabled) {
             if (state_ == ConnectionState::Failed || state_ == ConnectionState::Offline)
                 return;
-#include "../remove_member.inl"
+#include "../lobby/remove_member.inl"
             const auto now = std::chrono::steady_clock::now();
             service_session_links_locked(*party, now);
             auto queue = [&](watch::MemberId target, watch::LinkKind kind, std::vector<std::uint8_t> body) {

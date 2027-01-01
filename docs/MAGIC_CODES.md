@@ -10,6 +10,13 @@ Open Details, review and approve the exact code edition, save its settings and
 enable it for the next game. Only approve code from creators you trust. A data
 import does not automatically approve code. Revoking permission disables it.
 
+## Save settings in the launcher
+
+Open **Settings** on an approved code, even if it is disabled. Use
+**Changed only** to filter the list, **Review** to check changes and
+**Save settings** to keep them. Reopening the panel restores your
+selection. Saving the settings leaves a disabled code off.
+
 ## Edit a code in game
 
 Open **Options > Magic Codes > View Codes**. Installed Custom Magic Codes
@@ -24,7 +31,10 @@ next time you enter the assigned area. Changes to enabled codes and other
 package settings take effect when you start the next game. Online and
 speedrun sessions keep their approved configuration.
 
-## SDK 2.1
+## Modding SDK
+
+[SDK 2.2](../README.md#downloads) supports PNG textures and rigid GLB meshes.
+Use [CMC Lab](../modding/cmc-lab/README.md) for authoring tools.
 
 API 2 adds typed racer/object handles, supported live edits and batches, events,
 collision queries, checkpoint/route tools, debug drawing, bounded documents,
@@ -59,7 +69,7 @@ query for course, Adventure hub and boss race music.
 - **ModernCamera++:** optional local presentation presets and live camera tuning.
   VR is unfinished and is not a supported release feature.
 
-Online Custom Magic Codes require the v1.0.14 Rollback host mode and the host's
+Online Custom Magic Codes require Rollback and the host's
 admitted code/settings. Development tools additionally need explicit lobby
 consent and host authority. A local setting cannot secretly turn an ordinary
 match into a developer session. See [Online](ONLINE_MULTIPLAYER.md).

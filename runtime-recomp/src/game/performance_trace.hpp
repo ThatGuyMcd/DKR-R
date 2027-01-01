@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <sstream>
 #include <string_view>
-#include "performance_capture.hpp"
+#include "diagnostics/performance_capture.hpp"
 
 namespace dkr::runtime::performance_trace {
 // Opt-in, bounded aggregates: no per-frame logging, allocation, private data,

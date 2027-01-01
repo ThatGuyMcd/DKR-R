@@ -49,7 +49,7 @@ try {
         $dirty = & $git.Source -C $destination status --porcelain
         if ($LASTEXITCODE -ne 0) { Fail 'Git could not inspect the existing DKR checkout.' }
         if ($dirty -and -not $Force) {
-            Fail 'The existing DKR checkout contains local changes. Commit/stash them, or rerun Prepare-Game-Source.cmd -Force to discard them.'
+            Fail 'The existing DKR checkout contains local changes. Commit/stash them, or rerun scripts/Prepare-Game-Source.cmd -Force to discard them.'
         }
         if ($dirty -and $Force) {
             & $git.Source -C $destination reset --hard

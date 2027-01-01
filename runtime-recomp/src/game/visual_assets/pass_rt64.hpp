@@ -2,7 +2,7 @@
 #include "residency.hpp"
 #include "rotor_motion.hpp"
 #include "../live_fov/billboard.hpp"
-#include "../native_draw_scope_rt64.hpp"
+#include "../rendering/native_draw_scope_rt64.hpp"
 #include "../vehicle_lighting/lighting.hpp"
 #include "render/rt64_texture_cache.h"
 #include <cstdio>

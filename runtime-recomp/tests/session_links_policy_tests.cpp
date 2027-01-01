@@ -2,7 +2,7 @@
 #include "netplay/session_links/state.hpp"
 #include "netplay/session_links/registry.hpp"
 #include "netplay/session_links/menu_control.hpp"
-#include "start_gate.hpp"
+#include "lobby/start_gate.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

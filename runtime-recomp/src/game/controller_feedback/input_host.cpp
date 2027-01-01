@@ -4,8 +4,8 @@
 
 #include "input_protocol.hpp"
 #include "poll_timing.hpp"
-#include "../controller_face_etiquette.hpp"
-#include "../input_backend_policy.hpp"
+#include "../input/controller_face_etiquette.hpp"
+#include "../input/input_backend_policy.hpp"
 #include "signals.hpp"
 
 #include <algorithm>

@@ -3,8 +3,8 @@
 #include <span>
 #include "ultramodern/input.hpp"
 #include "ultramodern/renderer_context.hpp"
-#include "controller_assignment_policy.hpp"
-#include "input_backend_policy.hpp"
+#include "input/controller_assignment_policy.hpp"
+#include "input/input_backend_policy.hpp"
 
 #include <array>
 #include <cstddef>

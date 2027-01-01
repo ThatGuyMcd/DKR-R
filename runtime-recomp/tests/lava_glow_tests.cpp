@@ -1,6 +1,6 @@
-#include "lava_glow_policy.hpp"
+#include "water/lava_glow_policy.hpp"
 #include "enhanced_water_settings.hpp"
-#include "lobby_privacy_policy.hpp"
+#include "lobby/lobby_privacy_policy.hpp"
 #include <iostream>
 #include <stdexcept>
 

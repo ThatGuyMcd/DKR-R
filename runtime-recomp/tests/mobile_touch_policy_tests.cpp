@@ -1,7 +1,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include "../src/game/mobile_touch_policy.hpp"
+#include "../src/game/platform/mobile_touch_policy.hpp"
 #include <cassert>
 #include <limits>
 using namespace dkr::runtime::mobile;

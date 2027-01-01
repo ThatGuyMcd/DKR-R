@@ -1,5 +1,5 @@
 #include "netplay/netplay_types.hpp"
-#include "start_cancel_message.hpp"
+#include "lobby/start_cancel_message.hpp"
 
 #include <cstdio>
 #include <string>

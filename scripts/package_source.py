@@ -115,19 +115,12 @@ def source_files() -> list[pathlib.Path]:
     selected = set(tracked)
     allowed_exact_untracked = {
         pathlib.PurePosixPath("runtime-recomp/assets/localisation/NotoSans-Regular.ttf"),
-        pathlib.PurePosixPath("runtime-recomp/tests/live_lod_probe.hlsl"),
-        pathlib.PurePosixPath("runtime-recomp/tests/generated_mip_readback.hlsl"),
-        pathlib.PurePosixPath("runtime-recomp/tests/generated_mip_sampling.hlsl"),
-        pathlib.PurePosixPath("RELEASE-VALIDATION.md"),
         pathlib.PurePosixPath("VERSION"),
         pathlib.PurePosixPath("NETWORK_COMPATIBILITY"),
         pathlib.PurePosixPath("runtime-recomp/dkr.us.v80.recomp-policy.json"),
         pathlib.PurePosixPath("runtime-recomp/legacy-mods.v77.recomp-fragment.json"),
         pathlib.PurePosixPath("runtime-recomp/legacy-mods.v80.recomp-fragment.json"),
         pathlib.PurePosixPath("assets/ui/Icons/DKR-R-Logo.bmp"),
-        pathlib.PurePosixPath("assets/ui/Icons/DKR-R-Icon.png"),
-        pathlib.PurePosixPath("assets/ui/Icons/DKR-R-Spinning-Icon.png"),
-        pathlib.PurePosixPath("assets/ui/Icons/DKR-R-Short-Logo.png"),
     }
     for path in untracked:
         pure = pathlib.PurePosixPath(path.as_posix())

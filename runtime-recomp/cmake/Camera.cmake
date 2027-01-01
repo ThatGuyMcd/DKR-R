@@ -84,13 +84,13 @@ endfunction()
 add_library(
     DKRCameraPresentation
     STATIC
-    src/game/camera_presentation.cpp
-    src/game/camera_scene.cpp
+    src/game/camera/camera_presentation.cpp
+    src/game/camera/camera_scene.cpp
     src/game/camera_snapshot.cpp
-    src/game/camera_settings.cpp
-    src/game/camera_actions.cpp
+    src/game/camera/camera_settings.cpp
+    src/game/camera/camera_actions.cpp
     src/game/camera_session.cpp
-    src/game/camera_runtime.cpp
+    src/game/camera/camera_runtime.cpp
     src/game/camera_rt64.cpp
 )
 target_compile_features(DKRCameraPresentation PUBLIC cxx_std_20)

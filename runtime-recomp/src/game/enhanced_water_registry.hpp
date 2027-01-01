@@ -1,16 +1,16 @@
 #pragma once
-#include "enhanced_water_policy.hpp"
+#include "water/enhanced_water_policy.hpp"
 #include "water_symbols.hpp"
 #include "enhanced_water_ray_geometry.hpp"
 #include "lava_lighting_policy.hpp"
-#include "lava_glow_policy.hpp"
-#include "flowing_water_mapping.hpp"
+#include "water/lava_glow_policy.hpp"
+#include "water/flowing_water_mapping.hpp"
 #include <bit>
 #include <memory>
 #include <map>
 #include <vector>
 #include <cstring>
-#include "texture_binding_index.hpp"
+#include "textures/texture_binding_index.hpp"
 #include "performance_observation.hpp"
 
 namespace dkr::runtime::water::enhanced {

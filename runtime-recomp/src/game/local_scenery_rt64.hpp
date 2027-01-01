@@ -2,8 +2,8 @@
 
 #include "netplay/local_scenery.hpp"
 #include "netplay/experimental_draw_events.h"
-#include "local_scenery_policy.hpp"
-#include "local_scenery_workload.hpp"
+#include "scenery/local_scenery_policy.hpp"
+#include "scenery/local_scenery_workload.hpp"
 #include <array>
 #include <span>
 

@@ -4,7 +4,7 @@
 // global RT64 presenter. Each resolved image is copied while both maps
 // are pinned, and the composed target goes through the ordinary VI once.
 #include "policy.hpp"
-#include "../decode_snapshot_copy.hpp"
+#include "../rendering/decode_snapshot_copy.hpp"
 #include "hle/rt64_application.h"
 #include "hle/rt64_present_queue.h"
 #include "hle/rt64_rdp.h"

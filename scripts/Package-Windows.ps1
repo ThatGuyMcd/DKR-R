@@ -78,8 +78,8 @@ $deniedExtensions = @('.z64', '.v64', '.n64', '.eep', '.mpk', '.sra', '.fla', '.
 $runtimeFiles = @('DKR-R.exe')
 $experimentalRaceTest = (Test-Path -LiteralPath (Join-Path $resolvedBuild 'CMakeCache.txt')) -and
     (Select-String -LiteralPath (Join-Path $resolvedBuild 'CMakeCache.txt') -Pattern '^DKR_EXPERIMENTAL_RACE_TEST:BOOL=(ON|1|TRUE|YES)$' -Quiet)
-if ($experimentalRaceTest -and $Version -notin @('1.0.5','1.0.6','1.0.7','1.0.7+beta.2','1.0.7+beta.3','1.0.7+beta.4','1.0.7+beta.5')) {
-    if ($Version -notmatch 'experimental|rollback-test|^1\.0\.5-beta\.15(?:-playtest\.(?:[23456789]|10|11|12|14|15(?:-fix\.[12])?|16(?:-fix\.[12])?))?$') { throw 'Experimental backend builds must use a distinctly labelled experimental version or an approved Beta 15 playtest candidate.' }
+if ($experimentalRaceTest -and $Version -notmatch 'experimental|rollback-test') {
+    throw 'Experimental backend builds require a distinct experimental or rollback-test version.'
 }
 $inputHostFiles = @('DKR-R-Runtime.exe', 'SDL2.dll', 'dxcompiler.dll', 'dxil.dll', 'DKR-R-InputHost.exe', 'SDL3.dll', 'DKR-R-ModWorker.exe', 'DKR-R-Updater.exe', 'DKR-R-FilePicker.exe')
 
@@ -143,87 +143,6 @@ foreach ($name in $inputHostFiles) {
 }
 $stagedRuntime = Join-Path $stage 'DKR-R.exe'
 $stagedInputHost = Join-Path $stagedInputHostDirectory 'DKR-R-InputHost.exe'
-if ($Version -eq '1.0.5') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\PUBLIC-1.0.5-NOTES.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.6') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\PUBLIC-1.0.6-NOTES.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\PUBLIC-1.0.7-NOTES.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7+beta.2') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA2-1.0.7.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7+beta.3') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA3-1.0.7.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7+beta.4') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA4-1.0.7.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7+beta.5') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA5-1.0.7.txt') -Destination (Join-Path $stage 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.5-beta.15') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-RELEASE.txt') -Destination (Join-Path $stage 'BETA15-NOTES.txt')
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-ONLINE-STABILITY-20261007.txt') -Destination (Join-Path $stage 'ONLINE-STABILITY-CORRECTION.txt')
-}
-if ($experimentalRaceTest -and $Version -notin @('1.0.5','1.0.6','1.0.7','1.0.7+beta.2','1.0.7+beta.3','1.0.7+beta.4','1.0.7+beta.5')) {
-    # Current playtests have their own connection/scope guides. The older file
-    # describes Playtest 2 and must not label this candidate as that release.
-    if ($Version -notin @('1.0.5-beta.15', '1.0.5-beta.15-playtest.8', '1.0.5-beta.15-playtest.9', '1.0.5-beta.15-playtest.10', '1.0.5-beta.15-playtest.11', '1.0.5-beta.15-playtest.12', '1.0.5-beta.15-playtest.14', '1.0.5-beta.15-playtest.15', '1.0.5-beta.15-playtest.15-fix.1', '1.0.5-beta.15-playtest.15-fix.2', '1.0.5-beta.15-playtest.16', '1.0.5-beta.15-playtest.16-fix.1', '1.0.5-beta.15-playtest.16-fix.2')) {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\EXPERIMENTAL-ROLLBACK-TESTING.txt') -Destination (Join-Path $stage 'EXPERIMENTAL-ROLLBACK-TESTING.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.3') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST3-PARITY.txt') -Destination (Join-Path $stage 'PLAYTEST3-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.4') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST4-PERFORMANCE.txt') -Destination (Join-Path $stage 'PLAYTEST4-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.5') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST5-BOSS-DIAGNOSTICS.txt') -Destination (Join-Path $stage 'PLAYTEST5-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.6') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST6-PERFORMANCE.txt') -Destination (Join-Path $stage 'PLAYTEST6-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.7') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST7-CPU.txt') -Destination (Join-Path $stage 'PLAYTEST7-NOTES.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt') -Destination (Join-Path $stage 'LOCAL-SCENERY-STATUS.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.8') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST8-SCENERY.txt') -Destination (Join-Path $stage 'PLAYTEST8-NOTES.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt') -Destination (Join-Path $stage 'LOCAL-SCENERY-STATUS.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.9') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST9-CAMERA.txt') -Destination (Join-Path $stage 'PLAYTEST9-NOTES.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt') -Destination (Join-Path $stage 'LOCAL-SCENERY-STATUS.txt')
-    }
-    if ($Version -in @('1.0.5-beta.15-playtest.10', '1.0.5-beta.15-playtest.11', '1.0.5-beta.15-playtest.12', '1.0.5-beta.15-playtest.14')) {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST10-SAVE-PROTECTION.txt') -Destination (Join-Path $stage 'PLAYTEST10-NOTES.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\CONTROLLER-STUTTER-AND-LAUNCHER-OPTIONS-20261004.txt') -Destination (Join-Path $stage 'LAUNCHER-OPTIONS-AND-CONTROLLERS.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt') -Destination (Join-Path $stage 'LOCAL-SCENERY-STATUS.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.11') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST11-CUSTOM-ROSTER.txt') -Destination (Join-Path $stage 'PLAYTEST11-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.12') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST12-ONLINE-MODS.txt') -Destination (Join-Path $stage 'PLAYTEST12-NOTES.txt')
-    }
-    if ($Version -in @('1.0.5-beta.15-playtest.14','1.0.5-beta.15-playtest.15','1.0.5-beta.15-playtest.15-fix.1','1.0.5-beta.15-playtest.15-fix.2')) {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST14-ONLINE-REVISIONS.txt') -Destination (Join-Path $stage 'PLAYTEST14-NOTES.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\PLAYTEST14-ONLINE-RETENTION-AND-PROGRESS.txt') -Destination (Join-Path $stage 'ONLINE-MOD-ADMISSION-REBUILD.txt')
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\PLAYTEST14-MOD-SYNC-PERFORMANCE-20261006.txt') -Destination (Join-Path $stage 'ONLINE-MOD-SYNC-PERFORMANCE.txt')
-    }
-    if ($Version -in @('1.0.5-beta.15-playtest.15','1.0.5-beta.15-playtest.15-fix.1','1.0.5-beta.15-playtest.15-fix.2')) {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST15-ROLLBACK.txt') -Destination (Join-Path $stage 'PLAYTEST15-NOTES.txt')
-    }
-    if ($Version -in @('1.0.5-beta.15-playtest.15-fix.1','1.0.5-beta.15-playtest.15-fix.2')) {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST15-FIX1.txt') -Destination (Join-Path $stage 'PLAYTEST15-FIX1-NOTES.txt')
-    }
-    if ($Version -eq '1.0.5-beta.15-playtest.15-fix.2') {
-        Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\BETA15-PLAYTEST15-FIX2.txt') -Destination (Join-Path $stage 'PLAYTEST15-FIX2-NOTES.txt')
-    }
-}
 $logoDirectory = Join-Path $stage 'assets\ui\Icons'
 New-Item -ItemType Directory -Path $logoDirectory -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot 'assets\ui\Icons\DKR-R-Logo.bmp') `
@@ -249,28 +168,10 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'assets\controllers\gamecontrolle
 Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging\RELEASE-README.md') -Destination (Join-Path $stage 'README.md')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\ONLINE_MULTIPLAYER.md') -Destination (Join-Path $stage 'ONLINE_MULTIPLAYER.md')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\UPDATES.md') -Destination (Join-Path $stage 'UPDATES.md')
-Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\ONLINE-STABILITY.md') -Destination (Join-Path $stage 'ONLINE-STABILITY.md')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\HUD-WORKSHOP.md') -Destination (Join-Path $stage 'HUD-WORKSHOP.md')
-Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\LEGACY-MODS-BETA.md') -Destination (Join-Path $stage 'LEGACY-MODS-BETA.md')
-Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\LEGACY-MOD-COMPATIBILITY-BETA7.md') -Destination (Join-Path $stage 'LEGACY-MOD-COMPATIBILITY-BETA7.md')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\MOD_LIBRARY.md') -Destination (Join-Path $stage 'MOD_LIBRARY.md')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'LICENSE.md') -Destination (Join-Path $stage 'LICENSE.md')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY.md') -Destination (Join-Path $stage 'THIRD_PARTY.md')
-if (Test-Path -LiteralPath (Join-Path $projectRoot 'docs/ENHANCED-WATER-BETA15.txt')) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/ENHANCED-WATER-BETA15.txt') -Destination $stage
-}
-if ($Version -in @('1.0.5-beta.15-playtest.16','1.0.5-beta.15-playtest.16-fix.1','1.0.5-beta.15-playtest.16-fix.2')) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-PLAYTEST16-WATER-PERFORMANCE.txt') -Destination $stage
-}
-if ($Version -in @('1.0.5-beta.15-playtest.16','1.0.5-beta.15-playtest.16-fix.1','1.0.5-beta.15-playtest.16-fix.2')) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-PLAYTEST16-MEMORY-SAFETY.txt') -Destination $stage
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/LEGACY-BEHAVIOUR-20261010.txt') -Destination $stage
-}
-if ($Version -in @('1.0.5-beta.15-playtest.16-fix.1','1.0.5-beta.15-playtest.16-fix.2')) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-PLAYTEST16-AUDIO-FIX.txt') -Destination $stage
-}
-if ($Version -eq '1.0.5-beta.15-playtest.16-fix.2') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-PLAYTEST16-MOD-LIBRARY.txt') -Destination $stage
-}
 Copy-Item -LiteralPath (Join-Path $projectRoot 'runtime-recomp\COPYING-NOTICE.md') -Destination (Join-Path $stage 'COPYING-NOTICE.md')
 $noticeDirectory = Join-Path $stage 'ThirdPartyLicenses'
 New-Item -ItemType Directory -Path $noticeDirectory | Out-Null

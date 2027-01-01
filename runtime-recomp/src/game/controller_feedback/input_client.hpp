@@ -1,7 +1,7 @@
 // Extended first-party input owner. The legacy capsule base remains frozen.
 #pragma once
 
-#include "controller_snapshot.hpp"
+#include "input/controller_snapshot.hpp"
 #include "input_protocol.hpp"
 
 #include <cstdint>

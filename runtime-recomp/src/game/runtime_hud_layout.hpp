@@ -1,7 +1,7 @@
 #pragma once
 
 #include "hud_layout_policy.hpp"
-#include "hud_group_layout.hpp"
+#include "hud/hud_group_layout.hpp"
 
 #include <cstdint>
 #include <filesystem>

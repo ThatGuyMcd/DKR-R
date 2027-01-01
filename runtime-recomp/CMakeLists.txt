@@ -69,9 +69,7 @@ include(cmake/Localisation.cmake)
 dkr_add_localisation()
 
 if(BUILD_TESTING AND NOT ANDROID)
-    add_executable(DKRLauncherCopyTests tests/launcher_copy_tests.cpp)
-    target_include_directories(DKRLauncherCopyTests PRIVATE src/game)
-    add_test(NAME DKRLauncherCopy COMMAND DKRLauncherCopyTests)
+    dkr_add_game_test(DKRLauncherCopy launcher_copy_tests.cpp)
 endif()
 
 option(DKR_RUNTIME_BUILD_GENERATED "Compile N64Recomp-generated DKR CPU functions" ON)
@@ -109,12 +107,8 @@ if(WIN32)
 endif()
 
 if(BUILD_TESTING AND NOT ANDROID)
-    add_executable(DKRLavaGlowTests tests/lava_glow_tests.cpp)
-    target_include_directories(DKRLavaGlowTests PRIVATE src/game)
-    add_test(NAME DKRLavaGlow COMMAND DKRLavaGlowTests)
-    add_executable(DKREnhancedWaterPolicyTests tests/enhanced_water_policy_tests.cpp)
-    target_include_directories(DKREnhancedWaterPolicyTests PRIVATE src/game "${DKR_RT64_SOURCE}/src/contrib" src/water)
-    add_test(NAME DKREnhancedWaterPolicy COMMAND DKREnhancedWaterPolicyTests)
+    dkr_add_game_test(DKRLavaGlow lava_glow_tests.cpp)
+    dkr_add_game_test(DKREnhancedWaterPolicy enhanced_water_policy_tests.cpp "${DKR_RT64_SOURCE}/src/contrib" src/water)
 endif()
 
 set(DKR_GEKKONET_SOURCE "${DKR_DEPENDENCIES_DIR}/gekkonet")
@@ -171,14 +165,14 @@ if(NOT EXISTS "${DKR_MODERN_RUNTIME_SOURCE}/CMakeLists.txt")
     message(
         FATAL_ERROR
         "N64ModernRuntime has not been prepared at ${DKR_MODERN_RUNTIME_SOURCE}. "
-        "Run Build-DKR-Runtime.cmd first."
+        "Run Prepare-DKR-Runtime.cmd first."
     )
 endif()
 if(NOT EXISTS "${DKR_RECOMP_SOURCE}/include/recomp.h")
     message(
         FATAL_ERROR
         "The N64Recomp submodule pinned by N64ModernRuntime is missing at ${DKR_RECOMP_SOURCE}. "
-        "Run Build-DKR-Runtime.cmd first."
+        "Run Prepare-DKR-Runtime.cmd first."
     )
 endif()
 
@@ -231,7 +225,11 @@ if(TARGET miniz AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID M
 endif()
 
 if(NOT EXISTS "${DKR_GEKKONET_SOURCE}/GekkoLib/CMakeLists.txt")
-    message(FATAL_ERROR "GekkoNet has not been prepared at ${DKR_GEKKONET_SOURCE}. " "Run Build-DKR-Runtime.cmd first.")
+    message(
+        FATAL_ERROR
+        "GekkoNet has not been prepared at ${DKR_GEKKONET_SOURCE}. "
+        "Run Prepare-DKR-Runtime.cmd first."
+    )
 endif()
 set(NO_ASIO_BUILD ON CACHE BOOL "DKR-R supplies its own authenticated transport" FORCE)
 set(BUILD_DOCS OFF CACHE BOOL "Do not build dependency documentation" FORCE)
@@ -249,7 +247,7 @@ if(NOT EXISTS "${DKR_MONOCYPHER_SOURCE}/src/monocypher.c")
     message(
         FATAL_ERROR
         "Monocypher has not been prepared at ${DKR_MONOCYPHER_SOURCE}. "
-        "Run Build-DKR-Runtime.cmd first."
+        "Run Prepare-DKR-Runtime.cmd first."
     )
 endif()
 add_library(DKRNetplayCrypto STATIC "${DKR_MONOCYPHER_SOURCE}/src/monocypher.c")
@@ -376,17 +374,17 @@ add_library(
     # Spectator parties, lobby restoration, rollback connection checks and the
     # online directory.
     src/game/party.cpp
-    src/game/confirmed_feed.cpp
-    src/game/party_codec.cpp
-    src/game/checkpoint_transfer.cpp
-    src/game/observer_playback.cpp
+    src/game/netplay/confirmed_feed.cpp
+    src/game/netplay/party_codec.cpp
+    src/game/netplay/checkpoint_transfer.cpp
+    src/game/netplay/observer_playback.cpp
     src/game/confirmed_observer.cpp
     src/game/owner_export.cpp
     src/game/party_link.cpp
     src/game/owned_observer.cpp
-    src/game/lobby_adapter.cpp
-    src/game/rollback_check.cpp
-    src/game/online_directory.cpp
+    src/game/lobby/lobby_adapter.cpp
+    src/game/netplay/rollback_check.cpp
+    src/game/netplay/online_directory.cpp
 )
 target_include_directories(
     DKRNetplayCore
@@ -406,14 +404,12 @@ target_link_libraries(DKRNetplayCore PUBLIC DKROnlineStabilityCore)
 if(BUILD_TESTING)
     include(cmake/AnalogueDriving.cmake)
     dkr_add_analogue_driving_checks()
-    include(cmake/LauncherThemes.cmake)
+    include(cmake/LauncherTests.cmake)
     dkr_add_launcher_theme_checks()
-    include(cmake/LibraryUi.cmake)
     dkr_add_library_ui_checks()
-    include(cmake/VehicleLighting.cmake)
-    dkr_add_vehicle_lighting_checks()
-    include(cmake/ControllerFeedback.cmake)
-    dkr_add_controller_feedback_checks()
+    dkr_add_game_test(DKRVehicleLighting vehicle_lighting_tests.cpp)
+    dkr_add_game_test(DKRRoadWheelLighting road_wheel_lighting_tests.cpp)
+    dkr_add_game_test(DKRControllerFeedback controller_feedback_tests.cpp)
 endif()
 if(DKR_NETPLAY_WEBRTC)
     target_link_libraries(DKRNetplayCore PUBLIC datachannel)
@@ -1458,14 +1454,14 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             message(
                 FATAL_ERROR
                 "No RSPRecomp output was found under ${DKR_GENERATED_RSP_SOURCE}. "
-                "Run Generate-DKR-RSP.cmd first."
+                "Run scripts/Generate-DKR-RSP.cmd first."
             )
         endif()
     endif()
     set(DKR_GAME_SOURCES
         src/game/runtime_code_mods.cpp
         src/game/time_trial/session.cpp
-        src/game/audio_equalizer.cpp
+        src/game/audio/audio_equalizer.cpp
         # The policy's asset hooks call into these with or without RT64; the
         # table logic itself is DKRCustomTracksCore, via DKRLegacyModLaunch.
         src/game/custom_tracks_hooks.cpp
@@ -1479,7 +1475,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         src/game/game_payload.cpp
         src/game/game_main.cpp
         src/game/game_registration.cpp
-        src/game/null_renderer.cpp
+        src/game/rendering/null_renderer.cpp
         src/game/presentation_identity.cpp
         src/game/water_profile.cpp
         src/game/rev_a_asset_mutex.cpp
@@ -1504,22 +1500,22 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         src/game/runtime_stubs.cpp
         src/game/startup_flow.cpp
         src/game/runtime_support.cpp
-        src/game/runtime_telemetry.cpp
-        src/game/software_pacing.cpp
-        src/game/startup_performance.cpp
+        src/game/diagnostics/runtime_telemetry.cpp
+        src/game/rendering/software_pacing.cpp
+        src/game/diagnostics/startup_performance.cpp
         src/game/virtual_pak.cpp
-        src/game/mod_store.cpp
-        src/game/mod_store_names.cpp
-        src/game/mod_store_install.cpp
+        src/game/mod_store/mod_store.cpp
+        src/game/mod_store/mod_store_names.cpp
+        src/game/mod_store/mod_store_install.cpp
         src/game/vehicle_world.cpp
         src/game/render_heap_support.cpp
-        src/game/texture_dump.cpp
+        src/game/textures/texture_dump.cpp
         src/game/achievements.cpp
-        src/game/achievement_catalogue.cpp
+        src/game/player_stats/achievement_catalogue.cpp
         src/game/eight_humans/runtime.cpp
         src/game/party_runtime.cpp
-        src/game/invite_handoff.cpp
-        src/game/store_vehicle_adapter.cpp
+        src/game/lobby/invite_handoff.cpp
+        src/game/mod_store/store_vehicle_adapter.cpp
         src/game/producer_snapshot.cpp
         ${DKR_GENERATED_RSP}
     )
@@ -1539,7 +1535,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         )
     endif()
     if(APPLE AND NOT IOS AND DKR_RUNTIME_BUILD_RT64)
-        list(APPEND DKR_GAME_SOURCES src/game/runtime_metal_layer.mm)
+        list(APPEND DKR_GAME_SOURCES src/game/platform/runtime_metal_layer.mm)
     endif()
     if(IOS)
         list(APPEND DKR_GAME_SOURCES src/android/mobile_ui.cpp)
@@ -1570,16 +1566,16 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             src/game/hud_basic_settings.cpp
             src/game/f3ddkr_rt64.cpp
             src/game/local_scenery_rt64.cpp
-            src/game/online_view_rt64.cpp
-            src/game/online_nameplates_rt64.cpp
+            src/game/netplay/online_view_rt64.cpp
+            src/game/netplay/online_nameplates_rt64.cpp
             src/game/generated/jumpman_font.c
             src/game/generated/racing_banana_font.c
             src/game/generated/selawik_font.c
             src/game/rt64_renderer.cpp
-            src/game/graphics_launch.cpp
-            src/game/runtime_crt_overlay.cpp
+            src/game/rendering/graphics_launch.cpp
+            src/game/rendering/runtime_crt_overlay.cpp
             src/game/runtime_rice_texture_import.cpp
-            src/game/runtime_texture_packs.cpp
+            src/game/textures/runtime_texture_packs.cpp
             src/game/runtime_ui.cpp
             src/game/track_lab/editor.cpp
             src/game/track_lab/export.cpp
@@ -1588,7 +1584,7 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             src/game/track_lab/modelling.cpp
             src/game/track_lab/viewport.cpp
             src/game/track_lab/workshop.cpp
-            src/game/vehicle_rt64.cpp
+            src/game/vehicles/vehicle_rt64.cpp
             "${DKR_RT64_SOURCE}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp"
         )
     endif()
@@ -1638,7 +1634,10 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         # host-full-nogen compiles the shipped configuration, which always has
         # rollback (the owned engines) and local model detail. Their payloads
         # only come with a generated build, so nothing here is linked.
-        target_sources(DKRPortGameCore PRIVATE src/game/netplay/experimental_runtime.cpp src/game/local_model_rt64.cpp)
+        target_sources(
+            DKRPortGameCore
+            PRIVATE src/game/netplay/experimental_runtime.cpp src/game/scenery/local_model_rt64.cpp
+        )
         target_compile_definitions(DKRPortGameCore PRIVATE DKR_EXPERIMENTAL_RACE_TEST=1 DKR_LOCAL_MODEL_DETAIL=1)
     endif()
     if(ANDROID)
@@ -1713,7 +1712,11 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     include(cmake/CrashReports.cmake)
     option(DKR_DIAGNOSTIC_LOG_DELIVERY "Enable the approved authenticated manual diagnostic service" OFF)
     if(DKR_DIAGNOSTIC_LOG_DELIVERY)
-        set_property(SOURCE src/game/mod_store.cpp APPEND PROPERTY COMPILE_DEFINITIONS DKR_DIAGNOSTIC_LOG_DELIVERY=1)
+        set_property(
+            SOURCE src/game/mod_store/mod_store.cpp
+            APPEND
+            PROPERTY COMPILE_DEFINITIONS DKR_DIAGNOSTIC_LOG_DELIVERY=1
+        )
     endif()
     dkr_add_crash_reports()
     target_link_libraries(DKRPortGameCore PRIVATE DKRLocalisation DKRCrashReports)
@@ -1941,7 +1944,7 @@ if(
     include(cmake/LocalModelDetail.cmake)
     dkr_add_local_model_kernel(DKRLocalModelV77 "${DKR_VISUAL_MODEL_GENERATED_V77}" 77)
     dkr_add_local_model_kernel(DKRLocalModelV80 "${DKR_VISUAL_MODEL_GENERATED_V80}" 80)
-    target_sources(DKRPortGameCore PRIVATE src/game/local_model_rt64.cpp)
+    target_sources(DKRPortGameCore PRIVATE src/game/scenery/local_model_rt64.cpp)
     target_compile_definitions(DKRPortGameCore PRIVATE DKR_LOCAL_MODEL_DETAIL=1)
     target_link_libraries(DKRPortGameCore PRIVATE DKRLocalModelV77 DKRLocalModelV80)
 endif()
@@ -2186,7 +2189,7 @@ if(TARGET DKRPortGame AND DKR_RUNTIME_BUILD_RT64 AND NOT APPLE)
             # Match the late additions to the production presentation sources.
             list(
                 APPEND DKR_PRIVATE_PRESENTATION_SOURCES
-                src/game/local_model_rt64.cpp
+                src/game/scenery/local_model_rt64.cpp
                 src/game/mod_store/overlay_images.cpp
             )
             if(TARGET file_to_c)
@@ -2365,14 +2368,8 @@ foreach(config Debug Release RelWithDebInfo MinSizeRel)
 endforeach()
 
 if(BUILD_TESTING)
-    add_executable(DKRF3DDKRHleExecutionTests tests/f3ddkr_hle_execution_tests.cpp)
-    target_compile_features(DKRF3DDKRHleExecutionTests PRIVATE cxx_std_20)
-    target_include_directories(DKRF3DDKRHleExecutionTests PRIVATE src/game)
-    add_test(NAME DKRF3DDKRHleExecution COMMAND DKRF3DDKRHleExecutionTests)
-    add_executable(DKRAndroidPresentationPolicyTests tests/android_presentation_policy_tests.cpp)
-    target_compile_features(DKRAndroidPresentationPolicyTests PRIVATE cxx_std_20)
-    target_include_directories(DKRAndroidPresentationPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRAndroidPresentationPolicy COMMAND DKRAndroidPresentationPolicyTests)
+    dkr_add_game_test(DKRF3DDKRHleExecution f3ddkr_hle_execution_tests.cpp)
+    dkr_add_game_test(DKRAndroidPresentationPolicy android_presentation_policy_tests.cpp)
     if(DKR_RUNTIME_BUILD_RT64 AND NOT ANDROID)
         add_executable(
             DKRAndroidImGuiRotationTests
@@ -2777,9 +2774,7 @@ if(BUILD_TESTING)
     target_link_libraries(DKRNetplayManifestBuilderTests PRIVATE DKRNetplayCore)
     add_test(NAME DKRNetplayManifestBuilder COMMAND DKRNetplayManifestBuilderTests)
 
-    add_executable(DKRSignalSafeTextTests tests/signal_safe_text_tests.cpp)
-    target_include_directories(DKRSignalSafeTextTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRSignalSafeText COMMAND DKRSignalSafeTextTests)
+    dkr_add_game_test(DKRSignalSafeText signal_safe_text_tests.cpp)
 
     add_executable(DKRExperimentalConfirmedOutputTests tests/experimental_confirmed_output_tests.cpp)
     find_package(Threads REQUIRED)
@@ -2803,9 +2798,7 @@ if(BUILD_TESTING)
     target_link_libraries(DKRRuntimeStateTests PRIVATE DKRNetplayCore)
     add_test(NAME DKRRuntimeState COMMAND DKRRuntimeStateTests)
 
-    add_executable(DKROnlineWaitStateTests tests/online_wait_state_tests.cpp)
-    target_include_directories(DKROnlineWaitStateTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKROnlineWaitState COMMAND DKROnlineWaitStateTests)
+    dkr_add_game_test(DKROnlineWaitState online_wait_state_tests.cpp)
 
     add_executable(DKRRollbackStateStoreTests tests/rollback_state_store_tests.cpp)
     target_link_libraries(DKRRollbackStateStoreTests PRIVATE DKRNetplayCore)
@@ -2949,7 +2942,7 @@ if(BUILD_TESTING)
             DKRExperimentalQuickJoinTests
             tests/experimental_network_tests.cpp
             src/game/rom_revision.cpp
-            src/game/startup_performance.cpp
+            src/game/diagnostics/startup_performance.cpp
         )
         target_link_libraries(DKRExperimentalQuickJoinTests PRIVATE DKRNetplayCore DKRCustomMagicCodes)
         target_include_directories(
@@ -3158,7 +3151,7 @@ if(BUILD_TESTING)
             tests/legacy_dkrmap_artwork_tests.cpp
             src/game/dkr_save_codec.cpp
             src/game/rom_revision.cpp
-            src/game/startup_performance.cpp
+            src/game/diagnostics/startup_performance.cpp
             src/game/save_manager.cpp
             src/game/netplay/experimental_pak.cpp
         )
@@ -3185,13 +3178,9 @@ if(BUILD_TESTING)
         add_test(NAME DKRLegacyTrackMenuAdapter COMMAND DKRLegacyTrackMenuAdapterTests)
     endif()
 
-    add_executable(DKROnlineRosterPolicyTests tests/online_roster_policy_tests.cpp)
-    target_include_directories(DKROnlineRosterPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKROnlineRosterPolicy COMMAND DKROnlineRosterPolicyTests)
+    dkr_add_game_test(DKROnlineRosterPolicy online_roster_policy_tests.cpp)
 
-    add_executable(DKROnlineInputPolicyTests tests/online_input_policy_tests.cpp)
-    target_include_directories(DKROnlineInputPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKROnlineInputPolicy COMMAND DKROnlineInputPolicyTests)
+    dkr_add_game_test(DKROnlineInputPolicy online_input_policy_tests.cpp)
 
     add_executable(DKROnlineInputBrokerTests tests/online_input_broker_tests.cpp)
     target_link_libraries(DKROnlineInputBrokerTests PRIVATE DKRNetplayCore)
@@ -3239,7 +3228,7 @@ if(BUILD_TESTING)
         DKRRomRevisionTests
         tests/rom_revision_tests.cpp
         src/game/rom_revision.cpp
-        src/game/startup_performance.cpp
+        src/game/diagnostics/startup_performance.cpp
     )
     target_include_directories(
         DKRRomRevisionTests
@@ -3252,37 +3241,21 @@ if(BUILD_TESTING)
         )
     endif()
 
-    add_executable(DKRRevisionAddressesTests tests/revision_addresses_tests.cpp)
-    target_include_directories(DKRRevisionAddressesTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRRevisionAddresses COMMAND DKRRevisionAddressesTests)
+    dkr_add_game_test(DKRRevisionAddresses revision_addresses_tests.cpp)
 
-    add_executable(DKRVehicleContextPolicyTests tests/vehicle_context_policy_tests.cpp)
-    target_include_directories(DKRVehicleContextPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRVehicleContextPolicy COMMAND DKRVehicleContextPolicyTests)
+    dkr_add_game_test(DKRVehicleContextPolicy vehicle_context_policy_tests.cpp)
 
-    add_executable(DKRSteeringWheelPolicyTests tests/steering_wheel_policy_tests.cpp)
-    target_include_directories(DKRSteeringWheelPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRSteeringWheelPolicy COMMAND DKRSteeringWheelPolicyTests)
+    dkr_add_game_test(DKRSteeringWheelPolicy steering_wheel_policy_tests.cpp)
 
-    add_executable(DKRPresentationPolicyTests tests/presentation_policy_tests.cpp)
-    target_include_directories(DKRPresentationPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRPresentationPolicy COMMAND DKRPresentationPolicyTests)
+    dkr_add_game_test(DKRPresentationPolicy presentation_policy_tests.cpp)
 
-    add_executable(DKRFinishPresentationTests tests/finish_presentation_tests.cpp)
-    target_include_directories(DKRFinishPresentationTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRFinishPresentation COMMAND DKRFinishPresentationTests)
+    dkr_add_game_test(DKRFinishPresentation finish_presentation_tests.cpp)
 
-    add_executable(DKRPresentationCounterPolicyTests tests/presentation_counter_policy_tests.cpp)
-    target_include_directories(DKRPresentationCounterPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRPresentationCounterPolicy COMMAND DKRPresentationCounterPolicyTests)
+    dkr_add_game_test(DKRPresentationCounterPolicy presentation_counter_policy_tests.cpp)
 
-    add_executable(DKRPresentationRandomPolicyTests tests/presentation_random_policy_tests.cpp)
-    target_include_directories(DKRPresentationRandomPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRPresentationRandomPolicy COMMAND DKRPresentationRandomPolicyTests)
+    dkr_add_game_test(DKRPresentationRandomPolicy presentation_random_policy_tests.cpp)
 
-    add_executable(DKRModernCameraPolicyTests tests/modern_camera_policy_tests.cpp)
-    target_include_directories(DKRModernCameraPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRModernCameraPolicy COMMAND DKRModernCameraPolicyTests)
+    dkr_add_game_test(DKRModernCameraPolicy modern_camera_policy_tests.cpp)
 
     add_executable(DKRModernCameraDkrTests tests/modern_camera_dkr_tests.cpp src/game/modern_cam/modern_cam.c)
     target_include_directories(DKRModernCameraDkrTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
@@ -3296,23 +3269,15 @@ if(BUILD_TESTING)
         target_link_libraries(DKRModernCamTests PRIVATE m)
     endif()
 
-    add_executable(DKRWidescreenPolicyTests tests/widescreen_policy_tests.cpp)
-    target_include_directories(DKRWidescreenPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRWidescreenPolicy COMMAND DKRWidescreenPolicyTests)
+    dkr_add_game_test(DKRWidescreenPolicy widescreen_policy_tests.cpp)
 
-    add_executable(DKRSoundSettingsTests tests/sound_settings_tests.cpp)
-    target_compile_features(DKRSoundSettingsTests PRIVATE cxx_std_20)
-    target_include_directories(DKRSoundSettingsTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRSoundSettings COMMAND DKRSoundSettingsTests)
+    dkr_add_game_test(DKRSoundSettings sound_settings_tests.cpp)
 
     add_executable(DKRStartCancelMessageTests tests/start_cancel_message_tests.cpp)
     target_link_libraries(DKRStartCancelMessageTests PRIVATE DKRNetplayCore)
     add_test(NAME DKRStartCancelMessage COMMAND DKRStartCancelMessageTests)
 
-    add_executable(DKROverlaySettingsTests tests/overlay_settings_tests.cpp)
-    target_compile_features(DKROverlaySettingsTests PRIVATE cxx_std_20)
-    target_include_directories(DKROverlaySettingsTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKROverlaySettings COMMAND DKROverlaySettingsTests)
+    dkr_add_game_test(DKROverlaySettings overlay_settings_tests.cpp)
 
     if(DKR_RUNTIME_BUILD_RT64 AND TARGET DKRPortGame)
         # The settings file through the real LoadSettings and SaveSettings; the
@@ -3518,17 +3483,11 @@ if(BUILD_TESTING)
         )
     endif()
 
-    add_executable(DKRHudLayoutPolicyTests tests/hud_layout_policy_tests.cpp)
-    target_include_directories(DKRHudLayoutPolicyTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/game)
-    add_test(NAME DKRHudLayoutPolicy COMMAND DKRHudLayoutPolicyTests)
+    dkr_add_game_test(DKRHudLayoutPolicy hud_layout_policy_tests.cpp)
 
-    add_executable(DKRViPresentationPolicyTests tests/vi_presentation_policy_tests.cpp)
-    target_include_directories(DKRViPresentationPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRViPresentationPolicy COMMAND DKRViPresentationPolicyTests)
+    dkr_add_game_test(DKRViPresentationPolicy vi_presentation_policy_tests.cpp)
 
-    add_executable(DKRMagicCodePolicyTests tests/magic_code_policy_tests.cpp)
-    target_include_directories(DKRMagicCodePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRMagicCodePolicy COMMAND DKRMagicCodePolicyTests)
+    dkr_add_game_test(DKRMagicCodePolicy magic_code_policy_tests.cpp)
 
     add_executable(DKRMagicCodeRuntimeTests tests/magic_code_runtime_tests.cpp src/game/runtime_magic_codes.cpp)
     target_include_directories(
@@ -3547,21 +3506,13 @@ if(BUILD_TESTING)
         )
     endif()
 
-    add_executable(DKRQuickRestartPolicyTests tests/quick_restart_policy_tests.cpp)
-    target_include_directories(DKRQuickRestartPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRQuickRestartPolicy COMMAND DKRQuickRestartPolicyTests)
+    dkr_add_game_test(DKRQuickRestartPolicy quick_restart_policy_tests.cpp)
 
-    add_executable(DKRCharacterSelectAnimationPolicyTests tests/character_select_animation_policy_tests.cpp)
-    target_include_directories(DKRCharacterSelectAnimationPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRCharacterSelectAnimationPolicy COMMAND DKRCharacterSelectAnimationPolicyTests)
+    dkr_add_game_test(DKRCharacterSelectAnimationPolicy character_select_animation_policy_tests.cpp)
 
-    add_executable(DKRCharacterSelectMusicPolicyTests tests/character_select_music_policy_tests.cpp)
-    target_include_directories(DKRCharacterSelectMusicPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRCharacterSelectMusicPolicy COMMAND DKRCharacterSelectMusicPolicyTests)
+    dkr_add_game_test(DKRCharacterSelectMusicPolicy character_select_music_policy_tests.cpp)
 
-    add_executable(DKRMotionSteeringPolicyTests tests/motion_steering_policy_tests.cpp)
-    target_include_directories(DKRMotionSteeringPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRMotionSteeringPolicy COMMAND DKRMotionSteeringPolicyTests)
+    dkr_add_game_test(DKRMotionSteeringPolicy motion_steering_policy_tests.cpp)
 
     add_executable(
         DKRSaveManagerTests
@@ -3590,17 +3541,13 @@ if(BUILD_TESTING)
     target_include_directories(DKRSaveCodecTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRSaveCodec COMMAND DKRSaveCodecTests)
 
-    add_executable(DKRAudioEqualizerTests tests/audio_equalizer_tests.cpp src/game/audio_equalizer.cpp)
+    add_executable(DKRAudioEqualizerTests tests/audio_equalizer_tests.cpp src/game/audio/audio_equalizer.cpp)
     target_include_directories(DKRAudioEqualizerTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRAudioEqualizer COMMAND DKRAudioEqualizerTests)
 
-    add_executable(DKRAudioMixPolicyTests tests/audio_mix_policy_tests.cpp)
-    target_include_directories(DKRAudioMixPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRAudioMixPolicy COMMAND DKRAudioMixPolicyTests)
+    dkr_add_game_test(DKRAudioMixPolicy audio_mix_policy_tests.cpp)
 
-    add_executable(DKRCustomMusicPolicyTests tests/custom_music_policy_tests.cpp)
-    target_include_directories(DKRCustomMusicPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRCustomMusicPolicy COMMAND DKRCustomMusicPolicyTests)
+    dkr_add_game_test(DKRCustomMusicPolicy custom_music_policy_tests.cpp)
 
     add_executable(DKRCustomMusicDecodeTests tests/custom_music_decode_tests.cpp src/game/custom_music_decode.cpp)
     target_include_directories(
@@ -3629,9 +3576,7 @@ if(BUILD_TESTING)
     add_test(NAME DKRSoundtrack COMMAND DKRSoundtrackTests)
 
     add_executable(DKRCustomMusicSequenceTests tests/custom_music_sequence_tests.cpp src/game/custom_music_sequence.cpp)
-    add_executable(DKRAudioEventQueueTests tests/audio_event_queue_tests.cpp)
-    target_include_directories(DKRAudioEventQueueTests PRIVATE src/game "${DKR_RECOMP_SOURCE}/include")
-    add_test(NAME DKRAudioEventQueue COMMAND DKRAudioEventQueueTests)
+    dkr_add_game_test(DKRAudioEventQueue audio_event_queue_tests.cpp "${DKR_RECOMP_SOURCE}/include")
     target_include_directories(DKRCustomMusicSequenceTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     # The cases are the addon's, so both validators read the same songs.
     target_compile_definitions(
@@ -3640,19 +3585,11 @@ if(BUILD_TESTING)
     )
     add_test(NAME DKRCustomMusicSequence COMMAND DKRCustomMusicSequenceTests)
 
-    add_executable(DKRCountdownTonePolicyTests tests/countdown_tone_policy_tests.cpp)
-    target_include_directories(DKRCountdownTonePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRCountdownTonePolicy COMMAND DKRCountdownTonePolicyTests)
+    dkr_add_game_test(DKRCountdownTonePolicy countdown_tone_policy_tests.cpp)
 
-    add_executable(DKREightHumansPolicyTests tests/eight_humans_policy_tests.cpp)
-    target_compile_features(DKREightHumansPolicyTests PRIVATE cxx_std_20)
-    target_include_directories(DKREightHumansPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKREightHumansPolicy COMMAND DKREightHumansPolicyTests)
+    dkr_add_game_test(DKREightHumansPolicy eight_humans_policy_tests.cpp)
 
-    add_executable(DKRJointVenturePolicyTests tests/jointventure_policy_tests.cpp)
-    target_compile_features(DKRJointVenturePolicyTests PRIVATE cxx_std_20)
-    target_include_directories(DKRJointVenturePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRJointVenturePolicy COMMAND DKRJointVenturePolicyTests)
+    dkr_add_game_test(DKRJointVenturePolicy jointventure_policy_tests.cpp)
     add_executable(DKRSeatReturnTests tests/seat_return_tests.cpp)
     target_compile_features(DKRSeatReturnTests PRIVATE cxx_std_20)
     target_link_libraries(DKRSeatReturnTests PRIVATE DKRNetplayCore)
@@ -3662,10 +3599,7 @@ if(BUILD_TESTING)
     target_link_libraries(DKRAdventureTrophyHandoffTests PRIVATE DKRNetplayCore)
     add_test(NAME DKRAdventureTrophyHandoff COMMAND DKRAdventureTrophyHandoffTests)
 
-    add_executable(DKRAchievementAccountTests tests/achievement_account_tests.cpp)
-    target_compile_features(DKRAchievementAccountTests PRIVATE cxx_std_20)
-    target_include_directories(DKRAchievementAccountTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRAchievementAccount COMMAND DKRAchievementAccountTests)
+    dkr_add_game_test(DKRAchievementAccount achievement_account_tests.cpp)
 
     add_executable(DKRRendererUploadTests tests/renderer_upload_tests.cpp)
     target_include_directories(DKRRendererUploadTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
@@ -3675,13 +3609,9 @@ if(BUILD_TESTING)
     target_include_directories(DKRRendererSnapshotTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
     add_test(NAME DKRRendererSnapshot COMMAND DKRRendererSnapshotTests)
 
-    add_executable(DKRPresentationIdentityTests tests/presentation_identity_tests.cpp)
-    target_include_directories(DKRPresentationIdentityTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRPresentationIdentity COMMAND DKRPresentationIdentityTests)
+    dkr_add_game_test(DKRPresentationIdentity presentation_identity_tests.cpp)
 
-    add_executable(DKRInterpolationStatePolicyTests tests/interpolation_state_policy_tests.cpp)
-    target_include_directories(DKRInterpolationStatePolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRInterpolationStatePolicy COMMAND DKRInterpolationStatePolicyTests)
+    dkr_add_game_test(DKRInterpolationStatePolicy interpolation_state_policy_tests.cpp)
 
     if(DKR_RUNTIME_BUILD_RT64)
         add_executable(
@@ -3775,23 +3705,15 @@ if(BUILD_TESTING)
         dkr_guest_symbols(DKRCustomMusicRuntimeTests)
         add_test(NAME DKRCustomMusicRuntime COMMAND DKRCustomMusicRuntimeTests)
     endif()
-    add_executable(DKRPresentationMarkerPolicyTests tests/presentation_marker_policy_tests.cpp)
-    target_include_directories(DKRPresentationMarkerPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRPresentationMarkerPolicy COMMAND DKRPresentationMarkerPolicyTests)
+    dkr_add_game_test(DKRPresentationMarkerPolicy presentation_marker_policy_tests.cpp)
 
-    add_executable(DKRRiceTexturePackPolicyTests tests/rice_texture_pack_policy_tests.cpp)
-    target_include_directories(DKRRiceTexturePackPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRRiceTexturePackPolicy COMMAND DKRRiceTexturePackPolicyTests)
+    dkr_add_game_test(DKRRiceTexturePackPolicy rice_texture_pack_policy_tests.cpp)
 
-    add_executable(DKRTexturePackBrowserPolicyTests tests/texture_pack_browser_policy_tests.cpp)
-    target_include_directories(DKRTexturePackBrowserPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRTexturePackBrowserPolicy COMMAND DKRTexturePackBrowserPolicyTests)
+    dkr_add_game_test(DKRTexturePackBrowserPolicy texture_pack_browser_policy_tests.cpp)
 
-    add_executable(DKRLauncherRenderPolicyTests tests/launcher_render_policy_tests.cpp)
-    target_include_directories(DKRLauncherRenderPolicyTests PRIVATE src/game)
-    add_test(NAME DKRLauncherRenderPolicy COMMAND DKRLauncherRenderPolicyTests)
+    dkr_add_game_test(DKRLauncherRenderPolicy launcher_render_policy_tests.cpp)
     if(DKR_RUNTIME_BUILD_RT64 AND TARGET rt64 AND NOT ANDROID AND NOT IOS)
-        add_executable(DKRGraphicsLaunchTests tests/graphics_launch_tests.cpp src/game/graphics_launch.cpp)
+        add_executable(DKRGraphicsLaunchTests tests/graphics_launch_tests.cpp src/game/rendering/graphics_launch.cpp)
         target_include_directories(DKRGraphicsLaunchTests PRIVATE src/game)
         target_link_libraries(DKRGraphicsLaunchTests PRIVATE ultramodern librecomp DKRUpdateInstall)
         if(WIN32)
@@ -3849,7 +3771,11 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME DKRLauncherSoftwarePixels COMMAND DKRLauncherSoftwarePixelsTests)
         if(APPLE)
-            add_executable(DKRMacOSMetalHandoffTests tests/macos_metal_handoff_tests.mm src/game/runtime_metal_layer.mm)
+            add_executable(
+                DKRMacOSMetalHandoffTests
+                tests/macos_metal_handoff_tests.mm
+                src/game/platform/runtime_metal_layer.mm
+            )
             target_compile_options(DKRMacOSMetalHandoffTests PRIVATE -fobjc-arc)
             target_include_directories(DKRMacOSMetalHandoffTests PRIVATE ${SDL2_INCLUDE_DIRS})
             target_link_libraries(
@@ -3857,7 +3783,11 @@ if(BUILD_TESTING)
                 PRIVATE ${SDL2_LIBRARIES} "-framework Cocoa" "-framework QuartzCore"
             )
             add_test(NAME DKRMacOSMetalHandoff COMMAND DKRMacOSMetalHandoffTests)
-            add_executable(DKRMacOSMetalOverlayTests tests/macos_metal_overlay_tests.mm src/game/runtime_metal_layer.mm)
+            add_executable(
+                DKRMacOSMetalOverlayTests
+                tests/macos_metal_overlay_tests.mm
+                src/game/platform/runtime_metal_layer.mm
+            )
             target_compile_options(DKRMacOSMetalOverlayTests PRIVATE -fobjc-arc)
             target_include_directories(
                 DKRMacOSMetalOverlayTests
@@ -3873,17 +3803,11 @@ if(BUILD_TESTING)
         endif()
     endif()
 
-    add_executable(DKRUiNotificationPolicyTests tests/ui_notification_policy_tests.cpp)
-    target_include_directories(DKRUiNotificationPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRUiNotificationPolicy COMMAND DKRUiNotificationPolicyTests)
+    dkr_add_game_test(DKRUiNotificationPolicy ui_notification_policy_tests.cpp)
 
-    add_executable(DKRIntroTailPolicyTests tests/intro_tail_policy_tests.cpp)
-    target_include_directories(DKRIntroTailPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRIntroTailPolicy COMMAND DKRIntroTailPolicyTests)
+    dkr_add_game_test(DKRIntroTailPolicy intro_tail_policy_tests.cpp)
 
-    add_executable(DKRStartupFlowTests tests/startup_flow_tests.cpp)
-    target_include_directories(DKRStartupFlowTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRStartupFlow COMMAND DKRStartupFlowTests)
+    dkr_add_game_test(DKRStartupFlow startup_flow_tests.cpp)
     add_executable(DKRStartupFlowGuestTests tests/startup_flow_guest_tests.cpp src/game/startup_flow.cpp)
     target_include_directories(
         DKRStartupFlowGuestTests
@@ -3891,9 +3815,7 @@ if(BUILD_TESTING)
     )
     dkr_guest_symbols(DKRStartupFlowGuestTests)
     add_test(NAME DKRStartupFlowGuest COMMAND DKRStartupFlowGuestTests)
-    add_executable(DKRRevisionAddressesCurrentTests tests/revision_addresses_current_tests.cpp)
-    target_include_directories(DKRRevisionAddressesCurrentTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRRevisionAddressesCurrent COMMAND DKRRevisionAddressesCurrentTests)
+    dkr_add_game_test(DKRRevisionAddressesCurrent revision_addresses_current_tests.cpp)
     # Explicit for the current tree, also compatible with main's centralized
     # assertion policy (which covers these new targets automatically).
     foreach(startup_test IN ITEMS DKRStartupFlowTests DKRStartupFlowGuestTests)
@@ -3904,25 +3826,15 @@ if(BUILD_TESTING)
         endif()
     endforeach()
 
-    add_executable(DKRSchedulerEventPolicyTests tests/scheduler_event_policy_tests.cpp)
-    target_include_directories(DKRSchedulerEventPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRSchedulerEventPolicy COMMAND DKRSchedulerEventPolicyTests)
+    dkr_add_game_test(DKRSchedulerEventPolicy scheduler_event_policy_tests.cpp)
 
-    add_executable(DKRControllerFaceEtiquetteTests tests/controller_face_etiquette_tests.cpp)
-    target_include_directories(DKRControllerFaceEtiquetteTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRControllerFaceEtiquette COMMAND DKRControllerFaceEtiquetteTests)
+    dkr_add_game_test(DKRControllerFaceEtiquette controller_face_etiquette_tests.cpp)
 
-    add_executable(DKRControllerAssignmentPolicyTests tests/controller_assignment_policy_tests.cpp)
-    target_include_directories(DKRControllerAssignmentPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRControllerAssignmentPolicy COMMAND DKRControllerAssignmentPolicyTests)
+    dkr_add_game_test(DKRControllerAssignmentPolicy controller_assignment_policy_tests.cpp)
 
-    add_executable(DKRInputBackendPolicyTests tests/input_backend_policy_tests.cpp)
-    target_include_directories(DKRInputBackendPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRInputBackendPolicy COMMAND DKRInputBackendPolicyTests)
+    dkr_add_game_test(DKRInputBackendPolicy input_backend_policy_tests.cpp)
 
-    add_executable(DKRControllerMappingPolicyTests tests/controller_mapping_policy_tests.cpp)
-    target_include_directories(DKRControllerMappingPolicyTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRControllerMappingPolicy COMMAND DKRControllerMappingPolicyTests)
+    dkr_add_game_test(DKRControllerMappingPolicy controller_mapping_policy_tests.cpp)
 
     add_executable(DKRControllerDatabaseTests tests/controller_database_tests.cpp)
     add_test(
@@ -3973,16 +3885,12 @@ if(BUILD_TESTING)
     )
     add_test(NAME DKRProfilePictures COMMAND DKRProfilePictureTests)
 
-    add_executable(DKROnlineProfileTests tests/online_profile_tests.cpp)
-    target_compile_features(DKROnlineProfileTests PRIVATE cxx_std_20)
-    target_include_directories(DKROnlineProfileTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKROnlineProfile COMMAND DKROnlineProfileTests)
+    dkr_add_game_test(DKROnlineProfile online_profile_tests.cpp)
     set_tests_properties(DKROnlineProfile PROPERTIES TIMEOUT 30)
     dkr_add_look_behind_check()
     include(cmake/OnlineStability.cmake)
     dkr_add_online_stability()
-    include(cmake/ModStoreCommunity.cmake)
-    dkr_add_mod_store_community_tests()
+    dkr_add_game_test(DKRModStoreCommunity mod_store_community_tests.cpp "${DKR_DEPENDENCIES_DIR}/rt64/src/contrib")
 
     add_executable(DKRProfileBridgeTests tests/profile_bridge_tests.cpp)
     target_compile_features(DKRProfileBridgeTests PRIVATE cxx_std_20)
@@ -4011,10 +3919,7 @@ if(BUILD_TESTING)
     add_test(NAME DKRCheckNames COMMAND DKRCheckNamesTests)
 
     # When the in-race "waiting for racers" notice is shown.
-    add_executable(DKRWaitNoticeTests tests/wait_notice_tests.cpp)
-    target_compile_features(DKRWaitNoticeTests PRIVATE cxx_std_20)
-    target_include_directories(DKRWaitNoticeTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
-    add_test(NAME DKRWaitNotice COMMAND DKRWaitNoticeTests)
+    dkr_add_game_test(DKRWaitNotice wait_notice_tests.cpp)
 
     # Compile the production residency algorithm with synthetic cache interfaces.
     add_executable(DKRLiquidResidencyTests tests/liquid_residency_tests.cpp)

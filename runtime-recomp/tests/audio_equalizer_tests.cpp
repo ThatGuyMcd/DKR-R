@@ -1,4 +1,4 @@
-#include "audio_equalizer.hpp"
+#include "audio/audio_equalizer.hpp"
 
 #include <cassert>
 #include <cmath>

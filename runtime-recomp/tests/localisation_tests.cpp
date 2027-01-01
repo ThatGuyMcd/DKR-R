@@ -1,7 +1,7 @@
 #include "localisation/service.hpp"
 #include "localisation/save_preview.hpp"
 #include "localisation/choice.hpp"
-#include "launcher_copy_policy.hpp"
+#include "launcher/launcher_copy_policy.hpp"
 #include <array>
 #include <cassert>
 #include <stdexcept>

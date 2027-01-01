@@ -30,7 +30,7 @@
 
 ## 1.0.27
 
-[Release notes](docs/releases/1.0.27/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.27/RELEASE-NOTES.txt)
 
 - Restore the previous Linux Vulkan path and keep streamed texture metadata consistent with the selected image.
 - Give animated sprites and active water frames priority in the existing cache. Recover HD water sooner after eviction.
@@ -38,7 +38,7 @@
 
 ## 1.0.26
 
-[Release notes](docs/releases/1.0.26/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.26/RELEASE-NOTES.txt)
 
 - Reduce repeated rollback work during rapid A tapping and improve input delivery after packet loss.
 - Show platform badges in lobbies and adjust lap banners and lighting in My Racer Fullscreen.
@@ -50,7 +50,7 @@
 
 ## 1.0.25
 
-[Release notes](docs/releases/1.0.25/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.25/RELEASE-NOTES.txt)
 
 - Import PNG textures and rigid GLB meshes in the SDK 2.2 visual assets preview.
 - Restore the lateral position of a collapsed stock wheel during drawing when the other mounts agree.
@@ -63,7 +63,7 @@
 
 ## 1.0.24
 
-[Release notes](docs/releases/1.0.24/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.24/RELEASE-NOTES.txt)
 
 - Use a temporary Memory Pak at startup in expanded public lobbies so
   different controller settings no longer cause a Memory Pak mismatch.
@@ -72,7 +72,7 @@
 
 ## 1.0.23
 
-[Release notes](docs/releases/1.0.23/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.23/RELEASE-NOTES.txt)
 
 - Talk in expanded lobbies and keep chatting in game. A yellow ring around
   a driver's overhead picture shows when they're speaking.
@@ -94,7 +94,7 @@
 
 ## 1.0.22
 
-[Release notes](docs/releases/1.0.22/RELEASE-NOTES.txt)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.22/RELEASE-NOTES.txt)
 
 - On desktop, choose a microphone in Sound and test its level privately for
   ten seconds. The meter sends no audio to other players.
@@ -190,7 +190,7 @@ Thanks to leite-matheus for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229)
 
 ## 1.0.21
 
-[Release notes](docs/releases/1.0.21/RELEASE-NOTES.txt) · [Joining an official race](docs/PUBLIC_LOBBIES.md#starting-an-official-race)
+[Release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.21/RELEASE-NOTES.txt) · [Joining an official race](docs/PUBLIC_LOBBIES.md#starting-an-official-race)
 
 - Fixed an official lobby disconnect after the countdown when desktop and Web Launcher players started with different multiplayer music settings. Player-hosted games still follow the host's preference.
 - Separated the network version from the package number. Compatible releases beginning with v1.0.20 can play together.
@@ -198,7 +198,7 @@ Thanks to leite-matheus for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229)
 
 ## 1.0.20
 
-[Installation and patch notes](docs/releases/1.0.20/RELEASE-NOTES.txt) · [Online setup and invites](docs/ONLINE_MULTIPLAYER.md#starting-from-another-app)
+[Installation and patch notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.20/RELEASE-NOTES.txt) · [Online setup and invites](docs/ONLINE_MULTIPLAYER.md#starting-from-another-app)
 
 ### From Ready to Race to the starting line
 
@@ -241,7 +241,7 @@ Thanks to leite-matheus for [#229](https://github.com/ThatGuyMcd/DKR-R/pull/229)
 - Added both US audio fixes through the guest hook pipeline. The existing Rollback compatibility identifiers are unchanged. The launcher still checks the selected revision, mod contents and rules before admission.
 - Added a test controller for arena sessions and coverage for stopped audio voices, interrupted track replacement, catalogue handling, invitations, controller labels, connection recovery, Library sync and Linux crash context. The Windows updater tests retry writing temporary fixtures if the launcher is still releasing them.
 - Updated the GitHub homepage, including the four navigation buttons, the download table and the Japanese offline compatibility wording. Refreshed platform, controller, Online, update and troubleshooting guides, the packaged README and Linux release metadata. Modding SDK 2.1 is unchanged.
-- See [release validation](RELEASE-VALIDATION.md) for what was exercised and the remaining device and arena coverage.
+- See [earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md) for what was exercised and the remaining device and arena coverage.
 
 Thanks to **donkeyhigh** for the host and join options in [#222](https://github.com/ThatGuyMcd/DKR-R/pull/222) and **actuallyitsnathaniel** for the controller, wake and HUD work in [#87](https://github.com/ThatGuyMcd/DKR-R/pull/87) and [#88](https://github.com/ThatGuyMcd/DKR-R/pull/88). We've adapted those contributions for this release.
 
@@ -272,7 +272,7 @@ Thanks to **donkeyhigh** for the host and join options in [#222](https://github.
 - [Track Lab 0.2.1](tools/blender/CHANGELOG.md) adds a collision view, face controls and a check for geometry that could create invisible walls.
 - The macOS build workflow verifies a pinned ccache download. This release provides Windows and Linux downloads, including Steam Deck.
 
-See the [release notes](docs/releases/1.0.19/RELEASE-NOTES.txt) for installation and compatibility.
+See the [release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.19/RELEASE-NOTES.txt) for installation and compatibility.
 
 ## 1.0.18
 
@@ -290,7 +290,7 @@ See the [release notes](docs/releases/1.0.19/RELEASE-NOTES.txt) for installation
 - Retry older Full Game replays at their first gameplay checkpoint.
 - List custom challenge arenas in Track Select and give them a Track Lab preview flight.
 
-See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt) for details.
+See the [release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.18/RELEASE-NOTES.txt) for details.
 
 ## 1.0.17 — 2026-11-28
 
@@ -304,7 +304,7 @@ See the [release notes](docs/releases/1.0.18/RELEASE-NOTES.txt) for details.
 - Add public MP4 downloads, video queue progress and ETA, and improve the website online count on mobile.
 - Expand tooling tests and static analysis coverage.
 
-See the [release notes](docs/releases/1.0.17/RELEASE-NOTES.txt) for details.
+See the [release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.17/RELEASE-NOTES.txt) for details.
 
 ## 1.0.17 playtest 7 — 2026-11-28
 
@@ -355,7 +355,7 @@ See the [release notes](docs/releases/1.0.17/RELEASE-NOTES.txt) for details.
   water, road wheels, relay, build tooling and tests.
 - Allow rollback self-tests to race a Track Lab course and report the number
   of checkpoints loaded.
-- See the [release notes](docs/releases/1.0.16/RELEASE-NOTES.txt) for details.
+- See the [release notes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/releases/1.0.16/RELEASE-NOTES.txt) for details.
 
 ## 1.0.16 playtest 5 — 2026-11-25
 
@@ -1091,7 +1091,7 @@ and limitations of the build they describe.
 - PR #60 adds nightly sanitizer/stress workflows, compact dependency caches,
   CI summaries and developer documentation.
 
-See [release validation](RELEASE-VALIDATION.md) for checks and outstanding
+See [earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md) for checks and outstanding
 physical-device/WAN acceptance. Compilation is not a claim of universal
 cross-platform determinism or performance.
 
@@ -1274,7 +1274,7 @@ This delivery contains Windows x64, Linux x64 AppImage and the Track Lab addon.
 It does not replace the separate Android/ARM previews or claim a newly tested
 macOS release. Automated checks cover compilation, policies, runtime ownership
 and package contents; real gameplay, WAN routes and hardware still need testing.
-See [release validation](RELEASE-VALIDATION.md) for the recorded results.
+See [earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md) for the recorded results.
 
 ## Earlier releases
 
@@ -1286,7 +1286,7 @@ history, not as current instructions or a guarantee that every device was tested
 The earlier documented Windows/Linux release included both supported US ROM
 revisions, Accurate/Modern presentation, controller profiles, gyro, audio/EQ,
 Save Manager, Magic Codes, texture packs, CRT filters and support tools.
-Its detailed qualification remains in [release validation](RELEASE-VALIDATION.md).
+Its detailed qualification remains in [earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md).
 
 ### 1.0.2
 

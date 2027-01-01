@@ -1,6 +1,6 @@
 #include "track_lab/library_ui.hpp"
 #include "track_lab/project.hpp"
-#include "mod_store.hpp"
+#include "mod_store/mod_store.hpp"
 #include "imgui/imgui.h"
 #include "updates/update_core.hpp"
 #include <algorithm>

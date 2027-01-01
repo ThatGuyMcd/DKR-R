@@ -4,6 +4,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,16 +13,29 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "tests/fixtures/pattern-guard"
+CASES = json.loads((ROOT / "tests/fixtures/pattern-guard/cases.json").read_text(encoding="utf-8"))
 SPEC = importlib.util.spec_from_file_location("pattern_guard", ROOT / "scripts/pattern_guard.py")
 pattern_guard = importlib.util.module_from_spec(SPEC)
 sys.modules["pattern_guard"] = pattern_guard  # dataclasses resolve their module by name
 SPEC.loader.exec_module(pattern_guard)
 
 
-def findings(case):
-    tree = pattern_guard.Tree(FIXTURES / case)
-    return pattern_guard.scan(tree, tree.files)
+def write_case(root, case):
+    # Exercise actual directory walking, Git and patch hashing with the original file bytes.
+    for name, contents in CASES[case].items():
+        target = root / name
+        if not target.resolve().is_relative_to(root.resolve()):
+            raise ValueError(f"fixture path outside test directory: {name}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(contents.encode("utf-8"))
+
+
+def scan_case(case):
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        write_case(root, case)
+        tree = pattern_guard.Tree(root)
+        return tree.files, pattern_guard.scan(tree, tree.files)
 
 
 def run_guard(root, *args):
@@ -37,29 +51,29 @@ def git(root, *args):
 
 class FixtureTests(unittest.TestCase):
     def test_every_rule_has_a_positive_and_a_negative_fixture(self):
-        cases = {path.relative_to(FIXTURES).as_posix() for path in FIXTURES.glob("*/*") if path.is_dir()}
         expected = {f"{rule}/{kind}" for rule in pattern_guard.RULES for kind in ("positive", "negative")}
-        self.assertEqual(cases, expected)
+        self.assertEqual(set(CASES), expected)
 
     def test_positive_fixtures_fire_only_their_rule(self):
         for rule in pattern_guard.RULES:
             with self.subTest(rule=rule):
-                hits = findings(f"{rule}/positive")
+                _, hits = scan_case(f"{rule}/positive")
                 self.assertTrue(hits, f"{rule} did not fire")
                 self.assertEqual({hit.rule for hit in hits}, {rule}, [hit.render() for hit in hits])
 
     def test_positive_fixtures_flag_every_file(self):
         for rule in pattern_guard.RULES:
             with self.subTest(rule=rule):
-                tree = pattern_guard.Tree(FIXTURES / rule / "positive")
-                flagged = {hit.path for hit in pattern_guard.scan(tree, tree.files)}
-                unflagged = set(tree.files) - flagged - {"patches/manifest.json"}
+                files, hits = scan_case(f"{rule}/positive")
+                flagged = {hit.path for hit in hits}
+                unflagged = set(files) - flagged - {"patches/manifest.json"}
                 self.assertEqual(unflagged, set(), "each positive file should be one violating form")
 
     def test_negative_fixtures_are_clean(self):
         for rule in pattern_guard.RULES:
             with self.subTest(rule=rule):
-                self.assertEqual([hit.render() for hit in findings(f"{rule}/negative")], [])
+                _, hits = scan_case(f"{rule}/negative")
+                self.assertEqual([hit.render() for hit in hits], [])
 
     def test_every_rule_explains_itself(self):
         for rule in pattern_guard.RULES:
@@ -107,7 +121,7 @@ class CheckContentTests(unittest.TestCase):
         # content instead of reading a file that doesn't exist yet.
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
-            shutil.copytree(FIXTURES / "PG008/positive", root)
+            write_case(root, "PG008/positive")
             patch = root / "patches/rt64/0001-sidebar.patch"
             text = patch.read_text(encoding="utf-8")
             patch.unlink()
@@ -135,7 +149,7 @@ class BaselineTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "repo"
-        shutil.copytree(FIXTURES / "PG001/positive", self.root)
+        write_case(self.root, "PG001/positive")
         self.baseline = self.root / pattern_guard.BASELINE
 
     def write_baseline(self, *entries):
@@ -184,7 +198,7 @@ class DiffScopeTests(unittest.TestCase):
         git(self.root, "init", "--quiet")
         git(self.root, "config", "user.email", "guard@example.invalid")
         git(self.root, "config", "user.name", "Guard")
-        shutil.copytree(FIXTURES / "PG001/positive", self.root, dirs_exist_ok=True)
+        write_case(self.root, "PG001/positive")
         run_guard(self.root, "--tree", "--baseline", "write")
         git(self.root, "add", ".")
         git(self.root, "commit", "--quiet", "-m", "base")

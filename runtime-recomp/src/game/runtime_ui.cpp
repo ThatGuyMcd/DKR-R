@@ -5,7 +5,7 @@
 #include "library_ui/online_invite.hpp"
 #include "library_ui/finish_review.hpp"
 #include "library_ui/surface_policy.hpp"
-#include "dialog_style.hpp"
+#include "launcher/dialog_style.hpp"
 #include "launcher_themes/button_pattern_ui.hpp"
 #include "library_ui/handoff.hpp"
 #include "library_ui/launcher_fade.hpp"
@@ -55,42 +55,42 @@
 #include "file_picker/client.hpp"
 #include "library_ui/rom_browser.hpp"
 #include "diagnostics.hpp"
-#include "online_directory.hpp"
-#include "linux_keyring.hpp"
+#include "netplay/online_directory.hpp"
+#include "platform/linux_keyring.hpp"
 #include "assessment.hpp"
-#include "rollback_check.hpp"
-#include "lobby_adapter.hpp"
+#include "netplay/rollback_check.hpp"
+#include "lobby/lobby_adapter.hpp"
 #include "rollback_policy.hpp"
-#include "invite_handoff.hpp"
+#include "lobby/invite_handoff.hpp"
 #include <deque>
 #include "party_link.hpp"
 #include "custom_records.hpp"
 #include "online_presentation/test_receive_delay.hpp"
 #include "online_stability/qualification_delivery.hpp"
 #include "runtime_ui.hpp"
-#include "graphics_launch.hpp"
+#include "rendering/graphics_launch.hpp"
 #include "software_renderer.hpp"
 #include "achievements.hpp"
-#include "player_stats.hpp"
+#include "player_stats/player_stats.hpp"
 #include <cfloat>
 #include <ctime>
 #include <utility>
-#include "texture_dump.hpp"
+#include "textures/texture_dump.hpp"
 #include "shared_saves.hpp"
-#include "mod_store.hpp"
-#include "launcher_sign_in_qr.hpp"
-#include "mod_store_install.hpp"
+#include "mod_store/mod_store.hpp"
+#include "launcher/launcher_sign_in_qr.hpp"
+#include "mod_store/mod_store_install.hpp"
 #include <bit>
-#include "launcher_copy_policy.hpp"
-#include "lobby_privacy_policy.hpp"
+#include "launcher/launcher_copy_policy.hpp"
+#include "lobby/lobby_privacy_policy.hpp"
 #include "online_view_policy.hpp"
 #include <charconv>
 #include "runtime_portable.hpp"
 #include "updates/update_service.hpp"
 #include "updates/update_process.hpp"
-#include "render_power_policy.hpp"
+#include "rendering/render_power_policy.hpp"
 #include "performance_trace.hpp"
-#include "mobile_graphics_preset.hpp"
+#include "platform/mobile_graphics_preset.hpp"
 #if defined(__ANDROID__)
 #include "../android/android_platform.hpp"
 #endif
@@ -101,20 +101,20 @@
 #include "../ios/ios_platform.hpp"
 #include "../ios/ios_event_queue.hpp"
 #endif
-#include "runtime_mipmap_modal.hpp"
+#include "launcher/runtime_mipmap_modal.hpp"
 
 #include "game_registration.hpp"
 #include "generated/jumpman_font.h"
 #include "generated/racing_banana_font.h"
 #include "generated/selawik_font.h"
-#include "countdown_tone_policy.hpp"
+#include "audio/countdown_tone_policy.hpp"
 #include "custom_tracks.hpp"
-#include "launcher_render_policy.hpp"
+#include "launcher/launcher_render_policy.hpp"
 #include "startup_flow.hpp"
-#include "launcher_frame_policy.hpp"
-#include "launcher_performance.hpp"
-#include "launcher_solid_geometry.hpp"
-#include "launcher_panel_cache.hpp"
+#include "launcher/launcher_frame_policy.hpp"
+#include "launcher/launcher_performance.hpp"
+#include "launcher/launcher_solid_geometry.hpp"
+#include "launcher/launcher_panel_cache.hpp"
 #include "magic_code_policy.hpp"
 #include "modern_camera_policy.hpp"
 #include "rom_revision.hpp"
@@ -126,27 +126,27 @@
 #include "runtime_legacy_mods.hpp"
 #include "soundtrack/runtime.hpp"
 #include "mods/legacy_mod_launch.hpp"
-#include "vehicle_library.hpp"
+#include "vehicles/vehicle_library.hpp"
 #include "vehicle_protocol.hpp"
 #include "mods/legacy_mod_browser.hpp"
 #include "mods/online_mod_runtime.hpp"
 #include "mods/online_library.hpp"
 #include "netplay/online_mod_sync_link.hpp"
 #include "netplay/session_chat/voice.hpp"
-#include "voice_ducking.hpp"
+#include "audio/voice_ducking.hpp"
 #include "netplay/session_chat/race_faces.hpp"
 #include "netplay/session_chat/platform.hpp"
 #include "netplay/session_chat/map_anchor.hpp"
 #include "runtime_enhancements.hpp"
 #include "enhanced_water_settings.hpp"
 #include "modern_camera.hpp"
-#include "camera_runtime.hpp"
+#include "camera/camera_runtime.hpp"
 #include "mods/sdk2_bridge.hpp"
 #include "runtime_hud_layout.hpp"
 #include "hud_layout_editor.hpp"
 #include "hud_basic_settings.hpp"
 #include "runtime_audio_controls.hpp"
-#include "runtime_crt_overlay.hpp"
+#include "rendering/runtime_crt_overlay.hpp"
 #include "runtime_input.hpp"
 #include "runtime_magic_codes.hpp"
 #include "runtime_code_mods.hpp"
@@ -170,15 +170,15 @@
 #include "runtime_platform.hpp"
 #include "display_delivery.hpp"
 #include "runtime_support.hpp"
-#include "startup_performance.hpp"
-#include "runtime_telemetry.hpp"
-#include "runtime_texture_packs.hpp"
+#include "diagnostics/startup_performance.hpp"
+#include "diagnostics/runtime_telemetry.hpp"
+#include "textures/runtime_texture_packs.hpp"
 #include "save_manager.hpp"
 #include "runtime_save_routing.hpp"
 #include "personal_adventure_paths.hpp"
 #include "cloud_saves/progress.hpp"
-#include "texture_pack_browser_policy.hpp"
-#include "ui_notification_policy.hpp"
+#include "textures/texture_pack_browser_policy.hpp"
+#include "launcher/ui_notification_policy.hpp"
 #include "virtual_pak.hpp"
 
 #if defined(_WIN32)
@@ -209,7 +209,7 @@ bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
 
 #include "soundtrack/library.hpp"
 #include <SDL.h>
-#include "launcher_gpu.hpp"
+#include "launcher/launcher_gpu.hpp"
 #if defined(__APPLE__)
 #include <SDL_syswm.h>
 extern "C" bool dkr_show_metal_layer(void* ns_window_ptr, void* layer_ptr);
@@ -907,7 +907,6 @@ std::string g_controller_mapping_status;
 bool g_controller_mapping_popup_pending = false;
 bool g_controller_mapping_completion_saved = false;
 #include "shared_save_jobs.inl"
-#include "cloud_saves/jobs.inl"
 
 bool HandleInputCaptureEvent(SDL_Event* event);
 
@@ -934,7 +933,7 @@ constexpr ImVec4 kMenuNavBorder{1.F, 186.F / 255.F, 35.F / 255.F, 1.F};
 constexpr ImVec4 kMenuContentSurface{9.F / 255.F, 24.F / 255.F, 35.F / 255.F, 1.F};
 constexpr ImVec4 kMenuContentBorder{18.F / 255.F, 141.F / 255.F, 134.F / 255.F, 1.F};
 
-#include "runtime_ui_paddock.inl"
+#include "launcher/runtime_ui_paddock.inl"
 int PinnedLayoutStep();
 int LibraryLayoutStep();
 
@@ -3541,7 +3540,7 @@ bool BeginPaddedChild(const char* id, const ImVec2& size, bool border = true, Im
     return visible;
 }
 
-#include "runtime_messages_ui.inl"
+#include "launcher/runtime_messages_ui.inl"
 
 bool BeginPaddedModal(const char* name, ImGuiWindowFlags flags = 0, const ImVec2& padding = {26.0F, 24.0F}) {
 #if defined(__ANDROID__) || defined(DKR_IOS)
@@ -4779,7 +4778,7 @@ bool FinishOnlineLobby(const OnlineHostRequest& request, std::string mod_digest,
     dkr::session_content::host_enabled = request.content_enabled;
     return true;
 }
-#include "runtime_online_mods_ui.inl"
+#include "launcher/runtime_online_mods_ui.inl"
 
 struct TextEntrySpec {
     char* value = nullptr;
@@ -6871,22 +6870,22 @@ bool DrawTexturePackManagementModal(const std::vector<dkr::runtime::texture_pack
 }
 
 #include "library_ui/installed_toolbar.inl"
-#include "runtime_mod_library_ui.inl"
+#include "launcher/runtime_mod_library_ui.inl"
 #include "library_ui/header_layout.inl"
 void DrawToolIntro(std::string_view, float);
 void DrawInstalledAnalogueSettings(const dkr::mods::code::LibraryItem&);
 void LibraryCancelAnalogueCapture();
 void DrawSessionAnalogueCard(float);
-#include "runtime_code_mods_ui.inl"
+#include "launcher/runtime_code_mods_ui.inl"
 bool StoreVehiclesBusy();
 std::shared_ptr<const void> StoreVehiclesSnapshot();
 void StoreRefreshVehicles();
 dkr::store::Json StoreVehicleInventory();
 void OpenModLibrary(int);
-#include "mod_store_ui.inl"
+#include "mod_store/mod_store_ui.inl"
 #include "library_ui/installed_covers.inl"
-#include "vehicle_ui.inl"
-#include "vehicle_store_ui.inl"
+#include "vehicles/vehicle_ui.inl"
+#include "mod_store/vehicle_store_ui.inl"
 #include "mods/sdk2_tools_ui.inl"
 
 // A Magic Code as a painted sign: its phrase on the header board, then what it
@@ -8413,7 +8412,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
 bool BeginSettingsDialog(const char*, std::string_view, float, unsigned, unsigned = 0U);
 float SettingsDialogInner();
 void EndSettingsDialog();
-#include "launcher_sign_in_ui.inl"
+#include "launcher/launcher_sign_in_ui.inl"
 bool SettingsDropdown(const char*, std::string_view, int*, std::initializer_list<const char*>, float, bool,
                       std::string_view);
 void DrawPlayUpdateButton(float);
@@ -8551,12 +8550,12 @@ void DrawGraphicsLaunchError() {
     EndSettingsDialog();
 }
 
-#include "runtime_play_ui.inl"
+#include "launcher/runtime_play_ui.inl"
 // A negative result means normal operation. Only the authenticated, disposable
 // layout checker may select a local presentation fixture.
 int CompactLayoutStep();
-#include "runtime_online_ui.inl"
-#include "invite_ui.inl"
+#include "launcher/runtime_online_ui.inl"
+#include "lobby/invite_ui.inl"
 
 std::string FormatRecordTime(std::uint16_t frames) {
     if (frames == 0U) {
@@ -8571,18 +8570,18 @@ std::string FormatRecordTime(std::uint16_t frames) {
     return result;
 }
 
-#include "runtime_settings_ui.inl"
+#include "launcher/runtime_settings_ui.inl"
 #include "localisation/settings_ui.inl"
-#include "runtime_sound_ui.inl"
-#include "runtime_camera_tuning_ui.inl"
+#include "launcher/runtime_sound_ui.inl"
+#include "launcher/runtime_camera_tuning_ui.inl"
 void DrawCrtOverlaySection(float);
-#include "runtime_graphics_ui.inl"
-#include "runtime_saves_ui.inl"
+#include "launcher/runtime_graphics_ui.inl"
+#include "launcher/runtime_saves_ui.inl"
 #define DrawTexturesPage DrawTexturesPageWithoutDump
-#include "runtime_details_ui.inl"
+#include "launcher/runtime_details_ui.inl"
 #undef DrawTexturesPage
-#include "texture_dump_ui.inl"
-#include "achievement_ui.inl"
+#include "textures/texture_dump_ui.inl"
+#include "player_stats/achievement_ui.inl"
 
 std::string ShortcutBindingName(CaptureDevice device, dkr::runtime::input::ShortcutBinding binding) {
     const auto source_name = [device](int source) {
@@ -8709,7 +8708,7 @@ void DrawControllerMappingModal() {
 bool g_feedback_live_surface = false;
 void DrawFeedbackSettings(float, const std::function<void()>&);
 std::size_t LibraryCapturePlayer();
-#include "runtime_controls_ui.inl"
+#include "launcher/runtime_controls_ui.inl"
 #include "library_ui/analogue_details.inl"
 #include "library_ui/page.inl"
 #include "library_ui/navigation_check.inl"

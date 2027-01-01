@@ -1,4 +1,4 @@
-#include "controller_assignment_policy.hpp"
+#include "input/controller_assignment_policy.hpp"
 
 #include <cassert>
 

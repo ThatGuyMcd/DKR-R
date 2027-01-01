@@ -1,10 +1,12 @@
 # HUD layouts
 
-## v1.0.14 release contract
+## Choosing a layout
 
-Online My racer fullscreen retains corrected divider/sky and uses the offline-style HUD. Other human racers can show display name and position. Menus/shared scenes retain their layout. This is presentation only, not a change to input ownership or simulation.
+Online **My racer fullscreen** uses the offline-style HUD. Other racers can
+show a name and position. Menus and shared scenes keep their usual layout.
+These choices affect presentation only.
 
-The accepted HUD layout stays in place! **Graphics → HUD layout** offers
+**Graphics → HUD layout** offers
 **4:3** and **Fit to window** for Modern one/two-player presentation,
 with the artwork at 100% size. Three/four-player HUDs retain their separate
 layout, and Accurate keeps the original presentation.
@@ -36,7 +38,7 @@ interpolation have separate presentation policies; HUD layout does not decide
 when the world returns to 4:3.
 
 Golden Balloon informed the anchor/grouping work. The
-[reference report](history/HUD-REFERENCE-ALIGNMENT.md) retains the original comparison
+[reference report](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/history/HUD-REFERENCE-ALIGNMENT.md) retains the original comparison
 and test matrix. It is historical evidence, not a claim that every later
 hardware/layout combination has been visually checked.
 Credits and provenance remain in [THIRD_PARTY.md](../THIRD_PARTY.md).

@@ -2,7 +2,7 @@
 #include "online_stability/control.hpp"
 #include "online_input_broker.hpp"
 #include "progress_budget.hpp"
-#include "rollback_check.hpp"
+#include "netplay/rollback_check.hpp"
 #include "rollback_policy.hpp"
 
 #include <algorithm>

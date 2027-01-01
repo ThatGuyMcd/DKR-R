@@ -2,7 +2,7 @@
 
 #include "project.hpp"
 #include "../mods/legacy_asset_bank.hpp"
-#include "../texture_decode.hpp"
+#include "../textures/texture_decode.hpp"
 
 namespace dkr::track_lab {
 namespace rom_detail {

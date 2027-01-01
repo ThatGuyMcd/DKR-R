@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 #include <vector>
-#include "enhanced_water_policy.hpp"
+#include "water/enhanced_water_policy.hpp"
 
 struct recomp_context;
 

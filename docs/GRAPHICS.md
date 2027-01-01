@@ -88,17 +88,10 @@ sprites. Their brightness follows the racer's light and physical wheel
 orientation instead of the camera-facing sprite plane. Sprite artwork,
 steering, animation, fog and transparency are preserved, online and offline.
 
-Maximum vehicle detail, keep-scenery switches, the ultrawide guard, view
-distances and retention let you choose how much remains visible. Bigger ranges
-can increase CPU work as well as GPU load. Turning them up is not a free
-performance improvement.
-
-The independent experimental online high-LOD/range work was rolled back
-after graphics and performance regressions. Do not treat parity with offline
-as a qualified release feature. This pass preserves the accepted rendering
-paths/build switches; it does not rework those experiments. Water/reflection
-presentation remains local; shared procedural wave allocation is not
-independently changed by a client.
+Increasing vehicle detail, scenery retention or view distance can raise
+both CPU and GPU load. Online sessions can limit detail and range to keep
+the simulation consistent. Water and reflection presentation remain local.
+Players cannot change shared wave allocation independently.
 
 Normal local 2/3/4-player games use the offline enhancement hooks. Modern
 four-player object ranges compensate for the original additional half-range
@@ -168,47 +161,26 @@ screen-space reflections. This does not change collisions, buoyancy or online
 simulation. High water and hardware tracing can be expensive; compare the same
 scene with Original before attributing a slowdown to netplay.
 
-## Graphics and memory fixes in v1.0.11
+## Water and texture packs
 
-I've given the normal game heap its missing expansion RAM headroom,
-while retaining the upper guard and existing allocation lifetimes.
-Allocation failures and missing HUD resources now have clearer logs.
-Queued graphics data is copied before it waits in the game scheduler,
-and the renderer keeps its own decode workspace. These changes do not
-alter the launcher. The renderer changes do not alter online simulation.
+Original rivers and waterfalls interpolate with enhanced effects turned off.
+An HD animation needs matching replacements for the whole frame sequence.
+A pack replacing one of 16 ripple frames leaves that animation in its original
+resolution. A pack reload or cache eviction triggers a fresh check.
 
-Water animations retain their selection while frames are queued. Shared
-frames use one consistent decision, and complete animations can request
-evicted cache entries again, with bounded asynchronous retries. A pack
-replacing only some frames stays consistently vanilla for that animation.
-For example, one replacement out of 16 ripple frames is incomplete.
-The update does not fill in missing artwork or modify your texture pack.
+## Scenery and vehicles
 
-These fixes do not remove GPU, guest memory or mod complexity limits.
-If a problem remains, keep the logs and report the exact scene and packs.
+**The Great 3D Tune-Up** is a separate [Mod Library](MOD_LIBRARY.md) download.
+Use Modern mode offline for replacement meshes, including weapons and hazards.
+In Track Lab, [billboards](TRACK_LAB.md) face each camera independently.
+A ROM sprite reference can use a fallback if the local artwork is unavailable.
 
-## Textures and sound
+[Spectators](SPECTATORS.md) can choose All splits, Follow player or the
+T.T.-style director. The director uses racer cameras for custom GPU-rendered
+cars. [Custom cars](VEHICLES.md) keep the original physics. Their online
+selection must match the agreed session.
 
-Texture packs, their priorities and CRT filters belong in
-[Textures](TEXTURE_PACKS.md). Audio settings are covered in [Sound](SOUND.md).
-For failures and useful reports, see [troubleshooting](TROUBLESHOOTING.md).
-
-## v1.0.7 presentation corrections
-
-Original rivers/waterfalls interpolate with enhanced effects off. HD liquid
-frames promote together only when a recognised matching family is resident;
-an incomplete family remains consistently original. Pack reload/eviction
-invalidates that decision. No extra water GPU pass was added for this fix.
-
-Logo scenes, moving Start Menu names and credits use the selected viewport.
-The copyright/recompilation text has a translucent rounded backing. Credits
-include full-width fades and lower sky, with bounded native readback.
-
-## v1.0.11 spectator and custom-car presentation
-
-Spectators choose All splits, Follow player or the T.T.-style director without
-changing racing input. Custom GPU-rendered cars use safe racer cameras in the
-director; original vehicles can use its cinematic view. Custom cars replace
-visuals, not physics, and their online choices remain admitted session state.
-The saved graphics preset display and previous water/camera fixes are retained.
-See [Spectators](SPECTATORS.md) and [Vehicles](VEHICLES.md).
+For pack priority, HD artwork and CRT filters, see [Textures](TEXTURE_PACKS.md).
+For audio, see [Sound](SOUND.md). If HUD elements disappear or a scene fails
+to load, keep the logs and report the scene and packs as described in
+[Troubleshooting](TROUBLESHOOTING.md).

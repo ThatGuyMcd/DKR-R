@@ -1,5 +1,5 @@
-#include "party_codec.hpp"
-#include "seat_return.hpp"
+#include "netplay/party_codec.hpp"
+#include "netplay/seat_return.hpp"
 #include "netplay/session_links/menu_control.hpp"
 #include <iostream>
 #include <stdexcept>

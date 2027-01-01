@@ -1,6 +1,6 @@
 #pragma once
 #include "performance_switches.hpp"
-#include "performance_capture.hpp"
+#include "diagnostics/performance_capture.hpp"
 #include <algorithm>
 #include <atomic>
 #include <array>

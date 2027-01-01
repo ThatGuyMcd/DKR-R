@@ -384,7 +384,7 @@ layout-preserving half of this table, and
 `tools/blender/tests/test_level_model_roundtrip.py` holds every extracted model
 to byte equality through it.
 `level_model_layout.py` is the other half — it lays a model out afresh when the
-counts change — gated by `tests/test_level_model_layout.py`.
+counts change — gated by [the layout tests](../tools/blender/tests/test_level_model_layout.py).
 
 ## Layout rules, for a builder that generates offsets
 

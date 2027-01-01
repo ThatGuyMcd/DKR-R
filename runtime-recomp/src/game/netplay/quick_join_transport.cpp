@@ -1458,7 +1458,9 @@ class QuickJoinTransport final : public SessionTransport, public links::Introduc
         }
     }
 
-#include "netplay/session_links/quick_join_state.inl"
+    std::atomic<bool> host_{false}, preparing_host_{false};
+    std::set<std::string> authorized_remote_;
+    std::map<std::uint64_t, std::string> peer_aliases_;
 #ifdef DKR_QUICK_JOIN_TESTING
     int construction_failure_stage_ = -1;
     std::function<void(int)> construction_hook_;

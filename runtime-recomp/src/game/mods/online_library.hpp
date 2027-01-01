@@ -1,7 +1,7 @@
 #pragma once
-#include "../mod_store.hpp"
-#include "../vehicle_package.hpp"
-#include "../mod_store_install.hpp"
+#include "../mod_store/mod_store.hpp"
+#include "../vehicles/vehicle_package.hpp"
+#include "../mod_store/mod_store_install.hpp"
 #include "online_library_sync.hpp"
 #include "online_mod_cache.hpp"
 #include "online_mod_sync.hpp"

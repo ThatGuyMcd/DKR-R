@@ -5,25 +5,22 @@
 First-party code lives in `runtime-recomp/`, `modding/` and `scripts/` and is
 edited in place. Third-party code is changed only through `patches/manifest.json`
 patch sets against `extern/`. Nothing stages, copies, string-replaces or swaps
-first-party sources at configure time. Guest hooks go in
-`guest-hooks/hooks.toml` (the save-layout and portrait stages that feed the
-owned payload are the only scripts that write guest code), symbol tables in
-`symbols/*.toml`, and online
-identity lives in `netplay/legacy_identity.hpp` and changes only by deliberate
-edit.
+first-party sources at configure time. Register guest hooks in
+[`hooks.toml`](runtime-recomp/guest-hooks/hooks.toml) and symbol tables in
+[`runtime-recomp/symbols/`](runtime-recomp/symbols/). See [the project rules](AGENTS.md)
+for the two owned payload stages. Never edit generated functions directly.
 
 The pattern guard (`scripts/pattern_guard.py`), the local hooks and the
 required CI checks all enforce this, so a change that breaks it fails before it
 can merge.
 
-Through v1.0.11 the release was built from first-party layers under
-`patches/`; the fold replaced them with source, and the guard's baseline
-(`architecture/pattern-guard-baseline.txt`) is empty. Keep website source, server implementations and deployment files
-outside this repository.
+Keep website source, server implementations and deployment files outside
+this repository. The [pattern guard baseline](architecture/pattern-guard-baseline.txt)
+must stay empty.
 
 ## Local setup
 
-You need Git and Python 3.10 or newer. `Setup-macOS.sh`, `Setup-Linux.sh` and
+You need Git and Python 3.11 or newer. `Setup-macOS.sh`, `Setup-Linux.sh` and
 `Setup-Windows.cmd` install the git hooks after the prerequisite checks (pass
 `--skip-hooks` to opt out), or run `python3 scripts/bootstrap_hooks.py`
 directly. With a global `core.hooksPath`, git won't run the repository's hooks,
@@ -61,10 +58,10 @@ changed, so untouched legacy code doesn't block you.
 
 ## Adding a feature
 
-1. Put the code in a module directory under `runtime-recomp/src/game/`, as a
-   CMake library.
-2. Add the include edges it needs to `architecture/deps.toml`. Anything not
-   listed is forbidden.
+1. Work in the relevant first-party [module](runtime-recomp/README.md#source-map).
+2. Register new sources and test targets in the appropriate CMake files.
+   Use the existing [test helpers](runtime-recomp/cmake/ProjectTests.cmake)
+   when the target has the same setup.
 3. Register settings, launcher pages and owned services in their registries
    instead of patching literals.
 4. Add tests under `runtime-recomp/tests/`.
@@ -72,23 +69,19 @@ changed, so untouched legacy code doesn't block you.
 
 ## Fixing a dependency
 
-1. Edit the checkout under `extern/<dependency>/`.
-2. `git diff` the change into a `*.patch` file under `patches/`.
-3. Register it in `patches/manifest.json` with its sha256.
-4. Run `python3 scripts/apply_dependency_patches.py --check`.
+1. Keep the pinned checkouts under `extern/` untouched.
+2. Prepare a unified diff against the pinned revision and store the
+   `*.patch` file under `patches/<dependency>/`.
+3. Register the patch and its SHA-256 in [the manifest](patches/manifest.json).
+4. Run `python3 scripts/apply_dependency_patches.py --check` to validate
+   the ordered patch stack against the available checkouts.
 
 ## Changing online behaviour
 
-Anything that changes simulation, the wire format or an owned service changes
-online compatibility. Bump the identity in `netplay/legacy_identity.hpp` in the
-same PR. Both owners review that file.
-
-## What happened to `patches/<feature>`
-
-Through v1.0.11, first-party features were shipped as patch layers that the
-build composed at configure time. The fold wrote the shipped bytes back into
-the source tree and deleted the layers; git history keeps them, and the ADRs in
-`docs/adr/` record the decisions that were only written down in layer notes.
+For a cross-play breaking change, both owners must approve the deliberate
+edit to [the identity header](runtime-recomp/src/game/netplay/legacy_identity.hpp).
+Follow the [online identity guide](docs/contracts/ONLINE_IDENTITY.md).
+Package version, network release and simulation identity are separate.
 
 ## Review and merging
 
@@ -104,10 +97,10 @@ settings are in `.github/ruleset-main.json`:
 - No approval is required. The required checks are the gate.
 - Force-pushes and branch deletion are blocked.
 
-`tidy` is advisory for its first four weeks: it annotates findings on changed
-lines and doesn't block merging.
+See [the development guide](docs/DEVELOPMENT.md) for the local checks.
 
 ## Release
 
-Releases are built by the `release` workflow from a tag; see
-`docs/RELEASING.md`.
+Build release packages locally from the reviewed source and prepared
+inputs. Follow [Releasing DKR-R](docs/RELEASING.md) for validation,
+signing and draft preparation.

@@ -109,7 +109,7 @@ class GeneratedMipmapPipelineTests(unittest.TestCase):
         self.assertIn("!generateMipmaps || !MipConfiguration::waitFeedback", wait)
         self.assertLess(wait.index("queueLock.unlock()"), wait.index("MipConfiguration::waitFeedback();"))
         self.assertLess(wait.index("MipConfiguration::waitFeedback();"), wait.index("queueLock.lock()"))
-        presenter = read("runtime-recomp/src/game/runtime_mipmap_loading.hpp")
+        presenter = read("runtime-recomp/src/game/textures/runtime_mipmap_loading.hpp")
         for forbidden in ("repeatLastPresent", "updateScreen(", "advanceToNext", "notifyPresentId", "fetch_add"):
             self.assertNotIn(forbidden, presenter)
         self.assertIn("std::try_to_lock", presenter)

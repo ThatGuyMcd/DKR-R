@@ -4,7 +4,7 @@
 #endif
 namespace driving = dkr::runtime::driving;
 #include "runtime_input.hpp"
-#include "motion_steering_policy.hpp"
+#include "input/motion_steering_policy.hpp"
 #include "runtime_enhancements.hpp"
 
 #if DKR_RUNTIME_HAS_RT64

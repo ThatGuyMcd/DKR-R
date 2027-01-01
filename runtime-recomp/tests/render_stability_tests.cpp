@@ -1,6 +1,6 @@
-#include "decode_snapshot_copy.hpp"
+#include "rendering/decode_snapshot_copy.hpp"
 #include "liquid_replacement_gate.hpp"
-#include "render_provenance.hpp"
+#include "rendering/render_provenance.hpp"
 #include <array>
 #include <atomic>
 #include <iostream>

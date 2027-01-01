@@ -3,7 +3,7 @@
 #include "online_stability/catalogue_cache.hpp"
 #include "../offline_keep.hpp"
 #include "../cache_repair.hpp"
-#include "../vehicle_online.hpp"
+#include "../vehicles/vehicle_online.hpp"
 #include "online_mod_profile.hpp"
 #include "legacy_mod_process.hpp"
 #include "legacy_track_catalog.hpp"

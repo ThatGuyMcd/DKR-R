@@ -159,8 +159,22 @@ def verify_package(work: Path, platform: str, arch: str) -> dict[str, Any]:
     return receipt
 
 
+def handoff_documents() -> dict[str, Path]:
+    """Keep handoff filenames stable while using the maintained guides."""
+    notes = release_docs() / "RELEASE-NOTES.txt"
+    return {
+        "RELEASE-NOTES.txt": notes,
+        f"DKR-R-v{version()}-Changelog.txt": notes,
+        "UPDATER.txt": ROOT / "docs/UPDATES.md",
+        "README.txt": ROOT / "packaging/RELEASE-README.md",
+    }
+
+
 def finalize(work: Path, output: Path) -> None:
     need(not output.exists(), "Choose a fresh release handoff folder")
+    documents = handoff_documents()
+    for source in documents.values():
+        need(source.is_file() and source.stat().st_size > 0, f"Missing or empty release document: {source}")
     checks = registry()
     receipts = {platform: verify_package(work, platform, arch) for platform, arch in PLATFORMS.items()}
     ids = {json.dumps(r["rollback_build_ids"], sort_keys=True) for r in receipts.values()}
@@ -187,13 +201,7 @@ def finalize(work: Path, output: Path) -> None:
             shutil.copy2(path, evidence / path.name)
     for name in ("DOCUMENTATION-CHECKS.json", "DOCUMENTATION-INVENTORY.json"):
         need((evidence / name).is_file(), "Missing documentation evidence (check_docs.py): " + name)
-    docs = release_docs()
-    for source, name in (
-        (docs / "RELEASE-NOTES.txt", "RELEASE-NOTES.txt"),
-        (docs / "RELEASE-NOTES.txt", f"DKR-R-v{version()}-Changelog.txt"),
-        (docs / "UPDATER.txt", "UPDATER.txt"),
-        (docs / "pages/RELEASE-README.md", "README.txt"),
-    ):
+    for name, source in documents.items():
         shutil.copy2(source, output / name)
     (evidence / "REQUIRED-CHECKS.json").write_text(json.dumps(ran, indent=2) + "\n")
     lines = [f"DKR-R v{version()} Release Build", ""]

@@ -1,5 +1,5 @@
 #pragma once
-#include "hud_group_layout.hpp"
+#include "hud/hud_group_layout.hpp"
 #include <json/json.hpp>
 #include <string>
 

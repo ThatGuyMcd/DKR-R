@@ -1,6 +1,6 @@
 #pragma once
 
-#include "local_scenery_arena.hpp"
+#include "scenery/local_scenery_arena.hpp"
 #include "hle/rt64_rdp.h"
 #include <array>
 #include <cstring>

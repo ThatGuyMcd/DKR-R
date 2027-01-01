@@ -1,6 +1,6 @@
 #pragma once
-#include "confirmed_feed.hpp"
-#include "checkpoint_transfer.hpp"
+#include "netplay/confirmed_feed.hpp"
+#include "netplay/checkpoint_transfer.hpp"
 #include <atomic>
 #include <mutex>
 

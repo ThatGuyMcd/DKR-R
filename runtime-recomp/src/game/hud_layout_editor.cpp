@@ -1,5 +1,5 @@
 #include "hud_layout_editor.hpp"
-#include "dialog_style.hpp"
+#include "launcher/dialog_style.hpp"
 #include "runtime_hud_layout.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"

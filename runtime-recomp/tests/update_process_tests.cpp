@@ -1,7 +1,7 @@
 #include "update_process.hpp"
-#include "../src/game/application_layout.hpp"
-#include "../src/game/runtime_log_handles.hpp"
-#include "../src/game/runtime_log_archive.hpp"
+#include "../src/game/launcher/application_layout.hpp"
+#include "../src/game/diagnostics/runtime_log_handles.hpp"
+#include "../src/game/diagnostics/runtime_log_archive.hpp"
 #include <cassert>
 #include <chrono>
 #include <iostream>

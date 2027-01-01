@@ -143,7 +143,7 @@ PaddockSelect("name","Name",&selected,user_names,width);""")
             "messages"
         ]
         known = {source for value in english.values() for source in [value["text"], *value.get("aliases", [])]}
-        policy = (ROOT / "runtime-recomp/src/game/launcher_copy_policy.hpp").read_text(encoding="utf-8")
+        policy = (ROOT / "runtime-recomp/src/game/launcher/launcher_copy_policy.hpp").read_text(encoding="utf-8")
         summaries = policy[
             policy.index("inline std::string error_summary") : policy.index("inline std::string progress")
         ]

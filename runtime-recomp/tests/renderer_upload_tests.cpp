@@ -1,13 +1,13 @@
 #include "graphics_health.hpp"
 #include "presentation_pacer.hpp"
 #include "display_delivery.hpp"
-#include "vulkan_snapshot.hpp"
+#include "rendering/vulkan_snapshot.hpp"
 #include "depth_load.hpp"
-#include "software_pacing.hpp"
+#include "rendering/software_pacing.hpp"
 #include "raster_pass_cache.hpp"
 #include "raster_shader_warmup.hpp"
 #include "renderer_upload_policy.hpp"
-#include "texture_warm_cache.hpp"
+#include "textures/texture_warm_cache.hpp"
 #include "time_trial/adventure_splits.hpp"
 
 #include <limits>

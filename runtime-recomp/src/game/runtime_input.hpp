@@ -1,5 +1,5 @@
 #pragma once
-#include "controller_snapshot.hpp"
+#include "input/controller_snapshot.hpp"
 
 #include <cstddef>
 #include <cstdint>

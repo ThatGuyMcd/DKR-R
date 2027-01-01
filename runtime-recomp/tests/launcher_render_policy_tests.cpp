@@ -1,6 +1,6 @@
-#include "launcher_render_policy.hpp"
-#include "launcher_frame_policy.hpp"
-#include "launcher_solid_geometry.hpp"
+#include "launcher/launcher_render_policy.hpp"
+#include "launcher/launcher_frame_policy.hpp"
+#include "launcher/launcher_solid_geometry.hpp"
 
 #include <cmath>
 #include <cstdlib>

@@ -17,9 +17,7 @@ constexpr std::array<int, 44> kLauncherLayoutPages{0,  6,  6,  6,  6,  6,  10, 1
                                                    4,  4,  4,  4,  5,  5,  5,  5,  5, 1, 7, 10, 10, 10};
 bool g_surface_scroll_bottom = false;
 bool g_surface_lobby = false; // DKR_OWNED_CHECK_UI_SURFACES=lobby: keep the overlay on the Lobby page.
-#include "control_check.inl"
-#include "startup_check.inl"
-#include "handoff_check.inl"
+#include "navigation_scenarios.inl"
 bool PlayLaunchLayoutCheck();
 bool SaveDraftLayoutCheck();
 bool ModdedSaveDraftLayoutCheck();

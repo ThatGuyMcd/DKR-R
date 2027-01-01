@@ -1,6 +1,6 @@
 #include "presentation_identity.hpp"
-#include "interpolation_state_policy.hpp"
-#include "track_performance.hpp"
+#include "rendering/interpolation_state_policy.hpp"
+#include "diagnostics/track_performance.hpp"
 
 #include <cassert>
 #include <cstdio>

@@ -1,4 +1,4 @@
-#include "texture_pack_browser_policy.hpp"
+#include "textures/texture_pack_browser_policy.hpp"
 
 #include <cassert>
 #include <set>

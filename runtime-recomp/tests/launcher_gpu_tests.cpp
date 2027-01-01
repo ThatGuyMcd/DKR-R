@@ -1,5 +1,5 @@
 #define SDL_MAIN_HANDLED
-#include "launcher_gpu.hpp"
+#include "launcher/launcher_gpu.hpp"
 #include "library_ui/launcher_fade.hpp"
 #include <cstdlib>
 #include <iostream>

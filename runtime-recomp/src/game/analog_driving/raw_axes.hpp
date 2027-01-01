@@ -1,5 +1,5 @@
 #pragma once
-#include "controller_snapshot.hpp"
+#include "input/controller_snapshot.hpp"
 #include <SDL.h>
 namespace dkr::runtime::driving {
 inline bool connected(SDL_GameController* c) {

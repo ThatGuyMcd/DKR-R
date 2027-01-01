@@ -101,8 +101,8 @@ shifting the other assignments.
 If a controller causes repeated spikes, compare explicit SDL2 compatibility
 and SDL3 native, and report the model, connection type, OS and backend. Auto
 selects a backend according to the host/helper policy; it does not mean both
-backends should keep reopening devices during gameplay. The 1.0.5 discovery
-and ownership fixes are not physical certification of every Bluetooth firmware.
+backends should keep reopening devices during gameplay. Include your
+Bluetooth firmware version if the problem only occurs wirelessly.
 
 Android uses SDL2 in-process. **Controls → Touch Screen → Edit Touch Layout**
 edits N64-style groups with dragging/nudging, size, opacity and visibility.

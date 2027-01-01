@@ -1,6 +1,6 @@
-#include "audio_mix_policy.hpp"
-#include "online_audio_clock.hpp"
-#include "voice_ducking.hpp"
+#include "audio/audio_mix_policy.hpp"
+#include "audio/online_audio_clock.hpp"
+#include "audio/voice_ducking.hpp"
 
 #include <cassert>
 #include <cstdio>

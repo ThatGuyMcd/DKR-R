@@ -9,11 +9,10 @@ release component of the peer fingerprint. Package labels and build numbers
 remain independent. Neither a package version nor a CMake cache override
 changes the network release.
 
-The pin moved from `1.0.20` to `1.0.22` with online races for up to eight racers.
-Protocol 53 and the `eight-racers-v2` contracts below refuse v1.0.21 and earlier,
-so the two sides now show each other's rooms as needing a different network
-build. Don't release from this tree until the directory, official coordinators
-and web launcher have moved to `1.0.22`.
+The network pin remains `1.0.22` in the v1.0.29 package. It identifies the
+expanded room family. Peers must also agree on the protocol and the
+[rollback contract](#owned-rollback-contracts) for their ROM revision.
+The separate four-player client handles [Compatibility Mode](../PUBLIC_LOBBIES.md).
 
 For an incompatible release, coordinate the new pin with the directory,
 official coordinators and web launcher. Drain the previous official grids
@@ -27,9 +26,8 @@ protocol, game, mod, patch or owned-engine checks.
 
 Before two players' engines run a rollback match, they compare the owned
 rollback contract of the ROM revision they share. If the contracts differ,
-the lobby refuses the peer. The contracts were changed on purpose after
-v1.0.19, so a build from this tree refuses v1.0.19 and earlier peers, and v1.0.20
-builds made before the change.
+the lobby refuses the peer even when the network pins match. In particular,
+the v1.0.29 Adventure contracts differ from v1.0.28.
 
 The official-lobby protocol has a separate version check
 (`OfficialRollbackVersion` in `legacy_identity.hpp`). It covers agreement
@@ -202,11 +200,11 @@ salts, which v1.0.14 and v1.0.15 changed. They were read from the official
 v1.0.15 Windows, Linux x86_64 and ARM64 runtimes without running them; Steam
 Deck has the same published hash as Linux x86_64. Steve Whittaker approved
 adopting them on 13 November 2026. See the
-[verification record](../notes/2026-11-13-fold-v1015.md).
+[verification record](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/notes/2026-11-13-fold-v1015.md).
 
 Before that the header held the shipped v1.0.12 contracts, which both owners
 approved on 31 October 2026
-([record](../notes/2026-10-31-v1012-identity-proposal.md)), with the v1.0.11
+([record](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/notes/2026-10-31-v1012-identity-proposal.md)), with the v1.0.11
 salts. The historical fold-equivalence record still describes its original
 v1.0.11 checkpoint.
 

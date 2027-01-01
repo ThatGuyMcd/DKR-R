@@ -1,7 +1,7 @@
 // Compile the exact Patch Pipeline output, not a reimplementation of VI.
 // Renderer/RSP hooks abort if reached; this tests real VI, not the GPU.
 #include DKR_VI_SOURCE
-#include "performance_capture.hpp"
+#include "diagnostics/performance_capture.hpp"
 #include <cstdlib>
 #include <iostream>
 

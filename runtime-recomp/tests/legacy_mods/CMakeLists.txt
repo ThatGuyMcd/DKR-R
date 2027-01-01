@@ -88,13 +88,13 @@ add_executable(
     DKROnlineModProfileTests
     ../online_mod_profile_tests.cpp
     ../../src/game/rom_revision.cpp
-    ../../src/game/startup_performance.cpp
+    ../../src/game/diagnostics/startup_performance.cpp
 )
 add_executable(
     DKROnlineModSyncTests
     ../online_mod_sync_tests.cpp
     ../../src/game/rom_revision.cpp
-    ../../src/game/startup_performance.cpp
+    ../../src/game/diagnostics/startup_performance.cpp
 )
 target_link_libraries(DKROnlineModSyncTests PRIVATE DKRLegacyImportLibrary DKRLegacyModLaunch)
 target_include_directories(DKROnlineModSyncTests PRIVATE "${DKRPORT_ROOT}/extern/n64-modern-runtime/thirdparty")

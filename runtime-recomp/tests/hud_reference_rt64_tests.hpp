@@ -1,6 +1,6 @@
 #pragma once
 #include "hud_reference_layout.hpp"
-#include "hud_projection_rt64.hpp"
+#include "hud/hud_projection_rt64.hpp"
 #include "split_screen_rt64.hpp"
 #include "hle/rt64_state.h"
 #include "hle/rt64_workload_queue.h"

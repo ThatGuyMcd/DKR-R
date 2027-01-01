@@ -1,9 +1,4 @@
-"""What every release step agrees on: the version, the tag, the packages.
-
-The version is the repository's VERSION file; the tag is Version<version>
-(open question 5 in the fold plan settles the scheme before B9b). Release
-notes and the updater notes for a version live in docs/releases/<version>/.
-"""
+"""Shared version, tag, package names and release notes for the desktop release tools."""
 
 from __future__ import annotations
 
@@ -25,7 +20,7 @@ def tag(value: str | None = None) -> str:
 
 
 def release_docs(value: str | None = None) -> Path:
-    """docs/releases/<version>/: RELEASE-NOTES.txt, UPDATER.txt, pages/."""
+    """Directory containing the versioned RELEASE-NOTES.txt."""
     return ROOT / "docs/releases" / (value or version())
 
 

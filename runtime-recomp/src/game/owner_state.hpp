@@ -1,7 +1,7 @@
 #pragma once
-#include "online_directory.hpp"
+#include "netplay/online_directory.hpp"
 #include "monocypher.h"
-#include "admission_contract.hpp"
+#include "netplay/admission_contract.hpp"
 #include "online_stability/control.hpp"
 #include "netplay/peer_relay/transport.hpp"
 #include <map>
