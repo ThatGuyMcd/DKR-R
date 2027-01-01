@@ -1,1 +1,0 @@
-Feature layer notes.

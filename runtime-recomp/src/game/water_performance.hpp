@@ -1,6 +1,6 @@
 #pragma once
 
-#include "track_performance.hpp"
+#include "diagnostics/track_performance.hpp"
 #include <cstdio>
 #include <mutex>
 

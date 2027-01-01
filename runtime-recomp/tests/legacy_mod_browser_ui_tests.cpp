@@ -1,7 +1,7 @@
 // Headless layout checks of the actual MODS / HACKS library drawing code.
 // No SDL window, renderer, user configuration, ROM or filesystem mutation.
 #include "mods/legacy_mod_library.hpp"
-#include "launcher_copy_policy.hpp"
+#include "launcher/launcher_copy_policy.hpp"
 #include "mods/legacy_mod_browser.hpp"
 #include "custom_tracks.hpp"
 #include "generated/racing_banana_font.h"
@@ -9,7 +9,7 @@
 #include "generated/selawik_font.h"
 #include <imgui.h>
 #include <imgui_internal.h>
-#include "../src/game/tooltip.hpp"
+#include "../src/game/launcher/tooltip.hpp"
 #include <algorithm>
 #include <array>
 #include <cfloat>
@@ -72,9 +72,9 @@ struct RomEntry {
 std::vector<RomEntry> LoadRomCatalog() {
     return {};
 }
-#include "../src/game/runtime_ui_paddock.inl"
-#include "../src/game/runtime_messages_ui.inl"
-#include "../src/game/runtime_mod_library_ui.inl"
+#include "../src/game/launcher/runtime_ui_paddock.inl"
+#include "../src/game/launcher/runtime_messages_ui.inl"
+#include "../src/game/launcher/runtime_mod_library_ui.inl"
 
 void fonts(float size) {
     auto& io = ImGui::GetIO();

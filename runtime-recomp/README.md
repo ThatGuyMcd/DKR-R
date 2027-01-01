@@ -1,15 +1,30 @@
 # DKR-R native recompilation runtime
 
-## v1.0.14 release contract
+## Source map
 
-This is the project-owned native integration layer. The complete release uses
-the [release steps](../docs/BUILDING.md#release-packages), not this base
-target alone: guarded heap, renderer ownership, water residency, updated
-vehicle exports, directory, Scoreboard, party/spectator repairs, vehicles,
-achievements, texture tools and the preceding SDK/Store/save/presentation layers.
-SDK 2 is additive to API 1. Do not edit dependencies or generated guest functions.
+[Build from source](../docs/BUILDING.md) · [Architecture](../docs/ARCHITECTURE.md) · [Checks](../scripts/README.md) · [Release packages](../docs/BUILDING.md#release-packages)
 
-It combines generated DKR CPU/Rare RSP output, N64ModernRuntime, the F3DDKR/RT64
+Start in [src/game](src/game/). The folders below group related features.
+
+| Area | Where to look |
+| --- | --- |
+| Launcher | [Pages and dialogs](src/game/launcher/), [library](src/game/library_ui/), [Mod Store](src/game/mod_store/), [player stats](src/game/player_stats/) |
+| Online | [Lobby](src/game/lobby/), [netplay and spectators](src/game/netplay/), [connection stability](src/game/online_stability/) |
+| Driving | [Input](src/game/input/), [camera](src/game/camera/), [HUD](src/game/hud/), [vehicles](src/game/vehicles/) |
+| Presentation | [Rendering](src/game/rendering/), [scenery](src/game/scenery/), [water](src/game/water/), [textures](src/game/textures/), [audio](src/game/audio/) |
+| Creators | [Track Lab](src/game/track_lab/), [mod support](src/game/mods/), [CMC Lab](../modding/cmc-lab/), [Blender tools](../tools/blender/) |
+| Runtime | [Platform support](src/game/platform/), [diagnostics](src/game/diagnostics/), [storage](src/game/storage/), [updates](src/game/updates/) |
+
+Shared entry points, including [game_main.cpp](src/game/game_main.cpp) and
+[runtime_ui.cpp](src/game/runtime_ui.cpp), remain at the top of the game folder.
+Some paths are part of the online compatibility record or the generated engine
+inputs. Check [the identity record](../architecture/online-identity-inputs.json)
+and [native boundary](../architecture/owned-native-boundary.toml) before moving them.
+Keep dependencies and generated guest functions untouched.
+
+## How the runtime fits together
+
+The runtime combines generated DKR CPU/Rare RSP output, N64ModernRuntime, the F3DDKR/RT64
 bridge and the shared launcher/overlay.
 
 Both clean US revisions run in-process in the same application.
@@ -35,7 +50,7 @@ The native compatibility protocol carries the linked replay-engine identity and 
 proof before admission. The initial checkpoint then compares named canonical
 contract fields; never bypass a mismatch to make two platforms connect.
 See [Online](../docs/ONLINE_MULTIPLAYER.md) and
-[release validation](../RELEASE-VALIDATION.md).
+[earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md).
 
 ## Reproducible patch boundary
 

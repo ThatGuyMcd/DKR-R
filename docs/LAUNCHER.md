@@ -11,8 +11,8 @@ Choose **Graphics → Game display** to show the performance overlay. The
 Enable **Skip launcher** beneath **Portable mode** in Play to start the selected
 ROM automatically on the next application launch. The usual enabled-mod and
 save preparation still runs. Missing ROMs or preparation errors show the launcher
-instead. Press Escape/B or **Open launcher** during preparation to cancel this
-startup. Returning to the launcher after a game does not start it again.
+instead. During preparation, hold Escape or controller B for 800 ms to cancel.
+**Open launcher** cancels immediately. Returning after a game does not start it again.
 Turn the setting off in **Play** in the in-game overlay to restore normal startup.
 The preference is saved in the current profile, including portable profiles.
 
@@ -68,14 +68,17 @@ The existing Open lobbies panel now offers **Public / Friends**, the header
 shows the distinct connected-account total, and the profile reuses **Sign in
 with Discord**. Hosting adds **Private / Public**, with Private the default.
 The lobby retains approval, Ready, start, spectator/role and leave controls.
-**Check Rollback connection** opens the shared Scoreboard. The host mode is
-Rollback; the old backend selector is removed. Hide the lobby code when streaming.
+**Check Rollback connection** opens the shared Scoreboard. Hide the lobby
+code when streaming.
 See [Online](ONLINE_MULTIPLAYER.md), [Public lobbies](PUBLIC_LOBBIES.md) and
 [Spectators](SPECTATORS.md).
 
 Online Profile now has one shared name and picture header, Privacy and friend
 code cards below it, and a compact Account settings footer. Friends use smaller
 cards, with Add a friend above Search. See the [profile and friends guide](ONLINE_MULTIPLAYER.md#profile-pictures-and-friends).
+
+Open **Play → My Game → [Player Stats](ONLINE_PROFILES.md#player-stats)** to
+review local playtime and choose what to share.
 
 **Mod Library** has its own sidebar button above **Installed Mods**, in the
 launcher and the in-game overlay. Browse free mods, see download counts and
@@ -85,14 +88,16 @@ queue for the launcher so installed mods stay fixed while playing.
 **Installed Mods** has tracks, characters, Vehicles, Custom Magic Codes,
 Track Lab and import/help tools. Cars can be imported as `.dkrkart` or ZIPs and
 chosen in the native Track Select picker. Character cards now show portraits like vehicle cards. Cards stay compact; Details contains
-longer help and settings. See [Mods](LEGACY-MODS-BETA.md), [Vehicles](VEHICLES.md)
+longer help and settings. See [Mods](MOD_LIBRARY.md), [Vehicles](VEHICLES.md)
 and [Magic Codes](MAGIC_CODES.md).
 
-All four My mods categories use the same Search, Status and Sort layout.
-Vehicles supports On/Off filtering and name sorting too. Filters, duplicate
-review and Clear filters sit beside the result count, below the search row.
-The Tracks format key is inside Filters. Smaller windows stack the controls
-without squeezing their keyboard buttons out of view.
+The Installed Mods categories, including Textures, share compact Search,
+Status and Sort controls. Use **Filters** for extra options, including the
+track format. Look beside the result count for duplicate review and **Clear
+filters** where available. Controls wrap on smaller screens.
+
+To remove a failed download warning, open **Downloads → Needs attention**
+and choose **Dismiss**. Installed copies stay in place.
 
 Mod Library textboxes put their on-screen keyboard button on the right,
 including comments, reviews and submission forms. Labels stay above the input.
@@ -119,10 +124,10 @@ Choose your local player there. Existing bindings and calibration are kept.
 Android has a Menu drawer and editable touch controls rather than the desktop
 SDL3 helper. Keep access to Menu when hiding racing controls.
 
-**Play > Save Manager** manages personal progress, online progress, development saves,
-Paks, transfers and recovery. Ordinary offline mods share your personal
-Adventure. Online and development progress have separate save owners.
-See [Saves](SAVES.md) before restoring progress.
+Use **Play → Save Manager** to manage progress, Paks, transfers and recovery.
+Ordinary offline mods share one Modded Adventure. Vanilla, Online and
+development progress are separate. Check the [active save](SAVES.md#play-indicators-and-session-mods)
+before restoring a backup.
 
 **Installed Mods > Textures** imports/enables packs and sets priorities.
 Texture Packs and Texture Dumping are always open. **Texture Dumping**
@@ -213,21 +218,14 @@ environment. See [Troubleshooting](TROUBLESHOOTING.md#file-dialogs) if it fails.
 
 ## Session mods
 
-With Skip launcher enabled, automatic startup displays the circular Recompiled
-logo over the scrolling launcher clouds. Starting Game and the compact Open
-Launcher button use an intro-style translucent grey caption. When the effective
-next-session selection includes mods, Loading Mods and the current preparation
-stage appear there too. Counted batches show completed work; stages without a
-known total use an indeterminate bar. The bar follows actual work; the presentation fade lasts 350 ms.
+The startup screen shows **Loading Mods** when the selected session needs
+them. Counted batches display completed work. Other stages show a moving
+bar until preparation finishes. Both manual and automatic startup use the
+same 350 ms fade. Errors return you to the launcher with details.
 
-Open Launcher, Escape or controller B cancels the pending launch and returns to
-the launcher. Errors return to the existing actionable error dialog. Manual Play fades over 350 ms into this same screen and shows preparation
-inline too. The prepared result waits for the fade to finish. Skip launcher
-remains editable in the in-game Play overlay. Initial online startup uses
-**Syncing Game / Getting everyone ready...** with an indeterminate progress
-bar, then fades away over the first ready game presentation. It does not
-reappear during later scene transitions. Native renderer creation can still
-cause a brief window transition before drawing is available.
+In online play, **Syncing Game / Getting everyone ready...** appears during
+initial setup and clears when the first game picture is ready. It stays
+hidden during later scene changes.
 
 The orange Session mods switch sits between Achievements and Save Manager in
 Play, in the launcher and overlay. ON prepares your selected content. OFF starts

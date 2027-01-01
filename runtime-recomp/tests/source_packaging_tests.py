@@ -31,7 +31,7 @@ class PackagingTests(unittest.TestCase):
                     "runtime-recomp/assets/localisation/OFL-NotoSans.txt",
                     "runtime-recomp/assets/localisation/NotoSans-Regular.ttf",
                     "runtime-recomp/src/game/crash_reports/transport.cpp",
-                    "runtime-recomp/src/game/mod_store.cpp",
+                    "runtime-recomp/src/game/mod_store/mod_store.cpp",
                 )
             ]
             denied = [

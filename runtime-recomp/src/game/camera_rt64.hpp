@@ -1,5 +1,5 @@
 #pragma once
-#include "camera_runtime.hpp"
+#include "camera/camera_runtime.hpp"
 #include "display_settings/stereo.hpp"
 #include "camera_kernel.h"
 #include "camera_shadow_kernel.h"

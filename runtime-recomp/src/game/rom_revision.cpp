@@ -1,5 +1,5 @@
 #include "rom_revision.hpp"
-#include "startup_performance.hpp"
+#include "diagnostics/startup_performance.hpp"
 
 #define XXH_INLINE_ALL
 #include "xxHash/xxhash.h"

@@ -1,0 +1,125 @@
+{
+  "PG001/negative": {
+    "patches/README.md": "Dependency patches only.\n",
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-cache-limit.patch\",\n          \"sha256\": \"12d4abba5da0b4f2440519aab67a2e9dfb1e2606d32a2e912a063590b5c2b8ee\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "patches/rt64/0001-cache-limit.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "runtime-recomp/cmake/Feature.cmake": "target_sources(DKRPortGame PRIVATE src/game/feature.cpp)\n"
+  },
+  "PG001/positive": {
+    "patches/feature/CMakeLists.txt": "add_subdirectory(native)\n",
+    "patches/feature/ReleaseOverlay.cmake": "message(STATUS \"feature overlay\")\n"
+  },
+  "PG002/negative": {
+    "docs/history.md": "Layers used `CMAKE_PROJECT_INCLUDE` and `cmake_language(DEFER`.\n",
+    "runtime-recomp/cmake/Notes.cmake": "# CMAKE_PROJECT_INCLUDE is not used here.\nset(DKR_NOTES ON)\n",
+    "runtime-recomp/cmake/ProjectTests.cmake": "cmake_language(DEFER CALL dkr_configure_test_metadata)\n"
+  },
+  "PG002/positive": {
+    ".github/workflows/build.yml": "jobs:\n  build:\n    steps:\n      - run: cmake -DCMAKE_PROJECT_INCLUDE=x.cmake .\n",
+    "runtime-recomp/cmake/Overlay.cmake": "cmake_language(DEFER CALL dkr_apply_overlay)\n",
+    "scripts/configure.sh": "cmake -S runtime-recomp -B build -DCMAKE_PROJECT_INCLUDE=overlay.cmake\n"
+  },
+  "PG003/negative": {
+    "runtime-recomp/CMakeLists.txt": "add_executable(DKRPortGame src/game/main.cpp)\nset_target_properties(DKRPortGame PROPERTIES OUTPUT_NAME \"DKR-R-Runtime\")\n# Third-party SOURCES swaps are how staged dependency patches compile.\nget_target_property(rt64_sources rt64 SOURCES)\nlist(FILTER rt64_sources EXCLUDE REGEX \"(^|/)rt64_application_window\\\\.cpp$\")\nset_property(TARGET rt64 PROPERTY SOURCES \"${rt64_sources}\")\nset_source_files_properties(\"${CMAKE_BINARY_DIR}/generated/stage/src/render/rt64_texture_cache.cpp\"\n    TARGET_DIRECTORY rt64 PROPERTIES INCLUDE_DIRECTORIES \"${CMAKE_BINARY_DIR}/generated/stage/src/render\")\ntarget_sources(DKRPortGame PRIVATE src/game/feature.cpp)\n",
+    "runtime-recomp/cmake/StagedPatch.cmake": "function(dkr_stage_patch target source stage_name patch)\n    get_target_property(sources ${target} SOURCES)\n    list(FILTER sources EXCLUDE REGEX \"${stage_name}\")\n    set_property(TARGET ${target} PROPERTY SOURCES \"${sources}\")\nendfunction()\n"
+  },
+  "PG003/positive": {
+    "runtime-recomp/CMakeLists.txt": "add_executable(DKRPortGame src/game/main.cpp)\nset_target_properties(DKRPortGame PROPERTIES SOURCES \"${CMAKE_BINARY_DIR}/generated/main.cpp\")\nget_target_property(game_sources DKRPortGame SOURCES)\nlist(TRANSFORM game_sources REPLACE \"src/game\" \"${CMAKE_BINARY_DIR}/generated\")\nset_property(TARGET DKRPortGame PROPERTY SOURCES \"${game_sources}\")\nset_source_files_properties(src/game/main.cpp PROPERTIES\n    INCLUDE_DIRECTORIES \"${CMAKE_BINARY_DIR}/generated/feature\")\ndkr_repair_replace_source(DKRPortGame src/game/main.cpp \"${CMAKE_BINARY_DIR}/generated/main.cpp\")\n"
+  },
+  "PG004/negative": {
+    "scripts/count_sources.py": "\"\"\"Report first-party source sizes; writes nothing.\"\"\"\nfrom pathlib import Path\n\ntext = Path(\"runtime-recomp/src/game/runtime_ui.cpp\").read_text()\nprint(len(text.replace(\"\\r\\n\", \"\\n\")))\n",
+    "scripts/guest_hooks.py": "\"\"\"Apply declared hooks (allow-listed).\"\"\"\nfrom pathlib import Path\n\ntext = Path(\"runtime-recomp/src/game/runtime_ui.cpp\").read_text()\nPath(\"out.c\").write_text(text.replace(\"a\", \"b\"))\n",
+    "scripts/render_table.py": "\"\"\"Writes a new table from data; no first-party text involved.\"\"\"\nfrom pathlib import Path\nimport sys\n\nrows = Path(sys.argv[1]).read_text().splitlines()\nPath(sys.argv[2]).write_text(\"\\n\".join(row.replace(\",\", \" | \") for row in rows))\n"
+  },
+  "PG004/positive": {
+    "scripts/feature_pipeline.py": "\"\"\"Stage a rewritten copy of a first-party source.\"\"\"\nfrom pathlib import Path\nimport sys\n\n\ndef once(text, old, new):\n    if text.count(old) != 1:\n        raise SystemExit(f\"expected one {old!r}\")\n    return text.replace(old, new)\n\n\nsource = Path(\"runtime-recomp/src/game/runtime_ui.cpp\").read_text()\n(Path(sys.argv[1]) / \"runtime_ui.cpp\").write_text(once(source, \"int sidebar = 1;\", \"int sidebar = 2;\"))\n"
+  },
+  "PG005/negative": {
+    ".gitattributes": "*.patch -whitespace\n",
+    "docs/adr/0001-retire-source-capsule.md": "The capsule is gone.\n",
+    "modding/reference-us-v77/receipt.json": "{\"sha256\": \"dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc\"}\n",
+    "tools/other/manifest.json": "{\"files\": []}\n"
+  },
+  "PG005/positive": {
+    ".gitattributes": "release/source-capsule/** -text -eol -whitespace\n",
+    "patches/feature/stage-receipt.json": "{\"sha256\": \"dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc\"}\n",
+    "release/source-capsule/notes.txt": "frozen sources\n",
+    "tools/manifest.json": "{\"roles\": {\"runtime_ui.cpp\": \"replace\"}}\n"
+  },
+  "PG006/negative": {
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-new-file.patch\",\n          \"sha256\": \"2063a3c42bf83988edcfd224f0a4657525bff0ed20fc22e3f6665b944ecdf2a6\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "patches/rt64/0001-new-file.patch": "diff --git a/src/render/rt64_extra.cpp b/src/render/rt64_extra.cpp\nnew file mode 100644\n--- /dev/null\n+++ b/src/render/rt64_extra.cpp\n@@ -0,0 +1 @@\n+#include \"rt64_extra.h\"\n",
+    "runtime-recomp/src/game/feature.cpp": "int feature_enabled = 1;\n"
+  },
+  "PG006/positive": {
+    "patches/feature/hooks.toml": "[hook]\nname = \"feature\"\n",
+    "patches/feature/native/feature.cpp": "int feature_enabled = 1;\n",
+    "patches/feature/native/feature.hpp": "extern int feature_enabled;\n"
+  },
+  "PG007/negative": {
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-cache-limit.patch\",\n          \"sha256\": \"12d4abba5da0b4f2440519aab67a2e9dfb1e2606d32a2e912a063590b5c2b8ee\"\n        }\n      ]\n    }\n  ],\n  \"stagedPatches\": [\n    {\n      \"path\": \"patches/rt64/staged/0002-staged.patch\",\n      \"sha256\": \"12d4abba5da0b4f2440519aab67a2e9dfb1e2606d32a2e912a063590b5c2b8ee\"\n    }\n  ]\n}\n",
+    "patches/rt64/0001-cache-limit.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "patches/rt64/staged/0002-staged.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "runtime-recomp/CMakeLists.txt": "dkr_stage_patch(rt64 \"${DKR_RT64_SOURCE}\" staged\n    \"${DKRPORT_ROOT}/patches/rt64/0001-cache-limit.patch\" src/render/rt64_texture_cache.cpp)\ndkr_stage_patch(rt64 \"${CMAKE_BINARY_DIR}/generated/staged\" staged-on-staged\n    \"${DKRPORT_ROOT}/patches/rt64/staged/0002-staged.patch\" src/render/rt64_texture_cache.cpp)\n",
+    "runtime-recomp/tests/cmake/build_iteration/CMakeLists.txt": "dkr_stage_patch(fixture \"${CMAKE_CURRENT_SOURCE_DIR}/source\" first\n    \"${CMAKE_CURRENT_SOURCE_DIR}/first.patch\" value.txt)\n"
+  },
+  "PG007/positive": {
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-cache-limit.patch\",\n          \"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n        }\n      ]\n    }\n  ],\n  \"stagedPatches\": [\n    {\n      \"path\": \"patches/rt64/staged/0004-not-applied.patch\",\n      \"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n    }\n  ]\n}\n",
+    "patches/rt64/0001-cache-limit.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "patches/rt64/0002-unlisted.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "runtime-recomp/CMakeLists.txt": "dkr_stage_patch(rt64 \"${DKR_RT64_SOURCE}\" staged\n    \"${DKRPORT_ROOT}/patches/rt64/0003-staged.patch\" src/render/rt64_texture_cache.cpp)\n"
+  },
+  "PG008/negative": {
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-cache-limit.patch\",\n          \"sha256\": \"12d4abba5da0b4f2440519aab67a2e9dfb1e2606d32a2e912a063590b5c2b8ee\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "patches/rt64/0001-cache-limit.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n"
+  },
+  "PG008/positive": {
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-sidebar.patch\",\n          \"sha256\": \"aa4075ae7e27b7495e269c92ad0d1ecc90a8ed939abb36cf98a98930e3120757\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "patches/rt64/0001-sidebar.patch": "diff --git a/runtime-recomp/src/game/runtime_ui.cpp b/runtime-recomp/src/game/runtime_ui.cpp\n--- a/runtime-recomp/src/game/runtime_ui.cpp\n+++ b/runtime-recomp/src/game/runtime_ui.cpp\n@@ -1 +1 @@\n-int sidebar = 1;\n+int sidebar = 2;\n"
+  },
+  "PG009/negative": {
+    "runtime-recomp/src/game/feature.cpp": "#include \"generated/selawik_font.h\"\n#include \"../../include/dkr/presentation.h\"\n#include <rt64_render_hooks.h>\nint feature_enabled = 1;\n"
+  },
+  "PG009/positive": {
+    "runtime-recomp/src/game/feature.cpp": "#include \"/Users/dev/DKR-R/build/generated/feature.hpp\"\n#include \"../../../build/generated/feature/runtime_ui.hpp\"\nint feature_enabled = 1;\n"
+  },
+  "PG010/negative": {
+    "runtime-recomp/cmake/LegacyMods.cmake": "set(DKR_LEGACY_PACK_SHA256 dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc)\n",
+    "runtime-recomp/src/game/mods/catalog.cpp": "constexpr const char* kPackHash = \"dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc\";\n",
+    "runtime-recomp/src/game/netplay/legacy_identity.hpp": "inline void identity(std::string& base) {\n    base += \"dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc\";\n}\n"
+  },
+  "PG010/positive": {
+    "runtime-recomp/cmake/Identity.cmake": "string(SHA256 hash \"${CMAKE_MATCH_2}\\n${ledger}\")\n",
+    "runtime-recomp/src/game/netplay/identity.cpp": "void identity(std::string& base) {\n    base += \"dcb1e8df777d341f2e96d4ee78cdc4337d32a6ddc86b4b60dbcc46fabfd31efc\";\n}\n",
+    "scripts/salt.py": "SALT = \"|sdk2:\"\n"
+  },
+  "PG011/negative": {
+    "runtime-recomp/src/game/generated/selawik_font.h": "#pragma once\n",
+    "runtime-recomp/src/game/symbols.hpp": "#pragma once\n",
+    "runtime-recomp/symbols/polish.toml": "[symbols]\nname = \"polish\"\n"
+  },
+  "PG011/positive": {
+    "runtime-recomp/build/generated/feature.hpp": "#pragma once\n",
+    "runtime-recomp/src/game/polish_symbols.hpp": "#pragma once\n"
+  },
+  "PG012/negative": {
+    "runtime-recomp/cmake/Ledger.cmake": "set(protected \"runtime-recomp/RecompiledFuncs/\")\nfile(READ \"${ledger}\" text)\nstring(REPLACE \"\\r\\n\" \"\\n\" text \"${text}\")\nfile(WRITE \"${ledger}\" \"${text}\")\n",
+    "scripts/generate_probe.py": "\"\"\"Generate a NEW probe from recompiled guest code.\"\"\"\nfrom pathlib import Path\nimport re\nimport sys\n\nsource, output = Path(sys.argv[1]) / \"RecompiledFuncs\", Path(sys.argv[2])\nfor index, path in enumerate(sorted(source.glob(\"funcs_*.c\"))):\n    text = re.sub(r\"\\bosRecvMesg\\b\", \"probe_recv_mesg\", path.read_text())\n    (output / f\"guest_{index}.c\").write_text(text)\n",
+    "scripts/guest_hooks.py": "\"\"\"Rewrite recompiled guest code in place.\"\"\"\nfrom pathlib import Path\nimport re\nimport sys\n\nfuncs = Path(sys.argv[1]) / \"RecompiledFuncs\"\nfor path in funcs.glob(\"funcs_*.c\"):\n    text = path.read_text()\n    path.write_text(re.sub(r\"\\bosRecvMesg\\b\", \"dkr_recv_mesg\", text))\n"
+  },
+  "PG012/positive": {
+    "runtime-recomp/cmake/HookGuest.cmake": "file(GLOB guest_sources \"${DKR_GENERATED}/RecompiledFuncs/funcs_*.c\")\nforeach(source IN LISTS guest_sources)\n    file(READ \"${source}\" text)\n    string(REPLACE \"osRecvMesg\" \"dkr_recv_mesg\" text \"${text}\")\n    file(WRITE \"${source}\" \"${text}\")\nendforeach()\n",
+    "scripts/hook_guest.py": "\"\"\"Rewrite recompiled guest code in place.\"\"\"\nfrom pathlib import Path\nimport re\nimport sys\n\nfuncs = Path(sys.argv[1]) / \"RecompiledFuncs\"\nfor path in funcs.glob(\"funcs_*.c\"):\n    text = path.read_text()\n    path.write_text(re.sub(r\"\\bosRecvMesg\\b\", \"dkr_recv_mesg\", text))\n"
+  },
+  "PG013/negative": {
+    "patches/README.md": "Dependency patches only.\n",
+    "patches/manifest.json": "{\n  \"schemaVersion\": 1,\n  \"dependencies\": [\n    {\n      \"name\": \"RT64\",\n      \"repositoryPath\": \"extern/rt64\",\n      \"expectedCommit\": \"0000000000000000000000000000000000000000\",\n      \"patches\": [\n        {\n          \"path\": \"patches/rt64/0001-cache-limit.patch\",\n          \"sha256\": \"12d4abba5da0b4f2440519aab67a2e9dfb1e2606d32a2e912a063590b5c2b8ee\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "patches/rt64/0001-cache-limit.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "patches/rt64/README.md": "RT64 patch notes.\n"
+  },
+  "PG013/positive": {
+    "patches/android/surface.patch": "diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp\n--- a/src/render/rt64_texture_cache.cpp\n+++ b/src/render/rt64_texture_cache.cpp\n@@ -1 +1 @@\n-int cache_limit = 1;\n+int cache_limit = 2;\n",
+    "patches/feature/PLAYTEST.txt": "Race twice.\n",
+    "patches/feature/README.md": "Feature layer notes.\n"
+  }
+}

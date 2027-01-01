@@ -1,4 +1,4 @@
-#include "../src/game/mobile_graphics_preset.hpp"
+#include "../src/game/platform/mobile_graphics_preset.hpp"
 #include <iostream>
 
 int main() {

@@ -278,7 +278,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_track_lab_is_in_mods_and_keeps_its_texture_modal(self):
         source = (ROOT / "runtime-recomp/src/game/runtime_ui.cpp").read_text()
-        details = (ROOT / "runtime-recomp/src/game/runtime_details_ui.inl").read_text()
+        details = (ROOT / "runtime-recomp/src/game/launcher/runtime_details_ui.inl").read_text()
         mods = source.split("void DrawModsHacks(", 1)[1].split("std::string FormatRecordTime", 1)[0]
         textures = details.split("void DrawTexturesPage(float width, bool embedded = false) {", 1)[1].split("\n}\n", 1)[
             0

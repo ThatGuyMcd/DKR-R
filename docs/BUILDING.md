@@ -1,15 +1,8 @@
-# Building DKR-R v1.0.22
+# Building DKR-R
 
-The tree is the release: the memory, render, scheduler handoff and vehicle
-repairs, the playtest 4 fixes for mod joining, offline copies, race starts and
-spectator music, the Online directory, Scoreboard, party repairs, spectators,
-vehicles, achievements, texture tools and the SDK/Store/save/presentation
-work are all source here. `VERSION` and the compiled release value are
-`1.0.15`. Prepare the ROM-derived inputs (below), then build the tree.
-
-The release build set and static checks are in
-[release validation](../RELEASE-VALIDATION.md). Source build commands for Apple
-remain below; no new Apple package was built in this pass.
+Read [VERSION](../VERSION) for the version compiled by the standard build.
+Start with the [platform guide](PLATFORMS.md) for available downloads.
+A runtime build needs your own supported game and prepared inputs.
 
 For contributor checks that need no ROM or game build, start with
 `python3 scripts/check.py` and the [host presets](DEVELOPMENT.md#first-contribution-tests-without-a-rom).
@@ -23,7 +16,7 @@ The [platform guide](PLATFORMS.md) lists package versions, ABI requirements and 
 
 ## Tools and preparation
 
-Windows needs Visual Studio 2022 Desktop development with C++, Git, Python 3,
+Windows needs Visual Studio 2022 Desktop development with C++, Git, Python 3.11+,
 PowerShell and WSL2/Ubuntu for the preparation workflow. `Setup-Windows.cmd`
 checks for them.
 Use native Windows Git and CMake. MSYS executables ahead of them in PATH can
@@ -202,10 +195,8 @@ DKR_MAC_NOTARY_PROFILE=dkr-notary \
 Setup recovery checks staged Python/native tools, and preparation uses isolated
 revision trees. Do not edit live dependencies or delete protected directories
 to recover a stage. See [macOS kit notes](../packaging/MACOS-BUILD-README.md).
-The current integrated Rollback backend remains gated out on Apple. The public
-Rollback-only v1.0.15 layer does not promise a fallback to a removed backend.
-Existing v1.0.8 Apple releases have their own feature/build scope; validate
-current Apple integration before producing a v1.0.15 package.
+The [Apple silicon download](../README.md#downloads) has its own version and
+online support. Verify the Apple build separately before distributing it.
 
 ## iOS sideload build
 
@@ -241,7 +232,7 @@ check those on an iPhone or iPad before distributing a release.
 Use the reviewed Linux ARM64 toolchain/sysroot and separate compiled
 outputs. Compose both normal and owned payloads above, with matching
 visual-model inputs, then use the Linux release preset with the ARM64 toolchain.
-The older [ARM recipes](history/ARM-PLATFORM-PREVIEW.md) describe the initial
+The older [ARM recipes](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/history/ARM-PLATFORM-PREVIEW.md) describe the initial
 cross-build setup; their preview versions and results stay historical.
 
 The release package.py uses --arch aarch64, matching ARM64 libraries and
@@ -251,8 +242,7 @@ Linux x86_64. QEMU checks do not replace physical GPU/audio/input tests.
 
 ## Android source work
 
-Android releases are no longer supported and there is no v1.0.15 APK.
-The new release overlay rejects Android. Historical source recipes and
+There is no current Android release. Historical source recipes and
 the v1.0.9 Android adapter remain available for development, with their
 original application identity, signing and version-code requirements.
 Do not change those numbers to claim a new tested release.
@@ -298,29 +288,15 @@ revision tests in the release process. Package scans must reject ROMs, extracted
 assets, saves, logs, local config and signing material.
 Ship the whole package and notices, not just the game executable.
 
-Record source identity, configuration, package hashes, test results and
-outstanding device/gameplay checks in [release validation](../RELEASE-VALIDATION.md).
+Record the source revision, configuration, hashes, test results and outstanding
+device checks with the [release evidence](RELEASING.md).
 
-## Retained v1.0.8 startup hotfix
+## Reproducible builds
 
-The v1.0.8 startup correction (Android code 1080001) is the registered
-dependency patch `patches/startup-memory/runtime-memory.patch`. Android
-release metadata is not changed by this release.
-
-## v1.0.15 integration and reproducibility
-
-The accepted pipeline also binds the first-party analogue driving, controller
-feedback, launcher/overlay layouts, localisation resources, seasonal art, session
-content, display settings, lighting and crash reporting modules. Stable packages
-must be rebuilt from the final source, including their private helpers. Merely
-renaming a beta archive does not update embedded version or source identity.
-
-Windows and Linux builds also include `DKR-R-FilePicker` from the first-party
-file-picker module. Package its executable on x64 and ARM64, not just the game
-binary. The Linux child uses the host desktop dialog stack and a static C++ runtime. Crash-context
-tests exercise native fault capture; retain matching private symbols for support.
-The current guest pipeline also carries the widescreen initials drawing fix and
-read-only native font/camera bindings for Player Select labels in both ROMs.
+Rebuild the game and its private helpers from the reviewed source revision.
+Keep `DKR-R-FilePicker` with each Windows and Linux package. On Linux it
+uses the host desktop dialog stack and a static C++ runtime. Keep the matching
+private symbols for crash investigation.
 
 Use [Releasing](RELEASING.md) for the source freeze, exact package validation,
 update signing and approval boundary. Runtime compilation still needs the

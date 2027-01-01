@@ -5,6 +5,13 @@ Open **DKR-R Online → Online Profile**, edit the name and choose **Save profil
 The same name appears to friends and in the Mod Library. An active lobby keeps
 its current name until you leave. A failed save keeps your draft for retrying.
 
+## Player Stats
+
+Go to **Play → My Game → Player Stats** to see time spent offline, in hosted
+sessions and in public rooms. Guest activity stays on the device. Account
+sync, contributing to community totals and sharing your platform are separate
+opt-ins. **My Stats** opens your account page.
+
 ## Pictures and friends
 
 **Change profile picture** lets you preview a PNG or JPG, use your Discord image

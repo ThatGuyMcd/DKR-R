@@ -1,6 +1,6 @@
 #include "guest_call_context.hpp"
 #include "runtime_audio_controls.hpp"
-#include "audio_mix_policy.hpp"
+#include "audio/audio_mix_policy.hpp"
 #include "custom_music.hpp"
 #include "game_payload.hpp"
 #include "runtime_enhancements.hpp"

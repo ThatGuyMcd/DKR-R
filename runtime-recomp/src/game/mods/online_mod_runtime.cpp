@@ -1,5 +1,5 @@
 #include "../netplay/setup_policy.hpp"
-#include "vehicle_online.hpp"
+#include "vehicles/vehicle_online.hpp"
 #include "vehicle_binding.hpp"
 #include "resident_music.hpp"
 #include "online_mod_runtime.hpp"

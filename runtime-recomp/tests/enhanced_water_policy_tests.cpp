@@ -1,6 +1,6 @@
-#include "enhanced_water_policy.hpp"
+#include "water/enhanced_water_policy.hpp"
 #include "enhanced_water_registry.hpp"
-#include "enhanced_water_metadata.hpp"
+#include "water/enhanced_water_metadata.hpp"
 #include "WaterResourcePolicy.h"
 #include "WaterWorkPolicy.h"
 #include "enhanced_water_settings.hpp"

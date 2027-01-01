@@ -1,6 +1,6 @@
 #include "netplay/direct_session.hpp"
 #include "owner_state.hpp"
-#include "online_directory.cpp"
+#include "netplay/online_directory.cpp"
 #include "online_stability/live_delay.hpp"
 
 #include <iostream>

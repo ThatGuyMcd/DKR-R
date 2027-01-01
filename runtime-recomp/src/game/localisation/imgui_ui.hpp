@@ -1,9 +1,9 @@
 #pragma once
 #include "service.hpp"
-#include "../dialog_style.hpp"
+#include "../launcher/dialog_style.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "../tooltip.hpp"
+#include "../launcher/tooltip.hpp"
 #include <optional>
 #include <type_traits>
 #include <utility>

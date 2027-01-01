@@ -1,5 +1,5 @@
 #pragma once
-#include "observer_playback.hpp"
+#include "netplay/observer_playback.hpp"
 
 namespace dkr::runtime::spectators {
 struct OwnedObserverHooks {

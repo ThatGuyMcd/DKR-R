@@ -67,41 +67,6 @@ New-Item -ItemType Directory $notices | Out-Null
 foreach ($file in @('LICENSE.md','THIRD_PARTY.md','runtime-recomp/COPYING-NOTICE.md')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot $file) -Destination $notices
 }
-if ((Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim() -eq '1.0.5') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/PUBLIC-1.0.5-NOTES.txt') -Destination $notices
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/RELEASE-README.md') -Destination (Join-Path $notices 'README.md')
-}
-if ((Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim() -eq '1.0.6') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/PUBLIC-1.0.6-NOTES.txt') -Destination $notices
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/RELEASE-README.md') -Destination (Join-Path $notices 'README.md')
-}
-if ((Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim() -eq '1.0.7') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/PUBLIC-1.0.7-NOTES.txt') -Destination $notices
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/RELEASE-README.md') -Destination (Join-Path $notices 'README.md')
-}
-if ($Version -eq '1.0.7+beta.2') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA2-1.0.7.txt') -Destination (Join-Path $notices 'RELEASE-NOTES.txt')
-}
-if ($Version -eq '1.0.7+beta.4') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA4-1.0.7.txt') -Destination (Join-Path $notices 'RELEASE-NOTES.txt')
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/RELEASE-README.md') -Destination (Join-Path $notices 'README.md')
-}
-if ($Version -eq '1.0.7+beta.3') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA3-1.0.7.txt') -Destination (Join-Path $notices 'RELEASE-NOTES.txt')
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/RELEASE-README.md') -Destination (Join-Path $notices 'README.md')
-}
-if ((Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim().StartsWith('1.0.5-beta.15') -and
-    (Test-Path -LiteralPath (Join-Path $projectRoot 'docs/ENHANCED-WATER-BETA15.txt'))) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/ENHANCED-WATER-BETA15.txt') -Destination $notices
-}
-if ((Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim() -eq '1.0.5-beta.15') {
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-RELEASE.txt') -Destination $notices
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/BETA15-ONLINE-STABILITY-20261007.txt') -Destination $notices
-    $androidNotes = Join-Path $projectRoot 'docs/BETA15-ANDROID-RENDER-FLOW.txt'
-    if (Test-Path -LiteralPath $androidNotes) {
-        Copy-Item -LiteralPath $androidNotes -Destination $notices
-    }
-}
 Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging/licenses') -Destination (Join-Path $notices 'licenses') -Recurse
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/UPDATES.md') -Destination $notices
 Copy-Item -LiteralPath (Join-Path $SdlSource 'LICENSE.txt') -Destination (Join-Path $notices 'SDL2-LICENSE.txt')

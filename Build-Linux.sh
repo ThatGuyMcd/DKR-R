@@ -86,5 +86,4 @@ if [[ "${package}" == 1 ]]; then
   DKR_RELEASE_VERSION="${version}" \
     DKR_LINUX_BUILD_DIR="${build_dir}" \
     "${project_root}/scripts/Package-Linux-AppImage.sh"
-  printf 'AppImage: %s\n' "${project_root}/dist/DKR-R-${version}-Linux-x86_64.AppImage"
 fi

@@ -1,20 +1,21 @@
-# DKR-R v1.0.22 platforms
+# DKR-R v1.0.29 platforms
 
 Keep each complete package together, including helpers, assets and notices.
-The [release validation record](../RELEASE-VALIDATION.md) records what was
-actually built, tested under emulation and checked on hardware.
+See the [published downloads](../README.md#downloads) for each platform and the
+[release notes](releases/1.0.29/RELEASE-NOTES.txt) for online compatibility.
+Apple silicon users can still install the earlier Mac release.
 
 | Platform | Release download / status | Requirements and scope |
 | --- | --- | --- |
-| Windows x64 | `DKR-R-1.0.22-Windows-x64.zip` | Windows 10 or newer with a compatible graphics driver. Extract the full ZIP and use its top-level launcher. |
-| Linux x86_64 | `DKR-R-Version1.0.22-Linux-x86_64.AppImage` | Compatible Vulkan driver and the recorded glibc/C++ runtime floors. Make the AppImage executable. |
-| Steam Deck | `DKR-R-Version1.0.22-SteamDeck-x86_64.AppImage` | Identical application payload to Linux x86_64. Test Gaming Mode and Desktop Mode separately. |
-| Linux ARM64 | `DKR-R-Version1.0.22-Linux-aarch64.AppImage` | 64-bit ARM Linux, Vulkan and the recorded system-library floors. QEMU CPU tests do not qualify a physical GPU. |
+| Windows x64 | `DKR-R-1.0.29-Windows-x64.zip` | Windows 10 or newer with a compatible graphics driver. Extract the full ZIP and use its top-level launcher. |
+| Linux x86_64 | `DKR-R-Version1.0.29-Linux-x86_64.AppImage` | Compatible Vulkan driver and the recorded glibc/C++ runtime floors. Make the AppImage executable. |
+| Steam Deck | `DKR-R-Version1.0.29-SteamDeck-x86_64.AppImage` | Identical application payload to Linux x86_64. Test Gaming Mode and Desktop Mode separately. |
+| Linux ARM64 | `DKR-R-Version1.0.29-Linux-aarch64.AppImage` | 64-bit ARM Linux, Vulkan and the recorded system-library floors. QEMU CPU tests do not qualify a physical GPU. |
 | macOS · Apple silicon | [DKR-R-1.0.22-macOS-arm64-notarized.zip](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | macOS 12 or later. Extract the ZIP and move **DKR-R.app** to **Applications**. Use the release page for future updates. |
-| macOS Intel | No v1.0.22 download | Host checks are separate from a complete game build and public packaging qualification. |
-| iOS ARM64 | No v1.0.22 download | Device-adapter compilation is separate from a signed, runnable and device-tested IPA. |
-| Android ARM64 | No v1.0.22 download | Current Android releases remain unsupported because performance is not good enough across devices. Historical APKs keep their original version/signing identity. |
-| Windows ARM64 / 32-bit targets | No qualified v1.0.22 download | A recognised updater platform name does not establish a supported game build. |
+| macOS Intel | No v1.0.29 download | Host checks are separate from a complete game build and public packaging qualification. |
+| iOS ARM64 | No v1.0.29 download | Device-adapter compilation is separate from a signed, runnable and device-tested IPA. |
+| Android ARM64 | No v1.0.29 download | Current Android releases remain unsupported because performance is not good enough across devices. Historical APKs keep their original version/signing identity. |
+| Windows ARM64 / 32-bit targets | No qualified v1.0.29 download | A recognised updater platform name does not establish a supported game build. |
 
 The Windows x64 ZIP includes the CPU Vulkan driver. On Linux, CPU Only
 Software Rendering uses Mesa Lavapipe from your distribution. See

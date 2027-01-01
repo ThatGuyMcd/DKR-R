@@ -1,4 +1,4 @@
-#include "motion_steering_policy.hpp"
+#include "input/motion_steering_policy.hpp"
 
 #include <cassert>
 #include <cmath>

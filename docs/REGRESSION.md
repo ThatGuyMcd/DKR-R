@@ -252,7 +252,7 @@ presentation intervals. Aggregate CPU telemetry is approximate and includes the
 extra work intentionally performed by qualification, such as rollback and replay.
 
 Rendered performance remains a separate acceptance layer. The existing
-`scripts/Test-IntegratedRollback.ps1` launches real isolated peers, checks normal
+`scripts/qa/Test-IntegratedRollback.ps1` launches real isolated peers, checks normal
 launch/handoff and confirmed race progress, and can evaluate warmed presentation
 intervals and genuine interpolation. A CPU suite pass says nothing about GPU
 readback, physical scanout, controller latency, audible output, or WAN behavior.

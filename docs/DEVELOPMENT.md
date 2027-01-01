@@ -1,21 +1,18 @@
 # DKR-R development guide
 
-## v1.0.15 release contract
+## Source and release checks
 
-The release steps and prepared-input contract are in [Building](BUILDING.md#release-packages). The SDK 2 Bible/public headers describe supported tools and API 1 compatibility. Gameplay/hardware acceptance is owner-led; compilation and static inspection are not runtime acceptance.
+Start with the [runtime source map](../runtime-recomp/README.md#source-map)
+and [script index](../scripts/README.md). Edit first-party code in place.
+Read [Architecture](ARCHITECTURE.md) before changing ownership of runtime
+state. The [build guide](BUILDING.md#release-packages) covers private inputs.
 
-Edit source and documentation in place; nothing is layered over the tree.
-
-The first-party file-picker module owns the bounded child-process protocol and
-private desktop helper. Crash reporting owns native fault context and producer
-identity; collecting a report after an update must retain the older identity.
-Player Select label layout is derived presentation state, not rollback state.
-Keep these boundaries when extending the existing tests and compatibility layer.
-
-Keep the changes focused and reproducible. Project-owned runtime code lives in
-`runtime-recomp/src/game`, tests in `runtime-recomp/tests`, release assets in
-`assets`/`packaging`, automation in `scripts` and Track Lab in
-`tools/blender`.
+- Add tests in `runtime-recomp/tests` or `scripts/tests` as appropriate.
+- Keep public SDK guidance with [the modding tools](../modding/MODDERS-GUIDE.txt).
+- Desktop Track Lab and the [Blender add-on](../tools/blender/README.md)
+  share the [course format](CUSTOM_TRACKS.md).
+- Keep release resources under `assets` and `packaging`. Record hardware
+  and gameplay tests separately from compilation results.
 
 ## First contribution: tests without a ROM
 

@@ -1,6 +1,6 @@
 #include "../src/game/render_pass_policy.hpp"
 #include "../src/game/render_metrics.hpp"
-#include "../src/game/decode_task_trace.hpp"
+#include "../src/game/rendering/decode_task_trace.hpp"
 #include <stdexcept>
 #include <thread>
 

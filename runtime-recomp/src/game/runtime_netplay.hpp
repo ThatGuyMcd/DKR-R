@@ -2,7 +2,7 @@
 
 #include "netplay/direct_session.hpp"
 #include "netplay/netplay_pacing_policy.hpp"
-#include "online_wait_state.hpp"
+#include "netplay/online_wait_state.hpp"
 #include "recomp.h"
 
 #include <cstdint>

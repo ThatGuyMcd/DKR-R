@@ -1,29 +1,32 @@
 # Releasing DKR-R
 
-A release is an annotated, signed tag `Version<VERSION>` on `main` (for
-example `Version1.0.13`). The tag is the only release input: the version,
-package names, update manifest and notes all follow from `VERSION`. The
-builds need your ROM-derived inputs, so they run on your machines. Run the
-contributor checks and platform acceptance before publishing a release.
+Use a signed, annotated tag named `Version<VERSION>` on the reviewed
+`main` commit. Read the version from [VERSION](../VERSION). Build locally
+with the matching prepared inputs and keep the working tree clean.
+Tagging does not build the packages or publish a release.
 
-`scripts/release/finalize.py` requires every check in
-`scripts/release/required_checks.toml` to have run and passed on every
-platform. None is pending; `finalize.py --check-registry` says so.
+Run `python scripts/release/finalize.py --check-registry` to find pending
+entries in [the registry](../scripts/release/required_checks.toml). The
+finalizer separately checks the actual results for every platform.
 
 ## Before tagging
 
-1. On a branch, set `VERSION`, add the `<release>` entry to
-   `packaging/linux/dkr-port.appdata.xml`, and write
-   `docs/releases/<VERSION>/RELEASE-NOTES.txt` and `UPDATER.txt` (copy the
-   previous release's and edit them). Merge it once CI is green.
+1. Update `VERSION`, the release entry in
+   [AppStream metadata](../packaging/linux/dkr-port.appdata.xml) and
+   `docs/releases/<VERSION>/RELEASE-NOTES.txt`. Review the
+   [package README](../packaging/RELEASE-README.md) and
+   [updater guide](UPDATES.md) for the new version. The handoff copies
+   those two guides to `README.txt` and `UPDATER.txt`. No per-version copies
+   are needed. Merge the reviewed changes after CI passes.
 2. Tag the merge commit and push the tag:
 
-       git tag -s -a Version<VERSION> -m "DKR-R <VERSION>"
-       git push origin Version<VERSION>
+       tag="Version$(cat VERSION)"
+       git tag -s -a "$tag" -m "DKR-R $(cat VERSION)"
+       git push origin "$tag"
 
    Before publishing, verify that the tag matches VERSION and run the guard,
    tooling and required release checks. The release finalizer refuses pending
-   checks. No automatic tag-triggered release workflow is introduced here.
+   checks.
 
 ## Build each platform
 
@@ -80,7 +83,7 @@ Linux. See [cross-architecture play](CROSS-ARCHITECTURE.md) for test results.
 
 ## When the pins move
 
-A new N64Recomp, decomp or generator change changes the prepared inputs.
+Changing N64Recomp, the decomp or the generator can change the prepared inputs.
 Prepare from the pinned ROMs, check the change is the one you meant, then
 relock in the same PR:
 

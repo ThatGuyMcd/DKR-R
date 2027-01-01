@@ -32,16 +32,16 @@ fresh checkpoint rather than holding racers indefinitely.
 With five to eight racers in the lobby, racers 5 and up watch each minigame in
 the same views and with the same controls. They stay racers: they keep their
 port, character and results, get no placing for that minigame, and race in the
-next event. Their place in the lobby is still needed, so one of them leaving
-ends the match like any other racer leaving.
+next event. A racing seat in this mode still counts towards the party.
 
 ## Buffered playback and full lobbies
 
-v1.0.15 spectators consume confirmed history with an initial target buffer of
-45 simulation frames (1.5 seconds at 30 Hz). This is game-state playback, not
-encoded video streaming. Network latency, loading and catch-up add viewing
-delay; eight simultaneous joins can take substantially longer than the target.
-Spectators never own racing inputs or join the racing input-wait quorum.
+The viewer plays confirmed game state. The initial buffer targets six
+simulation frames (200 ms at 30 Hz). A late join also needs a checkpoint
+and the intervening inputs. During catch-up the viewer can show intermediate
+pictures, but brief standings may pass before the viewer sees them. The
+buffer target does not bound join time or total delay. Spectators supply
+no racing inputs and racers do not wait for their input.
 
 History uses several bounded batches in flight and a shared background transfer
 allowance while racing. A fresh checkpoint copies retained confirmed state
@@ -55,10 +55,9 @@ capability must be recreated before viewers can be enabled.
 
 ## Custom tracks and music
 
-v1.0.14 includes the playtest.4 spectator fix. A spectator now prepares
-the selected track's verified music when joining the confirmed race
-state. This fixes the black screen and missing audio that could last
-until the results screen on a fresh spectator machine.
+A spectator prepares the selected track's verified music when joining the
+confirmed race state. If playback stalls, check that you have the matching
+course and its [music files](CUSTOM_MUSIC_PLAN.md).
 
 A spectator that fails to recover five times without making playback
 progress stops with the actual reason. The racers carry on. If it still
@@ -87,7 +86,8 @@ Watching does not overwrite personal Adventure, write personal Controller Paks
 or award gameplay achievements for someone else's racing. The host owns the
 online save; clients use session progress. Development progress remains separate.
 
-A spectator leaving does not stop the race. Loss of a required racer returns
-the match safely to the lobby. Closing the host closes the room; there is no
-host migration. The host can also return everyone to the lobby without closing
-the application. See [Online](ONLINE_MULTIPLAYER.md) and [Saves](SAVES.md).
+A spectator can leave without stopping the race. If a driver disconnects,
+see [Adventure seat recovery](ONLINE_MULTIPLAYER.md#online-adventure).
+The host can send the group back to the waiting lobby without quitting.
+Closing the host during a race closes the room. A [host transfer](ONLINE_MULTIPLAYER.md#returning-leaving-and-interruptions)
+must finish while the group is waiting.

@@ -4,7 +4,7 @@
 #include "online_stability/live_inputs.hpp"
 #include "online_stability/qualification_delivery.hpp"
 #include "party_link.hpp"
-#include "start_gate.hpp"
+#include "lobby/start_gate.hpp"
 #include <array>
 #include <cstdio>
 #include <stdexcept>

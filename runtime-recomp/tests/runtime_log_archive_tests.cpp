@@ -1,4 +1,4 @@
-#include "runtime_log_archive.hpp"
+#include "diagnostics/runtime_log_archive.hpp"
 #include "netplay/setup_policy.hpp"
 #include <iostream>
 #include <stdexcept>

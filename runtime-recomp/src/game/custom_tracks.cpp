@@ -1,12 +1,12 @@
 #include <optional>
 #include "storage/maintenance.hpp"
 #include "session_content/policy.hpp"
-#include "mod_store_install.hpp"
+#include "mod_store/mod_store_install.hpp"
 #include "custom_tracks.hpp"
 #include "custom_track_files.hpp"
 
 #include "custom_music_sequence.hpp"
-#include "enhanced_water_metadata.hpp"
+#include "water/enhanced_water_metadata.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1476,7 +1476,7 @@ std::string lower_extension(const std::filesystem::path& path) {
 
 // One entry out of a zip, into `bytes`. False when the zip or entry is missing.
 // Used for the pack stamp; the payloads a track ships are plain files.
-#include "store_track_zip.inl"
+#include "mod_store/store_track_zip.inl"
 
 bool read_zip_entry(const std::filesystem::path& path, const char* name, std::vector<std::uint8_t>& bytes) {
     return StoreReadTrackZipEntry(path, name, bytes);
@@ -1505,7 +1505,7 @@ bool extract_zip(const std::filesystem::path& path, const std::filesystem::path&
     return StoreExtractTrackZip(path, destination, error, stop);
 }
 
-#include "store_track_locator.inl"
+#include "mod_store/store_track_locator.inl"
 
 // The level header a track ships, if any (the last LEVEL_HEADERS entry).
 const Entry* level_header_of(const Track& track) {
@@ -2878,4 +2878,4 @@ void reload() {
 
 } // namespace dkr::runtime::custom_tracks
 
-#include "store_track_adapter.inl"
+#include "mod_store/store_track_adapter.inl"

@@ -1,4 +1,4 @@
-#include "online_input_policy.hpp"
+#include "netplay/online_input_policy.hpp"
 
 #include <cassert>
 

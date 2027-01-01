@@ -1,14 +1,15 @@
 # DKR-R architecture
 
-## v1.0.15 release contract
+Use the [source map](../runtime-recomp/README.md#source-map) to find the code for a feature and the [script index](../scripts/README.md) to choose a build or test command.
 
-The folded source includes guarded game-heap headroom, immutable scheduler
-handoff, private decode isolation, water residency, vehicle preparation,
-Online directory, Scoreboard, party/spectator repairs, achievements, texture
-tools, Camera++, SDK 2, Store, shared saves and presentation fixes. API 2 is
-additive. Personal, confirmed-online and development save ownership are
-separate. Dependency fixes are checksum-pinned patches registered in
-`patches/manifest.json`.
+## Runtime overview
+
+The desktop launcher manages local profiles, content and save selection.
+The runtime loads the chosen revision and prepares the game. The renderer
+works from [submitted snapshots](RENDER_SNAPSHOT_ARCHITECTURE.md).
+Online play uses [confirmed game state](contracts/ONLINE_IDENTITY.md)
+for shared progress. See [save ownership](SAVES.md) for the separation
+between Vanilla, Modded, Online and development progress.
 
 The `file_picker` module owns a bounded child-process protocol for native
 desktop dialogs. Its private helper contains dialog failures and uses the host
@@ -17,19 +18,17 @@ desktop stack without changing the game process's loader environment.
 producer and collector identities remain distinct across updates. Custom racer
 labels use read-only camera/font bindings and derived presentation layout, not
 checkpointed selection state. See [crash reporting](CRASH_REPORTING.md) and
-[custom characters](LEGACY-MODS-BETA.md#player-select-names).
+[custom characters](MOD_LIBRARY.md#player-select-names).
 
 DKR-R is a static recompilation, with the matching DKR decomp as the readable
 reference for symbols, structures and algorithms. Enhancements live in first-party
-source under `runtime-recomp/`. The fold replaced the first-party patch layers
-with the source they compiled; [the migration map](fold-in/MIGRATION.md)
-identifies the current owners. Edit those files directly.
+source under `runtime-recomp/`. Use the [source map](../runtime-recomp/README.md#source-map)
+to find the current module. The [original migration map](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/fold-in/MIGRATION.md)
+records where the old first-party layers landed.
 
-The final release adds the accepted online-performance and character/profile
-integration layers. Profile and live-FOV logic lives in first-party modules
-under `runtime-recomp/src/game`. Account/profile APIs handle identity and picture
-sharing; gameplay remains on the admitted peer transport and Rollback path.
-The full source fold is still separate from the guardrail setup in PRs #76–#78.
+Profile and camera logic lives under `runtime-recomp/src/game`. The account
+service handles identity and pictures. Peers exchange gameplay data through
+the admitted Rollback session.
 
 ## Runtime and patch ownership
 
@@ -69,7 +68,7 @@ progress. Old mod-set saves are recovery inputs, not current per-mod-list owners
 
 ## Public Rollback and party ownership
 
-v1.0.14 public hosting admits the owned Rollback engine (the existing internal
+Public hosting admits the owned Rollback engine (the existing internal
 `ExperimentalRollback` value). The old Auto/Host Prediction/Strict Input Sync
 selector is removed. Historical implementations/wire values are not renamed
 or offered as an automatic fallback.
@@ -80,10 +79,11 @@ replay on correction. Scene construction, start/return, lifetime cuts and
 finish transitions retain explicit ownership/confirmation gates. The directory
 never advances gameplay or replaces checkpoint/save admission.
 
-Racer and spectator identities are distinct from four controller ports.
-Spectators consume confirmed viewing checkpoints; approved racer swaps use an
-agreed handover boundary. Required racer departure safely returns the party;
-spectator departure does not remove a racing input owner.
+Racing seats and spectator identities are tracked separately. Spectators
+consume confirmed checkpoints. A swap requires an agreed control boundary.
+In hosted Adventure, the remaining peers can agree to let a CPU take over
+a departed driver's seat. See [seat recovery](ONLINE_MULTIPLAYER.md#online-adventure)
+for the stricter requirements to take it back.
 
 The owned revision registry keeps capsules and native callback dispatch
 separate. Unknown imports, stale object/asset generations, out-of-range guest
@@ -147,4 +147,4 @@ validation and recoverable transactions protect save and Track Lab edits.
 
 No ROM, extracted Nintendo/Rare assets, user save, local profile or secret
 belongs in the repository or release. See [asset policy](ASSET_POLICY.md),
-[mod formats](CUSTOM_TRACKS.md) and [release validation](../RELEASE-VALIDATION.md).
+[mod formats](CUSTOM_TRACKS.md) and [earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md).

@@ -1,4 +1,4 @@
-#include "online_wait_state.hpp"
+#include "netplay/online_wait_state.hpp"
 
 #include <cassert>
 

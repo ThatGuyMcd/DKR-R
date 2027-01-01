@@ -3,17 +3,16 @@
 Supported custom battle, bananas and eggs arenas now appear alongside custom
 races in Track Select. Track Lab uses an orbiting preview for these arenas.
 
-## v1.0.12 release contract
+## Import and compatibility
 
 Modern tracks have library enable/disable controls. Store ZIP imports accept one complete course inside wrapper folders, require declared music/HD resources and reject ambiguous multiple courses. Added-course records live outside stock EEPROM. Cup exports are definitions, not bundled course assets.
 
-Custom tracks are playable in DKR-R 1.0.12; the existing `.dkrmap` format is retained. Use **Mods / Hacks → Import mods →
-DKR-R tracks**, or author a working-folder track through Track Lab. Installed
-courses share My mods with legacy tracks and appear below the original worlds
-in Track Select. Original courses remain available.
+Import a `.dkrmap` or a complete course ZIP through **Installed Mods**.
+For desktop editing, open [Track Lab](TRACK_LAB.md). Enabled courses appear
+in **Tracks → Custom Tracks** alongside the built-in selection.
 
 This is the technical `.dkrmap` reference. For the everyday workflow, start
-with [Track Lab](../tools/blender/README.md) and [the mod guide](LEGACY-MODS-BETA.md).
+with [Track Lab](../tools/blender/README.md) and [the mod guide](MOD_LIBRARY.md).
 Host-managed online sessions include selected courses in their verified
 manifest; see [Online](ONLINE_MULTIPLAYER.md).
 
@@ -149,8 +148,7 @@ are in sample frames; `loopEndFrame` 0 is the end of the file. `finalLap` is
 `speedup` (follow the game's 1.12x final-lap tempo, pitch rising) or `constant`.
 The scan refuses a descriptor whose file escapes the track (symlinks resolved),
 whose size or leading bytes disagree with it, or whose carrier is not the
-header's; the digest is checked when the file is decoded for a race. How the
-runtime plays it is in `docs/CUSTOM_MUSIC_PLAN.md`, "Recorded music".
+header's; the digest is checked when the file is decoded for a race. See [recorded music](CUSTOM_MUSIC_PLAN.md#recorded-music) for playback details.
 
 For offline races on either US revision, add `"offlineFinalLap": "stretch112"`
 inside `music` to speed the recording up by 12% at its original pitch.
@@ -336,7 +334,7 @@ decomp symbol file. The v1.1 policy is produced by
 ## Alongside legacy mods
 
 DKR-R also imports legacy mods from `.xdelta` patches: extra courses and up to
-two custom characters (`src/game/mods/`, `docs/LEGACY-MODS-BETA.md`). They
+two custom characters (`src/game/mods/`, `docs/MOD_LIBRARY.md`). They
 answer the same asset calls, so the two systems are composed rather than
 stacked.
 
@@ -749,8 +747,7 @@ a small greyscale **picture** of the road - a 2D texture inside a sprite - and a
 **dot** per racer, which `minimap_marker_pos` (`game_ui.c`) places from nine
 numbers in the `LevelModel` header (`0x20`-`0x3B`) and the model's bounds. A
 remix that inherits another track's numbers inherits its picture, and its dots
-land wherever those numbers send them. `docs/CUSTOM_MINIMAP_PLAN.md` has the
-investigation; this is what shipped.
+land wherever those numbers send them. See the [original minimap investigation](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/docs/CUSTOM_MINIMAP_PLAN.md) for the design history.
 
 **Two more tables, the same mechanism.** `tex_init_textures` loads
 `ASSET_TEXTURES_2D_TABLE`, then the 3D table, then `ASSET_SPRITES_TABLE`, each

@@ -1,15 +1,15 @@
 # DKR-R updates
 
-## Updating to v1.0.22
+## Installing an update
 
 Use **Check for updates** in Play or About DKR-R. Choose **Download update**,
 then **Install update and restart** after playing. Startup checks can be turned
 off, a version can be skipped, and beta/playtest releases are optional. Stable
 releases are the default. A failed check does not stop offline play.
 
-The v1.0.22 update manifest covers Windows x64, Linux x86_64, Linux ARM64
-and macOS on Apple silicon. Steam Deck uses the Linux x86_64 package.
-This release has no Intel Mac, Android or iOS package.
+The v1.0.29 update manifest covers Windows x64, Linux x86_64 and Linux ARM64.
+Steam Deck uses the Linux x86_64 package. See [Downloads](../README.md#downloads)
+for manual installs. Apple platforms and Android have no v1.0.29 package.
 
 **On a Mac with Apple silicon and macOS 12 or later**, download the
 [Mac ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip),
@@ -50,7 +50,7 @@ If you installed DKR-R through Quiver Launcher, open DKR-R in Quiver and
 choose **Update**. Quiver manages the AppImage or ZIP and its installed-version
 record together. DKR-R shows this instruction in **Updates** for managed copies.
 New Linux and Steam Deck asset filenames include the exact release tag
-(for example, `DKR-R-Version1.0.22-Linux-x86_64.AppImage`). Quiver can
+(for example, `DKR-R-Version1.0.29-Linux-x86_64.AppImage`). Quiver can
 then install the AppImage under a stable filename and retire older builds
 of the same download variant.
 Developer/package-manager installs use their existing manual/package route.
@@ -75,11 +75,11 @@ Older Android and iOS builds retain their own installer and distribution rules.
 ## Preparing the release update files
 
 The exact filenames are **DKR-R-update.json** and **DKR-R-update.sig**. Upload
-both beside the final downloads. The stable tag is **Version1.0.22**, and must
-match the manifest. The source commit must contain the reviewed first-party source, pinned build inputs and final release metadata.
+both beside the final downloads. The tag must match the manifest and use
+`Version` followed by the value in [VERSION](../VERSION). The source commit must contain the reviewed first-party source, pinned build inputs and final release metadata.
 
 The manifest records each package's version, size, SHA256, platform and minimum
-OS requirements. Windows and macOS have file tables. Windows also has an
+OS requirements. The Windows package has a file table and an
 `assets/updates/install.json` ownership receipt. Steam Deck shares the
 `linux-x86_64` entry. Linux requires glibc 2.38, with
 GLIBCXX_3.4.32 and a compatible Vulkan driver also needed by these packages.
@@ -114,11 +114,9 @@ replacing already published assets. Publishing makes the update discoverable.
 
 ## Checks before rollout
 
-Run the updater signing/tooling and native updater tests. Check a v1.0.20 notice,
+Run the updater signing/tooling and native updater tests. Check the previous release’s notice,
 download, install and restart on actual Windows/Linux installations, including
 portable data and Unicode paths. Keep interrupted-download/install recovery,
 corrupt signatures/packages, locked files, multiple instances, read-only folders
-and disk-space failures in the checklist. Automated checks and final device
-acceptance are recorded separately in [release validation](../RELEASE-VALIDATION.md).
-
-See the [v1.0.11 signing notes](releases/1.0.11/UPDATER.txt).
+and disk-space failures in the checklist. Record automated checks and device acceptance
+separately in the [release evidence](RELEASING.md).

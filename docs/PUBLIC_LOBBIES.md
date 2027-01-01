@@ -49,13 +49,13 @@ session-only installation, sign out and sign in once to save this device.
 
 ## Disconnected after the countdown
 
-Check the room mode and US ROM revision. Desktop v1.0.22 and Web support
+Check the room mode and US ROM revision. Desktop and Web support
 expanded rooms with eight racers and eight spectators. Compatibility Mode lets up
 to four racers play with v1.0.20 and v1.0.21 clients. Each lobby number runs one race at a
 time. An older client waits during an expanded countdown or race. When a
 waiting group fits the four-player limit, the launcher can follow it automatically. You
 can also select Compatibility Mode in an empty room. On desktop the bundled launcher
-opens the selected lobby. Reopen v1.0.22 to return to expanded mode. Linux
+opens the selected lobby. Reopen the main launcher to return to expanded mode. Linux
 and Steam Deck AppImages include both modes.
 
 A GameCube adapter can stay connected. During online startup the game now

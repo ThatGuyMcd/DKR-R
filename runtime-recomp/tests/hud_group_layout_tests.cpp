@@ -1,6 +1,6 @@
-#include "hud_group_rt64.hpp"
+#include "hud/hud_group_rt64.hpp"
 #include "hud_layout_config.hpp"
-#include "hud_rectangle_layout.hpp"
+#include "hud/hud_rectangle_layout.hpp"
 #include <cassert>
 #include <limits>
 #include <cstdio>

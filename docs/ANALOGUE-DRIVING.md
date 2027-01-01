@@ -27,8 +27,7 @@ card in Custom Magic Codes, even if you have not installed it offline. These
 controller settings stay available during a game or lobby and save on your
 device. Existing per-player bindings and calibration are kept.
 
-Use matching compatible v1.0.14 packages. Analogue pedal channels were added
-during Beta 3; earlier beta input formats are incompatible.
+Use compatible packages with the same input format on each device.
 Rollback and spectators use the same recorded values.
 
 Look behind is separate. Enable it in Graphics > HUD & effects and map Look

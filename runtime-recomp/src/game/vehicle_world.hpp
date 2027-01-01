@@ -1,5 +1,5 @@
 #pragma once
-#include "vehicle_resources.hpp"
+#include "vehicles/vehicle_resources.hpp"
 #include "legacy_checkpoint.hpp"
 #include "game_payload.hpp"
 #include <functional>

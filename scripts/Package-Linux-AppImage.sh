@@ -46,15 +46,11 @@ FILE_PICKER="${INPUT_HOST_DIRECTORY}/DKR-R-FilePicker"
 SDL3_LIBRARY="${INPUT_HOST_DIRECTORY}/libSDL3.so.0"
 VERSION_FILE_VALUE="$(tr -d '\r\n' <"${PROJECT_ROOT}/VERSION")"
 VERSION="${DKR_RELEASE_VERSION:-${VERSION_FILE_VALUE}}"
-EXPERIMENTAL_RACE_TEST=0
 if grep -Eq '^DKR_EXPERIMENTAL_RACE_TEST:BOOL=(ON|1|TRUE|YES)[[:space:]]*$' "${BUILD_DIRECTORY}/CMakeCache.txt"; then
-  EXPERIMENTAL_RACE_TEST=1
-  if [[ "${VERSION}" != 1.0.5 && "${VERSION}" != 1.0.6 && "${VERSION}" != 1.0.7 && "${VERSION}" != 1.0.7+beta.2 && "${VERSION}" != 1.0.7+beta.3 && "${VERSION}" != 1.0.7+beta.4 && "${VERSION}" != 1.0.7+beta.5 ]]; then
-    [[ "${VERSION}" == *experimental* || "${VERSION}" == *rollback-test* || "${VERSION}" == 1.0.5-beta.15 || "${VERSION}" == 1.0.5-beta.15-playtest.[23456789] || "${VERSION}" == 1.0.5-beta.15-playtest.10 || "${VERSION}" == 1.0.5-beta.15-playtest.11 || "${VERSION}" == 1.0.5-beta.15-playtest.12 || "${VERSION}" == 1.0.5-beta.15-playtest.14 || "${VERSION}" == 1.0.5-beta.15-playtest.15 || "${VERSION}" == 1.0.5-beta.15-playtest.15-fix.[12] || "${VERSION}" == 1.0.5-beta.15-playtest.16 || "${VERSION}" == 1.0.5-beta.15-playtest.16-fix.[12] ]] || {
-      echo 'Experimental builds require a distinct experimental version or an approved Beta 15 playtest candidate.' >&2
-      exit 1
-    }
-  fi
+  [[ "${VERSION}" == *experimental* || "${VERSION}" == *rollback-test* ]] || {
+    echo 'Experimental backend builds require a distinct experimental or rollback-test version.' >&2
+    exit 1
+  }
 fi
 # Runtime checks are on by default. Release maintainers can explicitly reserve
 # execution/acceptance for their own machines without running the game here.
@@ -231,110 +227,11 @@ fi
 python3 "${PROJECT_ROOT}/scripts/stage_magic_code_sdk.py" "${CODE_SDK_ARGUMENTS[@]}"
 install -m 0644 "${ICON_FILE}" "${ICON_STAGE}/dkr-r.png"
 install -m 0755 "${BINARY}" "${BINARY_STAGE}/DKR-R"
-EXPERIMENTAL_DEPLOY_ARGS=()
-if [[ "${VERSION}" == 1.0.5 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/PUBLIC-1.0.5-NOTES.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.6 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/PUBLIC-1.0.6-NOTES.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.7 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/PUBLIC-1.0.7-NOTES.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.5-beta.15 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-RELEASE.txt" "${APPDIR}/usr/share/doc/dkr-port/BETA15-NOTES.txt"
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-ONLINE-STABILITY-20261007.txt" "${APPDIR}/usr/share/doc/dkr-port/ONLINE-STABILITY-CORRECTION.txt"
-fi
-if [[ "${VERSION}" == 1.0.7+beta.2 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA2-1.0.7.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.7+beta.4 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA4-1.0.7.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.7+beta.5 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA5-1.0.7.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${VERSION}" == 1.0.7+beta.3 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA3-1.0.7.txt" "${APPDIR}/usr/share/doc/dkr-port/RELEASE-NOTES.txt"
-fi
-if [[ "${EXPERIMENTAL_RACE_TEST}" == 1 && "${VERSION}" != 1.0.5 && "${VERSION}" != 1.0.6 && "${VERSION}" != 1.0.7 && "${VERSION}" != 1.0.7+beta.2 && "${VERSION}" != 1.0.7+beta.3 && "${VERSION}" != 1.0.7+beta.4 && "${VERSION}" != 1.0.7+beta.5 ]]; then
-  # The earlier generic file describes Playtest 2; current playtests ship their own
-  # current connection/scope guide instead of contradictory version guidance.
-  if [[ "${VERSION}" != 1.0.5-beta.15 && "${VERSION}" != 1.0.5-beta.15-playtest.8 && "${VERSION}" != 1.0.5-beta.15-playtest.9 && "${VERSION}" != 1.0.5-beta.15-playtest.10 && "${VERSION}" != 1.0.5-beta.15-playtest.11 && "${VERSION}" != 1.0.5-beta.15-playtest.12 && "${VERSION}" != 1.0.5-beta.15-playtest.14 && "${VERSION}" != 1.0.5-beta.15-playtest.15 && "${VERSION}" != 1.0.5-beta.15-playtest.15-fix.[12] && "${VERSION}" != 1.0.5-beta.15-playtest.16 && "${VERSION}" != 1.0.5-beta.15-playtest.16-fix.[12] ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/EXPERIMENTAL-ROLLBACK-TESTING.txt" "${APPDIR}/usr/share/doc/dkr-port/EXPERIMENTAL-ROLLBACK-TESTING.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.3 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST3-PARITY.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST3-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.4 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST4-PERFORMANCE.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST4-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.5 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST5-BOSS-DIAGNOSTICS.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST5-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.6 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST6-PERFORMANCE.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST6-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.7 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST7-CPU.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST7-NOTES.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt" "${APPDIR}/usr/share/doc/dkr-port/LOCAL-SCENERY-STATUS.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.8 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST8-SCENERY.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST8-NOTES.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt" "${APPDIR}/usr/share/doc/dkr-port/LOCAL-SCENERY-STATUS.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.9 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST9-CAMERA.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST9-NOTES.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt" "${APPDIR}/usr/share/doc/dkr-port/LOCAL-SCENERY-STATUS.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.10 || "${VERSION}" == 1.0.5-beta.15-playtest.11 || "${VERSION}" == 1.0.5-beta.15-playtest.12 || "${VERSION}" == 1.0.5-beta.15-playtest.14 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST10-SAVE-PROTECTION.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST10-NOTES.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/CONTROLLER-STUTTER-AND-LAUNCHER-OPTIONS-20261004.txt" "${APPDIR}/usr/share/doc/dkr-port/LAUNCHER-OPTIONS-AND-CONTROLLERS.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/EXPERIMENTAL-LOCAL-SCENERY-STATUS-20261003.txt" "${APPDIR}/usr/share/doc/dkr-port/LOCAL-SCENERY-STATUS.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.11 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST11-CUSTOM-ROSTER.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST11-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.12 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST12-ONLINE-MODS.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST12-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.14 || "${VERSION}" == 1.0.5-beta.15-playtest.15 || "${VERSION}" == 1.0.5-beta.15-playtest.15-fix.[12] ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST14-ONLINE-REVISIONS.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST14-NOTES.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/PLAYTEST14-ONLINE-RETENTION-AND-PROGRESS.txt" "${APPDIR}/usr/share/doc/dkr-port/ONLINE-MOD-ADMISSION-REBUILD.txt"
-    install -m 0644 "${PROJECT_ROOT}/docs/PLAYTEST14-MOD-SYNC-PERFORMANCE-20261006.txt" "${APPDIR}/usr/share/doc/dkr-port/ONLINE-MOD-SYNC-PERFORMANCE.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.15 || "${VERSION}" == 1.0.5-beta.15-playtest.15-fix.[12] ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST15-ROLLBACK.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST15-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.15-fix.[12] ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST15-FIX1.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST15-FIX1-NOTES.txt"
-  fi
-  if [[ "${VERSION}" == 1.0.5-beta.15-playtest.15-fix.2 ]]; then
-    install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST15-FIX2.txt" "${APPDIR}/usr/share/doc/dkr-port/PLAYTEST15-FIX2-NOTES.txt"
-  fi
-fi
 install -m 0644 "${PROJECT_ROOT}/LICENSE.md" "${APPDIR}/usr/share/doc/dkr-port/LICENSE.md"
 install -m 0644 "${PROJECT_ROOT}/THIRD_PARTY.md" "${APPDIR}/usr/share/doc/dkr-port/THIRD_PARTY.md"
-if [[ -f "${PROJECT_ROOT}/docs/ENHANCED-WATER-BETA15.txt" ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/ENHANCED-WATER-BETA15.txt" "${APPDIR}/usr/share/doc/dkr-port/ENHANCED-WATER-BETA15.txt"
-fi
-if [[ "${VERSION}" == 1.0.5-beta.15-playtest.16 || "${VERSION}" == 1.0.5-beta.15-playtest.16-fix.[12] ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST16-WATER-PERFORMANCE.txt" "${APPDIR}/usr/share/doc/dkr-port/BETA15-PLAYTEST16-WATER-PERFORMANCE.txt"
-fi
-if [[ "${VERSION}" == 1.0.5-beta.15-playtest.16 || "${VERSION}" == 1.0.5-beta.15-playtest.16-fix.[12] ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST16-MEMORY-SAFETY.txt" "${APPDIR}/usr/share/doc/dkr-port/BETA15-PLAYTEST16-MEMORY-SAFETY.txt"
-  install -m 0644 "${PROJECT_ROOT}/docs/LEGACY-BEHAVIOUR-20261010.txt" "${APPDIR}/usr/share/doc/dkr-port/LEGACY-BEHAVIOUR-20261010.txt"
-fi
-if [[ "${VERSION}" == 1.0.5-beta.15-playtest.16-fix.[12] ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST16-AUDIO-FIX.txt" "${APPDIR}/usr/share/doc/dkr-port/BETA15-PLAYTEST16-AUDIO-FIX.txt"
-fi
-if [[ "${VERSION}" == 1.0.5-beta.15-playtest.16-fix.2 ]]; then
-  install -m 0644 "${PROJECT_ROOT}/docs/BETA15-PLAYTEST16-MOD-LIBRARY.txt" "${APPDIR}/usr/share/doc/dkr-port/BETA15-PLAYTEST16-MOD-LIBRARY.txt"
-fi
 install -m 0644 "${PROJECT_ROOT}/runtime-recomp/src/water/LICENSE-WAVE-RACE.txt" "${APPDIR}/usr/share/doc/dkr-port/WAVE-RACE-WATER-LICENSE.txt"
 install -m 0644 "${PROJECT_ROOT}/docs/ONLINE_MULTIPLAYER.md" "${APPDIR}/usr/share/doc/dkr-port/ONLINE_MULTIPLAYER.md"
 install -m 0644 "${PROJECT_ROOT}/docs/UPDATES.md" "${APPDIR}/usr/share/doc/dkr-port/UPDATES.md"
-install -m 0644 "${PROJECT_ROOT}/docs/ONLINE-STABILITY.md" "${APPDIR}/usr/share/doc/dkr-port/ONLINE-STABILITY.md"
 install -m 0644 "${PROJECT_ROOT}/docs/HUD-WORKSHOP.md" "${APPDIR}/usr/share/doc/dkr-port/HUD-WORKSHOP.md"
 install -m 0644 "${PROJECT_ROOT}/runtime-recomp/COPYING-NOTICE.md" "${APPDIR}/usr/share/doc/dkr-port/COPYING-NOTICE.md"
 install -m 0644 "${PROJECT_ROOT}/extern/rt64/LICENSE" "${APPDIR}/usr/share/doc/dkr-port/licenses/RT64-LICENSE.txt"
@@ -351,8 +248,7 @@ install -m 0644 "${PROJECT_ROOT}/packaging/licenses/GEKKONET-LICENSE.txt" "${APP
 install -m 0644 "${PROJECT_ROOT}/packaging/licenses/MONOCYPHER-LICENSE.txt" "${APPDIR}/usr/share/doc/dkr-port/licenses/MONOCYPHER-LICENSE.txt"
 install -m 0644 "${PROJECT_ROOT}/packaging/licenses/GOLDEN-BALLOON-NOTICE.txt" "${APPDIR}/usr/share/doc/dkr-port/licenses/GOLDEN-BALLOON-NOTICE.txt"
 install -m 0644 "${PROJECT_ROOT}/packaging/licenses/LEGACY-MODS-NOTICE.txt" "${APPDIR}/usr/share/doc/dkr-port/licenses/LEGACY-MODS-NOTICE.txt"
-install -m 0644 "${PROJECT_ROOT}/docs/LEGACY-MODS-BETA.md" "${APPDIR}/usr/share/doc/dkr-port/LEGACY-MODS-BETA.md"
-install -m 0644 "${PROJECT_ROOT}/docs/LEGACY-MOD-COMPATIBILITY-BETA7.md" "${APPDIR}/usr/share/doc/dkr-port/LEGACY-MOD-COMPATIBILITY-BETA7.md"
+install -m 0644 "${PROJECT_ROOT}/docs/MOD_LIBRARY.md" "${APPDIR}/usr/share/doc/dkr-port/MOD_LIBRARY.md"
 install -m 0644 "${PROJECT_ROOT}/extern/libdatachannel/LICENSE" "${APPDIR}/usr/share/doc/dkr-port/licenses/LIBDATACHANNEL-LICENSE.txt"
 install -m 0644 "${PROJECT_ROOT}/extern/mbedtls/LICENSE" "${APPDIR}/usr/share/doc/dkr-port/licenses/MBEDTLS-LICENSE.txt"
 install -m 0644 "${PROJECT_ROOT}/extern/libdatachannel/deps/libjuice/LICENSE" "${APPDIR}/usr/share/doc/dkr-port/licenses/LIBJUICE-LICENSE.txt"
@@ -383,7 +279,6 @@ run_appimage() {
 run_appimage "${LINUXDEPLOY}" --appimage-extract-and-run \
   --appdir "${APPDIR}" \
   --executable "${BINARY_STAGE}/DKR-R" \
-  "${EXPERIMENTAL_DEPLOY_ARGS[@]}" \
   --desktop-file "${PROJECT_ROOT}/packaging/linux/dkr-port.desktop" \
   --icon-file "${ICON_STAGE}/dkr-r.png" \
   --custom-apprun "${PROJECT_ROOT}/packaging/linux/AppRun"

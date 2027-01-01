@@ -1,4 +1,4 @@
-#include "ui_notification_policy.hpp"
+#include "launcher/ui_notification_policy.hpp"
 
 #include <cassert>
 #include <chrono>

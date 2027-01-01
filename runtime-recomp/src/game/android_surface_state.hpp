@@ -4,7 +4,7 @@
 #include <mutex>
 #include <atomic>
 #include <dlfcn.h>
-#include "surface_registry.hpp"
+#include "rendering/surface_registry.hpp"
 
 namespace dkr::runtime::android_surface {
 using Registry = SurfaceRegistry<ANativeWindow, ANativeWindow_acquire, ANativeWindow_release>;

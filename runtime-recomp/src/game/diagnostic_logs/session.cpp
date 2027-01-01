@@ -1,5 +1,5 @@
 #include "session.hpp"
-#include "runtime_log_archive.hpp"
+#include "diagnostics/runtime_log_archive.hpp"
 
 #include <algorithm>
 #include <array>

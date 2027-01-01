@@ -14,7 +14,7 @@ It is part of the current playable mod system, not just an import preview.
 The original milestone notes are retained in [HISTORY.md](HISTORY.md).
 Their “not implemented” lists describe those earlier checkpoints, not the
 current runtime. Current user instructions are in
-[the mod guide](../../../docs/LEGACY-MODS-BETA.md).
+[the mod guide](../../../docs/MOD_LIBRARY.md).
 
 ## Build
 

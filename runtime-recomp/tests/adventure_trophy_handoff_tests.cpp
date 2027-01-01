@@ -4,8 +4,8 @@
 // It does not drive the vehicles or simulate the results menu.
 #include "netplay/jointventure_drivers.hpp"
 #include "netplay/session_links/menu_control.hpp"
-#include "party_codec.hpp"
-#include "seat_return.hpp"
+#include "netplay/party_codec.hpp"
+#include "netplay/seat_return.hpp"
 #include <cstdio>
 #include <cstdlib>
 

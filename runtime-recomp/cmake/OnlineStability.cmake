@@ -153,7 +153,7 @@ function(dkr_add_online_stability)
             DKROnlineRetentionTests
             "${_dkr_online_root}/runtime-recomp/tests/online_retention_tests.cpp"
             "${_dkr_online_root}/runtime-recomp/src/game/rom_revision.cpp"
-            "${_dkr_online_root}/runtime-recomp/src/game/startup_performance.cpp"
+            "${_dkr_online_root}/runtime-recomp/src/game/diagnostics/startup_performance.cpp"
         )
         target_link_libraries(DKROnlineRetentionTests PRIVATE DKRLegacyImportLibrary DKROnlineStabilityCore)
         if(MSVC)
@@ -189,7 +189,7 @@ function(dkr_add_online_stability)
             EXCLUDE_FROM_ALL
             "${_dkr_online_root}/runtime-recomp/tests/online_mod_profile_tests.cpp"
             "${_dkr_online_root}/runtime-recomp/src/game/rom_revision.cpp"
-            "${_dkr_online_root}/runtime-recomp/src/game/startup_performance.cpp"
+            "${_dkr_online_root}/runtime-recomp/src/game/diagnostics/startup_performance.cpp"
         )
         target_link_libraries(
             DKROnlinePreparationChecks
@@ -206,7 +206,7 @@ function(dkr_add_online_stability)
             EXCLUDE_FROM_ALL
             "${_dkr_online_root}/runtime-recomp/tests/online_mod_sync_tests.cpp"
             "${_dkr_online_root}/runtime-recomp/src/game/rom_revision.cpp"
-            "${_dkr_online_root}/runtime-recomp/src/game/startup_performance.cpp"
+            "${_dkr_online_root}/runtime-recomp/src/game/diagnostics/startup_performance.cpp"
         )
         target_link_libraries(
             DKRHostedSyncChecks

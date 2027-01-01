@@ -1,5 +1,5 @@
 #pragma once
-#include "vehicle_seat_alignment.hpp"
+#include "vehicles/vehicle_seat_alignment.hpp"
 #include <cmath>
 
 namespace dkr::runtime::vehicles::original_textures {

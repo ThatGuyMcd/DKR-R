@@ -1,8 +1,19 @@
 # Repository scripts
 
-## v1.0.14 release contract
+## Find the right command
 
-The release steps are `scripts/release/` ([Building](../docs/BUILDING.md#release-packages)). Packaging uses explicit runtime/legal allowlists; no offline Player Guide or old playtest handoff notes. Both US revisions, all owned payloads and exact staged inputs are required. Run only the named synthetic fixtures and ROM-free helper/updater checks; gameplay acceptance remains separate.
+| Task | Start here |
+| --- | --- |
+| Set up, build and run | [Platform commands](../docs/BUILDING.md) at the repository root |
+| Prepare the Windows runtime | [Prepare-DKR-Runtime.cmd](../Prepare-DKR-Runtime.cmd) replaces the duplicate Build-DKR-Runtime.cmd wrapper. Use the same arguments. |
+| Prepare source or regenerate RSP | [Prepare-Game-Source.cmd](Prepare-Game-Source.cmd) and [Generate-DKR-RSP.cmd](Generate-DKR-RSP.cmd) now live beside their PowerShell scripts |
+| Profile and test a Windows build | [CPU, graphics and multiplayer checks](qa/) |
+| Package a release | [Release tools](release/) and [packaging instructions](../docs/BUILDING.md#release-packages) |
+
+Release packages require both US revisions, the prepared engine inputs and the
+runtime and licence files on the packaging allowlists.
+
+## Common checks
 
 Run these commands from the repository root with Python 3.11+ (`python` on
 Windows). Commands with options describe them with `--help`.
@@ -16,6 +27,7 @@ Windows). Commands with options describe them with `--help`.
 | Prepare pinned dependencies | `python3 scripts/bootstrap_dependencies.py` | Git; network for missing revisions |
 | Apply reviewed patches | `python3 scripts/apply_dependency_patches.py` | Prepared dependencies |
 | Inspect patch readiness | `python3 scripts/apply_dependency_patches.py --check` | Read-only checkout validation |
+| Run Linux updater checks | [qualify-updater-linux.sh](qualify-updater-linux.sh) for native Linux, add `--arm64` for cross-builds | Set `DKR_UPDATER_TASK_ROOT`, `DKR_UPDATER_PIPELINE`, `DKR_LINUX_BUILD_DIR` and, for ARM64, `DKR_ARM64_SYSROOT` |
 | Prepare/verify/sign updates | `python scripts/release/update_assets.py --help` | Finished packages, committed source, original Ed25519 private key for signing only |
 | Check release docs | `python scripts/release/check_docs.py --help` | The previous release tag |
 | Validate release metadata | `python3 scripts/validate_release_metadata.py` | Repository files |
@@ -36,7 +48,7 @@ Linux packaging is opt-in with `./Build-Linux.sh --package`. Windows wrappers
 honour `DKRPORT_NO_PAUSE=1`; `Run-Windows.cmd` then waits for the runtime and
 returns its exit status. Runtime arguments are forwarded in both modes.
 
-For 1.0.12, rebuild every platform from the same source and compare both owned
+For each release, rebuild every platform from the same source and compare both owned
 engine IDs from the final packages. Publish fresh SHA-256 records only after
 packaging. See [Updates](../docs/UPDATES.md) for signed update metadata; a GitHub
 release without that metadata is not an automatic installation offer.

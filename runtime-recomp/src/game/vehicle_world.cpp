@@ -1,5 +1,5 @@
 #include "vehicle_world.hpp"
-#include "vehicle_camera_scope.hpp"
+#include "vehicles/vehicle_camera_scope.hpp"
 #include "guest_call_context.hpp"
 #include "netplay/eight_racer_block.h"
 #include "netplay/session_links/menu_control.hpp"

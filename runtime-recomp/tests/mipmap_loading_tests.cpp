@@ -3,8 +3,8 @@
 #include <Unknwn.h>
 #include <oaidl.h>
 #endif
-#include "game/runtime_mipmap_loading.hpp"
-#include "game/runtime_mipmap_modal.hpp"
+#include "game/textures/runtime_mipmap_loading.hpp"
+#include "game/launcher/runtime_mipmap_modal.hpp"
 #include "game/texture_replacement_preparation.hpp"
 #include <SDL.h>
 #include <SDL_syswm.h>

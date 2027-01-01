@@ -167,6 +167,26 @@ class ReleaseIdentityTests(unittest.TestCase):
         self.assertEqual(release_common.packages()["windows-x64"][2], f"DKR-R-{v}-Windows-x64.zip")
         self.assertTrue((release_common.release_docs() / "RELEASE-NOTES.txt").is_file())
 
+    def test_handoff_uses_the_current_release_documents(self):
+        notes = release_common.release_docs() / "RELEASE-NOTES.txt"
+        documents = finalize.handoff_documents()
+        self.assertEqual(documents["RELEASE-NOTES.txt"], notes)
+        self.assertEqual(documents[f"DKR-R-v{release_common.version()}-Changelog.txt"], notes)
+        self.assertEqual(documents["README.txt"], ROOT / "packaging/RELEASE-README.md")
+        self.assertEqual(documents["UPDATER.txt"], ROOT / "docs/UPDATES.md")
+        for name, source in documents.items():
+            with self.subTest(name=name):
+                self.assertIn(release_common.version(), source.read_text(encoding="utf-8"))
+
+    def test_missing_document_leaves_no_partial_handoff(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            output = work / "handoff"
+            with patch.object(finalize, "handoff_documents", return_value={"README.txt": work / "missing.md"}):
+                with self.assertRaisesRegex(finalize.FinalizeError, "missing.md"):
+                    finalize.finalize(work, output)
+            self.assertFalse(output.exists())
+
     def test_qualify_updates_refuses_a_package_that_differs_from_its_receipt(self):
         with tempfile.TemporaryDirectory() as temp:
             previous = Path(temp) / "DKR-R-1.0.10-Windows-x64.zip"

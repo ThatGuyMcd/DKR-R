@@ -1,12 +1,12 @@
 #include "controller_feedback/capture.hpp"
 #include "party_camera.hpp"
-#include "camera_scene.hpp"
+#include "camera/camera_scene.hpp"
 #include "game_payload.hpp"
 #include "camera_rt64.hpp"
 #include "revision_addresses.hpp"
 #include "camera_symbols.hpp"
 #include "vehicle_binding.hpp"
-#include "vehicle_camera_scope.hpp"
+#include "vehicles/vehicle_camera_scope.hpp"
 #include "vehicle_world.hpp"
 #include <algorithm>
 #include <atomic>

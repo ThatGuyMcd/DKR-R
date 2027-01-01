@@ -1,4 +1,4 @@
-#include "controller_mapping_policy.hpp"
+#include "input/controller_mapping_policy.hpp"
 
 #include <cassert>
 #include <cstdio>

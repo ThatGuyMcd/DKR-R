@@ -24,7 +24,7 @@
 #include "imgui/imgui.h"
 #include "stb/stb_image.h"
 #include "imgui/imgui_internal.h"
-#include "../tooltip.hpp"
+#include "../launcher/tooltip.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

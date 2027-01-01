@@ -74,7 +74,7 @@ foreach ($required in @(
     'extern\rt64'
 )) {
     if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $required))) {
-        throw "Required runtime input is missing: $required. Run Build-DKR-Runtime.cmd first."
+        throw "Required runtime input is missing: $required. Run Prepare-DKR-Runtime.cmd first."
     }
 }
 if (-not (Test-Path -LiteralPath $generatedSource -PathType Container)) {

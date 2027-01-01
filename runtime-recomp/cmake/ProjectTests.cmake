@@ -4,6 +4,15 @@
 # subdirectories must retain their upstream build settings.
 include_guard(DIRECTORY)
 
+# Single-source game checks share the test name, target suffix and include root.
+# Keep feature-specific links, timeouts and platform conditions at the call site.
+function(dkr_add_game_test name source)
+    add_executable(${name}Tests "tests/${source}")
+    target_compile_features(${name}Tests PRIVATE cxx_std_20)
+    target_include_directories(${name}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/game" ${ARGN})
+    add_test(NAME ${name} COMMAND ${name}Tests)
+endfunction()
+
 function(dkr_configure_test_assertions)
     get_property(project_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
     foreach(test_target IN LISTS project_targets)

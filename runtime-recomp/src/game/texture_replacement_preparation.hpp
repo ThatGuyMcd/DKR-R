@@ -1,5 +1,5 @@
 #pragma once
-#include "texture_warm_cache.hpp"
+#include "textures/texture_warm_cache.hpp"
 
 #include <atomic>
 #include <cstddef>

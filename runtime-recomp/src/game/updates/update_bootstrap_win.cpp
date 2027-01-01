@@ -1,6 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include "update_process.hpp"
-#include "../application_layout.hpp"
+#include "../launcher/application_layout.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>

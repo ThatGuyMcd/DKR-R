@@ -5,14 +5,3 @@ runtime-recomp/RecompiledRSP/*
 runtime-recomp/guest/*
 runtime-recomp/third_party/dr_libs/*
 runtime-recomp/third_party/qrcodegen/*
-tests/fixtures/pattern-guard/PG006/negative/runtime-recomp/src/game/*
-tests/fixtures/pattern-guard/PG006/positive/patches/feature/native/*
-tests/fixtures/pattern-guard/PG009/negative/runtime-recomp/src/game/*
-tests/fixtures/pattern-guard/PG009/positive/runtime-recomp/src/game/*
-tests/fixtures/pattern-guard/PG010/negative/runtime-recomp/src/game/mods/*
-tests/fixtures/pattern-guard/PG010/negative/runtime-recomp/src/game/netplay/*
-tests/fixtures/pattern-guard/PG010/positive/runtime-recomp/src/game/netplay/*
-tests/fixtures/pattern-guard/PG011/negative/runtime-recomp/src/game/*
-tests/fixtures/pattern-guard/PG011/negative/runtime-recomp/src/game/generated/*
-tests/fixtures/pattern-guard/PG011/positive/runtime-recomp/build/generated/*
-tests/fixtures/pattern-guard/PG011/positive/runtime-recomp/src/game/*

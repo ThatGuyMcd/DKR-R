@@ -3,7 +3,7 @@
 ## Installing a pack
 
 In **Installed Mods → Textures**, import the original pack, enable it and
-choose **Modern** in Graphics. Windows v1.0.19 can write converted Rice
+choose **Modern** in Graphics. Windows builds can write converted Rice
 textures to folders with non-ASCII names. If the conversion fails, see
 [Troubleshooting](TROUBLESHOOTING.md).
 
@@ -198,7 +198,7 @@ duplicate variants, unsafe image dimensions, alias collisions, archives over
 4 GB, unreadable ZIPs, and malformed native databases are rejected before
 renderer activation.
 
-## Texture Dumping — v1.0.14
+## Texture dumping
 
 Expand **Texture Dumping** beneath pack controls. Its **Export**, **Capture**
 and **My Dumps** tabs share active jobs; switching tabs/closing the section
@@ -229,7 +229,4 @@ Water replacements still need the existing complete-family rules.
 
 Keep original-art dumps private. The starter omits ROMs and source reports,
 but unedited Working images can still be original game art. Distribute only
-replacement artwork you have permission to share. The detailed original
-texture-tool implementation/checklist (`patches/texture-dumping/TEXTURE-DUMPING.txt`
-before the fold, in git history) is engineering history, not v1.0.14 hardware
-qualification.
+replacement artwork you have permission to share.

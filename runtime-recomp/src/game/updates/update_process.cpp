@@ -1,5 +1,5 @@
 #include "update_process.hpp"
-#include "../application_layout.hpp"
+#include "../launcher/application_layout.hpp"
 #include <array>
 #include <chrono>
 #include <cstdlib>

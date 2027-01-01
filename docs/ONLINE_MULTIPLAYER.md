@@ -1,4 +1,4 @@
-# DKR-R Online — v1.0.22
+# DKR-R Online
 
 Open **DKR-R Online** in the existing launcher. Public/Friends browsing,
 Private/Public hosting, Discord sign-in and a total online count sit alongside
@@ -153,11 +153,8 @@ be edited as described below. The host guides shared menus until
 Player Select by default; online slots receive their correct native players
 without remapping physical controllers to local ports.
 
-The public host mode is **Rollback**. It uses the existing owned replay backend
-internally named `ExperimentalRollback`. The old Auto, Host Prediction and
-Strict Input Sync selector is no longer offered for v1.0.15 public hosting.
-Old wire enum values and historical investigations have not been reinterpreted.
-Do not change configuration files to bypass the supported-mode gate.
+Online matches use **Rollback**. Older configuration files may call this
+`ExperimentalRollback`. Leave the backend selection to the launcher.
 
 The waiting lobby places the save/mod summary under its title and visibility
 under the lobby code on wide windows. **Close lobby** removes the hosted room
@@ -290,12 +287,12 @@ and can request a fresh viewing checkpoint. See [Spectators](SPECTATORS.md).
 
 The host can return everyone to the lobby without closing it. The retained
 party is advertised again only when the native runtime is genuinely waiting.
-Checkpoints use one monotonic pulse time through receive/expiry processing;
-the previous repeated zero-byte catch-up/start loop is repaired.
 
-A spectator leaving does not end the race. Loss of a required racer returns
-the match safely to the lobby rather than continuing with a missing input
-owner. In a lobby with host handover enabled, the host can offer ownership to
+A spectator can leave without ending the race. In player-hosted Adventure,
+a [CPU can cover a guest's seat](#online-adventure). If a required input
+owner cannot be replaced, the session may return to the lobby.
+
+In a lobby with host handover enabled, the host can offer ownership to
 another connected player while the room is waiting. The successor must accept
 and all connected members must complete the transfer before the next match can
 start. The original Online Adventure save stays with its owner. If the current
@@ -336,10 +333,15 @@ settings**. Set a capacity from two to eight racers, select your Online
 Adventure save and choose **Public** or **Private**. All participants need a
 matching expanded engine. The host's Adventure rule enables JOINTVENTURE for
 the whole group. You do not need to install or enter a separate Magic Code.
-The three official lobbies continue to offer track racing.
+In expanded [official lobbies](PUBLIC_LOBBIES.md#starting-an-official-race),
+choose Adventure or Tracks after character selection. Official Adventure uses
+a fresh, fully unlocked save. It leaves personal campaigns untouched.
 
 - In the hubs, everyone drives. The leader opens doors and triggers events.
-  After an event the best-placed human takes the lead.
+  After an ordinary race the best-placed human takes the lead. Any racer
+  can collect a world key. The leader's camera follows hub cinematics.
+- One racer at a time can talk to Taj. Other players keep driving. Changing
+  vehicles affects only the visitor.
 - Races fill unused seats with computer drivers. In a boss event with eight
   humans, the last-placed racer drives the boss. Any other human can beat it.
 - In battles, egg challenges and banana challenges, the leader and the
@@ -347,13 +349,16 @@ The three official lobbies continue to offer track racing.
 - With three or more humans, Adventure uses flat water. The separate
   Joint Venture Splitscreen mod stays out of online sessions.
 
-Keep Adventure off for normal Tracks play. Compatibility Mode stays on the previous
-network format. Local multiplayer retains its existing Adventure rules.
+In an eight-human race, all eight seats must finish before progress is
+awarded. Boss events and challenges use their own win conditions.
+Turn Adventure off for normal Tracks play. Compatibility Mode supports
+Tracks only. Local multiplayer retains its existing Adventure rules.
 
 ## Local view and presentation
 
 **Your online view** offers **Original split-screen** or **My racer fullscreen**
-for eligible races, with local name/position labels, sizes and fading. Shared
+for eligible races with up to four active views. Each driver chooses their
+layout and can adjust local name and position labels, sizes and fading. Shared
 menus and results keep their normal layout. In expanded Adventure, each
 driver gets their own view in the hubs. When
 ownership is incomplete, presentation falls back to the original view.
@@ -373,12 +378,15 @@ is no bundled TURN service or universal NAT traversal.
 
 ### Online Adventure
 
-Use a player-hosted lobby for JOINTVENTURE. The host keeps the party save.
-The hub leader opens doors. After an ordinary race the best-placed human
-takes the lead. With eight human drivers the race waits for all eight to
-finish before awarding progress. Boss events and challenges have their
-own win conditions. Shared pictures follow the player after positions
-change. The HUD layout option also applies to each personal camera.
+If a guest disconnects during a player-hosted Adventure race, a CPU can take
+over after the remaining clients agree on a checkpoint. The lap clock keeps
+running. The room closes if the host disconnects during play.
+
+To reclaim an eligible seat in a **private Adventure**, sign in with the
+same account and rejoin as a [spectator](SPECTATORS.md). If offered, choose
+**Rejoin now** or **Return after this race**. Wait for host confirmation
+and the agreed handover before driving. Reconnecting alone leaves the CPU
+in control. Each departed seat is handled independently.
 
 ### Race voice
 
@@ -461,7 +469,7 @@ use it with voice off. Pictures stay out of replay data.
 ### Public lobbies and player-hosted races
 
 Public Lobby 1, Public Lobby 2 and Public Lobby 3 keep their numbers across
-mode changes. Each runs one race at a time. Desktop v1.0.22 and Web follow
+mode changes. Each runs one race at a time. Desktop and Web follow
 a waiting Compatibility Mode group when the combined group fits and the ROM revisions
 match. Once a countdown starts, older clients wait until the current group
 releases the lobby. A full group never loses seats to a mode change.

@@ -1,4 +1,4 @@
-#include "interpolation_state_policy.hpp"
+#include "rendering/interpolation_state_policy.hpp"
 
 #include <cassert>
 #include <cstdio>

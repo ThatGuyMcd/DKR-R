@@ -1,8 +1,8 @@
 #pragma once
-#include "camera_settings.hpp"
-#include "camera_actions.hpp"
+#include "camera/camera_settings.hpp"
+#include "camera/camera_actions.hpp"
 #include "camera_snapshot.hpp"
-#include "camera_scene.hpp"
+#include "camera/camera_scene.hpp"
 #include "mods/magic_code_library.hpp"
 
 namespace dkr::runtime::camera {

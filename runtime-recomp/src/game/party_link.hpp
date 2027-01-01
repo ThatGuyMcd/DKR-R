@@ -1,6 +1,6 @@
 #pragma once
 #include "party.hpp"
-#include "seat_return.hpp"
+#include "netplay/seat_return.hpp"
 #include "netplay/netplay_types.hpp"
 #include "netplay/session_transport.hpp"
 #include "netplay/secure_channel.hpp"

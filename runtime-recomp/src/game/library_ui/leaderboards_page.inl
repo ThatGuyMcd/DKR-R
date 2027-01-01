@@ -2690,7 +2690,6 @@ void DrawAdventureBoards(float width, const dkr::store::Json* catalogue, TrackQu
         OlParagraph("No categories match your search.", 14.F, kOlSoft, width);
 }
 
-#include "speedrunning_welcome.inl"
 #include "speedrunning_guide.inl"
 
 void DrawFinishLayoutFixture(float width) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "track_performance.hpp"
+#include "diagnostics/track_performance.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>

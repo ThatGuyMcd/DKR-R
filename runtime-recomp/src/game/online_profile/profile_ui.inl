@@ -1,4 +1,3 @@
-#include "display_name_ui.inl"
 #include "account_settings.inl"
 #include "avatar_draw.inl"
 bool g_open_discord_profile = false;

@@ -4,9 +4,9 @@
 add_library(
     DKRCustomVehicles
     STATIC
-    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_package.cpp"
-    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_library.cpp"
-    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_resources.cpp"
+    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicles/vehicle_package.cpp"
+    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicles/vehicle_library.cpp"
+    "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicles/vehicle_resources.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_binding.cpp"
 )
 target_compile_features(DKRCustomVehicles PUBLIC cxx_std_20)
@@ -41,7 +41,7 @@ if(BUILD_TESTING)
     add_executable(
         DKRVehicleOriginalBeforeTests
         "${DKRPORT_ROOT}/runtime-recomp/tests/vehicle_original_textures_tests.cpp"
-        "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_package.cpp"
+        "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicles/vehicle_package.cpp"
     )
     target_include_directories(
         DKRVehicleOriginalBeforeTests
@@ -72,7 +72,7 @@ endif()
 # and its checks unfused there.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_property(
-        SOURCE "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicle_package.cpp"
+        SOURCE "${DKRPORT_ROOT}/runtime-recomp/src/game/vehicles/vehicle_package.cpp"
         APPEND
         PROPERTY COMPILE_OPTIONS -ffp-contract=off ${DKR_SIMULATION_WRAP_OPTIONS}
     )

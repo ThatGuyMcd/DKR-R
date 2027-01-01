@@ -1,9 +1,9 @@
 #include "mobile_ui.hpp"
-#include "../game/mobile_touch_policy.hpp"
+#include "../game/platform/mobile_touch_policy.hpp"
 #include "../game/runtime_ui.hpp"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
-#include "../game/dialog_style.hpp"
+#include "../game/launcher/dialog_style.hpp"
 #include <SDL.h>
 #if defined(__ANDROID__) && !defined(DKR_MOBILE_UI_TEST)
 #include <SDL_system.h>

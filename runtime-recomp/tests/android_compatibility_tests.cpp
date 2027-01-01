@@ -1,8 +1,8 @@
 #include "../src/game/android_memory_policy.hpp"
 #include "../src/game/android_memory_budget.hpp"
-#include "../src/game/performance_capture.hpp"
+#include "../src/game/diagnostics/performance_capture.hpp"
 #include "../src/game/performance_trace.hpp"
-#include "../src/game/surface_registry.hpp"
+#include "../src/game/rendering/surface_registry.hpp"
 #include <iostream>
 #include <stdexcept>
 #include <thread>

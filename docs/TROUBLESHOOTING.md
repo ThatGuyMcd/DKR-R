@@ -65,16 +65,18 @@ For missing Discord pictures, check that the profile API migrations and matching
 Workers are deployed, then sign in again. Existing online play can still work
 when picture import is unavailable.
 
-## v1.0.15 release contract
+## Before you reset anything
 
-Normal mods share one personal Adventure. Check portable/profile location and Backups & Recovery before restoring. Keep installation receipts/recovery folders. Export logs/support details; report the exact release, ROM revision, course, packs and settings. The accepted HD-water startup fix is included; a hardware-specific problem still needs its own report.
-
-Start with the symptom and keep the original data. Please don't delete your
-saves or whole profile to troubleshoot a graphics, mod or connection failure.
+Check the active profile and portable mode first. Vanilla, Modded and
+Online Adventure keep separate progress. Use [Save Manager](SAVES.md)
+to review backups before restoring. Keep your installation receipts and
+recovery folders. For a support request, include the game version, ROM
+revision, course, packs and settings. Check logs for private information
+before sharing them.
 
 ## Online pauses, high latency and live host settings
 
-Use matching complete v1.0.15 packages. Start with Automatic input delay and
+Use matching complete packages. Start with Automatic input delay and
 check the saved prediction window: existing preferences are not reset by an
 update. New profiles use 14 frames. Hosts can increase the window, up to 20,
 from Host settings in the lobby or in-game overlay and press Apply changes.
@@ -98,11 +100,11 @@ the older custom-character wheel-lighting repair fixes this online issue.
 
 ## Modded joins, race starts and spectator black screens
 
-Check that everyone has the complete v1.0.15 package first. This release
-includes the accepted playtest.4 fixes. Keep the downloaded offline-mod
-option enabled if you want those copies; matching installed content no
-longer causes the old identity-conflict warning. Genuine conflicts and
-damaged files are still reported without replacing your offline mods.
+Check that everyone has the same expanded game version and US ROM revision.
+Use the offline copy option if you want to keep downloaded mods. If the
+launcher reports damaged or conflicting files, check the host's selected
+versions before changing any local installation. A spectator may need time
+to [receive the checkpoint](SPECTATORS.md#buffered-playback-and-full-lobbies).
 
 If joining fails, use **Retry Join** and **Copy Join Diagnostics** in
 Session mods. Send the full host and affected client/spectator logs from
@@ -116,7 +118,7 @@ log also records `[spectator][music]`, `[spectator][admission]` and
 
 ## Missing HUD elements, memory reports or rejected graphics
 
-Use the full v1.0.15 package first. Keep `runtime.log` and
+Check the installation is complete. Keep `runtime.log` and
 `runtime-previous.log`, with the track, ROM revision, mods, texture packs
 and action immediately before the problem. For Online, include the host
 and affected client or spectator logs from the same attempt.
@@ -132,16 +134,17 @@ Keep any new command/provenance reports; do not disable those checks.
 
 Water staying vanilla can mean an incomplete HD animation. All frames
 need matching replacements before that family can use HD consistently.
-For `unsupported car texture profile`, use the original updated export
-with v1.0.15. Unknown format revisions or enabled custom boost anchors
+For `unsupported car texture profile`, check the exporter version and try
+a fresh export. Unknown format revisions or enabled custom boost anchors
 still need exporter/runtime support. See [Vehicles](VEHICLES.md).
 
 ## ROM rejected
 
-Only the clean US v1.0/v77 and Rev A/v1.1/v80 engines are supported.
+Use clean US v1.0/v77 or Rev A/v1.1/v80 for online play or Speedrunning.
+Desktop packages also support clean Japanese v1.0 for offline play.
 [ROM setup](ROM_SETUP.md) lists the exact hashes and supported byte orders.
-Import the original ROM; import a legacy patch through Mods / Hacks instead of
-selecting its already-patched ROM as the game.
+Select the original game ROM. Import a supported legacy patch separately
+through [Installed Mods](MOD_LIBRARY.md).
 
 A damaged private `rom-cache` can be recreated from the selected original.
 Close DKR-R first and remove only that cache, not saves/settings.
@@ -173,7 +176,7 @@ Reduce enabled content for a budget failure without deleting the installed set.
 
 For an asset crash, send the log/dump, mod name/edition, original ROM revision,
 scene and whether the same track fails without mods. Do not send ROMs or
-unlicensed extracted assets. See [legacy mods](LEGACY-MODS-BETA.md).
+unlicensed extracted assets. See [legacy mods](MOD_LIBRARY.md).
 
 ## Online stalls or failure
 
@@ -181,7 +184,7 @@ Use compatible complete packages and the same original ROM revision.
 The host creates the lobby after choosing mods/rules; changing them requires a
 new lobby. Clients must complete consent, preparation and verification.
 
-v1.0.15 uses Rollback; the old host-backend selector is removed.
+Online play uses Rollback.
 Try automatic input delay and a suitable prediction window for your route.
 A bounded input wait, renderer slowdown and scene-loading barrier are different
 problems: record the network overlay state and exact scene.
@@ -292,7 +295,7 @@ If neither helps, add your OS, audio device, controller and FPS target to
 
 ## Android startup and performance
 
-Android releases are currently unsupported; there is no v1.0.15 APK. See
+There is no supported Android release. See
 [Platform support](PLATFORMS.md). Snapdragon 865 / Adreno 650 devices such as
 the Retroid Pocket 5 crash at launch after `AdrenoVK-0: Failed to link shaders`
 in logcat; that is still open as [#70](https://github.com/ThatGuyMcd/DKR-R/issues/70).

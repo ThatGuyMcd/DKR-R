@@ -1,9 +1,9 @@
 #include "netplay/local_scenery.hpp"
 #include "netplay/experimental_effect_envelope.hpp"
 #include "netplay/experimental_performance.hpp"
-#include "local_scenery_policy.hpp"
-#include "local_scenery_vertex_state.hpp"
-#include "local_scenery_workload.hpp"
+#include "scenery/local_scenery_policy.hpp"
+#include "scenery/local_scenery_vertex_state.hpp"
+#include "scenery/local_scenery_workload.hpp"
 
 #include <algorithm>
 #include <cassert>

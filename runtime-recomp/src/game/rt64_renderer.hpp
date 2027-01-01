@@ -2,9 +2,9 @@
 
 #include "f3ddkr_rt64.hpp"
 #include "presentation_counter_policy.hpp"
-#include "track_performance.hpp"
+#include "diagnostics/track_performance.hpp"
 #include "online_view_policy.hpp"
-#include "graphics_launch.hpp"
+#include "rendering/graphics_launch.hpp"
 #include "software_renderer.hpp"
 #include <utility>
 #include "ultramodern/renderer_context.hpp"

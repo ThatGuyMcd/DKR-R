@@ -1,6 +1,6 @@
 #include "character_portraits.hpp"
 #include "legacy_character_artifact.hpp"
-#include "texture_decode.hpp"
+#include "textures/texture_decode.hpp"
 #include <json/json.hpp>
 #include <algorithm>
 #include <condition_variable>

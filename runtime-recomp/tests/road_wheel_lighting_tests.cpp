@@ -1,5 +1,5 @@
 #include "vehicle_lighting/road_wheels.hpp"
-#include "vehicle_camera_scope.hpp"
+#include "vehicles/vehicle_camera_scope.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>
