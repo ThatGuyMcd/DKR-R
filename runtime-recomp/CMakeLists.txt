@@ -3660,7 +3660,6 @@ if(BUILD_TESTING)
         add_executable(
             DKRCustomTracksRuntimeTests
             tests/custom_tracks_runtime_tests.cpp
-            src/game/producer_snapshot.cpp
             tests/offline_mod_test_boundaries.cpp
             src/game/custom_tracks_hooks.cpp
             src/game/custom_tracks.cpp
@@ -3674,11 +3673,7 @@ if(BUILD_TESTING)
                 "${DKR_RT64_SOURCE}/src/contrib"
                 "${DKR_DEPENDENCIES_DIR}/n64-modern-runtime/N64Recomp/include"
         )
-        target_link_libraries(DKRCustomTracksRuntimeTests PRIVATE ultramodern librecomp)
         target_compile_definitions(DKRCustomTracksRuntimeTests PRIVATE DKR_EXPERIMENTAL_RACE_TEST)
-        if(WIN32)
-            target_compile_definitions(DKRCustomTracksRuntimeTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-        endif()
         dkr_guest_symbols(DKRCustomTracksRuntimeTests)
         add_test(NAME DKRCustomTracksRuntime COMMAND DKRCustomTracksRuntimeTests)
         add_executable(
@@ -3723,6 +3718,15 @@ if(BUILD_TESTING)
         target_link_libraries(DKRCustomMusicRuntimeTests PRIVATE Threads::Threads)
         dkr_guest_symbols(DKRCustomMusicRuntimeTests)
         add_test(NAME DKRCustomMusicRuntime COMMAND DKRCustomMusicRuntimeTests)
+
+        # All three fixtures exercise the real course boundary, including guest shutdown.
+        foreach(fixture IN ITEMS DKRCustomTracksRuntimeTests DKRCustomTracksGuestTests DKRCustomMusicRuntimeTests)
+            target_sources(${fixture} PRIVATE src/game/producer_snapshot.cpp)
+            target_link_libraries(${fixture} PRIVATE ultramodern librecomp)
+            if(WIN32)
+                target_compile_definitions(${fixture} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+            endif()
+        endforeach()
     endif()
     dkr_add_game_test(DKRPresentationMarkerPolicy presentation_marker_policy_tests.cpp)
 
