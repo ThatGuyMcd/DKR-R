@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+from typing import cast
 
 from release_common import ROOT, sha
 
@@ -11,7 +12,7 @@ LAB_ROOT = ROOT / "modding/cmc-lab"
 LAB_KITS = {"2.1": "sdk-files.json", "2.2": "sdk-2.2-files.json"}
 
 
-def lab_inventory(version: str) -> dict[str, str]:
+def lab_inventory(version: str) -> dict[str, object]:
     return json.loads((LAB_ROOT / "registry" / LAB_KITS[version]).read_text(encoding="utf-8"))
 
 
@@ -44,9 +45,10 @@ def install_tools(root: Path, expected: str, lab: Path, windows: bool) -> list[P
         "lld": "tools/llvm/bin/ld.lld" + suffix,
         "modtool": "tools/recomp/RecompModTool" + suffix,
     }
-    support = data.get("support")
-    if data.get("schema") != 1 or not isinstance(support, dict) or set(data.get("tools", {})) != set(executables):
+    raw_support = data.get("support")
+    if data.get("schema") != 1 or not isinstance(raw_support, dict) or set(data.get("tools", {})) != set(executables):
         raise ValueError("Incomplete CMC Lab tool inventory")
+    support = cast(dict[str, object], raw_support)
     required = {python, "tools/llvm/bin/llvm-nm" + suffix, "tools/llvm/bin/llvm-symbolizer" + suffix}
     if windows:
         required.update({"tools/python/python312._pth", "tools/python/python312.zip"})

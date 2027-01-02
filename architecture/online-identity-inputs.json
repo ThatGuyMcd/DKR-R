@@ -385,7 +385,7 @@
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
       "sha256": "aefa2588e214fa1e5875a71fa201f1b42e73ffced70c3e81a1edd3213b4f50d5",
-      "reason": "Launcher release formatting only since the reviewed PartyRuntime change. Identical non-whitespace bytes, same handover rules and wire data."
+      "reason": "Accept either verified proposal delivery order at an occupied Adventure cutover. Retain a bounded confirmed Trophy intermission only for passive catch-up. No protocol, simulation or input changes. Final whitespace formatting preserves all non-whitespace bytes."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
@@ -769,7 +769,7 @@
     },
     "scripts/generate_replay_probe.py": {
       "sha256": "5bb8af853b45017a85e24845690837eff84b0beb3dc760bb3eeb4151ff29d35c",
-      "reason": "Replay generator audit digest only for the clang-formatted custom_tracks_hooks.cpp. All non-whitespace bytes identical to the prior pinned source. No guest binding, simulation or wire change."
+      "reason": "Only the reviewed native input digest changed in generate_replay_probe.py. The alternate-route write runs from the offline funcs frame hook only, with owned bootstrap and frozen online resources excluded. No new probe binding, owned guest code or wire change. Final whitespace formatting preserves all non-whitespace bytes."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

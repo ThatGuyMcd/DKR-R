@@ -229,7 +229,7 @@ CLASSIC_TREES = {
 def classic(source: Path, target: Path, platform: str) -> None:
     """Store the pinned tree as a single resource. The outer ZIP/AppImage compresses it."""
     scan(source)
-    rows = {}
+    rows: dict[str, str] = {}
     for path in source.rglob("*"):
         key = path.relative_to(source).as_posix()
         if path.is_symlink():
