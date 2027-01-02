@@ -97,7 +97,7 @@ inline void chart(const Data& days, float width) {
 }
 inline bool privacy_requested = false;
 inline Choices choice;
-inline void draw_choices(const Screen& p, float width) {
+inline void draw_choices(const dkr::play_stats::Screen& p, float width) {
     const auto& prefs = p.local.at("prefs");
     const auto rev = prefs.value("rev", std::int64_t{});
     if (choice.account != p.account || choice.revision != rev)
