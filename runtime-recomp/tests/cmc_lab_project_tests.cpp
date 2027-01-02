@@ -15,7 +15,7 @@ void expect_error(auto operation) {
     throw std::runtime_error("Expected a rejected operation.");
 }
 struct Scratch {
-    files::path root = files::temp_directory_path() /
+    files::path root = files::canonical(files::temp_directory_path()) /
                        ("cmc-lab-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Scratch() {
         require(files::create_directory(root), "Could not reserve an isolated workspace.");

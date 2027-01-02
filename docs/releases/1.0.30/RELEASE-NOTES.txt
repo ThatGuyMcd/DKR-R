@@ -17,35 +17,117 @@ Updating an older installation? Choose Play → Check for updates. If Windows ke
 
 The Modding SDK archives and Track Lab Blender plug-in are optional. The launcher uses the signed update manifest and signature automatically. Check manual downloads against SHA256SUMS.txt.
 
-Track Lab
+The Lab and launcher navigation
 
-- Add bends to existing roads and shape shortcuts with intermediate points, width adjustments and walls. On eligible offline courses, AI racers can choose a different route each lap.
-- Import a Wavefront OBJ scene with its MTL and diffuse textures. Choose How to import a scene for folder layout and supported formats. You can also import a single scene ZIP.
-- Create and reuse scenery models, place props and import rigid GLB meshes. Check the route and spawn area before export.
-- Bundle compatible Custom Magic Codes in a track ZIP. Players can inspect each code and approve one offline race without changing their regular selection.
+- Added The Lab. Open Installed Mods → The Lab for Track Lab and CMC Lab. Both are built into the desktop launcher. Character Lab is marked TBC and is not available yet.
+- Changed the Play tabs. The first tab is now Home. Startup still controls how the game opens.
+- Changed both editors to use the launcher's tabs, title fonts, buttons, popups and confirmation windows. Track Lab's tools, keyboard and race dialogs now follow the same style.
+- Fixed controller focus when returning from CMC Lab and cancelling an unsaved-changes prompt. The default keeps your work open.
 
-CMC Lab
+Track Lab roads and shortcuts
 
-- Create SDK 2.2 projects from templates or start with a blank graph. Open existing 2.1 projects or upgrade a separate copy.
-- Connect compatible pins, create variables, arrange the graph and undo changes. Jump to a block from validation feedback.
-- Edit main.c in source projects, manage assets and export source. Supported x64 packages include local build tools. Inspect each build before approving an offline test.
+- Fixed Add Bend. Insert bends into an existing road. If a connection prevents a change, the editor explains which branch you need to move or extend.
+- Added alternative routes. Split from the main road and rejoin it farther along. Move the split and rejoin points from Connections.
+- Added independent shortcut editing. Add and remove intermediate points, reposition bends, smooth the route, vary the width and height along the branch and choose its surface and texture.
+- Fixed missing shortcut walls. Barriers now follow the branch and leave openings at the split and rejoin.
+- Added per-lap AI choices. On supported offline roads, each CPU can reconsider the route each lap. Set the preference, difficulty and eligible vehicles. Speed, traffic and skill affect the choice.
+- Changed route checks to account for scaled scenery, starting positions and the last segment back to the first gate. Review the paired gates in AI. Automatic route choices have restrictions on loops, manual lines and imported meshes.
+
+Track Lab scenes and scenery
+
+- Added whole-scene OBJ import. Select one Wavefront OBJ or a ZIP containing one OBJ. Track Lab reads its MTL and relative texture paths, combines objects into one editable mesh and shows a material preview before creating a project.
+- Added a native file picker alongside Browse in Track Lab. Open How to import a scene for export settings, folder layout and limits. Fixed a crash when opening the picker from that guide.
+- Added diffuse and opacity maps from PNG, JPEG, BMP and TGA files. Track Lab creates game tiles and keeps HD artwork alongside the project. Keep that art folder. Normals are recalculated and custom shaders do not transfer.
+- Added a racing-line import option. A closed OBJ line can supply the route. Otherwise, adjust the provisional gates in AI. Set driving surfaces in Mesh and starting positions in Objects.
+- Import limits are 24,576 triangles, 255 material and surface combinations and 4,096 pixels per image.
+- Added six scenery starters to the existing six. Look for Reed fan, Jetty post, Sun arch, Fir, Shore lantern and Course flag. Filter recent placements and favourites together.
+- Added static GLB geometry and UV import to Model Studio. Reuse a saved model in another course as a separate copy.
+- Changed controller editing so you can frame, turn and scale selected scenery from the cursor and undo placement changes.
+
+Included Magic Codes
+
+- Added Included Magic Codes to Track Lab. Select compatible packages, review the versions and settings and export the course and its codes together in one ZIP.
+- Added archive checks for missing or unexpected files, package sizes, hashes, dependencies, conflicts and game compatibility. Existing courses without bundled code remain supported.
+- Added Review and race a bundled ZIP. Review each code and approve one offline race. Cancel is the default. You do not have to install or enable the codes separately.
+- Isolated the race from your normal mod selection and save profile. Afterward, return to the same launcher and play a regular course without the bundled effects. This approval covers offline play only.
+
+CMC Lab projects and code
+
+- Added a desktop workspace for Custom Magic Codes. Start with a blank project, a visual template such as Starting Bananas or an SDK source example.
+- Added local project management. Name, reopen, copy and recover drafts. The editor checks for newer changes before overwriting a project and keeps a backup.
+- Changed new projects to SDK 2.2. Existing SDK 2.1 projects retain their target. Choose Create SDK 2.2 copy to upgrade without replacing the original.
+- Added a Code editor. Open an SDK 2.2 source project to edit and save main.c directly. Files also shows the example's supporting text and project resources.
+- Added resource management. Include or remove local assets, check their hashes and see how much space is left. Export editable projects with their referenced artwork or export a source ZIP.
+- Added visual packs. Choose a PNG or rigid GLB, browse supported visual targets and export a .dkrassets pack. Limit a rule to a course or a specific sprite position.
+- Added local builds and inspections on supported Windows and Linux x64 packages. Check the project, inspect the resulting .nrm and decide whether to trust that exact build for an offline test. ARM64 does not include the local compiler kit.
+- Fixed test feedback. The result opens at the top, long messages wrap, duplicate guidance is removed and the full launch log is available in the details.
+
+CMC Lab graph editing
+
+- Added a zoomable graph with connected blocks, coloured headers, typed inputs and outputs, a searchable palette and a selected-block inspector.
+- Added guided connections. Start at an output and choose a compatible input with the pointer or controller. Occupied or incompatible inputs explain why the connection failed.
+- Added Arrange to lay out blocks in dependency order. Undo restores their positions without changing the wires.
+- Added numeric variables with reader and writer blocks, editable values and renaming. Copy blocks and undo or redo graph edits.
+- Added beginner labels and an Advanced labels switch. Development-only actions are identified separately from ordinary project actions.
+- Added Check for errors → Go to block so you can jump directly to the problem and recheck the correction.
+- Fixed layout jitter when scrollbars appear, clipped palette rows, narrow input fields and lost focus after closing the keyboard or returning from a dialog.
 
 Agent Mode
 
-- Invite a local agent into one open project. Copy the instructions, add your request and check the pairing numbers before allowing edits.
-- Watch changes in the editor, pause, undo or take over. Keep invitations private. Source review and permission to run code remain separate.
+- Added optional local pairing for one open project. Copy lab-specific instructions, add your request at the end and give them to a trusted local agent. Compare the six digits before allowing edits.
+- Track Lab can show an agent editing road points, placing and transforming scenery, working on mesh geometry and changing gameplay objects.
+- CMC Lab can show an agent creating blocks, connecting wires, editing variables and settings and preparing source changes.
+- Added an activity history, pause, undo and Take Over. Mesh and source editing have separate permissions. A review request hands control back to you. Saving, exporting, compiling and running code still require player action.
 
-Launcher and Player Stats
+Mod Library and Installed Mods
 
-- Play → Home replaces the Start tab. Adjust launcher size in Graphics → Launcher Scaling Adjustment. Windows now declares per-monitor DPI awareness.
-- Choose what Player Stats records after Discord sign-in. Review local tracking, private sync, community totals and platform sharing in Play → My Game → Player Stats → Privacy.
-- Installing a mod continues after you leave the library page. Installed texture packs remain listed in Accurate mode, with a shortcut to Modern when you enable a pack.
+- Fixed one-click installation. Install now continues from download to installation even if you leave the Mod Library page. Keep the launcher open while it finishes.
+- Fixed missing texture packs. Installed packs remain visible when Accurate graphics are selected.
+- Added a renderer warning. Enabling a texture pack in Accurate offers to switch to Modern. A red reminder above the active save label on Play explains why an enabled pack is not visible in game.
+- Fixed the warning title so it fits the modal.
+- Fixed Magic Code settings losing fractional values while dragging a slider. Returning to an editor restores the recent field and scroll position for that package.
+- Fixed search and section scrolling. A short list or an empty search no longer moves the previous long list back to the top when cleared.
+- Fixed SDK shortcut editing. Back cancels key capture before leaving the dialog. Closing the dialog returns focus to the invoking control. Tool actions stay reachable when tabs or notices wrap.
 
-Multiplayer and compatibility
+Player Stats and privacy
 
-- Improved spectator seat exchanges and returns, including cases where the roster update arrives before the handover. Fixed a backlog limit that could interrupt spectator playback during Trophy standings.
-- Reduced first-use overlay stalls. Updated audio queue handling for device changes and recovery.
-- Classic four-player rooms retain their isolated engine. The package no longer needs a separate top-level Classic folder. The Windows updater preserves leftover files in a backup folder.
+- Added a sharing prompt after Discord sign-in. Already signed in? It appears when the launcher first loads your preferences on this device if you have not reviewed them.
+- Choose directly in the prompt. Save your choices, decline all tracking and sharing, ask again next time or open Play → My Game → Player Stats → Privacy. Return there to change your choices later.
+- Local tracking builds your personal history of active time by day and mode, finishes and wins. Pauses, replays and spectating are excluded.
+- Private sync combines that history across devices using your account ID, play intervals, mode, finish timestamps and win results. Turning sync off retains earlier history.
+- Community totals show combined playtime for groups of at least five. Platform sharing uses device type, operating system and client to show which platforms people use. Your latest setup counts for 30 days.
+- Guest activity stays local. Player Stats does not collect real names, email addresses or Discord messages. Profile imports are a separate choice.
+- Fixed Player Stats captions drifting out of alignment across different window widths.
+
+Multiplayer and spectating
+
+- Fixed occupied Adventure seat swaps. A spectator can take an offered seat and return it to the original racer. A voluntary swap is handled separately from returning to a CPU-controlled seat.
+- Fixed a handover failure when the updated roster reached peers before the final swap instruction. Stale or mismatched proposals are still rejected.
+- Fixed spectator catch-up dropping an active checkpoint when scene requests cross. Passive viewers can finish receiving confirmed Trophy standings while the next scene loads.
+- Changed Adventure indicators. Replacement drivers now appear in the right place on the minimap and Trophy results. Personal camera labels stay clear of the leader portrait.
+- Fixed two-player challenge HUDs. Portraits and counters stay inside the shared display, including the egg challenge.
+
+Graphics, sound and saves
+
+- Added Launcher Scaling Adjustment in Graphics. Use automatic scaling, adjust the percentage yourself or reset it. Game resolution and HUD scaling remain separate.
+- Fixed Windows DPI awareness in both the launcher and runtime. Per-monitor scaling avoids Windows stretching a low-resolution picture on high-DPI screens. See [#250](https://github.com/ThatGuyMcd/DKR-R/issues/250).
+- Fixed stale shadow history after camera cuts and kept the original car-loop camera aligned in both stereo views.
+- Changed 1% low FPS reporting to use the time between completed presentations.
+- Reduced the first achievement popup hitch by preparing the desktop overlay earlier and reusing it instead of rebuilding the font atlas each time.
+- Improved audio recovery. Sample-rate conversion retains its fractional position. A rejected audio submission resets the unheard samples and restarts the fade.
+- Changed save handling so checking write permission does not wait on backup disk activity. Diagnostics distinguish successful writes from deferred, suppressed and rejected attempts.
+
+Updates and platform support
+
+- Changed Windows updates. Failed preparation clears only the current attempt's staging files. The updater retires the old managed Classic folder. If unrelated files remain it preserves them in backup, choosing a numbered name if necessary.
+- Changed Classic packaging. The verified four-player engine now ships inside the application resources. It still runs separately from expanded multiplayer. The launcher checks the room, account, ROM and content again before joining or retrying.
+- Changed Android graphics handling. Enhanced-water ray queries are disabled on affected devices and invalid Vulkan pipeline bindings are skipped. This release does not include an Android download.
+- Changed macOS build checks to validate both supplied game payloads and their policies before configuration. The desktop downloads above cover Windows, Linux and Steam Deck.
+- Updated the repository with consolidated source and test fixtures, platform guides, release documentation and checks for the editor resources, privacy choices, spectator handovers and updater migration.
+
+Web Launcher
+
+The [Web Launcher](https://positron-portal.com/dkr-r/play/) is maintained and deployed separately. Installing this desktop release does not update the website. Track Lab and CMC Lab are desktop editors.
 
 Installation
 

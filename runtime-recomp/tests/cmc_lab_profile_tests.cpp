@@ -24,7 +24,7 @@ template <typename F> void rejects(F action) {
 } // namespace
 
 int main(int argc, char** argv) {
-    const auto home = fs::absolute(fs::temp_directory_path()) / ("cmc-lab-" + std::to_string(std::random_device{}()));
+    const auto home = fs::canonical(fs::temp_directory_path()) / ("cmc-lab-" + std::to_string(std::random_device{}()));
     check(fs::create_directory(home));
     const auto jobs = home / "cmc-lab" / "jobs";
     const auto file = jobs / "job-10" / "demo.nrm";
