@@ -3660,6 +3660,7 @@ if(BUILD_TESTING)
         add_executable(
             DKRCustomTracksRuntimeTests
             tests/custom_tracks_runtime_tests.cpp
+            src/game/producer_snapshot.cpp
             tests/offline_mod_test_boundaries.cpp
             src/game/custom_tracks_hooks.cpp
             src/game/custom_tracks.cpp
@@ -3673,7 +3674,11 @@ if(BUILD_TESTING)
                 "${DKR_RT64_SOURCE}/src/contrib"
                 "${DKR_DEPENDENCIES_DIR}/n64-modern-runtime/N64Recomp/include"
         )
+        target_link_libraries(DKRCustomTracksRuntimeTests PRIVATE ultramodern librecomp)
         target_compile_definitions(DKRCustomTracksRuntimeTests PRIVATE DKR_EXPERIMENTAL_RACE_TEST)
+        if(WIN32)
+            target_compile_definitions(DKRCustomTracksRuntimeTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+        endif()
         dkr_guest_symbols(DKRCustomTracksRuntimeTests)
         add_test(NAME DKRCustomTracksRuntime COMMAND DKRCustomTracksRuntimeTests)
         add_executable(
