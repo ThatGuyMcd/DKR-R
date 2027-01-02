@@ -36,3 +36,6 @@ b0ad5118d924c5dd3067072a7f4ccc36c74b155e
 
 # Finish formatting v1.0.29 launcher and gameplay changes.
 13d18bd6c457fdcf66aa9a8cd29f8ded533e8b63
+
+# Format Windows updater staging tests and package imports.
+b78e0f686a06a8403a6ebf644cd70e17cb7211bd

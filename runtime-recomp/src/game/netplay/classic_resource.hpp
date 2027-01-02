@@ -35,7 +35,7 @@ inline std::vector<std::uint8_t> block(std::istream& in, std::uint64_t limit) {
 
 // The pinned manifest covers every path, link target and file digest. No
 // archive-supplied path is interpreted until the complete index authenticates.
-inline fs::path unpack(const fs::path& pack, const fs::path& config, const std::string& pin) {
+inline fs::path unpack(const fs::path& pack, const fs::path& config, const std::string& pin, bool creator = false) {
     namespace u = dkr::updates;
     require(config.is_absolute() && pack.is_absolute() && pin.size() == 64);
     u::require_private_tree(config);
@@ -52,9 +52,10 @@ inline fs::path unpack(const fs::path& pack, const fs::path& config, const std::
     const auto cache = config / "engine-cache";
     fs::create_directory(cache);
     u::require_private_tree(cache);
-    const auto root = cache / pin;
+    // Keep portable creator paths short. Every cache hit still checks the entire pinned tree.
+    const auto root = cache / (creator ? "c-" + pin.substr(0, 12) : pin);
     const bool install = !fs::exists(fs::symlink_status(root));
-    const auto stage = install ? cache / (pin + ".partial") : root;
+    const auto stage = install ? cache / (root.filename().string() + ".partial") : root;
     if (install)
         require(fs::create_directory(stage));
     try {
