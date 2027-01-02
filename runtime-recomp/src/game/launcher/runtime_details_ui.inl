@@ -261,7 +261,7 @@ void DrawTexturePackLibrary(float width) {
                 bool enabled = pack.enabled;
                 if (SettingsCheck("##enabled", pack.name, &enabled, column - 32.0F, {},
                                   busy || pack.hidden || !pack.compatible)) {
-                    texture_packs::set_enabled(pack.id, enabled);
+                    RequestTexturePackToggle(pack);
                 }
                 ImGui::SetCursorScreenPos({card.x + 16.0F, card.y + 16.0F + name_height + 8.0F});
                 const std::string type = texture_packs::format_name(pack.format);
@@ -362,11 +362,13 @@ void DrawTexturesPage(float width, bool embedded = false) {
     ++g_settings_regular_labels;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0F, 0.0F});
     {
-        if (modern) {
-            DrawTexturePackLibrary(width);
-        } else {
-            DetailText("Requires Modern graphics.", width, kSetMuted);
+        if (!modern) {
+            DetailText(std::string("Using texture packs in-game: ") +
+                           dkr::localisation::source("Requires Modern graphics.").data(),
+                       width, kSetMuted);
+            PaddockGap(12.F);
         }
+        DrawTexturePackLibrary(width);
     }
     ImGui::PopStyleVar();
     --g_settings_regular_labels;

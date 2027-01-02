@@ -8,6 +8,8 @@
 // See THIRD_PARTY.md and GOLDEN-BALLOON-NOTICE.txt for provenance/permission.
 namespace dkr::runtime::hud::reference {
 inline constexpr std::uint8_t kPassVariant = 3; // 0/1/2 remain quadrant-only.
+// HudWidget variants are independent of the surrounding HudPass variant.
+inline constexpr std::uint8_t kSharedChallengeStrip = 1;
 enum class Mode { Race, TimeTrial, Boss, Challenge, Hub };
 using Row = std::array<int, 5>;
 inline constexpr Row left{-1, -1, -1, -1, -1}, centre{0, 0, 0, 0, 0}, right{1, 1, 1, 1, 1};
@@ -61,6 +63,12 @@ constexpr Mode mode(groups::Scenario scenario) {
         return Mode::Race;
     }
 }
+// Retail lays the two-player challenge list out vertically on the right.
+// Its anchor and its texture rectangles must use the same full-surface basis.
+constexpr bool shared_challenge_strip(groups::Scenario scenario, Widget widget, bool two_player, bool general_pass) {
+    return two_player && general_pass && mode(scenario) == Mode::Challenge &&
+           (groups::canonical_widget(scenario, widget) == Widget::ChallengePortrait || widget == Widget::BananaCounter);
+}
 constexpr int anchor(std::size_t element, Widget widget, groups::Scenario scenario, bool two_player, bool general_pass,
                      float authored_x = 0.0F) {
     // Requested DKR-R override: retail draws slot 33 twice at opposite Xs.
@@ -81,11 +89,7 @@ constexpr int anchor(std::size_t element, Widget widget, groups::Scenario scenar
     // deliberately keeps its authored edge placement.
     if (widget == Widget::Stopwatch && general_pass && scenario != groups::Scenario::TimeTrial)
         return 0;
-    // Golden Balloon gates its table to one viewport. DKR's two-player shared
-    // challenge list is a right-hand vertical strip, unlike the centred 1P row.
-    if (two_player && general_pass && mode(scenario) == Mode::Challenge &&
-        (widget == Widget::ChallengePortrait || widget == Widget::Treasure || widget == Widget::EggChallenge ||
-         widget == Widget::BattleBananas || widget == Widget::BananaCounter))
+    if (shared_challenge_strip(scenario, widget, two_player, general_pass))
         return 1;
     if (element < anchors.size())
         return anchors[element][static_cast<std::size_t>(mode(scenario))];

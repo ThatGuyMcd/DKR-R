@@ -1,4 +1,6 @@
 #include "custom_tracks.hpp"
+#include "autopilot_symbols.hpp"
+extern "C" void dkr_track_ai_routes(std::uint8_t*, unsigned);
 #include "game_payload.hpp"
 #include "revision_addresses.hpp"
 #include "shadow_symbols.hpp"
@@ -118,7 +120,7 @@ int main() {
     const auto folder = root / "tracks" / "test.dkrmap";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "manifest.json")
-        << R"({"schemaVersion":1,"id":"test","name":"Test","adds":[{"section":"LEVEL_HEADERS","file":"header.bin"},)"
+        << R"({"schemaVersion":1,"id":"test","name":"Test","aiRoutes":[[2,4,50,0,1,0]],"adds":[{"section":"LEVEL_HEADERS","file":"header.bin"},)"
            R"({"section":"LEVEL_MODELS","file":"model.bin"}]})";
     std::string header(196, '\0');
     header[0x37] = 73; // Inherit Ancient Lake's retail object maps.
@@ -284,6 +286,38 @@ int main() {
         prepare(custom);
         assert(MEM_W(4, slot(1)) == 0x6CAE00); // 0x80800000 - 0x80135200
         assert(MEM_W(4, addr(pool)) == 2 && MEM_W(12, addr(pool)) == 0x2D2C10 + 0x400000);
+        {
+            namespace sym = dkr::runtime::netplay::experimental::check_autopilot_symbols;
+            unsigned rev = rev80() ? 80 : 77;
+            const auto& a = rev80() ? sym::symbols80 : sym::symbols77;
+            auto backup = memory;
+            constexpr unsigned ports = 0x80310000, gates = ports + 256;
+            MEM_W(0, addr(a.racer_count)) = 4;
+            MEM_W(0, addr(a.racers_by_port)) = ports;
+            MEM_W(0, addr(a.checkpoint_count)) = 8;
+            MEM_W(0, addr(a.checkpoints)) = gates;
+            MEM_B(58, addr(gates + 2 * 60)) = 8;
+            MEM_B(58, addr(gates + 8 * 60)) = 2;
+            auto base = [](unsigned i) { return 0x80320000u + i * 1024; };
+            for (unsigned i = 0; i < 4; ++i) {
+                unsigned obj = base(i), racer = obj + 128;
+                std::memset(rdram + (obj - 0x80000000u), 0, 1024);
+                MEM_W(i * 4, addr(ports)) = obj;
+                MEM_H(0x48, addr(obj)) = 1;
+                MEM_W(0x64, addr(obj)) = racer;
+                MEM_H(0, addr(racer)) = i ? -1 : 0;
+                MEM_B(0x192, addr(racer)) = 2;
+                MEM_B(0x1D6, addr(racer)) = i == 3 ? 1 : 0;
+            }
+            auto alt = [&](unsigned i) { return int(MEM_BU(0x1C8, addr(base(i) + 128))); };
+            dkr_track_ai_routes(rdram, rev);
+            assert(!alt(0) && !alt(1) && alt(2) && !alt(3));
+            for (unsigned i = 0; i < 4; ++i)
+                MEM_B(0x193, addr(base(i) + 128)) = 1;
+            dkr_track_ai_routes(rdram, rev);
+            assert(!alt(0) && alt(1) && !alt(2) && !alt(3));
+            std::copy(backup.begin(), backup.end(), memory.begin());
+        }
         auto grown = memory;
         prepare(custom); // restarts and later loads keep the grown pool
         assert(memory == grown);

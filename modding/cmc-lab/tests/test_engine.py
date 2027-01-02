@@ -237,6 +237,28 @@ class EngineTests(unittest.TestCase):
         p["resources"] = [{"id": "bad", "path": "../file"}]
         self.assertTrue(errors(p))
 
+    def test_local_main_source(self):
+        draft = new_project("sdk:guide-starting-bananas")
+        original = generate(draft)
+        edited = original["main.c"].replace("value + 0.5", "value + 0.25")
+        self.assertNotEqual(edited, original["main.c"])
+        draft["mainSource"] = edited
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "local.cmclab"
+            save(path, draft)
+            restored = read_json(path)
+            self.assertEqual(generate(restored), dict(original, **{"main.c": edited}))
+            archive = path.with_suffix(".zip")
+            export_source(restored, path, archive)
+            with zipfile.ZipFile(archive) as package:
+                self.assertEqual(package.read("main.c").decode(), edited)
+        for invalid in [False, None, "x" * 262145, "x\0y"]:
+            self.assertTrue(errors(dict(draft, mainSource=invalid)))
+        self.assertTrue(errors(dict(draft, sdk="2.1")))
+        self.assertTrue(errors(dict(draft, mode="graph")))
+        del draft["mainSource"]
+        self.assertEqual(generate(draft), original)
+
     def test_atomic_save(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "p.cmclab"

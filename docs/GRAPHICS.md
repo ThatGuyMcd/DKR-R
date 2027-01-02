@@ -1,5 +1,10 @@
 # Graphics and camera settings
 
+Windows uses per-monitor DPI awareness. In **Launcher Scaling Adjustment**,
+use automatic sizing or adjust the percentage manually. This changes the
+launcher independently of gameplay resolution. For replacement texture packs,
+choose Modern. The launcher offers to switch when enabling one in Accurate.
+
 Use **Graphics** in the launcher or overlay. The same settings are available
 in both, with the game kept visible behind the overlay.
 

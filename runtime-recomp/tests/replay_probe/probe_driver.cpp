@@ -1205,8 +1205,9 @@ class Component final : public SceneSimulation {
         }
         const auto& drawn = dkr::faces::portrait_draws;
         auto vacant = unsigned(dkr::runtime::netplay::links::menu_control::vacant_seats);
-        if (dkr_probe_jv_active(ram_.data()))
-            vacant |= dkr_eight_word(ram_.data(), DKR_EIGHT_JV_DEPARTED);
+        const auto departed =
+            dkr_probe_jv_active(ram_.data()) ? dkr_eight_word(ram_.data(), DKR_EIGHT_JV_DEPARTED) & racer_mask_ : 0U;
+        vacant |= departed;
         if (menu_tick_active() && drawn.standings) {
             badges = {};
             badges.rankings = true;
@@ -1219,9 +1220,15 @@ class Component final : public SceneSimulation {
                    !(vacant & (1U << drawn.leader))) {
             badges.leader = drawn.leader;
         }
-        for (unsigned port = 0; port < badges.dots.size(); ++port)
-            if (vacant & (1U << port))
-                badges.dots[port] = {};
+        // Never carry the disconnect symbol into vehicle selection, the
+        // track chooser or a hub with a compacted set of active drivers.
+        namespace jv_scene = dkr::runtime::netplay::jointventure;
+        const auto scene_kind = static_cast<jv_scene::Scene>(dkr_probe_jv_scene(ram_.data()));
+        const bool show_substitutes = menu_tick_active() ? drawn.standings
+                                                         : scene_kind == jv_scene::Scene::Race ||
+                                                               scene_kind == jv_scene::Scene::Boss ||
+                                                               scene_kind == jv_scene::Scene::Challenge;
+        dkr::faces::apply_seats(badges, vacant, show_substitutes ? departed : 0U);
         dkr::faces::publish(badges);
         if (dkr::voice::room.wants_positions.load(std::memory_order_relaxed)) {
             namespace jv = dkr::runtime::netplay::jointventure;

@@ -70,6 +70,13 @@ struct Plan {
     bool own_view = false;
     bool hub = false;
 };
+// The hub leader's portrait occupies the top right of the 320 x 240 HUD.
+// Use the projected label's right edge, including its icon and visitor text.
+// Do not pull a racer outside the top of the view back onto the screen.
+constexpr float HubPortraitBottom = 56.F;
+constexpr bool hits_hub_portrait(const Plan& plan, float right, float top, float original_bottom) {
+    return plan.own_view && plan.hub && original_bottom > 0.F && right > 256.F && top < HubPortraitBottom;
+}
 // HudElement_LapText animates in absolute screen coordinates. Match the
 // single-camera endpoints while retaining each word's distance to its stop.
 // The 5th-8th cameras already own a single-player HUD.

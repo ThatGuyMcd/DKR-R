@@ -707,6 +707,13 @@ if(DKR_RUNTIME_BUILD_RT64)
         dkr_stage_patch(
             plume
             "${CMAKE_BINARY_DIR}/generated/android-resource-failures"
+            android-pipeline-binding
+            "${DKRPORT_ROOT}/patches/android/vulkan-pipeline-binding.patch"
+            src/contrib/plume/plume_vulkan.cpp
+        )
+        dkr_stage_patch(
+            plume
+            "${CMAKE_BINARY_DIR}/generated/android-pipeline-binding"
             android-capability-preflight
             "${DKRPORT_ROOT}/patches/android/vulkan-capability-preflight.patch"
             src/contrib/plume/plume_vulkan.cpp
@@ -1577,6 +1584,9 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
             src/game/runtime_rice_texture_import.cpp
             src/game/textures/runtime_texture_packs.cpp
             src/game/runtime_ui.cpp
+            src/game/cmc_lab/editor.cpp
+            src/game/cmc_lab/resources.cpp
+            src/game/cmc_lab/test_runner.cpp
             src/game/track_lab/editor.cpp
             src/game/track_lab/export.cpp
             src/game/track_lab/import.cpp
@@ -1657,6 +1667,9 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
         )
         if(WIN32)
             target_sources(DKRPortGame PRIVATE resources/dkr-r.rc)
+            if(MSVC)
+                target_sources(DKRPortGame PRIVATE resources/dkr-r.manifest)
+            endif()
             string(REPLACE "." "," DKR_RELEASE_RESOURCE_VERSION "${DKR_RELEASE_VERSION_NUMERIC}")
             set_property(
                 SOURCE resources/dkr-r.rc
@@ -3600,6 +3613,7 @@ if(BUILD_TESTING)
     add_test(NAME DKRAdventureTrophyHandoff COMMAND DKRAdventureTrophyHandoffTests)
 
     dkr_add_game_test(DKRAchievementAccount achievement_account_tests.cpp)
+    dkr_add_game_test(DKRPlayerStatsPrivacy player_stats_privacy_tests.cpp "${DKR_RT64_SOURCE}/src/contrib")
 
     add_executable(DKRRendererUploadTests tests/renderer_upload_tests.cpp)
     target_include_directories(DKRRendererUploadTests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src/game")
@@ -4137,7 +4151,9 @@ if(BUILD_TESTING AND NOT ANDROID AND TARGET DKRLegacyModCore)
         src/game/track_lab/export.cpp
         src/game/track_lab/import.cpp
     )
-    target_link_libraries(DKRTrackLabTools PUBLIC DKRLegacyModCore)
+    target_link_libraries(DKRTrackLabTools PUBLIC DKRLegacyModCore DKRCustomMagicCodes)
+    add_executable(DKRIncludedCodesTests tests/included_codes_tests.cpp)
+    target_link_libraries(DKRIncludedCodesTests PRIVATE DKRTrackLabTools)
     target_include_directories(DKRTrackLabTools PUBLIC src/game "${DKR_LIBDATACHANNEL_SOURCE}/deps/json/include")
     add_executable(DKRTrackLabExportTests tests/track_lab_export_tests.cpp)
     add_executable(DKRTrackLabWorkshopTests tests/track_lab_workshop_tests.cpp)

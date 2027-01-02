@@ -7,10 +7,22 @@ its current name until you leave. A failed save keeps your draft for retrying.
 
 ## Player Stats
 
-Go to **Play → My Game → Player Stats** to see time spent offline, in hosted
-sessions and in public rooms. Guest activity stays on the device. Account
-sync, contributing to community totals and sharing your platform are separate
-opt-ins. **My Stats** opens your account page.
+Open **Play → My Game → Player Stats → Privacy** to change your choices.
+The launcher asks when it loads your stats settings after Discord sign-in, including
+on the first launch for existing accounts that have not reviewed them on this device.
+Choose directly in the prompt, open Privacy, decline all or ask again next time.
+While review is pending this device pauses signed-in stats collection and reporting.
+
+| Choice | What it does and why |
+| --- | --- |
+| Track on this device | Builds your local history of active time by day and mode (offline, hosted or public), finishes and wins. Pauses, spectating and replays are excluded. |
+| Sync privately | Combines your activity across devices. DKR-R receives your account ID, play intervals by day and mode, finish timestamps and whether you won. Turning sync off leaves earlier history intact. |
+| Community totals | Uses synced playtime to show how much the community plays. Only combined totals for groups of at least five are shown. |
+| Share my platform | Sends device type, operating system and client for charts showing which platforms people use. Your latest setup counts for 30 days. |
+
+Tracking is set per device. The other choices apply across your account. Guest
+activity stays local. Player Stats does not collect real names, email addresses
+or Discord messages. Discord profile imports are a separate choice.
 
 ## Pictures and friends
 

@@ -161,8 +161,7 @@ void DrawSdk2Console(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& s
         }
         if (ImGui::GetContentRegionAvail().x >= 288)
             ImGui::SameLine();
-        if (ImGui::Button("Cancel", {140, 40}))
-            ImGui::CloseCurrentPopup();
+        Sdk2CancelButton(140.F);
         ImGui::EndPopup();
     }
     if (ImGui::Button(draft.recording ? "Stop recording" : "Record command macro", {230, 40})) {
@@ -187,8 +186,7 @@ void DrawSdk2Console(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& s
         }
         if (ImGui::GetContentRegionAvail().x >= 288)
             ImGui::SameLine();
-        if (ImGui::Button("Cancel", {140, 40}))
-            ImGui::CloseCurrentPopup();
+        Sdk2CancelButton(140.F);
         ImGui::EndPopup();
     }
     ImGui::EndDisabled();

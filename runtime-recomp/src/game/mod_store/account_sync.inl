@@ -12,6 +12,7 @@ void bind_collection() {
     if (collection_owner != id) {
         badges::select_profile(id, ++collection_generation);
         collection_owner = std::move(id);
+        dkr::play_stats::enabled = false;
         dkr::play_stats::reset_profile();
         dkr::play_stats::panel.take();
         dkr::play_stats::panel.show({});
@@ -183,7 +184,7 @@ void sync_player_stats(std::stop_token stop) {
             count = std::exchange(ps::used, 0U);
             std::copy_n(ps::buffer.begin(), count, pending.begin());
         }
-        if (!count || !loaded || !page.local.value("track", true))
+        if (!count || !loaded || ps::needs_review(page) || !page.local.value("track", true))
             return;
         const auto directory = dkr::online::view();
         const int kind = directory && !directory->official_room.empty() ? 2 : 1;
@@ -224,7 +225,9 @@ void sync_player_stats(std::stop_token stop) {
                     ps::enabled = false;
                 } else {
                     loaded = true;
-                    ps::enabled = page.local.value("track", true);
+                    std::lock_guard account_guard(mutex);
+                    if (seen == collection_generation)
+                        ps::enabled = !ps::needs_review(page) && page.local.value("track", true);
                 }
                 refresh = loaded && !profile.empty();
                 publish_stats();
@@ -235,9 +238,20 @@ void sync_player_stats(std::stop_token stop) {
             drain();
             if (dirty && Clock::now() >= save_at)
                 save();
-            auto action = ps::panel.take();
+            ps::Choices choices;
+            Change action;
+            {
+                std::lock_guard account_guard(mutex);
+                if (seen != collection_generation)
+                    continue;
+                action = ps::panel.take(&choices);
+            }
+            if (ps::needs_review(page) && action != Change::none && action != Change::refresh &&
+                action != Change::review)
+                continue;
             if (action == Change::track) {
                 page.local["track"] = !page.local.at("track").get<bool>();
+                page.local["trackChosen"] = true;
                 ps::enabled = page.local.at("track").get<bool>();
                 ++ps::generation;
                 dirty = true;
@@ -256,6 +270,8 @@ void sync_player_stats(std::stop_token stop) {
                 queue.erase(queue.begin());
                 dirty = true;
             }
+            if (ps::needs_review(page) && action == Change::none && !refresh)
+                continue;
             if (action == Change::none && (Clock::now() < next || (!refresh && queue.empty())))
                 continue;
             page.busy = true;
@@ -279,6 +295,42 @@ void sync_player_stats(std::stop_token stop) {
                     save();
                 }
             };
+            if (action == Change::review) {
+                if (!ps::needs_review(page) || choices.account != page.account || choices.revision != prefs.at("rev"))
+                    throw Error("Refresh activity preferences before saving.");
+                const bool share = choices.sync && choices.share;
+                if (choices.sync != prefs.at("sync") || share != prefs.at("share") ||
+                    choices.platform != prefs.at("platform"))
+                    apply(post({{"action", "preferences"},
+                                {"rev", choices.revision},
+                                {"sync", choices.sync},
+                                {"share", share},
+                                {"platform", choices.platform},
+                                {"confirm", true}})
+                              .at("prefs"));
+                if (choices.sync != prefs.at("sync") || share != prefs.at("share") ||
+                    choices.platform != prefs.at("platform"))
+                    throw Error("Activity preferences changed.");
+                auto reviewed = page.local;
+                reviewed["track"] = choices.track;
+                reviewed["reviewedSharing"] = true;
+                write_json(path, reviewed);
+                page.local = std::move(reviewed);
+                dirty = false;
+                {
+                    std::lock_guard account_guard(mutex);
+                    if (seen != collection_generation)
+                        continue;
+                    ps::reset_profile();
+                    ps::enabled = choices.track;
+                }
+                page.busy = false;
+                page.status.clear();
+                refresh = true;
+                next = Clock::time_point{};
+                publish_stats();
+                continue;
+            }
             if (action == Change::sync || action == Change::share || action == Change::platform) {
                 bool sync = prefs.at("sync"), share = prefs.at("share"), platform = prefs.at("platform");
                 if (action == Change::sync)
@@ -300,6 +352,14 @@ void sync_player_stats(std::stop_token stop) {
                 page.remote = post({{"action", "read"}});
                 apply(page.remote.at("activity").at("prefs"));
                 refresh = false;
+            }
+            // A signed-in profile must review the choices before any activity or platform report.
+            if (ps::needs_review(page)) {
+                page.busy = false;
+                page.status.clear();
+                next = Clock::now() + 45s;
+                publish_stats();
+                continue;
             }
             const bool upload = prefs.at("sync").get<bool>() && !queue.empty();
             if (upload || (read && prefs.at("platform").get<bool>())) {

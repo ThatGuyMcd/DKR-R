@@ -181,6 +181,40 @@ void DrawGraphicsPage(float available_width, bool live) {
         SettingsHelp(state.status, width, kSetWarm);
         PaddockGap(8.F);
     }
+#if !defined(__ANDROID__) && !defined(DKR_IOS)
+    if (!live && state.section == 0) {
+        SettingsCard(width, [&](float inner) {
+            SettingsCardHead("Launcher Scaling Adjustment", "Resize menus and text without changing the game or HUD.",
+                             inner);
+            if (SettingsCheck("##launcher-auto", "Automatic scaling", &g_launcher_auto_scale, inner,
+                              "Fit the launcher to your window. Turn off to choose a size.")) {
+                if (!g_launcher_auto_scale)
+                    g_launcher_scale_percent =
+                        std::clamp(int(std::lround(g_launcher_scale * 100.F)), 75, kLauncherMaxPercent);
+                g_launcher_scale_dirty = true;
+            }
+            PaddockGap(10.F);
+            const int actual = int(std::lround(g_launcher_scale * 100.F));
+            int percent = g_launcher_auto_scale ? actual : g_launcher_scale_percent;
+            if (SettingsRange(
+                    "##launcher-scale", "Launcher size", &percent, 75, kLauncherMaxPercent, inner,
+                    [](int value) { return SettingsRangeValue{std::to_string(value), "%"}; },
+                    "Release to apply. Smaller windows limit the maximum size.", g_launcher_auto_scale)) {
+                g_launcher_scale_percent = percent;
+                g_launcher_scale_dirty = true;
+            }
+            if (!g_launcher_auto_scale && actual != percent)
+                SettingsHelp("Current size: " + std::to_string(actual) + "%", inner);
+            PaddockGap(10.F);
+            if (SettingsButton("Reset to automatic")) {
+                g_launcher_auto_scale = true;
+                g_launcher_scale_percent = 100;
+                g_launcher_scale_dirty = true;
+            }
+        });
+        PaddockGap(10.F);
+    }
+#endif
     if (state.section == 1)
         SettingsCard(width, [&](float inner) {
             SettingsCardHead("Performance presets", "Choose a preset, then select Apply.", inner);

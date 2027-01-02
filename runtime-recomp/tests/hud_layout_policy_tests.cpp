@@ -1,4 +1,5 @@
 #include "hud_layout_policy.hpp"
+#include "hud/hud_rectangle_layout.hpp"
 #include "hud_reference_layout.hpp"
 #include "runtime_hud_layout.hpp"
 #include "virtual_pak_policy.hpp"
@@ -11,6 +12,33 @@
 using namespace dkr::runtime;
 
 int main() {
+    using hud::Widget;
+    using hud::groups::Scenario;
+    for (Scenario scene : {Scenario::Battle, Scenario::Treasure, Scenario::Eggs}) {
+        for (Widget widget : {Widget::ChallengePortrait, Widget::EggChallenge, Widget::Treasure, Widget::BattleBananas,
+                              Widget::BananaCounter}) {
+            assert(hud::reference::shared_challenge_strip(scene, widget, true, true));
+            assert(hud::reference::anchor(0, widget, scene, true, true) == 1);
+            assert(!hud::reference::shared_challenge_strip(scene, widget, false, true));
+            assert(!hud::reference::shared_challenge_strip(scene, widget, true, false));
+        }
+        assert(!hud::reference::shared_challenge_strip(scene, Widget::Minimap, true, true));
+        assert(!hud::reference::shared_challenge_strip(scene, Widget::ChallengeFinish, true, true));
+    }
+    for (Scenario scene : {Scenario::Race, Scenario::Boss, Scenario::Adventure, Scenario::TimeTrial})
+        assert(!hud::reference::shared_challenge_strip(scene, Widget::BananaCounter, true, true));
+    // The 32-unit portrait starts at X 263. A widescreen shared strip must
+    // keep the same 25-unit margin as the original 320x240 layout.
+    for (float aspect : {4.F / 3.F, 16.F / 10.F, 1280.F / 752.F, 16.F / 9.F, 21.F / 9.F, 32.F / 9.F}) {
+        const auto anchor = hud::reference::transform(hud::LayoutMode::FitToViewport, aspect, 1, 0, false);
+        const auto t = hud::groups::full_surface_rectangle(anchor, aspect);
+        const auto rect = hud::groups::transform_rectangle(t, 263 * 4, 17 * 4, 295 * 4, 49 * 4, 1024, 1024, 0);
+        const auto cover = aspect / (4.F / 3.F);
+        assert(std::abs((1280 - rect.lrx) * cover - 25 * 4) <= 1.5F);
+        assert(std::abs((rect.lrx - rect.ulx) * cover - 32 * 4) <= 3.F);
+        assert(rect.uly == 17 * 4 && rect.lry == 49 * 4 && rect.dtdy == 1024);
+        assert(std::abs(rect.dsdx - 1024 * cover) < 0.51F);
+    }
     for (float aspect : {4.F / 3.F, 16.F / 10.F, 16.F / 9.F}) {
         for (auto element : {26U, 34U, 59U}) {
             const auto shared =

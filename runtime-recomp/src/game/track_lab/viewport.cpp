@@ -746,6 +746,33 @@ void guides(ImDrawList* draw, const Viewport& view, const Project& project, cons
         }
     }
     if (opt.ai && n > 1 && uses_gates(project)) {
+        if (!project.customMesh && project.mode == "race") {
+            for (size_t i = 0; i < project.route.size(); ++i) {
+                const auto& b = project.route[i];
+                if (b.bends.empty() || !b.forkSide)
+                    continue;
+                size_t end = i + 1;
+                while (end < project.route.size() && project.route[end].forkSide == b.forkSide)
+                    ++end;
+                const auto colour = b.dynamicAI ? gold : b.branchAI ? mint : IM_COL32(155, 160, 178, 210);
+                auto last = b.pos;
+                for (const auto& bend : b.bends) {
+                    segment(last, bend.pos, colour, 3.f);
+                    last = bend.pos;
+                }
+                const auto finish = project.route[end % project.route.size()].pos;
+                segment(last, finish, colour, 3.f);
+                const auto start = view.project(b.pos), stop = view.project(finish);
+                if (start.visible)
+                    label(draw, start.x, start.y - 24,
+                          b.dynamicAI  ? "Choose each lap"
+                          : b.branchAI ? "Shortcut"
+                                       : "Players only",
+                          colour);
+                if (stop.visible)
+                    label(draw, stop.x, stop.y - 24, "Rejoin", colour);
+            }
+        }
         const auto original = source_guides(project);
         auto lane = [&](int i, int l) {
             if (original.lanes.size() == project.samples.size())
@@ -807,8 +834,43 @@ void guides(ImDrawList* draw, const Viewport& view, const Project& project, cons
     };
     if (opt.ai && !manual && (uses_gates(project) || arena_nodes(project)))
         numbered(project.samples, opt.selectedGate, true);
-    if (opt.route)
+    if (opt.route) {
+        if (!project.customMesh && project.mode == "race") {
+            const int n = int(project.samples.size());
+            int v = (n + 1) * (project.across + 3);
+            size_t anchor = 0;
+            for (int i = 0; i < n;) {
+                int end = i + 1;
+                while (end < n && project.samples[end].forkSide == project.samples[i].forkSide)
+                    ++end;
+                if (project.samples[i].forkSide) {
+                    int count = end - i;
+                    int rings = count * std::max(1, (8 + count - 1) / count);
+                    while (anchor < project.route.size() && !project.route[anchor].forkSide)
+                        ++anchor;
+                    if (anchor == project.route.size())
+                        break;
+                    rings = project.route[anchor].branchRings(rings);
+                    const int side = project.route[anchor].forkSide;
+                    while (anchor < project.route.size() && project.route[anchor].forkSide == side)
+                        ++anchor;
+                    if (v < 0 || size_t(v + (rings + 1) * 2) > project.mesh.vertices.size())
+                        break;
+                    auto centre = [&](int j) {
+                        return scale(plus(project.mesh.vertices[j].pos, project.mesh.vertices[j + 1].pos), .5f);
+                    };
+                    for (int k = 0; k < rings; ++k, v += 2)
+                        segment(centre(v), centre(v + 2), mint, 3.f);
+                    auto pos = view.project(centre(v - 2 * (rings / 2)));
+                    if (pos.visible)
+                        label(draw, pos.x, pos.y, project.samples[i].forkSide < 0 ? "Left" : "Right", mint);
+                    v += 2;
+                }
+                i = end;
+            }
+        }
         numbered(project.route, opt.selectedPoint, false);
+    }
     if (opt.objects) {
         auto object = [&](int i) {
             const auto& obj = project.objects[i];

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "device_rate.hpp"
+#include "online_audio_clock.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -21,6 +24,22 @@ constexpr std::size_t online_prime_frames(unsigned hz, unsigned blocks, std::siz
 constexpr bool stale_online_audio(std::size_t queued, unsigned hz, unsigned blocks, std::size_t callback) {
     return hz && queued > online_prime_frames(hz, blocks, callback) + hz / 10U;
 }
+
+// SDL2 reports the source frames still queued, including any host correction.
+// Drained frames have left the SDL queue. Hardware latency is downstream.
+struct PlaybackCounters {
+    std::uint64_t source = 0, submitted = 0, discarded = 0, drains = 0, resyncs = 0;
+
+    std::uint64_t dequeued(std::size_t queued) const {
+        const auto accounted = discarded + queued;
+        return submitted > accounted ? submitted - accounted : 0;
+    }
+    void discard(std::size_t queued) {
+        discarded += queued;
+        ++resyncs;
+    }
+};
+
 struct AudioRestart {
     unsigned left = 0, total = 0;
     void recover(unsigned hz) {
@@ -33,6 +52,14 @@ struct AudioRestart {
         return 1.F - float(left) / float(total);
     }
 };
+
+// A rejected submit does not invalidate samples SDL already owns. Re-prime
+// only the local state that advanced while mixing the unheard buffer.
+inline void rejected_submit(DeviceRate& converter, OnlineAudioClock& clock, AudioRestart& fade, unsigned rate) {
+    converter.reset();
+    clock = {};
+    fade.recover(rate);
+}
 
 constexpr float clamp_mix_volume(float volume) {
     return std::clamp(volume, 0.0F, 1.0F);

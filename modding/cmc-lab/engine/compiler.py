@@ -149,6 +149,14 @@ def validate(p, source_map=False, _analysis=None):
 
     try:
         contracts.structure(p)
+        if "mainSource" in p:
+            text = p["mainSource"]
+            if p.get("sdk") != "2.2" or p.get("mode") != "source":
+                err("Editing main.c requires an SDK 2.2 source project")
+            elif not isinstance(text, str) or "\0" in text or len(text.encode("utf8")) > 256 * 1024:
+                err("main.c must be UTF-8 text up to 256 KiB without null bytes")
+            elif p.get("example") in EXAMPLES and not (SDK / "examples" / p["example"] / "main.c").is_file():
+                err("The installed example has no main.c")
         if p.get("mode") == "source":
             if (
                 p.get("example") not in EXAMPLES
@@ -493,11 +501,14 @@ def generate(p):
     if any(x["severity"] == "error" for x in issues):
         raise ValueError("Validation failed: " + "; ".join(x["message"] for x in issues if x["severity"] == "error"))
     if p.get("mode") == "source":
-        return {
+        files = {
             f.relative_to(project_sdk(p) / "examples" / p["example"]).as_posix(): f.read_text(encoding="utf8")
             for f in (project_sdk(p) / "examples" / p["example"]).rglob("*")
             if f.is_file() and f.suffix not in (".pyc", ".py")
         }
+        if "mainSource" in p:
+            files["main.c"] = p["mainSource"]
+        return files
     m = p["metadata"]
     t = p["target"]
     opts = {s["id"]: s for s in p.get("settings", [])}

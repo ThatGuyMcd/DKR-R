@@ -14,6 +14,18 @@ namespace {
 // the viewer's entry and player 1's exchanged.
 void own_view_labels() {
     namespace ov = dkr::runtime::online_view;
+    ov::Plan hub{};
+    hub.own_view = hub.hub = true;
+    // The visitor's name starts clear but its last letters cross the portrait.
+    assert(ov::hits_hub_portrait(hub, 286.F, 49.F, 54.F));
+    assert(!ov::hits_hub_portrait(hub, 286.F, 56.F, 61.F));
+    assert(!ov::hits_hub_portrait(hub, 256.F, 49.F, 54.F));
+    assert(!ov::hits_hub_portrait(hub, 286.F, -8.F, -1.F));
+    hub.own_view = false;
+    assert(!ov::hits_hub_portrait(hub, 286.F, 49.F, 54.F));
+    hub.own_view = true;
+    hub.hub = false;
+    assert(!ov::hits_hub_portrait(hub, 286.F, 49.F, 54.F));
     for (unsigned players = 2; players <= 8; ++players)
         for (unsigned viewer = 0; viewer < players; ++viewer) {
             std::vector<dkr_owned_draw_event> events(1);
@@ -70,6 +82,37 @@ void own_view_labels() {
 int main() {
     {
         namespace faces = dkr::faces;
+        // A replaced racer keeps a marker even without avatar sharing. An
+        // ordinary vacancy never gets one, and the previous face cannot leak.
+        for (unsigned p = 0; p < faces::Slots; ++p) {
+            const auto bit = 1U << p;
+            for (bool rankings : {false, true}) {
+                faces::View view{};
+                faces::Layout map{};
+                map.rankings = rankings;
+                const auto empty = (p + 1) % faces::Slots;
+                map.dots[p] = {2.f, 3.f, true};
+                map.dots[empty] = {5.f, 8.f, true};
+                faces::apply_seats(map, bit | (1U << empty), bit);
+                assert(faces::badge(map, view, p, false) == faces::Badge::Disconnected);
+                assert(faces::badge(map, view, p, true) == faces::Badge::None);
+                view.mask = bit | (1U << empty);
+                assert(faces::badge(map, view, p, false) == faces::Badge::Disconnected);
+                assert(faces::badge(map, view, empty, false) == faces::Badge::None);
+                assert(faces::badge(map, view, faces::Slots, false) == faces::Badge::None);
+                const auto previous = map;
+                map.dots[p].x = 4.f;
+                map.at += std::chrono::milliseconds(20);
+                faces::apply_seats(map, 0, 0);
+                assert(faces::badge(map, view, p, false) == faces::Badge::Portrait);
+                assert(faces::sample_map(previous, map, map.at + std::chrono::milliseconds(10)).dots[p].x == 4.f);
+                view.mask = 0;
+                assert(faces::badge(map, view, p, false) == faces::Badge::None);
+                map.dots[p] = {};
+                faces::apply_seats(map, bit, bit);
+                assert(!map.replacements);
+            }
+        }
         auto& shown = dkr::runtime::online_presentation::presentation_tick;
         faces::Layout hub{};
         hub.personal = true;

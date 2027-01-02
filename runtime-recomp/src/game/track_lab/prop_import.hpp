@@ -1,5 +1,6 @@
 #pragma once
 #include "project.hpp"
+#include "prop_glb.hpp"
 #include <charconv>
 #include <cmath>
 #include <filesystem>
@@ -17,16 +18,28 @@ namespace dkr::track_lab {
 inline Mesh import_prop(const std::filesystem::path& path) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    if ((path.extension() != ".obj" && path.extension() != ".OBJ") || !fs::is_regular_file(path, ec) ||
-        fs::is_symlink(path, ec) || ec)
-        throw std::runtime_error("Choose a local static OBJ file.");
+    auto extension = path.extension().string();
+    for (char& ch : extension)
+        if (ch >= 'A' && ch <= 'Z')
+            ch += 'a' - 'A';
+    if ((extension != ".obj" && extension != ".glb") || !fs::is_regular_file(path, ec) || fs::is_symlink(path, ec) ||
+        ec)
+        throw std::runtime_error("Choose a local static OBJ or GLB file.");
     const auto bytes = fs::file_size(path, ec);
     if (ec || bytes > 8 * 1024 * 1024)
-        throw std::runtime_error("Cannot read this OBJ or it exceeds 8 MiB.");
+        throw std::runtime_error("Cannot read this model or it exceeds 8 MiB.");
     std::ifstream stream(path, std::ios::binary);
     std::string data(bytes, '\0');
-    if (!stream.read(data.data(), bytes) || stream.peek() != std::ifstream::traits_type::eof() ||
-        data.find('\0') != std::string::npos)
+    if (!stream.read(data.data(), bytes) || stream.peek() != std::ifstream::traits_type::eof())
+        throw std::runtime_error("Could not read a complete model file.");
+    if (extension == ".glb") {
+        try {
+            return static_glb::decode(data);
+        } catch (const nlohmann::json::exception&) {
+            throw std::runtime_error("Check GLB mesh, buffer and accessor descriptions.");
+        }
+    }
+    if (data.find('\0') != std::string::npos)
         throw std::runtime_error("Could not read a complete text OBJ.");
 
     std::vector<Vec3> positions;

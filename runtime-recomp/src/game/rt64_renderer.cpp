@@ -847,6 +847,7 @@ dkr::runtime::RT64Renderer::RT64Renderer(std::uint8_t* rdram, ultramodern::rende
                  static_cast<unsigned>(application_->userConfig.refreshRate), g_requested_refresh_target,
                  g_effective_refresh_target, g_detected_display_rate, application_->userConfig.resolutionMultiplier,
                  application_->userConfig.downsampleMultiplier);
+    dkr::runtime::ui::prepare_overlay(*application_);
     {
         std::scoped_lock lock(g_active_renderer_mutex);
         g_active_renderer = this;
@@ -1885,6 +1886,9 @@ void dkr::runtime::RT64Renderer::present_owned(std::shared_ptr<const netplay::ex
                         const auto scenario = p[5]        ? hud::groups::Scenario::TimeTrial
                                               : p[4] == 1 ? hud::groups::Scenario::Adventure
                                                           : hud::groups::scenario_for(int(p[4]), false);
+                        if (hud_mode == hud::LayoutMode::FitToViewport &&
+                            hud::reference::shared_challenge_strip(scenario, hud::Widget(p[3]), p[0] == 1, p[6] != 0))
+                            marker.variant = hud::reference::kSharedChallengeStrip;
                         marker.hud_transform = hud::reference::transform(
                             hud_mode, local_aspect,
                             hud::reference::anchor(p[2], hud::Widget(p[3]), scenario, p[0] == 1, p[6] != 0,

@@ -86,6 +86,9 @@ if(NOT ANDROID AND NOT IOS)
     if(WIN32)
         add_executable(DKRUpdateLauncher WIN32 src/game/updates/update_bootstrap_win.cpp resources/dkr-r.rc)
         target_link_libraries(DKRUpdateLauncher PRIVATE DKRUpdateInstall)
+        if(MSVC)
+            target_sources(DKRUpdateLauncher PRIVATE resources/dkr-r.manifest)
+        endif()
         string(REPLACE "." "," _dkr_update_resource_version "${DKR_RELEASE_VERSION_NUMERIC}")
         target_compile_definitions(
             DKRUpdateLauncher

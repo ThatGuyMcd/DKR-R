@@ -41,8 +41,7 @@ void DrawSdk2Camera(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& sn
         }
         if (ImGui::GetContentRegionAvail().x >= 328)
             ImGui::SameLine();
-        if (ImGui::Button("Cancel", {160, 40}))
-            ImGui::CloseCurrentPopup();
+        Sdk2CancelButton(160.F);
         ImGui::EndPopup();
     }
     ImGui::TextWrapped(

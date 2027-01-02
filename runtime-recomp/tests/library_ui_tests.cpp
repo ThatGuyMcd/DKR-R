@@ -230,6 +230,7 @@ int main() {
     assert(ModsSections.size() == 5);
     assert((ModsSectionOrder == std::array<int, 5>({0, 1, 4, 2, 3})));
     assert(std::string_view(ModsSections[2]) == "Textures##section");
+    assert(std::string_view(ModsSections[3]) == "The Lab##section");
     assert(grid_columns(2034.F) == 6 && grid_columns(1630.F) == 5);
     assert(grid_columns(815.F) == 2 && grid_columns(550.F) == 1);
     assert(grid_columns(264.F) == 1 && grid_columns(0.F) == 1);

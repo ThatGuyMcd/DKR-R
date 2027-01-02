@@ -55,6 +55,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
                                                  L"). Check the latest runtime log for the failure details.";
                     MessageBoxW(nullptr, message.c_str(), L"DKR-R stopped", MB_OK | MB_ICONERROR);
                 }
+                // Short clean launches can exit before reporting health.
+                if (result == 0 && pending_files(root)) {
+                    const auto* token = std::getenv("DKR_UPDATE_TOKEN");
+                    if (token && updated_launch_authorized(root, token))
+                        retire_classic_folder(root);
+                }
                 return result;
             }
         }

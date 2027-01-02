@@ -9,11 +9,37 @@ namespace dkr::track_lab {
 struct Vec3 {
     float x{}, y{}, z{};
 };
+struct BranchBend {
+    Vec3 pos;
+    float width{420}, bank{};
+    int surface{};
+    float laneOffset{};
+    int tile{};
+};
 struct Point {
     Vec3 pos;
     float width{640}, bank{};
     int surface{};
     float laneOffset{};
+    // Optional bypass on the outgoing section. Consecutive sections on one side join.
+    int forkSide{};
+    float forkWidth{420}, forkGap{190}, forkRise{};
+    // Interior stations on the first bend of a contiguous bypass. The mouths stay fixed.
+    unsigned forkPins{};
+    std::array<Vec3, 5> forkDelta{};
+    int forkRing(int slot, int rings) const {
+        const int apron = rings / 5;
+        return apron + ((slot + 1) * (rings - 2 * apron) + 3) / 6;
+    }
+    std::vector<BranchBend> bends{};
+    bool branchAI{}, branchRails{true};
+    int branchSteps{4};
+    bool dynamicAI{};
+    int preference{50}, difficulty{}, aiVehicles{7};
+    int branchRings(int original) const {
+        return bends.empty() ? original : 2 * (original / 5) + (int(bends.size()) + 1) * branchSteps;
+    }
+    Vec3 forkShift(int k, int rings) const;
 };
 struct Vertex {
     Vec3 pos;
@@ -64,6 +90,7 @@ struct Mesh {
 struct Tile {
     std::array<std::uint32_t, 32 * 32> pixels{};
     std::string hdPath;
+    std::string objMaterial;
     std::vector<std::uint8_t> sourceTexture;
     TextureSides textureSides{TextureSides::Inherit};
     void edit_pixels() {
@@ -104,7 +131,11 @@ struct PropInstance {
     int group{};
     int material{-1}, surface{255}; // Decorative by default. -1 inherits the model collision.
 };
+struct IncludedSelection {
+    std::string digest, settings;
+};
 struct Project {
+    std::vector<IncludedSelection> includedCodes;
     std::vector<PropModel> models;
     std::vector<PropInstance> instances;
     std::string id, name, author, description;

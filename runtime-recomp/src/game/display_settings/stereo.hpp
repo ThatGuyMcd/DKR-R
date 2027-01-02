@@ -6,6 +6,12 @@
 
 namespace dkr::display {
 enum class StereoMode { Off, SideBySide, RedCyan };
+// The original camera follows the car through the loop while the game
+// temporarily replaces its vehicle ID. Exclude finish cameras and other vehicles.
+constexpr bool native_car_loop(unsigned camera, unsigned vehicle, unsigned previous) {
+    constexpr unsigned loop_camera = 6, loop_vehicle = 4, car = 0;
+    return camera == loop_camera && vehicle == loop_vehicle && previous == car;
+}
 struct Stereo {
     StereoMode mode = StereoMode::Off;
     int separation = 4; // Full distance between eye centres in world units.

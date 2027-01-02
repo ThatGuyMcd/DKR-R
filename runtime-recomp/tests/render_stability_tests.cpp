@@ -1,4 +1,5 @@
 #include "rendering/decode_snapshot_copy.hpp"
+#include "diagnostics/performance_capture.hpp"
 #include "liquid_replacement_gate.hpp"
 #include "rendering/render_provenance.hpp"
 #include <array>
@@ -29,6 +30,22 @@ int main() {
             if (!ok)
                 throw std::runtime_error(message);
         };
+        {
+            using dkr::runtime::performance_capture::one_percent_low_fps;
+            std::array<double, 300> samples{};
+            check(!one_percent_low_fps(samples), "zero intervals are unavailable");
+            samples.fill(10);
+            check(!one_percent_low_fps(samples, 99), "short windows do not report a low");
+            check(!one_percent_low_fps(samples, 301), "reject a count beyond the buffer");
+            check(one_percent_low_fps(samples, 100) == 100, "one slowest sample");
+            samples[297] = 20;
+            samples[298] = 30;
+            samples[299] = 70;
+            check(one_percent_low_fps(samples) == 25, "use the mean of the three worst intervals");
+            samples[99] = 30;
+            samples[100] = 70;
+            check(one_percent_low_fps(samples, 101) == 20, "round fractional tail size up");
+        }
         {
             struct Texture {
                 unsigned width, height, mipmaps;

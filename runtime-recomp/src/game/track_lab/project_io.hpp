@@ -33,8 +33,9 @@ class ProjectIo {
     void save(const Project& project, std::filesystem::path file, std::uint64_t revision) {
         enqueue(project, {false, false, revision, std::move(file), {}});
     }
-    bool build(const Project& project, std::filesystem::path outDir, std::uint64_t revision) {
-        return !outDir.empty() && enqueue(project, {true, false, revision, std::move(outDir), {}});
+    bool build(const Project& project, std::filesystem::path outDir, std::uint64_t revision,
+               std::shared_ptr<const included::ExportContext> context = {}) {
+        return !outDir.empty() && enqueue(project, {true, false, revision, std::move(outDir), {}}, std::move(context));
     }
     bool saving() const {
         std::lock_guard lock(mutex);
@@ -58,6 +59,7 @@ class ProjectIo {
     struct Job {
         std::unique_ptr<const Project> snapshot;
         Result result;
+        std::shared_ptr<const included::ExportContext> codes;
     };
     mutable std::mutex mutex;
     std::condition_variable ready;
@@ -66,8 +68,8 @@ class ProjectIo {
     bool closing{};
     std::thread worker;
 
-    bool enqueue(const Project& project, Result result) {
-        Job job{std::make_unique<const Project>(project), std::move(result)};
+    bool enqueue(const Project& project, Result result, std::shared_ptr<const included::ExportContext> codes = {}) {
+        Job job{std::make_unique<const Project>(project), std::move(result), std::move(codes)};
         {
             std::lock_guard lock(mutex);
             if (closing)
@@ -109,7 +111,7 @@ class ProjectIo {
                     result.message = "Choose a project file.";
                 } else if (result.exporting) {
                     auto zip = result.path / (job.snapshot->id + ".zip");
-                    if (export_track(*job.snapshot, result.path, result.message)) {
+                    if (export_track(*job.snapshot, result.path, result.message, job.codes.get())) {
                         result.path = std::move(zip);
                         result.message = "Built " + job.snapshot->name;
                         result.success = true;

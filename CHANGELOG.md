@@ -1,5 +1,39 @@
 # DKR-R changelog
 
+## 1.0.30
+
+[Release notes](docs/releases/1.0.30/RELEASE-NOTES.txt)
+
+### Track Lab
+
+- Add bends to existing roads and shape shortcuts with intermediate points, width adjustments and walls. On eligible offline courses, AI racers can choose a different route each lap.
+- Import a Wavefront OBJ scene with its MTL and diffuse textures. Choose **How to import a scene** for folder layout and supported formats. You can also import a single scene ZIP.
+- Create and reuse scenery models, place props and import rigid GLB meshes. Check the route and spawn area before export.
+- Bundle compatible Custom Magic Codes in a track ZIP. Players can inspect each code and approve one offline race without changing their regular selection.
+
+### CMC Lab
+
+- Create SDK 2.2 projects from templates or start with a blank graph. Open existing 2.1 projects or upgrade a separate copy.
+- Connect compatible pins, create variables, arrange the graph and undo changes. Jump to a block from validation feedback.
+- Edit main.c in source projects, manage assets and export source. Supported x64 packages include local build tools. Inspect each build before approving an offline test.
+
+### Agent Mode
+
+- Invite a local agent into one open project. Copy the instructions, add your request and check the pairing numbers before allowing edits.
+- Watch changes in the editor, pause, undo or take over. Keep invitations private. Source review and permission to run code remain separate.
+
+### Launcher and Player Stats
+
+- **Play → Home** replaces the Start tab. Adjust launcher size in **Graphics → Launcher Scaling Adjustment**. Windows now declares per-monitor DPI awareness.
+- Choose what Player Stats records after Discord sign-in. Review local tracking, private sync, community totals and platform sharing in **Play → My Game → Player Stats → Privacy**.
+- Installing a mod continues after you leave the library page. Installed texture packs remain listed in Accurate mode, with a shortcut to Modern when you enable a pack.
+
+### Multiplayer and compatibility
+
+- Improved spectator seat exchanges and returns, including cases where the roster update arrives before the handover. Fixed a backlog limit that could interrupt spectator playback during Trophy standings.
+- Reduced first-use overlay stalls. Updated audio queue handling for device changes and recovery.
+- Classic four-player rooms retain their isolated engine. The package no longer needs a separate top-level Classic folder. The Windows updater preserves leftover files in a backup folder.
+
 ## 1.0.29
 
 [Release notes](docs/releases/1.0.29/RELEASE-NOTES.txt) · [Track Lab guide](docs/TRACK_LAB.md)

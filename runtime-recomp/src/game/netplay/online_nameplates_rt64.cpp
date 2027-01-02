@@ -461,6 +461,19 @@ void Nameplates::Impl::draw_label(RT64::State& s, const Label& label, const hlsl
         if (held > rows && candidate >= 0 && !overlaps(candidate))
             screen_y = candidate;
     }
+    // Resolve after the ordinary lift, which can otherwise push text back
+    // behind the portrait. Stack down in this corner and retain world depth.
+    if (plan.own_view && plan.hub) {
+        const float x_unit = std::abs(float(viewport.scale.x)) / 160.F;
+        const float y_unit = std::abs(float(viewport.scale.y)) / 120.F;
+        const float view_top = float(viewport.translate.y) - std::abs(float(viewport.scale.y));
+        const float right = 160.F + (screen_x + half_width - float(viewport.translate.x)) / x_unit;
+        if (hits_hub_portrait(plan, right, (screen_y - view_top) / y_unit, (base_y + height - view_top) / y_unit)) {
+            screen_y = std::max(base_y, view_top + HubPortraitBottom * y_unit);
+            for (unsigned i = 0; i < occupied && overlaps(screen_y); ++i)
+                screen_y += height + 1;
+        }
+    }
     if (occupied < boxes.size())
         boxes[occupied++] = {screen_x - half_width, screen_y, screen_x + half_width, screen_y + height};
     anchor.y = (float(viewport.translate.y) - screen_y) / float(viewport.scale.y) * w;

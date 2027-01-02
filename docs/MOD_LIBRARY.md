@@ -1,5 +1,9 @@
 # Custom tracks, characters, vehicles and the Mod Library
 
+**Install** downloads and installs the selected item even if you leave the
+library page. Keep the launcher open and check Downloads for progress or errors.
+Review any dependencies and code permissions before playing.
+
 Open **Installed Mods** to manage tracks, characters, Vehicles and Custom Magic Codes.
 The **Mod Library** has its own sidebar button above **Installed Mods**, in the
 launcher and in-game overlay. Browse the card grid, or use search, categories

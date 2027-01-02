@@ -119,8 +119,8 @@ inline const auto& primitives() {
 }
 inline const auto& starters() {
     static const auto library = [] {
-        std::array<Mesh, 6> a;
-        for (int i = 0; i < 6; ++i)
+        std::array<Mesh, starter_names.size()> a;
+        for (size_t i = 0; i < a.size(); ++i)
             a[i] = starter_mesh(i);
         return a;
     }();

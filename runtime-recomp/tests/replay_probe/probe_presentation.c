@@ -892,10 +892,16 @@ int dkr_probe_parity_hook(const char* name, uint8_t* rdram, recomp_context* ctx,
                 if (valid(racer, 4, 4)) {
                     const int viewer = dkr_probe_local_pass_viewer();
                     const unsigned index = read32(rdram, racer) >> 16;
-                    if (index < 8) {
-                        /* The isolated camera exchanged the viewer and slot zero.
-                           Adventure's separate roster mapping follows at publish. */
-                        const unsigned slot = viewer < 0 ? index : dkr_own_view_port(index, (unsigned)viewer);
+                    /* A replacement has no player index. Match the live object
+                       and data against the accepted handoff, never against a
+                       character or draw order. Its port is already physical. */
+                    const int replacement = index == UINT16_MAX ? dkr_probe_replaced_port(rdram, kart) : -1;
+                    if (index < 8 || replacement >= 0) {
+                        /* Publish consumes Settings slots. Only the indexed
+                           human path needs the temporary camera exchange. */
+                        const unsigned slot = replacement >= 0 ? dkr_probe_jv_port_slot(rdram, (unsigned)replacement)
+                                              : viewer < 0     ? index
+                                                               : dkr_own_view_port(index, (unsigned)viewer);
                         /* Capture the authored marker. Only a renderer actually
                            presenting a focused viewport moves the shared map.
                            Split spectators keep the native central map. */

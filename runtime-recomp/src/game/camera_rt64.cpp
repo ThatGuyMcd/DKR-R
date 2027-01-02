@@ -76,7 +76,6 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
             failed_scene_ = stamp.scene;
             failed_views_ = 0;
             shadow_owners_.clear();
-            shadow_continuity_ = {};
             shadow_cut_frame_.fill(UINT64_MAX);
         }
         struct Boundary {
@@ -195,11 +194,14 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
             !failed_views_) {
             const auto* payload = dkr::runtime::active_payload();
             SnapshotReader reader;
-            const auto snapshot = payload ? reader.capture(retained, payload->revision, 0, stamp) : std::nullopt;
-            if (snapshot && (snapshot->flags & DKR_VIEW_DRIVING) && !(snapshot->flags & DKR_VIEW_SCRIPTED) &&
+            bool native_loop = false;
+            const auto snapshot =
+                payload ? reader.capture(retained, payload->revision, 0, stamp, &native_loop) : std::nullopt;
+            if (snapshot && ((snapshot->flags & DKR_VIEW_DRIVING) || native_loop) &&
+                !(snapshot->flags & DKR_VIEW_SCRIPTED) &&
                 word(retained, revision_addresses::current().ViewportLayout) == 0) {
                 auto& pose = ranges_[0].pose;
-                original_eye_ = !pose.api || pose.mode == DKR_VIEW_ORIGINAL;
+                original_eye_ = native_loop || !pose.api || pose.mode == DKR_VIEW_ORIGINAL;
                 if (original_eye_) {
                     pose = {};
                     pose.api = 1;
@@ -232,7 +234,7 @@ void RenderPass::prepare(std::span<const std::uint8_t> retained, std::span<std::
                 const auto frame = (std::uint64_t(stamp.epoch) << 32) | stamp.frame;
                 if (shadow_cut_frame_[range.view] != frame) {
                     shadow_cut_frame_[range.view] = frame;
-                    ++shadow_continuity_[range.view];
+                    shadow_owners_.cut(range.view);
                 }
             }
         scene_ = stamp.scene;
@@ -391,18 +393,9 @@ void RenderPass::capture_shadows(const Range& range) {
         marker.begin = true;
         marker.batches = std::uint8_t(
             start >= 0 && end >= start ? std::min<int>(end - start, presentation::kMaximumCanonicalShadowBatches) : 0);
-        auto owner = std::find_if(shadow_owners_.begin(), shadow_owners_.end(), [&](const ShadowOwner& o) {
-            return o.object == object && o.header == header && o.asset == asset && o.kind == kind &&
-                   o.view == range.view && o.continuity == shadow_continuity_[range.view];
-        });
-        if (owner == shadow_owners_.end() && shadow_owners_.size() < 512U) {
-            shadow_owners_.push_back({object, header, asset, kind, range.view, shadow_continuity_[range.view], {}});
-            owner = shadow_owners_.end() - 1;
-        }
-        if (owner != shadow_owners_.end() && !range.pose.cut) {
-            auto& history = owner->histories[shadow_eye_];
-            if (!history)
-                history = new_camera_shadow_history();
+        if (!range.pose.cut) {
+            const auto history = shadow_owners_.history({object, header, asset, kind, range.view}, shadow_eye_,
+                                                        new_camera_shadow_history);
             if (history) {
                 marker.identity = presentation::normalise_identity(std::uint32_t(history) ^
                                                                    std::uint32_t(history >> 32) ^ 0x43534844U);

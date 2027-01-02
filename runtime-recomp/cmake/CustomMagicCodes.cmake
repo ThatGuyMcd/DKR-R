@@ -11,6 +11,7 @@ add_library(
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_world.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_library.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_library_jobs.cpp"
+    "${DKRPORT_ROOT}/runtime-recomp/src/game/cmc_lab/test_profile.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_game_world.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_game_services.cpp"
     "${DKRPORT_ROOT}/runtime-recomp/src/game/mods/magic_code_effects.cpp"
@@ -56,6 +57,17 @@ if(BUILD_TESTING AND NOT ANDROID)
     add_executable(DKRCodeModHandoffTests "${DKRPORT_ROOT}/runtime-recomp/tests/code_mod_handoff_tests.cpp")
     target_link_libraries(DKRCodeModHandoffTests PRIVATE DKRCustomMagicCodes)
     add_test(NAME DKRCodeModHandoff COMMAND DKRCodeModHandoffTests)
+    add_executable(DKRCmcLabProfileTests "${DKRPORT_ROOT}/runtime-recomp/tests/cmc_lab_profile_tests.cpp")
+    target_link_libraries(DKRCmcLabProfileTests PRIVATE DKRCustomMagicCodes)
+    target_compile_definitions(DKRCmcLabProfileTests PRIVATE DKR_CODE_HOST_VERSION="${DKR_RELEASE_VERSION}")
+    add_test(NAME DKRCmcLabProfile COMMAND DKRCmcLabProfileTests)
+    add_executable(DKRCmcLabProjectTests "${DKRPORT_ROOT}/runtime-recomp/tests/cmc_lab_project_tests.cpp")
+    target_link_libraries(DKRCmcLabProjectTests PRIVATE DKRLegacyModCore)
+    target_include_directories(
+        DKRCmcLabProjectTests
+        PRIVATE "${DKRPORT_ROOT}/runtime-recomp/src/game" "${DKR_DEPENDENCIES_DIR}/rt64/src/contrib"
+    )
+    add_test(NAME DKRCmcLabProject COMMAND DKRCmcLabProjectTests "${DKRPORT_ROOT}/modding/cmc-lab")
     add_executable(
         DKRCodeModNativeArgumentsTests
         "${DKRPORT_ROOT}/runtime-recomp/tests/code_mod_native_arguments_tests.cpp"

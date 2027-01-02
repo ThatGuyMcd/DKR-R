@@ -9,7 +9,7 @@ release component of the peer fingerprint. Package labels and build numbers
 remain independent. Neither a package version nor a CMake cache override
 changes the network release.
 
-The network pin remains `1.0.22` in the v1.0.29 package. It identifies the
+The network pin remains `1.0.22` in the v1.0.30 package. It identifies the
 expanded room family. Peers must also agree on the protocol and the
 [rollback contract](#owned-rollback-contracts) for their ROM revision.
 The separate four-player client handles [Compatibility Mode](../PUBLIC_LOBBIES.md).

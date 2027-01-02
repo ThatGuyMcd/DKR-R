@@ -52,6 +52,8 @@ void StoreDownloads(float width, bool locked, const dkr::store::Snapshot& store)
                 g_mod_store.install_after_download.insert(job.key);
                 dkr::store::service().resume_download(job.key);
             }
+        } else if (job.state == "Ready to install" && g_mod_store.install_after_download.contains(job.key)) {
+            StoreNote(locked ? "Installation queued until the session ends." : "Installation queued.", inner);
         } else if (job.state == "Ready to install" || job.state == "Install failed") {
             ImGui::BeginDisabled(locked || manager->busy);
             if (StoreButton(job.state == "Install failed" ? "Retry installation" : "Install", 0, true))

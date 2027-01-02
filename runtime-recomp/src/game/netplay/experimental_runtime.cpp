@@ -877,8 +877,11 @@ bool run_party_runtime(ultramodern::renderer::WindowHandle window, const std::fi
                         if (check_adventure && scene.menu_id == 5 && scene.level != 0 && age >= 50 && age % 30 == 20)
                             sampled = {0x8000, 0, 0};
                         if (check_adventure && (scene.menu_id == 20 || scene.menu_id == 21 || scene.menu_id == 17) &&
-                            std::getenv("DKR_OWNED_CHECK_JV_CUP") && age >= 60 && age % 30 == 20)
-                            sampled = {0x8000, 0, 0}; // Trophy round intro and rankings, test input only.
+                            std::getenv("DKR_OWNED_CHECK_JV_CUP") && age >= 60 && age % 30 == 20) {
+                            // Race Order and Rankings share menu 21. Leave time for each tally before advancing.
+                            if (scene.menu_id != 21 || age == 80 || age == 320 || age >= 590)
+                                sampled = {0x8000, 0, 0};
+                        }
                         // A lobby whose codes hold JOINTVENTURE goes from
                         // character select to Game Select: the other checks
                         // go down to its last row, Tracks. Tracks lobbies

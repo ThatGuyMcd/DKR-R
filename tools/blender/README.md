@@ -7,7 +7,7 @@ folder.
 
 The current addon supports retail remixes and new geometry, with custom
 textures, minimaps, music and water workflows described below. DKR-R 1.0.12
-includes the launcher integration under Installed Mods → Track Lab and the
+includes the launcher integration under Installed Mods → The Lab → Open Track Lab and the
 matching import/runtime support. The older addon plan remains historical;
 use this guide and CHANGELOG.md for current instructions.
 

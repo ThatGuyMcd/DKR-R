@@ -971,6 +971,16 @@ std::vector<ResolvedLevelLink> level_links_for_object_map(std::uint32_t offset) 
     return found;
 }
 
+std::vector<dkr::track_lab::RouteRule> routes_for_level(std::int32_t level) {
+    std::scoped_lock lock(g_mutex);
+    for (const auto& [id, resolved] : g_resolved_level_ids)
+        if (resolved == level)
+            for (const auto& track : active_tracks_locked())
+                if (track.enabled && track.id == id)
+                    return track.ai_routes;
+    return {};
+}
+
 std::int32_t level_race_type(std::int32_t level_id) {
     constexpr std::size_t kRaceTypeOffset = 0x4CU;
     std::scoped_lock lock(g_mutex);
@@ -1796,7 +1806,7 @@ bool parse_music(const nlohmann::json& music, const std::filesystem::path& root,
 // Parses one unpacked track. `.dkrmap` archives are unpacked into this form by
 // the importer; the directory form is also what an author edits in place, so
 // reload() can pick up an editor's save without a repack.
-bool parse_track(const std::filesystem::path& input_root, Track& track, std::string& error) {
+bool parse_track(const std::filesystem::path& input_root, Track& track, std::string& error, bool reviewed = false) {
     const auto root = dkr::runtime::custom_tracks::files::storage(input_root);
     std::vector<std::uint8_t> manifest_bytes;
     if (!read_file(root / "manifest.json", manifest_bytes)) {
@@ -1812,18 +1822,49 @@ bool parse_track(const std::filesystem::path& input_root, Track& track, std::str
     // Schema 2 is schema 1 plus a "music" descriptor, and only a package that
     // carries music uses it - so a runtime that predates music refuses such a
     // track instead of quietly playing the carrier song in its place.
-    const int schema = manifest.value("schemaVersion", 0);
-    if (schema != 1 && schema != 2) {
+    if (!reviewed &&
+        (manifest.contains("includedMagicCodes") || manifest.value("schemaVersion", nlohmann::json{}) == 3)) {
+        error = "Included Magic Codes require separate review before installation.";
+        return false;
+    }
+    if (!manifest.contains("schemaVersion") || !manifest.at("schemaVersion").is_number_integer() ||
+        (reviewed ? (manifest.at("schemaVersion") != 3 || !manifest.contains("includedMagicCodes"))
+                  : (manifest.at("schemaVersion") != 1 && manifest.at("schemaVersion") != 2))) {
         error = "unsupported schemaVersion";
         return false;
     }
-    if ((schema == 2) != manifest.contains("music")) {
+    const int schema = manifest.at("schemaVersion").get<int>();
+    if (!reviewed && (schema == 2) != manifest.contains("music")) {
         error = schema == 2 ? "schemaVersion 2 without a music descriptor" : "a music descriptor needs schemaVersion 2";
         return false;
     }
 
     track.id = manifest.value("id", std::string{});
     track.name = manifest.value("name", track.id);
+    track.ai_routes.clear();
+    if (manifest.contains("aiRoutes")) {
+        const auto& routes = manifest.at("aiRoutes");
+        if (!routes.is_array() || routes.size() > 63) {
+            error = "Invalid AI routes";
+            return false;
+        }
+        int last = 0;
+        for (const auto& row : routes) {
+            if (!row.is_array() || row.size() != 6 || !std::all_of(row.begin(), row.end(), [](const auto& v) {
+                    return v.is_number_integer() && v >= -20 && v <= 127;
+                })) {
+                error = "Invalid AI route settings";
+                return false;
+            }
+            dkr::track_lab::RouteRule rule{row[0], row[1], row[2], row[3], row[4], row[5]};
+            if (!rule.valid() || rule.first <= last) {
+                error = "Invalid or overlapping AI route";
+                return false;
+            }
+            track.ai_routes.push_back(rule);
+            last = rule.rejoin;
+        }
+    }
     track.author = manifest.value("author", std::string{});
     track.source = root;
     if (track.id.empty()) {
@@ -2431,8 +2472,8 @@ void scan_locked(const std::filesystem::path& directory) {
     }
 }
 
-bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
-                       int vehicle) {
+static bool mount_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
+                          int vehicle, std::span<const std::uint8_t> reviewed) {
     if (!dkr::session_content::local_assets_allowed()) {
         error = "Leave online play before testing.";
         return false;
@@ -2452,7 +2493,7 @@ bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::
             }
         }
     } pending{scratch};
-    if (!extract_zip(zip, scratch, error))
+    if (!StoreExtractTrackZip(zip, scratch, error, {}, reviewed))
         return false;
     std::filesystem::path package;
     for (std::filesystem::directory_iterator it(scratch, ec), end; !ec && it != end; it.increment(ec)) {
@@ -2469,7 +2510,7 @@ bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::
         return false;
     }
     Track candidate;
-    if (!inspect_package(package, candidate, error))
+    if (!parse_track(package, candidate, error, !reviewed.empty()))
         return false;
     // Only the pending offline copy participates in this drive. Keep the
     // exported ZIP, the installed package and the review payload unchanged.
@@ -2495,6 +2536,19 @@ bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::
     pending.retained = true;
     g_resolved_level_ids.clear();
     return true;
+}
+
+bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
+                       int vehicle) try {
+    return mount_preview(zip, scratch, error, vehicle, {});
+} catch (const std::exception& e) {
+    error = e.what();
+    return false;
+}
+
+bool begin_included_preview(std::span<const std::uint8_t> bytes, const std::filesystem::path& scratch,
+                            std::string& error) {
+    return !bytes.empty() && mount_preview({}, scratch, error, -1, bytes);
 }
 
 bool lab_preview_active() {

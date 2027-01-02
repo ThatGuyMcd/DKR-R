@@ -1,7 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -31,6 +33,15 @@ struct Application;
 
 namespace dkr::runtime::ui {
 
+// Launcher thread only. Capacity includes the terminating NUL (maximum 4097).
+// Keep stable field IDs in callbacks. The keyboard can outlive the input row.
+void request_text_keyboard(const char* heading, const std::string& value, std::size_t capacity,
+                           std::function<void(const std::string&)> accept, bool allow_empty = true,
+                           std::function<void()> cancel = {});
+// Call before EndPopup for a nested editor. The launcher draws root requests.
+void draw_text_keyboard();
+bool text_keyboard_open();
+
 enum class LifecycleRequest : std::uint8_t {
     None = 0,
     StopGame,
@@ -46,7 +57,7 @@ struct StartupResult {
     std::shared_ptr<const dkr::mods::PreparedModLaunch> mods;
 };
 
-void configure(const std::filesystem::path& config_directory);
+void configure(const std::filesystem::path& config_directory, bool lab_test = false);
 void shutdown_online_mods();
 void shutdown_dialog_jobs();
 // Game stopped / launch admission only. Empty means a vanilla manifest.
@@ -67,6 +78,7 @@ void persist_graphics_api_fallback();
 StartupResult run_startup_screen(SDL_Window* window, const std::filesystem::path& preselected_rom = {},
                                  bool software_failure_recovery = false);
 
+void prepare_overlay(RT64::Application& application);
 void attach(RT64::Application& application);
 void detach(RT64::Application& application);
 void draw(RT64::Application& application, float packed_hud_aspect = 0.F);

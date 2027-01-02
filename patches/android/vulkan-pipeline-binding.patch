@@ -1,0 +1,32 @@
+diff --git a/src/contrib/plume/plume_vulkan.cpp b/src/contrib/plume/plume_vulkan.cpp
+--- a/src/contrib/plume/plume_vulkan.cpp
++++ b/src/contrib/plume/plume_vulkan.cpp
+@@ -2946,16 +2946,28 @@
+         switch (interfacePipeline->type) {
+         case VulkanPipeline::Type::Compute: {
+             const VulkanComputePipeline *computePipeline = static_cast<const VulkanComputePipeline *>(interfacePipeline);
++            if (computePipeline->vk == VK_NULL_HANDLE) {
++                fprintf(stderr, "[Android] Missing compute pipeline at bind.\n");
++                dkr::runtime::graphics_health::quarantine_resource(dkr::runtime::graphics_health::Stage::ComputePipeline, VK_ERROR_INITIALIZATION_FAILED);
++            }
+             vkCmdBindPipeline(vk, VK_PIPELINE_BIND_POINT_COMPUTE, computePipeline->vk);
+             break;
+         }
+         case VulkanPipeline::Type::Graphics: {
+             const VulkanGraphicsPipeline *graphicsPipeline = static_cast<const VulkanGraphicsPipeline *>(interfacePipeline);
++            if (graphicsPipeline->vk == VK_NULL_HANDLE) {
++                fprintf(stderr, "[Android] Missing graphics pipeline at bind.\n");
++                dkr::runtime::graphics_health::quarantine_resource(dkr::runtime::graphics_health::Stage::GraphicsPipeline, VK_ERROR_INITIALIZATION_FAILED);
++            }
+             vkCmdBindPipeline(vk, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline->vk);
+             break;
+         }
+         case VulkanPipeline::Type::Raytracing: {
+             const VulkanRaytracingPipeline *raytracingPipeline = static_cast<const VulkanRaytracingPipeline *>(interfacePipeline);
++            if (raytracingPipeline->vk == VK_NULL_HANDLE) {
++                fprintf(stderr, "[Android] Missing raytracing pipeline at bind.\n");
++                dkr::runtime::graphics_health::quarantine_resource(dkr::runtime::graphics_health::Stage::GraphicsPipeline, VK_ERROR_INITIALIZATION_FAILED);
++            }
+             vkCmdBindPipeline(vk, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, raytracingPipeline->vk);
+             break;
+         }

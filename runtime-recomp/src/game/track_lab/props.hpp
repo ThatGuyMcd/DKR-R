@@ -7,6 +7,17 @@
 #include <string>
 
 namespace dkr::track_lab {
+// This shelf follows successful placements (not selections) in the open document.
+// Keep IDs rather than mesh pointers; undo and Make unique replace model storage.
+struct RecentProps {
+    std::vector<std::string> ids;
+    void placed(const std::string& id) {
+        std::erase(ids, id);
+        ids.insert(ids.begin(), id);
+        if (ids.size() > 8)
+            ids.pop_back();
+    }
+};
 // A library entry owns its material indices. Resolve them against the destination before recording undo.
 inline void import_prop_tiles(Mesh& mesh, const std::vector<Tile>& library, std::vector<Tile>& target) {
     std::vector<int> slots(library.size(), -1);

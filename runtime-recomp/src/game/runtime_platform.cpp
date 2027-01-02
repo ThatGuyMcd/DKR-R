@@ -20,6 +20,7 @@ static std::atomic<bool> mac_app_active{false};
 #include "audio/voice_ducking.hpp"
 #include "audio/audio_mix_policy.hpp"
 #include "audio/online_audio_clock.hpp"
+#include "audio/device_rate.hpp"
 #include "input/controller_snapshot.hpp"
 #include "input/controller_mapping_policy.hpp"
 #include "custom_music.hpp"
@@ -185,12 +186,21 @@ SDL_MetalView g_metal_view = nullptr;
 bool g_retire_launcher_window_for_game = false;
 #endif
 std::uint32_t g_audio_frequency = 0;
+dkr::runtime::audio::DeviceRate g_device_rate;
+
+std::size_t queued_source_frames() {
+    const auto frames = SDL_GetQueuedAudioSize(g_audio_device) / (2U * sizeof(std::int16_t));
+    return g_device_rate.source_frames(frames);
+}
+
 std::vector<std::int16_t> g_audio_swap_buffer;
 // A custom track's music file, rendered per output block (custom_music).
 std::vector<float> g_custom_music_buffer;
 dkr::runtime::audio::StereoEqualizer g_audio_equalizer;
 dkr::runtime::audio::DuckRamp g_voice_duck_ramp;
 dkr::runtime::audio::AudioRestart g_audio_restart;
+dkr::runtime::audio::PlaybackCounters g_playback_counters;
+const bool g_trace_audio_clock = dkr::runtime::performance_trace::audio_clock_trace();
 dkr::runtime::audio::OnlineAudioClock g_online_audio_clock;
 std::uint32_t g_audio_callback_frames = 0;
 bool g_audio_playback_started = false;
@@ -2124,7 +2134,7 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
                          maximum_samples);
             return;
         }
-        const std::size_t queued_frames_before = SDL_GetQueuedAudioSize(g_audio_device) / (2U * sizeof(std::int16_t));
+        const std::size_t queued_frames_before = queued_source_frames();
         const std::size_t submitted_frames = sample_count / 2U;
         if (g_audio_nominal_block_frames == 0U) {
             g_audio_nominal_block_frames = submitted_frames;
@@ -2152,8 +2162,10 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
                     // emulated AI DMA state to DKR.
                     SDL_PauseAudioDevice(g_audio_device, 1);
                     g_audio_playback_started = false;
-                    if (online_audio)
-                        g_audio_restart.recover(g_audio_frequency);
+                    if (g_trace_audio_clock)
+                        ++g_playback_counters.drains;
+                    g_device_rate.reset();
+                    g_audio_restart.recover(g_audio_frequency);
                     const std::uint32_t maximum_cushion = online_audio ? 5U : 3U;
                     g_audio_cushion_blocks = std::min(g_audio_cushion_blocks + 1U, maximum_cushion);
                     g_audio_prime_target_frames =
@@ -2172,7 +2184,10 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
                 // Only discard stale, already confirmed device PCM. Keep
                 // voice, source rate, guest DMA and the simulation intact.
                 SDL_PauseAudioDevice(g_audio_device, 1);
+                if (g_trace_audio_clock)
+                    g_playback_counters.discard(queued_source_frames());
                 SDL_ClearQueuedAudio(g_audio_device);
+                g_device_rate.reset();
                 g_audio_playback_started = false;
                 g_audio_restart.recover(g_audio_frequency);
                 std::fprintf(stderr, "[rollback][audio-output] resync queued-frames=%zu rate=%u\n",
@@ -2250,20 +2265,38 @@ void queue_audio_output(const std::int16_t* samples, std::size_t sample_count, b
         if (!online_audio || !g_audio_playback_started) {
             g_online_audio_clock = {};
         } else {
-            const int adjusted =
-                g_online_audio_clock.align(g_audio_swap_buffer, queued_frames_before, g_audio_frequency,
-                                           g_audio_prime_target_frames, g_audio_callback_frames);
-            static const bool trace = std::getenv("DKR_TRACE_AUDIO_CLOCK") != nullptr;
-            if (trace)
-                std::fprintf(stderr, "[audio-clock] queue=%zu rate=%u target=%zu submitted=%zu adjustment=%d\n",
-                             queued_frames_before, unsigned(g_audio_frequency), g_audio_prime_target_frames,
-                             submitted_frames, adjusted);
+            g_online_audio_clock.align(g_audio_swap_buffer, queued_frames_before, g_audio_frequency,
+                                       g_audio_prime_target_frames, g_audio_callback_frames);
         }
-        const auto byte_count = static_cast<Uint32>(g_audio_swap_buffer.size() * sizeof(std::int16_t));
-        if (SDL_QueueAudio(g_audio_device, g_audio_swap_buffer.data(), byte_count) != 0) {
+        const auto device_pcm = g_device_rate.convert(g_audio_swap_buffer);
+        if (SDL_QueueAudio(g_audio_device, device_pcm.data(), static_cast<Uint32>(device_pcm.size_bytes())) != 0) {
+            dkr::runtime::audio::rejected_submit(g_device_rate, g_online_audio_clock, g_audio_restart,
+                                                 g_audio_frequency);
             std::fprintf(stderr, "[boot][audio] queue failed: %s\n", SDL_GetError());
         } else {
-            const std::size_t queued_frames = SDL_GetQueuedAudioSize(g_audio_device) / (2U * sizeof(std::int16_t));
+            const std::size_t queued_frames = queued_source_frames();
+            if (g_trace_audio_clock) {
+                auto& counters = g_playback_counters;
+                const auto output = g_audio_swap_buffer.size() / 2U;
+                counters.source += submitted_frames;
+                counters.submitted += output;
+                std::fprintf(
+                    stderr,
+                    "[audio-clock] ns=%lld ms=%llu ticks=%llu online=%d playing=%d queue=%zu rate=%u target=%zu "
+                    "submitted=%zu adjustment=%d source=%llu output=%llu dequeued=%llu discarded=%llu "
+                    "drains=%llu resyncs=%llu\n",
+                    static_cast<long long>(dkr::runtime::performance_capture::now_ns()),
+                    static_cast<unsigned long long>(SDL_GetTicks64()),
+                    static_cast<unsigned long long>(dkr::runtime::telemetry::simulation_ticks()), online_audio,
+                    g_audio_playback_started, queued_frames_before, unsigned(g_audio_frequency),
+                    g_audio_prime_target_frames, submitted_frames, int(submitted_frames) - int(output),
+                    static_cast<unsigned long long>(counters.source),
+                    static_cast<unsigned long long>(counters.submitted),
+                    static_cast<unsigned long long>(counters.dequeued(queued_frames)),
+                    static_cast<unsigned long long>(counters.discarded),
+                    static_cast<unsigned long long>(counters.drains),
+                    static_cast<unsigned long long>(counters.resyncs));
+            }
             if (!g_audio_playback_started && g_audio_prime_target_frames != 0U &&
                 queued_frames >= g_audio_prime_target_frames) {
                 SDL_PauseAudioDevice(g_audio_device, 0);
@@ -2350,9 +2383,18 @@ void dkr::runtime::platform::clear_theatre_audio() {
 #if DKR_RUNTIME_HAS_RT64
     std::scoped_lock lock(g_platform_mutex);
     if (g_audio_device != 0) {
-        SDL_ClearQueuedAudio(g_audio_device);
         SDL_PauseAudioDevice(g_audio_device, 1);
+        SDL_ClearQueuedAudio(g_audio_device);
         g_audio_playback_started = false;
+        // Seek or leave playback with a fresh host queue. A previous stall or
+        // online session may have left up to five blocks of startup latency.
+        g_audio_cushion_blocks = 2U;
+        g_audio_prime_target_frames = 0;
+        g_audio_nominal_block_frames = 0;
+        g_device_rate.reset();
+        g_playback_counters = {};
+        g_online_audio_clock = {};
+        g_audio_restart.recover(g_audio_frequency);
     }
 #endif
 }
@@ -2428,7 +2470,7 @@ std::size_t dkr::runtime::platform::audio_frames_remaining() {
         if (!g_audio_playback_started) {
             return 0U;
         }
-        const std::size_t queued_frames = SDL_GetQueuedAudioSize(g_audio_device) / (2U * sizeof(std::int16_t));
+        const std::size_t queued_frames = queued_source_frames();
         // DKR's retail audiomgr targets a small active-DMA residual when it
         // chooses the next synthesis quantum. At 22,050 Hz its aligned authored
         // frame is 736 samples; the initial no-DMA quantum is 848, leaving the
@@ -2486,14 +2528,15 @@ void dkr::runtime::platform::set_audio_frequency(std::uint32_t frequency) {
     // below the retail mix quantum; this changes host delivery granularity,
     // not DKR's emulated AI timing or sample production.
     desired.samples = 512;
-    g_audio_device = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained, 0);
+    g_audio_device = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
     if (g_audio_device == 0) {
         std::fprintf(stderr, "[boot][audio] open failed at %u Hz: %s\n", frequency, SDL_GetError());
         g_audio_frequency = 0;
         return;
     }
-    g_audio_frequency = static_cast<std::uint32_t>(obtained.freq);
-    g_audio_callback_frames = obtained.samples;
+    g_audio_frequency = frequency;
+    g_device_rate.configure(frequency, static_cast<unsigned>(obtained.freq));
+    g_audio_callback_frames = static_cast<std::uint32_t>(g_device_rate.source_frames(obtained.samples));
     g_audio_playback_started = false;
     g_audio_nominal_block_frames = 0U;
     g_audio_prime_target_frames = 0U;
@@ -2501,6 +2544,8 @@ void dkr::runtime::platform::set_audio_frequency(std::uint32_t frequency) {
     g_audio_equalizer.reset();
     g_voice_duck_ramp = {};
     g_audio_restart = {};
+    g_playback_counters = {};
+    g_online_audio_clock = {};
     std::fprintf(stderr, "[boot][audio] device opened requested=%u actual=%d format=%04X channels=%u\n", frequency,
                  obtained.freq, obtained.format, obtained.channels);
 #else

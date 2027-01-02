@@ -26,7 +26,7 @@ float DrawPlayPresence(ImVec2 origin, float width, const dkr::runtime::copy::Hea
 bool g_play_choose_run = false;
 
 void DrawPlaySections(float width, PlayPageState& state) {
-    constexpr std::array labels{"Start###play-home", "Startup###play-startup", "Account###play-account",
+    constexpr std::array labels{"Home###play-home", "Startup###play-startup", "Account###play-account",
                                 "Speedrunning###play-runs"};
     constexpr std::array weights{.216F, .241F, .244F, .299F};
     const auto at = ImGui::GetCursorScreenPos();

@@ -1,9 +1,12 @@
 #include "capture_symbols.hpp"
+#include "autopilot_symbols.hpp"
+#include <cmath>
 #include "display_list_symbols.hpp"
 #include "guest_call_context.hpp"
 #include "memory_symbols.hpp"
 #include "shadow_symbols.hpp"
 #include "custom_tracks.hpp"
+#include "ultramodern/ultramodern.hpp"
 #if defined(DKR_REPLAY_QUALIFICATION) || defined(DKR_EXPERIMENTAL_RACE_TEST)
 #include "replay_probe_capture.hpp"
 #endif
@@ -832,7 +835,108 @@ static void skip_custom_boss_intro(std::uint8_t* rdram, recomp_context* context,
 // allocates anything. Every load passes here - races, Track Lab and restarts,
 // and also the Track Select previews that load_level_game's hook never sees -
 // so this is where a .dkrmap level gets its pool and its model heap.
+// Set only in a single-use offline course child. Never rearm on a retry.
+namespace {
+enum class CourseBoundary { Ordinary, Booting, Racing };
+std::atomic<CourseBoundary> boundary{CourseBoundary::Ordinary};
+void check_course_boundary(std::uint8_t* rdram, recomp_context* context) {
+    namespace tracks = dkr::runtime::custom_tracks;
+    const auto state = boundary.load();
+    if (state == CourseBoundary::Ordinary)
+        return;
+    if (state == CourseBoundary::Booting) {
+        if (read_word(rdram, dkr::runtime::revision_addresses::current().GameMode) != 0)
+            return;
+        const int id = tracks::track_override();
+        if (id >= 0 && id <= 127 && static_cast<int>(context->r4) == id && static_cast<int>(context->r5) == 0) {
+            boundary.store(CourseBoundary::Racing);
+            std::fprintf(stderr, "[track-lab] entered approved course %d\n", id);
+            return;
+        }
+    }
+    std::fprintf(stderr, "[track-lab] ending isolated course before level change\n");
+    ultramodern::quit();
+    throw ultramodern::thread_terminated{};
+}
+} // namespace
+void dkr::runtime::custom_tracks::arm_included_race() {
+    boundary.store(CourseBoundary::Booting);
+}
+
+namespace {
+thread_local dkr::track_lab::RouteState routeState;
+}
+
+// Run on the guest thread just before the offline race update. Never steer a player,
+// change lap progress or rewrite the shared gate table.
+extern "C" void dkr_track_ai_routes(std::uint8_t* rdram, unsigned revision) {
+    if (routeState.rules.empty() || (revision != 77 && revision != 80) || owned_vanilla_bootstrap() ||
+        dkr::runtime::legacy::frozen_online_resources())
+        return;
+    namespace symbols = dkr::runtime::netplay::experimental::check_autopilot_symbols;
+    const auto& sym = revision == 80 ? symbols::symbols80 : symbols::symbols77;
+    auto valid = [](std::uint32_t ptr, unsigned bytes) {
+        return !(ptr & 3) && ptr >= kRdramLow && ptr <= kRdramEnd - bytes;
+    };
+    int count = read_word(rdram, sym.checkpoint_count), cars = read_word(rdram, sym.racer_count);
+    std::uint32_t nodes = read_word(rdram, sym.checkpoints), ports = read_word(rdram, sym.racers_by_port);
+    if (count < 4 || count > 127 || cars < 1 || cars > 8 || !valid(nodes, 60 * count) || !valid(ports, 4 * cars))
+        return;
+    auto real = [&](std::uint32_t addr) { return std::bit_cast<float>(std::uint32_t(read_word(rdram, addr))); };
+    struct Racer {
+        std::uint32_t obj{}, data{};
+        int gate{}, lap{};
+    };
+    std::array<Racer, 8> racers{};
+    for (int slot = 0; slot < cars; ++slot) {
+        std::uint32_t obj = read_word(rdram, ports + slot * 4);
+        if (!valid(obj, 0x68) || MEM_H(0x48, rdram_address(obj)) != 1)
+            continue;
+        std::uint32_t data = read_word(rdram, obj + 0x64);
+        if (!valid(data, 0x200) || MEM_BU(0x1D8, rdram_address(data)))
+            continue;
+        racers[slot] = {obj, data, MEM_B(0x192, rdram_address(data)), MEM_B(0x193, rdram_address(data))};
+    }
+    for (int slot = 0; slot < cars; ++slot) {
+        auto [obj, data, gate, lap] = racers[slot];
+        if (!data || lap < 0 || gate <= 0 || gate >= count || MEM_H(0, rdram_address(data)) != -1)
+            continue;
+        auto& pick = routeState.picks[slot];
+        for (const auto& rule : routeState.rules) {
+            if (gate < rule.first || gate >= rule.rejoin || rule.rejoin >= count)
+                continue;
+            auto node = nodes + gate * 60;
+            int paired = MEM_B(0x3A, rdram_address(node));
+            if (paired < count || paired >= 127 || !valid(nodes, 60 * (paired + 1)) ||
+                MEM_B(0x3A, rdram_address(nodes + paired * 60)) != gate)
+                break;
+            if (pick.first != rule.first || pick.lap != lap) {
+                if (gate != rule.first)
+                    break;
+                int traffic = 0;
+                for (const auto& other : racers)
+                    if (other.data && other.data != data && other.gate >= gate && other.gate < rule.rejoin)
+                        traffic += MEM_BU(0x1C8, rdram_address(other.data)) ? -1 : 1;
+                auto alt = nodes + paired * 60;
+                float dx = real(alt + 16) - real(obj + 12), dz = real(alt + 24) - real(obj + 20);
+                float vx = real(obj + 28), vz = real(obj + 36);
+                float speed = std::hypot(vx, vz);
+                float alignment = (vx * dx + vz * dz) / std::max(1.f, speed * std::hypot(dx, dz));
+                int approach =
+                    std::isfinite(alignment) && speed > 1 ? int(std::clamp(alignment * 20.f - 12.f, -15.f, 10.f)) : 0;
+                pick = {lap, rule.first,
+                        rule.choose(slot, lap, MEM_B(0x1D6, rdram_address(data)), MEM_B(0x1CC, rdram_address(data)),
+                                    MEM_H(0x1AE, rdram_address(data)), traffic, approach)};
+            }
+            MEM_B(0x1C8, rdram_address(data)) = pick.shortcut ? 1 : 0;
+            break;
+        }
+    }
+}
+
 extern "C" void dkr_custom_tracks_prepare_memory(std::uint8_t* rdram, recomp_context* context) {
+    routeState = {};
+    check_course_boundary(rdram, context);
     if (dkr::runtime::legacy::frozen_course_hook("prepare_memory", rdram, context))
         return;
     if (owned_vanilla_bootstrap()) {
@@ -843,6 +947,7 @@ extern "C" void dkr_custom_tracks_prepare_memory(std::uint8_t* rdram, recomp_con
         return;
     }
     const auto level = static_cast<std::int32_t>(context->r4);
+    routeState.rules = dkr::runtime::custom_tracks::routes_for_level(level);
     grow_main_pool_for_level(rdram, level);
     prepare_track_heap(level);
     skip_custom_boss_intro(rdram, context, level);

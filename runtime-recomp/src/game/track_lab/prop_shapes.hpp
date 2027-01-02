@@ -1,6 +1,7 @@
 #pragma once
 #include "project.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 
@@ -90,6 +91,10 @@ inline Mesh extrude_profile(const std::vector<Vec3>& outline, float depth) {
     return mesh;
 }
 
+inline constexpr std::array starter_names{"Palm",     "Boulder", "Arrow sign",    "Buoy",
+                                          "Crate",    "Ramp",    "Reed fan",      "Jetty post",
+                                          "Sun arch", "Fir",     "Shore lantern", "Course flag"};
+
 inline Mesh starter_mesh(int index) {
     Mesh mesh;
     auto part = [&](std::vector<Vec3> profile, float depth, std::uint32_t color, float angle = 0) {
@@ -132,6 +137,40 @@ inline Mesh starter_mesh(int index) {
         break;
     case 5: // Ramp
         part({{-128, 0}, {128, 0}, {128, 80}}, 256, 0xff538cdc);
+        break;
+    case 6: // Three splayed clumps planted just below the waterline.
+        for (int i = 0; i < 3; ++i)
+            part({{-48, 94}, {-11, 17}, {-4, -16}, {12, -16}, {41, 76}, {12, 40}, {5, 125}, {-5, 34}}, 12,
+                 i == 1 ? 0xff45c2bb : 0xff438d75, i * 2.0943951f);
+        break;
+    case 7: // Tapered mooring post with rope bands.
+        part({{-22, -60}, {22, -60}, {17, 98}, {-17, 98}}, 38, 0xff396492);
+        for (float y : {58.f, 72.f})
+            part({{-23, y}, {23, y}, {23, y + 9}, {-23, y + 9}}, 46, 0xff92cdf7);
+        break;
+    case 8: // Clear span of 600 units for the racing line.
+        for (float x : {-334.f, 334.f})
+            part({{x - 34, 0}, {x + 34, 0}, {x + 28, 330}, {x - 28, 330}}, 80, 0xffbf6523);
+        part({{-363, 330}, {363, 330}, {308, 385}, {-308, 385}}, 80, 0xff26b7fe);
+        part({{-53, 345}, {0, 305}, {53, 345}, {0, 416}}, 94, 0xff2347ed);
+        break;
+    case 9:
+        part({{-15, 0}, {15, 0}, {15, 82}, {-15, 82}}, 30, 0xff3e568a);
+        for (int i = 0; i < 3; ++i) {
+            float y = 47.f + i * 63, r = 105.f - i * 22;
+            for (float yaw : {0.f, 1.5707963f})
+                part({{-r, y}, {0, y + 136}, {r, y}}, 44, i == 2 ? 0xff63cc91 : 0xff449a45, yaw);
+        }
+        break;
+    case 10:
+        part({{-10, 0}, {10, 0}, {10, 133}, {-10, 133}}, 20, 0xff502e22);
+        part({{-28, 133}, {28, 133}, {40, 206}, {-40, 206}}, 56, 0xff74edff);
+        part({{-53, 206}, {53, 206}, {0, 245}}, 84, 0xff6357ce);
+        break;
+    case 11:
+        part({{-6, 0}, {6, 0}, {6, 275}, {-6, 275}}, 12, 0xfffaf7eb);
+        part({{6, 172}, {142, 217}, {6, 263}}, 10, 0xff7329f5);
+        part({{18, 194}, {90, 217}, {18, 240}}, 14, 0xff23e8ff);
         break;
     }
     return mesh;

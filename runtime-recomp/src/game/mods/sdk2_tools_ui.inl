@@ -58,6 +58,13 @@ bool Sdk2Submit(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot& snapsh
     }
     return accepted;
 }
+// Default to Cancel so a repeated Confirm cannot accept a new prompt.
+void Sdk2CancelButton(float width) {
+    if (ImGui::Button("Cancel", {width, 40}) || CodeEditorBack())
+        ImGui::CloseCurrentPopup();
+    ImGui::SetItemDefaultFocus();
+}
+
 #include "mods/sdk2_tools_documents.inl"
 #include "mods/sdk2_tools_console.inl"
 #include "mods/sdk2_tools_camera.inl"
@@ -93,8 +100,7 @@ void DrawSdk2Tools() {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5F, .5F});
     ImGui::SetNextWindowSize({std::clamp(display.x - 48.F, 320.F, 1200.F), std::clamp(display.y - 48.F, 240.F, 840.F)},
                              ImGuiCond_Appearing);
-    if (!dkr::runtime::ui::begin_dialog_window("CUSTOM MAGIC CODE TOOLS", &open,
-                                               ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar)) {
+    if (!dkr::runtime::ui::begin_dialog_window("CUSTOM MAGIC CODE TOOLS", &open, ImGuiWindowFlags_NoCollapse)) {
         ImGui::End();
         ImGui::PopStyleVar();
         if (!open) {
@@ -127,14 +133,18 @@ void DrawSdk2Tools() {
         auto& draft = g_sdk2_drafts[panel.digest];
         const auto& pages = panel.schema.at("pages");
         draft.page = std::min<unsigned>(draft.page, unsigned(pages.size() - 1));
-        ImGui::TextUnformatted(panel.name.c_str());
-        ImGui::SameLine();
+        const float available = ImGui::GetContentRegionAvail().x;
+        ImGui::TextWrapped("%s", panel.name.c_str());
         ImGui::TextDisabled("%s | %s | scene %u / tick %u", snapshot->online ? "Online" : "Offline",
                             snapshot->development ? (snapshot->host ? "Host tools" : "Client requests") : "Read-only",
                             panel.scene, panel.tick);
-        float line_width = 0;
-        const float available = ImGui::GetContentRegionAvail().x;
-        if (available < 760.F) {
+        // Schema labels come from the pack. Keep the page switcher on one row
+        // even when a package provides a large number of long section names.
+        const float gap = ImGui::GetStyle().ItemSpacing.x;
+        float tab_width = 0.F;
+        for (const auto& page : pages)
+            tab_width += ImGui::CalcTextSize(page.at("label").get_ref<const std::string&>().c_str()).x + 32.F + gap;
+        if (available < 760.F || tab_width > available + gap) {
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("##tools-screen",
                                   pages[draft.page].at("label").get_ref<const std::string&>().c_str())) {
@@ -147,20 +157,28 @@ void DrawSdk2Tools() {
             for (unsigned i = 0; i < pages.size(); ++i) {
                 const auto label = pages[i].at("label").get<std::string>();
                 const float width = ImGui::CalcTextSize(label.c_str()).x + 32;
-                if (line_width && line_width + width + 8 < available)
-                    ImGui::SameLine();
-                else
-                    line_width = 0;
+                if (i)
+                    ImGui::SameLine(0.F, gap);
                 ImGui::PushID(int(i));
                 if (ImGui::Button(label.c_str(), {width, 40}))
                     draft.page = i;
                 ImGui::PopID();
-                line_width += width + 8;
             }
         ImGui::Separator();
         ImGui::PushID(panel.digest.c_str());
         ImGui::PushID(int(draft.page));
-        ImGui::BeginChild("sdk2-page", {0, std::max(48.F, ImGui::GetContentRegionAvail().y - 136.F)}, false,
+        const float spacing = ImGui::GetStyle().ItemSpacing.y;
+        const float line_height = ImGui::GetTextLineHeight();
+        const float notice_height = ImGui::CalcTextSize(snapshot->notice.c_str(), nullptr, false, available).y;
+        const float message_height = std::min(3.F * line_height, notice_height);
+        constexpr float back_width = 160.F, workspace_width = 150.F, shortcut_width = 200.F;
+        constexpr float action_height = 38.F;
+        const bool pair = available >= back_width + workspace_width + gap;
+        const bool single_row = available >= back_width + workspace_width + shortcut_width + 2.F * gap;
+        const int rows = single_row ? 1 : pair ? 2 : 3;
+        const float footer = line_height + spacing * 2.F + rows * (action_height + spacing) +
+                             (snapshot->notice.empty() ? 0.F : message_height + spacing);
+        ImGui::BeginChild("sdk2-page", {0, std::max(48.F, ImGui::GetContentRegionAvail().y - footer)}, false,
                           ImGuiWindowFlags_NavFlattened);
         const auto& page = pages[draft.page];
         for (const auto& field : page.at("fields")) {
@@ -189,20 +207,21 @@ void DrawSdk2Tools() {
                     else
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
                 }
+                ImGui::EndDisabled();
                 if (dkr::runtime::ui::begin_dialog_modal("Confirm action", nullptr,
                                                          ImGuiWindowFlags_AlwaysAutoResize)) {
                     ImGui::TextWrapped("%s?", label.c_str());
+                    ImGui::BeginDisabled(locked);
                     if (ImGui::Button("Confirm", {160, 40})) {
                         Sdk2Submit(panel, *snapshot, draft, field.at("action").get<unsigned>(), draft.arguments);
                         ImGui::CloseCurrentPopup();
                     }
+                    ImGui::EndDisabled();
                     if (ImGui::GetContentRegionAvail().x >= 328)
                         ImGui::SameLine();
-                    if (ImGui::Button("Cancel", {160, 40}))
-                        ImGui::CloseCurrentPopup();
+                    Sdk2CancelButton(160.F);
                     ImGui::EndPopup();
                 }
-                ImGui::EndDisabled();
             } else if (type == "reload") {
                 DrawSdk2Reload(panel, *snapshot, draft, id);
             } else if (type == "inspector") {
@@ -563,41 +582,68 @@ void DrawSdk2Tools() {
         ImGui::PopID();
         ImGui::PopID();
         ImGui::Separator();
-        if (!snapshot->notice.empty())
+        if (!snapshot->notice.empty()) {
+            ImGui::BeginChild("##tools-notice", {0, message_height}, false, ImGuiWindowFlags_NavFlattened);
             ImGui::TextWrapped("%s", snapshot->notice.c_str());
+            ImGui::EndChild();
+        }
         ImGui::TextDisabled("Selected entity: %u / lifetime %u", draft.arguments[0], draft.arguments[1]);
-        if (ImGui::Button("Back / Close", {160, 38}))
+        if (ImGui::Button("Back / Close", {back_width, action_height}))
             open = false;
-        if (ImGui::GetContentRegionAvail().x > 330)
-            ImGui::SameLine();
-        if (ImGui::Button("Workspace", {150, 38}))
+        if (pair)
+            ImGui::SameLine(0.F, gap);
+        if (ImGui::Button("Workspace", {workspace_width, action_height}))
             ImGui::OpenPopup("Tools workspace");
-        if (ImGui::GetContentRegionAvail().x > 200)
-            ImGui::SameLine();
-        if (ImGui::Button("Shortcut settings", {200, 38})) {
+        if (single_row)
+            ImGui::SameLine(0.F, gap);
+        if (ImGui::Button("Shortcut settings", {shortcut_width, action_height})) {
             binding = {g_sdk2_tools_key, g_sdk2_tools_chord, true, false};
             ImGui::OpenPopup("Tools shortcut settings");
         }
         DrawSdk2Workspace(panel, *snapshot, draft);
         if (dkr::runtime::ui::begin_dialog_modal("Tools shortcut settings", nullptr,
                                                  ImGuiWindowFlags_AlwaysAutoResize)) {
-            const std::string shortcut =
-                g_sdk2_key_capture ? "Press a key (Esc cancels)"
-                : binding.key == SDL_SCANCODE_UNKNOWN
-                    ? "Choose key"
-                    : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(binding.key));
-            if (PaddockButton(shortcut.c_str(), PaddockButtonKind::Settings, 270.F))
+            // Back cancels the pending key first, just like Escape in the SDL event handler.
+            const bool back = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+            const bool stop_capture = back && g_sdk2_key_capture;
+            if (stop_capture) {
+                g_sdk2_key_capture = false;
+                ImGui::SetKeyboardFocusHere();
+            }
+            ImGui::TextUnformatted("Choose how to open the tools during play.");
+            std::string shortcut = g_sdk2_key_capture ? "Press a key or cancel"
+                                   : binding.key == SDL_SCANCODE_UNKNOWN
+                                       ? "Choose key"
+                                       : std::string("Keyboard: ") + SDL_GetScancodeName(SDL_Scancode(binding.key));
+            shortcut += "###sdk2-tools-key";
+            const float key_width = std::max(270.F, PaddockButtonWidth(shortcut.c_str(), PaddockButtonKind::Settings));
+            if (PaddockButton(shortcut.c_str(), PaddockButtonKind::Settings, key_width))
                 g_sdk2_key_capture = true;
             ImGui::SameLine();
-            ImGui::BeginDisabled(!binding.chord || binding.key == SDL_SCANCODE_UNKNOWN);
-            if (PaddockButton("Clear binding", PaddockButtonKind::Plain)) {
-                g_sdk2_key_capture = false;
-                binding.key = SDL_SCANCODE_UNKNOWN;
+            if (g_sdk2_key_capture) {
+                if (PaddockButton("Cancel key entry", PaddockButtonKind::Plain))
+                    g_sdk2_key_capture = false;
+            } else {
+                ImGui::BeginDisabled(!binding.chord || binding.key == SDL_SCANCODE_UNKNOWN);
+                if (PaddockButton("Clear key", PaddockButtonKind::Plain)) {
+                    g_sdk2_key_capture = false;
+                    binding.key = SDL_SCANCODE_UNKNOWN;
+                }
+                ImGui::EndDisabled();
             }
-            ImGui::EndDisabled();
             ImGui::BeginDisabled(binding.key == SDL_SCANCODE_UNKNOWN);
-            ImGui::Checkbox("Back/Select + Y controller shortcut", &binding.chord);
+            ImGui::Checkbox("Controller: Back/Select + Y", &binding.chord);
             ImGui::EndDisabled();
+            if (g_sdk2_key_capture)
+                ImGui::TextWrapped("Esc or Back keeps your previous key.");
+            else if (!binding.chord && binding.key == SDL_SCANCODE_UNKNOWN)
+                ImGui::TextWrapped("Choose a key or restore defaults to open the tools again.");
+            else if (binding.key == SDL_SCANCODE_UNKNOWN)
+                ImGui::TextWrapped("Choose a key before turning off the controller shortcut.");
+            else if (!binding.chord)
+                ImGui::TextWrapped("Turn on the controller shortcut before clearing the key.");
+            else
+                ImGui::TextWrapped("Save to use these shortcuts next time you play.");
             if (PaddockButton("Restore defaults", PaddockButtonKind::Plain)) {
                 g_sdk2_key_capture = false;
                 binding.key = SDL_SCANCODE_F2;
@@ -608,8 +654,8 @@ void DrawSdk2Tools() {
             const bool save = PaddockButton("Save", PaddockButtonKind::Confirm);
             ImGui::EndDisabled();
             ImGui::SameLine();
-            const bool cancel = PaddockButton("Cancel", PaddockButtonKind::Plain) || binding.cancel ||
-                                ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+            const bool cancel =
+                PaddockButton("Cancel", PaddockButtonKind::Plain) || binding.cancel || (back && !stop_capture);
             if (save || cancel) {
                 if (save && !cancel) {
                     g_sdk2_tools_key = binding.key;

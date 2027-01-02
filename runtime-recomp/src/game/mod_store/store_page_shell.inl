@@ -43,9 +43,6 @@ void DrawModStore(float width, bool locked, bool game_running = false) {
     }
     if (auto url = service.take_browser_url(); !url.empty())
         SDL_OpenURL(url.c_str());
-    if (!game_running)
-        StorePumpInstall();
-    StoreStartQueuedInstall(locked || game_running || store->writing);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.F);
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {10.F, 8.F});
     ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {.5F, .5F});

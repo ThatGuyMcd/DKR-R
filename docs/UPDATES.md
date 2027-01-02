@@ -1,5 +1,13 @@
 # DKR-R updates
 
+### Upgrading a Windows installation to v1.0.30
+
+Use **Play → Check for updates**. The updater retires the old managed
+`Classic` tree. If other files remain, look for `backup` in the install
+directory (or a numbered backup if the name was taken). The new launcher
+manages its compatibility engine separately. If an older updater cannot start,
+extract the complete Windows ZIP into a fresh writable folder.
+
 ## Installing an update
 
 Use **Check for updates** in Play or About DKR-R. Choose **Download update**,
@@ -7,9 +15,9 @@ then **Install update and restart** after playing. Startup checks can be turned
 off, a version can be skipped, and beta/playtest releases are optional. Stable
 releases are the default. A failed check does not stop offline play.
 
-The v1.0.29 update manifest covers Windows x64, Linux x86_64 and Linux ARM64.
+The v1.0.30 update manifest covers Windows x64, Linux x86_64 and Linux ARM64.
 Steam Deck uses the Linux x86_64 package. See [Downloads](../README.md#downloads)
-for manual installs. Apple platforms and Android have no v1.0.29 package.
+for manual installs. Apple platforms and Android have no v1.0.30 package.
 
 **On a Mac with Apple silicon and macOS 12 or later**, download the
 [Mac ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip),
@@ -50,7 +58,7 @@ If you installed DKR-R through Quiver Launcher, open DKR-R in Quiver and
 choose **Update**. Quiver manages the AppImage or ZIP and its installed-version
 record together. DKR-R shows this instruction in **Updates** for managed copies.
 New Linux and Steam Deck asset filenames include the exact release tag
-(for example, `DKR-R-Version1.0.29-Linux-x86_64.AppImage`). Quiver can
+(for example, `DKR-R-Version1.0.30-Linux-x86_64.AppImage`). Quiver can
 then install the AppImage under a stable filename and retire older builds
 of the same download variant.
 Developer/package-manager installs use their existing manual/package route.
@@ -62,7 +70,7 @@ DKR-R.exe checks interrupted Windows updates before loading the runtime.
 The Updates section reports a failed or recovered previous installation.
 
 For interrupted AppImage/bundle swaps, close all instances and use the copied
-helper from the recorded updates/handoff-… folder:
+helper from the recorded updates/handoff-â€¦ folder:
 
 ```text
 DKR-R-Updater --recover <that-folder/request.json>
@@ -114,7 +122,7 @@ replacing already published assets. Publishing makes the update discoverable.
 
 ## Checks before rollout
 
-Run the updater signing/tooling and native updater tests. Check the previous release’s notice,
+Run the updater signing/tooling and native updater tests. Check the previous releaseâ€™s notice,
 download, install and restart on actual Windows/Linux installations, including
 portable data and Unicode paths. Keep interrupted-download/install recovery,
 corrupt signatures/packages, locked files, multiple instances, read-only folders

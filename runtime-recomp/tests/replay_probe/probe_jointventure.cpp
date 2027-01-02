@@ -431,24 +431,25 @@ bool door_check() {
     return value;
 }
 enum DoorStage : std::int32_t { DoorIdle = 0, DoorFollowers = 1, DoorLead = 2, DoorOpen = 3, DoorDone = 4 };
-constexpr std::uint32_t kDoorID = 0x0E, kDoorType = 0x0F, kDoorRadius = 0x12, kDoorText = 0x13; // Object_Door
-constexpr std::uint32_t kCourseFlags = 0x04, kCourseId = 0x49;                                  // Settings
+constexpr std::uint32_t kDoorCooldown = 0x0C, kDoorID = 0x0E, kDoorRadius = 0x12, kDoorText = 0x13; // Object_Door
+constexpr std::uint32_t kObjCollision = 0x5C, kCollidedObj = 0x100; // Object, ObjectCollision
+constexpr std::uint8_t kDinoDomain = 12; // Same level as the lead wait in experimental_runtime.cpp.
+constexpr std::uint32_t kCourseFlags = 0x04, kCourseId = 0x49; // Settings
 constexpr std::uint16_t kBehaviourDoor = 14;
 constexpr std::uint32_t kLeadWaits = 600; // experimental_runtime.cpp's check_jv_door
-// A follower within a locked door's radius, as obj_loop_door sees it (its
-// interaction's nearest racer), or -1. Such a door opens a message box for a
-// human driving into it (object_functions.c).
+// Check the retail message conditions before obj_loop_door clears the contact.
+// A nearby racer alone doesn't qualify. Door type controls forced opening,
+// whereas the message requires a locked flag and the same colliding racer.
 int follower_at_locked_door(std::uint8_t* rdram, unsigned& distance) {
     const auto base = settings(rdram);
     const auto list = word(rdram, sym().objects);
     const auto count = static_cast<std::int32_t>(word(rdram, sym().object_count));
-    if (!base || !guest_pointer(list, 4) || count <= 0 || count > 1024)
+    if (!base || count <= 0 || count > 1024 || !guest_pointer(list, static_cast<std::uint32_t>(count) * 4))
         return -1;
     const auto flags_table = word(rdram, base + kCourseFlags);
-    if (!guest_pointer(flags_table, 0x100))
+    if (!guest_pointer(flags_table, (kDinoDomain + 1U) * 4))
         return -1;
-    const auto course = static_cast<std::uint32_t>(MEM_BU(kCourseId, guest(base)));
-    const auto course_flags = word(rdram, flags_table + course * 4);
+    const auto course_flags = word(rdram, flags_table + kDinoDomain * 4);
     for (std::int32_t j = 0; j < count; ++j) {
         const auto object = word(rdram, list + static_cast<std::uint32_t>(j) * 4);
         if (!guest_pointer(object, 0x80) || (MEM_HU(kObjFlags, guest(object)) & kObjParticle) ||
@@ -459,13 +460,18 @@ int follower_at_locked_door(std::uint8_t* rdram, unsigned& distance) {
         if (!guest_pointer(door, 0x18) || !guest_pointer(interact, 0x18))
             continue;
         const int id = MEM_B(kDoorID, guest(door));
-        if (id < 0 || id > 15 || MEM_B(kDoorText, guest(door)) == -1 || !(MEM_BU(kDoorType, guest(door)) & 1U) ||
+        if (id < 0 || id > 15 || MEM_B(kDoorText, guest(door)) == -1 || MEM_H(kDoorCooldown, guest(door)) != 0 ||
             (course_flags & (0x10000U << id)))
             continue;
         const auto gap = MEM_BU(kInteractDistance, guest(interact));
         if (gap >= MEM_BU(kDoorRadius, guest(door)))
             continue;
-        const auto data = racer_data(rdram, word(rdram, interact + kInteractObject));
+        const auto contact = word(rdram, interact + kInteractObject);
+        const auto collision = word(rdram, object + kObjCollision);
+        if (!guest_pointer(contact, 0x80) || MEM_HU(kObjBehaviour, guest(contact)) != kBehaviourRacer ||
+            !guest_pointer(collision, kCollidedObj + 4) || word(rdram, collision + kCollidedObj) != contact)
+            continue;
+        const auto data = racer_data(rdram, contact);
         if (!data)
             continue;
         const int player = static_cast<std::int16_t>(MEM_H(kRacerPlayer, guest(data)));
@@ -484,15 +490,26 @@ void run_door_check(std::uint8_t* rdram, std::uint32_t tick) {
         std::fflush(stderr);
     }
     const auto stage = MEM_W(DKR_EIGHT_JV_DOOR, block(0));
-    if (stage == DoorDone || !adventure(rdram) || current_scene(rdram) != jv::Scene::Hub ||
-        MEM_W(DKR_EIGHT_JV_ROUTE, block(0)) < 1)
+    if (stage == DoorDone || !adventure(rdram) || current_scene(rdram) != jv::Scene::Hub)
         return;
-    const bool box = MEM_BU(0, guest(sym().textbox_shown)) != 0;
-    const auto since = tick - static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_DOOR_AT, block(0)));
     const auto begin = [&](DoorStage next) {
         MEM_W(DKR_EIGHT_JV_DOOR, block(0)) = next;
         MEM_W(DKR_EIGHT_JV_DOOR_AT, block(0)) = static_cast<std::int32_t>(tick);
     };
+    // Exit selection advances the route before the old hub has finished.
+    // The hub clock starts over at each load. Never subtract across two hubs.
+    const auto base = settings(rdram);
+    const auto start = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_DOOR_AT, block(0)));
+    if (MEM_W(DKR_EIGHT_JV_ROUTE, block(0)) != 1 || !base || MEM_BU(kCourseId, guest(base)) != kDinoDomain ||
+        (stage != DoorIdle && tick < start)) {
+        if (stage != DoorIdle) {
+            std::fprintf(stderr, "[check][jointventure][door] INCONCLUSIVE: door check interrupted by a transition\n");
+            begin(DoorDone);
+        }
+        return;
+    }
+    const bool box = MEM_BU(0, guest(sym().textbox_shown)) != 0;
+    const auto since = stage == DoorIdle ? 0U : tick - start;
     switch (stage) {
     case DoorIdle:
         std::fprintf(stderr, "[check][jointventure][door] the lead waits, %u followers drive into the hub\n",
@@ -710,7 +727,7 @@ extern "C" void dkr_probe_jv_check_tick(uint8_t* ram) {
     const auto tick = dkr_eight_word(ram, DKR_EIGHT_JV_CHECK) + 1U;
     dkr_eight_set_word(ram, DKR_EIGHT_JV_CHECK, tick);
     // The door check reads the guest through MEM_*, which only holds inside a
-    // guest tick: the first exit object's loop of this tick runs it.
+    // guest tick: the first lead-only loop of this tick runs it.
     if (door_check())
         dkr_eight_set_word(ram, DKR_EIGHT_JV_DOOR_DUE, 1U);
 }
@@ -1611,9 +1628,16 @@ extern "C" void DKR_JV_NAME(finish_switch)(uint8_t* rdram, recomp_context* ctx, 
 // obj_loop_exit / door / ttdoor / trigger / infopoint entry and
 // returns: only the lead starts events in a hub. The exit hook also runs the
 // self-test route (DKR_OWNED_CHECK_JV_ROUTE).
+static void begin_lead_loop(std::uint8_t* rdram) {
+    if (MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) == 1) {
+        MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) = 0;
+        run_door_check(rdram, static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_CHECK, block(0))));
+    }
+    hide_followers(rdram);
+}
 extern "C" void DKR_JV_NAME(lead_only_begin)(uint8_t* rdram) {
     if (world(rdram))
-        hide_followers(rdram);
+        begin_lead_loop(rdram);
 }
 extern "C" void DKR_JV_NAME(lead_only_end)(uint8_t* rdram) {
     show_followers(rdram);
@@ -1621,14 +1645,7 @@ extern "C" void DKR_JV_NAME(lead_only_end)(uint8_t* rdram) {
 extern "C" void DKR_JV_NAME(exit_begin)(uint8_t* rdram, uint32_t exit) {
     if (!world(rdram))
         return;
-    hide_followers(rdram);
-    if (MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) == 1) {
-        MEM_W(DKR_EIGHT_JV_DOOR_DUE, block(0)) = 0;
-        // Followers are hidden for this loop: show them to the check.
-        show_followers(rdram);
-        run_door_check(rdram, static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_CHECK, block(0))));
-        hide_followers(rdram);
-    }
+    begin_lead_loop(rdram);
     const auto& r = route();
     const auto step = static_cast<std::uint32_t>(MEM_W(DKR_EIGHT_JV_ROUTE, block(0)));
     if (r.steps.empty() || step >= r.steps.size() || current_scene(rdram) != jv::Scene::Hub ||

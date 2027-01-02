@@ -1,4 +1,8 @@
 #include "session_content/policy.hpp"
+#include "cmc_lab/test_profile.hpp"
+#include "track_lab/included_archive.hpp"
+#include "mods/magic_code_game_world.hpp"
+#include "mods/online_game_pak.hpp"
 #include "library_ui/online_invite.hpp"
 #include "crash_reports/reporting.hpp"
 #include "crash_reports/native_context.hpp"
@@ -146,8 +150,25 @@ std::filesystem::path g_crash_directory;
 
 bool CommitProfiledSave(const std::filesystem::path& path, const std::vector<char>& bytes) {
     using namespace dkr::runtime::performance_trace;
-    const Scope commit_cost(Region::LocalSaveCommit, bytes.size());
-    return dkr::runtime::saves::commit_runtime_save(path, bytes);
+    using dkr::runtime::saves::CommitOutcome;
+    Scope commit_cost(Region::LocalSaveCommit, bytes.size());
+    CommitOutcome outcome = CommitOutcome::Rejected;
+    const bool accepted = dkr::runtime::saves::commit_runtime_save(path, bytes, &outcome);
+    switch (outcome) {
+    case CommitOutcome::Written:
+        commit_cost.set_save_outcome("written");
+        break;
+    case CommitOutcome::Deferred:
+        commit_cost.set_save_outcome("deferred");
+        break;
+    case CommitOutcome::Suppressed:
+        commit_cost.set_save_outcome("suppressed");
+        break;
+    case CommitOutcome::Rejected:
+        commit_cost.set_save_outcome("rejected");
+        break;
+    }
+    return accepted;
 }
 
 bool ConfigurePersistentRuntimeLog(const std::filesystem::path& config_directory) {
@@ -468,6 +489,7 @@ void InstallRuntimeSignalHandlers() {
 struct LaunchOptions {
     std::filesystem::path rom_path;
     std::filesystem::path config_directory;
+    std::string lab_digest, course_digest, course_identity;
     unsigned timeout_seconds = 0;
     bool online_host = false;
     std::string online_join;
@@ -494,6 +516,33 @@ struct LaunchOptions {
 };
 
 bool ParseLaunchOptions(int argc, char** argv, LaunchOptions& options, std::string& error) {
+    // A Lab child has exactly one purpose. No positional fallbacks, network,
+    // trial, bootstrap or alternate launch modes can be combined with it.
+    const bool bundled = argc > 1 && std::string_view(argv[1]) == "--track-lab-race";
+    if (bundled || (argc > 1 && std::string_view(argv[1]) == "--cmc-lab-test")) {
+        if (argc != (bundled ? 8 : 7) || (bundled && std::string_view(argv[7]).size() != 64) ||
+            std::string_view(argv[3]) != "--config" || std::string_view(argv[5]) != "--rom") {
+            error = "Invalid CMC Lab launch arguments.";
+            return false;
+        }
+        options.lab_digest = argv[2];
+        if (bundled)
+            options.course_digest = argv[7];
+        try {
+            options.config_directory = dkr::mods::utf8_path(argv[4]);
+            options.rom_path = dkr::mods::utf8_path(argv[6]);
+            if (!options.rom_path.is_absolute()) {
+                error = "Select a supported local ROM before testing.";
+                return false;
+            }
+            dkr::cmc_lab::TestProfile::verify_launch(options.config_directory, options.lab_digest, DKR_RELEASE_VERSION,
+                                                     bundled);
+        } catch (const std::exception&) {
+            error = "CMC Lab could not verify this test. Review the build again.";
+            return false;
+        }
+        return true;
+    }
     unsigned positional_index = 0;
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument = argv[index];
@@ -1104,8 +1153,8 @@ int DkrMain(int argc, char** argv) {
     }
     dkr::runtime::startup_performance::mark("persistent-log-ready");
     dkr::crash_reports::start(config_directory, DKR_RELEASE_VERSION);
-    if (launch.time_trial != time_trial::Mode::None) {
-        // CLI trials require a disposable profile. Managed jobs have no user
+    if (launch.time_trial != time_trial::Mode::None || !launch.lab_digest.empty()) {
+        // Trials and Lab tests use disposable profiles. Managed jobs have no user
         // to answer this dialog, and render jobs must capture only the game.
         dkr::crash_reports::choose(false, false);
     }
@@ -1147,7 +1196,7 @@ int DkrMain(int argc, char** argv) {
         dkr::runtime::startup_performance::ScopedPhase phase("pak-save-input-configure");
         dkr::runtime::pak::configure(config_directory);
         dkr::runtime::saves::configure(config_directory);
-        if (!time_trial::active())
+        if (!time_trial::active() && launch.lab_digest.empty())
             dkr::runtime::saves::configure_recovery_locations(RecoverySaveLocations(argv[0]));
         dkr::runtime::platform::configure_input(config_directory);
 #if DKR_RUNTIME_HAS_RT64
@@ -1200,7 +1249,7 @@ int DkrMain(int argc, char** argv) {
 #if DKR_RUNTIME_HAS_RT64
     {
         dkr::runtime::startup_performance::ScopedPhase phase("ui-configure");
-        dkr::runtime::ui::configure(config_directory);
+        dkr::runtime::ui::configure(config_directory, !launch.lab_digest.empty());
     }
     if (launch.online_host || !launch.online_join.empty()) {
         // Launcher only: the same CREATE LOBBY / REQUEST TO JOIN a player would press.
@@ -1545,6 +1594,28 @@ int DkrMain(int argc, char** argv) {
         dkr::runtime::platform::shutdown();
         return 3;
     }
+    if (!launch.course_digest.empty()) {
+        try {
+            namespace tracks = dkr::runtime::custom_tracks;
+            const auto bytes = dkr::mods::read_file(config_directory / "course.zip", dkr::mods::MaxArchive);
+            const auto review = tracks::inspect_included_archive(
+                bytes, DKR_RELEASE_VERSION, dkr::mods::online::asset_revision(rom_identity.revision),
+                dkr::mods::code::GameWorld::policy().modules);
+            std::string pins;
+            for (const auto& entry : review.codes)
+                pins += entry.digest;
+            if (review.archive_digest != launch.course_digest || pins != launch.lab_digest ||
+                review.code_identity.empty() ||
+                !tracks::begin_included_preview(bytes, config_directory / "preview", rom_error))
+                throw dkr::mods::Error("Course or code changed after review. " + rom_error);
+            launch.course_identity = review.code_identity;
+            tracks::arm_included_race();
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[track-lab] %s\n", e.what());
+            dkr::runtime::platform::shutdown();
+            return 3;
+        }
+    }
     if (!dkr::runtime::RegisterGame(config_directory, rom_identity.revision, rom_error)) {
         std::fprintf(stderr, "[boot][rom] %s\n", rom_error.c_str());
         dkr::runtime::platform::shutdown();
@@ -1737,6 +1808,10 @@ int DkrMain(int argc, char** argv) {
                 prepared_mods = dkr::mods::prepare_mod_launch(
                     config_directory, rom_path, dkr::runtime::netplay::session().active(),
                     [](const char* stage) { std::fprintf(stderr, "[legacy][launch] %s\n", stage); });
+            if (!launch.course_identity.empty() &&
+                (!prepared_mods->code || prepared_mods->code->identity != launch.course_identity || !content_enabled ||
+                 dkr::runtime::netplay::session().active()))
+                throw dkr::mods::Error("The reviewed course settings do not match the offline session.");
             bool modified = !prepared_mods->fingerprint.empty() || dkr::runtime::magic_codes::launch_mask() != 0 ||
                             dkr::runtime::custom_tracks::enabled_count() != 0;
             for (const auto& pack : dkr::runtime::texture_packs::snapshot())
@@ -1756,6 +1831,13 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::legacy::begin_prepared(prepared_mods);
             const auto online_save = dkr::runtime::netplay::session().runtime_view();
             const auto code_set = online_mods ? online_mods->code() : prepared_mods->code;
+            if (!launch.lab_digest.empty() &&
+                (online_content || online_save.active || online_mods || !code_set ||
+                 (launch.course_digest.empty()
+                      ? code_set->ordered.size() != 1 || code_set->ordered.front()->digest != launch.lab_digest
+                      : code_set->ordered.size() != launch.lab_digest.size() / 64 ||
+                            code_set->identity != launch.course_identity)))
+                throw dkr::mods::Error("CMC Lab could not load the approved package in an offline session.");
 #if DKR_RUNTIME_HAS_RT64
             if (content_enabled && !online_content && !online_save.active && !time_trial::active() && !online_mods)
                 dkr::visual::active.store(prepared_mods->visuals);
@@ -1928,6 +2010,10 @@ int DkrMain(int argc, char** argv) {
                                                                         error.what());
                 dkr::runtime::ui::report_mod_error(std::string("Save protection: ") + error.what());
                 dkr::session_content::end();
+                if (!launch.lab_digest.empty()) {
+                    dkr::runtime::platform::shutdown();
+                    return 5;
+                }
                 const auto startup = dkr::runtime::ui::run_startup_screen(
                     static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()), launcher_rom_path);
                 if (!startup.start_game) {
@@ -2345,6 +2431,13 @@ int DkrMain(int argc, char** argv) {
                 dkr::runtime::platform::shutdown();
                 return 5;
             }
+        }
+        if (!launch.lab_digest.empty()) {
+            const bool ok =
+                startup_error.empty() && mod_failure.empty() && save_failure.empty() && invite_records_failure.empty();
+            dkr::session_content::end();
+            dkr::runtime::platform::shutdown();
+            return ok ? 0 : 5;
         }
         const bool return_from_time_trial = time_trial::active();
         if (runtime_failure == nullptr && time_trial::takeover_pending()) {

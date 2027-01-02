@@ -4,6 +4,7 @@
 #include "camera_kernel.h"
 #include "camera_shadow_kernel.h"
 #include "presentation_identity.hpp"
+#include "rendering/interpolation_state_policy.hpp"
 #include "netplay/experimental_draw_events.h"
 
 namespace dkr::runtime::camera {
@@ -58,16 +59,9 @@ class RenderPass final {
     // another mutable DecodeWorkspace or an eye/simulation image.
     std::vector<std::uint8_t> prepared_;
     std::vector<Range> ranges_;
-    struct ShadowOwner {
-        std::uint32_t object, header, asset, kind, view, continuity;
-        // A centre pass, the left eye and the right eye each need their
-        // own previous contact surface. Their object ownership is shared.
-        std::array<std::uint64_t, 3> histories{};
-    };
     void capture_shadows(const Range&);
-    std::vector<ShadowOwner> shadow_owners_;
+    interpolation::CameraShadowOwners shadow_owners_;
     std::vector<ShadowMarker> shadow_markers_;
-    std::array<std::uint32_t, 4> shadow_continuity_{};
     std::array<std::uint64_t, 4> shadow_cut_frame_{{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}};
     dkr_camera_shadows shadows_{};
     dkr_camera_draw_result draw_{};
