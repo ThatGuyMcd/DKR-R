@@ -240,6 +240,73 @@ void hosted_departure() {
     check(rejected([&] { c.service_neutral(now + std::chrono::seconds(9)); }) && !c.neutral[2],
           "a missing survivor's response cannot retire a seat");
 }
+void simultaneous_scene_requests() {
+    // The host offers the next scene on release. Two viewers' Need packets
+    // can arrive on opposite sides of OfferAck, including mid-transfer.
+    Fixture f(false, true, true, 6, 14, 8);
+    auto& r = *f.runtime;
+    check(f.hub->party.add(10, "Second viewer", {}, f.error), "second viewer");
+    check(r.roster.replace_verified(f.hub->party.snapshot(), f.error), "two viewers admitted");
+    r.phase = decltype(r.phase)::Running;
+    r.cursor = {97, 0};
+    auto baseline = f.baseline(r.cursor);
+    r.held = baseline;
+    r.needing.clear();
+    r.feed.clear();
+    check(r.feed.baseline(baseline) == FeedResult::Accepted, "standings baseline");
+    auto payload = baseline;
+    payload.state = std::make_shared<Bytes>(wire::MaximumChunk * 3, 1);
+    payload.digest = digest(*payload.state);
+    for (auto id : {9U, 10U}) {
+        r.start_delivery(id, payload);
+        r.deliveries.at(id).offered = true;
+    }
+    auto now = Clock::now();
+    auto request = [&](MemberId id, Msg type) {
+        Write packet;
+        packet.n('D', 1).n('P', 1).n('R', 1).n(2, 1).n(unsigned(type), 1).n(r.match).n(1);
+        if (type == Msg::OfferAck)
+            packet.n(r.deliveries.at(id).stream());
+        r.message(id, packet.b, now);
+    };
+    auto& second = r.deliveries.at(10);
+    const auto original = second.stream();
+    request(9, Msg::Need);
+    check(!r.needing.contains(9), "Need racing a fresh scene offer must not replace it");
+    request(10, Msg::OfferAck);
+    check(second.accepted, "second viewer acknowledged");
+    second.sender.sent();
+    now += std::chrono::milliseconds(910);
+    request(10, Msg::Need);
+    const auto next = second.sender.next_chunk();
+    check(!r.needing.contains(10) && second.stream() == original && next && next->offset == wire::MaximumChunk,
+          "a delayed request must preserve the in-flight standings transfer");
+    ++r.controls;
+    check(!r.delivering_scene(10, now), "a changed generation invalidates the offer");
+    --r.controls;
+    ++r.cursor.epoch;
+    check(!r.delivering_scene(10, now), "an old scene must not suppress a new request");
+    --r.cursor.epoch;
+    now += std::chrono::seconds(3);
+    request(10, Msg::Need);
+    check(r.needing.contains(10), "real stalled transfer can restart");
+    request(9, Msg::Need);
+    check(r.needing.contains(9), "unacknowledged transfer can restart");
+    r.needing.clear();
+    now += std::chrono::seconds(3);
+    second.progress = now;
+    r.feed.clear();
+    request(10, Msg::Need);
+    check(r.needing.contains(10), "missing history requires a fresh offer");
+    now += std::chrono::seconds(3);
+    r.needing.clear();
+    check(r.feed.baseline(baseline) == FeedResult::Accepted, "restore feed");
+    second.progress = now;
+    second.sender.sent();
+    second.sender.sent();
+    request(10, Msg::Need);
+    check(r.needing.contains(10), "completed transfer must still allow resync");
+}
 void voluntary_rotation() {
     Fixture f(false, true, true);
     auto& r = *f.runtime;
@@ -332,6 +399,10 @@ void confirmed_handback_pictures() {
         std::uint64_t schema_id{};
         std::size_t bytes{};
         unsigned ticks{}, scenes{};
+        bool rankings = false;
+        bool trophy_rankings() const override {
+            return rankings;
+        }
         std::vector<unsigned> shown;
         std::uint64_t schema() const override {
             return schema_id;
@@ -365,6 +436,41 @@ void confirmed_handback_pictures() {
     HookFixture h;
     auto& f = h.f;
     auto baseline = f.baseline({91, 0});
+    for (const auto delay : {0, 72}) {
+        // The two recorded R11k viewers received the same menu at different
+        // cursors. Drive a much faster clock than the normal presentation rate.
+        using namespace std::chrono;
+        Pictures world;
+        world.schema_id = baseline.schema;
+        world.bytes = baseline.state->size();
+        world.rankings = true;
+        world.ticks = delay;
+        auto start = Clock::now();
+        auto scene = baseline;
+        scene.next.frame = delay;
+        ObserverPlayback viewer(world, scene.match, digest, ObserverPlayback::LiveBufferFrames);
+        check(viewer.offer(scene, f.error) && viewer.pulse(start, f.error) == Work::Ready, "admit Trophy viewer");
+        for (unsigned frame = delay; frame < 220; ++frame) {
+            ConfirmedFrame input;
+            input.cursor = {91, frame};
+            check(viewer.append(std::span(&input, 1), f.error) == FeedResult::Accepted, "queue Trophy history");
+        }
+        for (unsigned ms = 0; ms < 900; ++ms)
+            check(viewer.pulse(start + milliseconds(ms), f.error) != Work::Failed, "bounded standings playback");
+        check(world.ticks == delay + 53 && world.shown.size() == 27, "rankings remain visible while catching up");
+        auto now = start + milliseconds(900);
+        if (delay) {
+            const auto shown = world.shown.size();
+            while (world.ticks < 220)
+                check(viewer.approach_cutover(now, f.error) == Work::Ready, "return overrides standings delay");
+            check(world.shown.size() == shown + 1 && world.shown.back() == 219, "return presents final tick");
+        } else {
+            now = start + seconds(2);
+            for (unsigned i = 0; i < 100; ++i)
+                check(viewer.pulse(now, f.error) == Work::Ready, "rankings delay is bounded even in a long menu");
+            check(world.ticks == 153, "all intervening standings ticks executed");
+        }
+    }
     {
         // A late eight-seat viewer can stay over 150 frames behind through
         // a whole hub visit. A 130-tick standings screen may be entirely queued.
@@ -560,6 +666,75 @@ void unrelated_viewer_at_return(bool lose_history) {
     runtime.ready(next);
     check(runtime.watching() && !runtime.driver && runtime.held && runtime.held->control_generation == 2,
           "later Ready is evidence only, never racing authority");
+}
+void occupied_adventure_exchange(bool advertise_first) {
+    // Real Go packets for the outgoing driver, a bystander and the incoming watcher.
+    Fixture outgoing(false, false, true, 0, 14, 4);
+    Fixture peer(false, false, true, 0, 14, 4, 3);
+    Fixture incoming(true, false, true, 0, 14, 4);
+    for (auto* f : {&outgoing, &peer, &incoming}) {
+        f->runtime->launch.adventure = true;
+        f->initial();
+    }
+    auto authority = peer.hub->party;
+    const auto exchange = [&](MemberId target, Cursor at, std::uint64_t generation) {
+        auto& error = peer.error;
+        const auto digest = peer.baseline(at).digest;
+        check(authority.propose(1, 1, target, at, digest, error), "occupied proposal");
+        const auto advertised = authority.snapshot();
+        const auto proposal = *authority.snapshot().handover;
+        for (auto id : proposal.required)
+            check(authority.acknowledge(id, proposal.token, at, digest, error), "occupied proof");
+        check(authority.transfer(1, at, error), "occupied transfer");
+        for (auto* f : {&peer, &outgoing, &incoming}) {
+            auto& r = *f->runtime;
+            r.phase = PartyRuntime::Impl::Phase::Freeze;
+            r.swap = {{1, target}};
+            r.freeze = at.frame;
+            f->world.committed = at.frame;
+            r.held = f->baseline(at);
+            r.frozen[r.local] = r.signature(*r.held);
+            const bool advertised_before_go = (generation == 2) == advertise_first;
+            if (advertised_before_go)
+                check(r.roster.replace_verified(advertised, error), "receive proposal before Go");
+            const auto reject = [&](PartySnapshot state) {
+                try {
+                    f->go(at, generation, 1, state);
+                } catch (const std::runtime_error&) {
+                    return true;
+                }
+                return false;
+            };
+            auto forged = authority.snapshot();
+            ++forged.generation;
+            check(reject(forged), "no skipped roster generation");
+            forged = authority.snapshot();
+            forged.members.front().name = "Changed";
+            check(reject(forged), "no unrelated member changes");
+            if (advertised_before_go) {
+                const auto original = r.held->digest;
+                r.held->digest[0] ^= 1;
+                r.frozen[r.local] = r.signature(*r.held);
+                check(reject(authority.snapshot()), "advertised proposal must match the frozen digest");
+                r.held->digest = original;
+            }
+            r.frozen.clear();
+            check(reject(authority.snapshot()), "no occupied swap without boundary proof");
+            r.frozen[r.local] = r.signature(*r.held);
+            r.neutral[1] = true;
+            check(reject(authority.snapshot()), "no voluntary exchange on a retired seat");
+            r.neutral[1] = false;
+            f->go(at, generation, 1, authority.snapshot());
+            check(r.roster.accepts(target, 1, generation, at) && r.controls == generation,
+                  "occupied exchange installs only the next lease");
+            check(!r.retired_drivers.active && !vacancy_mask(r.neutral), "no synthetic CPU retirement");
+        }
+        check(peer.runtime->port() == 2 && outgoing.runtime->watching() == (target == 5) &&
+                  incoming.runtime->watching() == (target == 2),
+              "both roles switch, third driver unaffected");
+    };
+    exchange(5, {91, 253}, 2);
+    exchange(2, {91, 412}, 3);
 }
 void return_after_two_losses(bool later_choice) {
     unrelated_viewer_at_return(later_choice);
@@ -915,6 +1090,58 @@ void next_scene_during_decode() {
     check(!receiver.driver && receiver.watching(), "transfer acknowledgement does not grant racer control");
 }
 
+void rankings_during_next_checkpoint() {
+    using namespace std::chrono;
+    const auto exercise = [](unsigned menu, unsigned tail, Cursor next, bool retain, int shown = 18, int target = 35) {
+        HookFixture h;
+        h.allow = true;
+        auto& f = h.f;
+        auto& viewer = *f.runtime;
+        f.world.scene.menu = true;
+        f.world.scene.menu_id = menu;
+        const auto start = Clock::now();
+        h.offer(97);
+        check(viewer.pulse(start, {}, f.error), "admit a spectator on the Trophy table");
+        const auto append = [&](unsigned first, unsigned end) {
+            for (unsigned i = first; i < end; ++i) {
+                ConfirmedFrame frame;
+                frame.cursor = {97, i};
+                check(viewer.playback.append(std::span(&frame, 1), f.error) == FeedResult::Accepted,
+                      "admit a contiguous spectator tick");
+            }
+        };
+        append(0, shown + tail);
+        for (int i = 1; i <= shown; ++i)
+            check(viewer.pulse(start + milliseconds(34 * i), {}, f.error), "reach the observed viewer cursor");
+        check(f.world.committed == unsigned(shown) && viewer.playback.view().phase == PlaybackPhase::CatchingUp,
+              "late viewer is still catching up");
+        viewer.activate(next);
+        check(viewer.draining_previous_scene == retain,
+              "preserve only short, confirmed, immediately preceding rankings");
+        if (!retain) {
+            check(viewer.playback.needs_baseline(), "other transitions still require a fresh baseline");
+            return;
+        }
+        for (int i = shown + 1; i <= target; ++i)
+            check(viewer.pulse(start + milliseconds(34 * i), {}, f.error), "continue the admitted table");
+        check(f.world.committed == unsigned(target) && viewer.draining_previous_scene && !viewer.simulating(),
+              "the old Trophy scene advances while the spectator waits for the next checkpoint");
+        std::promise<Baseline> baseline;
+        viewer.decoding = baseline.get_future();
+        baseline.set_value(f.baseline(next));
+        check(viewer.pulse(start + milliseconds(34 * (target + 1)), {}, f.error) && !viewer.draining_previous_scene &&
+                  viewer.playback.view().next == next && f.world.committed == 0,
+              "a verified new baseline supersedes the old table immediately");
+    };
+    exercise(21, 115, {98, 0}, true);
+    // Model the later viewer at 66, with all 235 intermission frames available.
+    exercise(21, 235 - 66, {98, 0}, true, 66, 120);
+    exercise(21, 240, {98, 0}, true);
+    exercise(21, 241, {98, 0}, false);
+    exercise(20, 115, {98, 0}, false);
+    exercise(21, 115, {99, 0}, false);
+    exercise(21, 115, {97, 48}, false);
+}
 void recovery_and_progress() {
     HookFixture h;
     const auto now = Clock::now();
@@ -946,10 +1173,14 @@ int main() {
     try {
         bounded_picture_budget();
         confirmed_handback_pictures();
+        rankings_during_next_checkpoint();
         hosted_departure();
         staggered_departures();
+        simultaneous_scene_requests();
         voluntary_rotation();
         game_select_handoff();
+        occupied_adventure_exchange(false);
+        occupied_adventure_exchange(true);
         return_after_two_losses(false);
         return_after_two_losses(true);
         next_scene_during_decode();

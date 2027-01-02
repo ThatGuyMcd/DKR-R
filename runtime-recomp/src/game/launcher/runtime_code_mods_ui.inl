@@ -380,13 +380,39 @@ bool CodeSectionTabs(const char* id, int& page, const std::vector<std::string>& 
 #include "../library_ui/soundtrack_settings.inl"
 
 void ResetMagicCodeEditor() {
+    // Remember navigation only, never a draft, permission or selected package.
+    // Opening another code must not erase the previous code's controller position.
+    struct Position {
+        std::string digest;
+        int page;
+        bool help;
+        decltype(g_code_option_scroll) scroll;
+        decltype(g_code_option_focus) focus;
+    };
+    static std::array<Position, 8> recent{};
+    static std::size_t next = 0;
     static std::string previous_digest;
     if (previous_digest != g_code_details) {
+        if (!previous_digest.empty()) {
+            recent[next] = {previous_digest, g_code_option_page, g_code_option_help, g_code_option_scroll,
+                            g_code_option_focus};
+            next = (next + 1) % recent.size();
+        }
         previous_digest = g_code_details;
         g_code_option_page = 0;
         g_code_option_help = true;
         g_code_option_scroll.fill(0.F);
         g_code_option_focus.fill({});
+        for (auto& saved : recent) {
+            if (!saved.digest.empty() && saved.digest == g_code_details) {
+                g_code_option_page = saved.page;
+                g_code_option_help = saved.help;
+                g_code_option_scroll = saved.scroll;
+                g_code_option_focus = std::move(saved.focus);
+                saved.digest.clear();
+                break;
+            }
+        }
     }
     g_option_search.fill(0);
     g_only_changed_options = false;
@@ -486,6 +512,7 @@ bool BeginCodeConfirmation(const char* title, float width) {
 struct CodePanelLayout {
     float height = 0.F;
     bool close_pressed = false;
+    bool return_from_game_list = false;
     const char* close_label = "Close";
 
     void Measure(float minimum = 0.F) {
@@ -611,8 +638,13 @@ void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::m
     if (scroll_options) {
         // Only the fields scroll. Search, section tabs, confirmation and exit
         // actions remain in the same positions as the selection changes.
+        // ImGui clamps scroll targets against the previous content height. A short
+        // result list must not cap a long section when the filter is cleared.
+        ImGui::PushID(page);
         ImGui::BeginChild("##code-option-list", {0, list_height}, false, ImGuiWindowFlags_NavFlattened);
-        restore_focus = remember && ImGui::IsWindowAppearing() && ImGui::GetIO().NavVisible;
+        restore_focus =
+            remember && !reset_scroll &&
+            ((panel && panel->return_from_game_list) || (ImGui::IsWindowAppearing() && ImGui::GetIO().NavVisible));
         if (reset_scroll || page != g_code_previous_page || ImGui::IsWindowAppearing())
             ImGui::SetScrollY(remember ? g_code_option_scroll[page] : 0.F);
         else if (remember)
@@ -670,8 +702,9 @@ void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::m
             double value = g_code_settings.at(id).get<double>();
             const double low = option.at("min").get<double>(), high = option.at("max").get<double>();
             ImGui::SetNextItemWidth(control_width);
-            if (ImGui::SliderScalar("##value", ImGuiDataType_Double, &value, &low, &high, "%.1f",
-                                    ImGuiSliderFlags_AlwaysClamp)) {
+            // Number settings have bounds but no fixed decimal step.
+            if (ImGui::SliderScalar("##value", ImGuiDataType_Double, &value, &low, &high, "%.9g",
+                                    ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoRoundToFormat)) {
                 g_code_settings[id] = std::clamp(value, low, high);
                 g_code_settings_dirty = true;
             }
@@ -697,9 +730,16 @@ void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::m
         if (scroll_options && remember && ImGui::GetItemID() &&
             !(GImGui->LastItemData.InFlags & ImGuiItemFlags_Disabled)) {
             // Replace the modal's pending first-tab selection before ImGui applies it next frame.
-            if (restore_focus && g_code_option_focus[page] == id)
-                ImGui::SetItemDefaultFocus();
-            else if (!restore_focus && ImGui::IsItemFocused())
+            if (restore_focus && g_code_option_focus[page] == id) {
+                if (panel && panel->return_from_game_list) {
+                    // The guest menu hands back focus to the outer overlay. Target
+                    // the field inside its flattened scrolling child explicitly.
+                    ImGui::SetWindowFocus();
+                    ImGui::SetKeyboardFocusHere(-1);
+                } else {
+                    ImGui::SetItemDefaultFocus();
+                }
+            } else if (!restore_focus && ImGui::IsItemFocused())
                 g_code_option_focus[page] = id;
         }
         if (horizontal) {
@@ -722,8 +762,10 @@ void DrawMagicCodeOptions(const dkr::mods::code::LibraryItem& item, const dkr::m
             DrawCodeWheelPreview(item);
         if (panel && scroll_options)
             panel->Measure(sidebar ? rail_height : 76.F);
-        if (scroll_options)
+        if (scroll_options) {
             ImGui::EndChild();
+            ImGui::PopID();
+        }
         if (!g_code_settings_pending)
             g_code_settings_dirty = item.settings != g_code_settings;
         if (panel)
@@ -914,6 +956,7 @@ void DrawGameMagicCodeSettings(const std::string& digest) {
         } else if (fields) {
             CodePanelLayout panel;
             panel.close_label = "Back to list";
+            panel.return_from_game_list = opening;
             if (!view->error.empty())
                 PaddockModalText(view->error);
             ImGui::BeginDisabled(view->busy);

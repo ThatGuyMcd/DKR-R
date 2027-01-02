@@ -2,9 +2,11 @@
 
 #include "../presentation_identity.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace dkr::runtime::interpolation {
 
@@ -44,6 +46,45 @@ constexpr bool scope_identity_uses_selected_matrix(std::uint8_t mode) {
     return mode == kVehiclePartScopeMode || mode == kBillboardScopeMode || mode == kSurfaceScopeMode ||
            mode == kLevelSegmentScopeMode;
 }
+
+// A camera cut invalidates every contact surface in that viewport. Retaining
+// old generations would eventually exhaust the shared limit after repeated cuts.
+class CameraShadowOwners {
+  public:
+    struct Key {
+        std::uint32_t object, header, asset, kind, view;
+        bool operator==(const Key&) const = default;
+    };
+
+    void clear() {
+        owners_.clear();
+    }
+    void cut(std::uint32_t view) {
+        std::erase_if(owners_, [view](const Owner& owner) { return owner.key.view == view; });
+    }
+    std::uint64_t history(Key key, unsigned eye, std::uint64_t (*allocate)()) {
+        if (eye >= 3)
+            return 0;
+        auto it = std::find_if(owners_.begin(), owners_.end(), [&](const Owner& owner) { return owner.key == key; });
+        if (it == owners_.end()) {
+            if (owners_.size() >= 512)
+                return 0;
+            owners_.push_back({key, {}});
+            it = owners_.end() - 1;
+        }
+        auto& id = it->histories[eye];
+        if (!id)
+            id = allocate();
+        return id;
+    }
+
+  private:
+    struct Owner {
+        Key key;
+        std::array<std::uint64_t, 3> histories{}; // Centre, left and right.
+    };
+    std::vector<Owner> owners_;
+};
 
 // The title demo contains two water-heavy scripted shots. RT64's tile matcher
 // has no stable one-to-one pairing for their rapidly recycled procedural wave

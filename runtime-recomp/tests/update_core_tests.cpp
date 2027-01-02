@@ -45,7 +45,9 @@ int main(int argc, char** argv) {
             const auto* artifact = manifest.find(platform());
             if (!artifact || artifact->kind != "zip")
                 throw std::runtime_error("No signed ZIP for this test platform.");
-            extract_verified(argv[2], *artifact, argv[5]);
+            UpdatePreparation stage(argv[5]);
+            stage.extract_verified(argv[2], *artifact);
+            stage.release();
             return 0;
         } catch (const std::exception& error) {
             std::cerr << error.what() << '\n';
@@ -163,16 +165,53 @@ int main(int argc, char** argv) {
     archive.bytes = zipped.size();
     archive.sha256 = hash(zipped);
     archive.files = {file("test.dll", "sample")};
-    extract_verified(unicode / "package.zip", archive, unicode / std::filesystem::path(u8"staging é"));
+    const auto retry = unicode / std::filesystem::path(u8"staging é");
+    const auto package = unicode / "package.zip";
+    auto mismatch = archive;
+    mismatch.files[0].sha256 = hash({});
+    rejects([&] { UpdatePreparation(retry).extract_verified(package, mismatch); });
+    assert(!std::filesystem::exists(retry));
+    const auto job = unicode / "handoff";
+    {
+        UpdatePreparation pending(retry), helper(job);
+        pending.extract_verified(package, archive);
+        helper.create();
+        helper.write("manifest.json", "test");
+        helper.copy(package, "test-helper");
+        // Cancel before launch. Both private paths should be reusable.
+    }
+    assert(!std::filesystem::exists(job) && !std::filesystem::exists(retry));
+    {
+        UpdatePreparation pending(job);
+        pending.create();
+        pending.write("request.json", "test");
+        put(job / "unrelated", "keep");
+    }
+    assert(!std::filesystem::exists(job / "request.json"));
+    rejects([&] { UpdatePreparation(job).extract_verified(package, archive); });
+    assert(read_text(job / "unrelated") == "keep");
+    {
+        UpdatePreparation single(retry);
+        single.copy(package);
+    }
+    assert(!std::filesystem::exists(retry) && hash_file(package) == archive.sha256);
+    {
+        UpdatePreparation prepared(retry);
+        prepared.extract_verified(package, archive);
+        prepared.release();
+    }
     assert(read_text(unicode / std::filesystem::path(u8"staging é") / "test.dll") == "sample");
     auto install = root / "install", stage = root / "stage";
     std::filesystem::create_directory(install);
     std::filesystem::create_directory(stage);
     auto receipt =
-        Json{{"schema", 1}, {"version", "1.0.6"}, {"files", {"DKR-R.exe", "old.dll", "assets/updates/install.json"}}}
+        Json{{"schema", 1},
+             {"version", "1.0.6"},
+             {"files", {"DKR-R.exe", "old.dll", "Classic/libexec/dkr-r/engine.exe", "assets/updates/install.json"}}}
             .dump();
     put(install / "DKR-R.exe", "old-exe");
     put(install / "old.dll", "old-dll");
+    put(install / "Classic/libexec/dkr-r/engine.exe", "legacy");
     put(install / "assets/updates/install.json", receipt);
     put(install / "portable.txt", "portable");
     put(install / "dkr-runtime-data/saves/offline.eep", "offline-save");
@@ -216,6 +255,7 @@ int main(int argc, char** argv) {
     recover_files(install);
     assert(read_text(install / "DKR-R.exe") == "old-exe");
     assert(read_text(install / "old.dll") == "old-dll");
+    assert(read_text(install / "Classic/libexec/dkr-r/engine.exe") == "legacy");
     assert(!std::filesystem::exists(install / "new.dll"));
     assert(read_text(install / "portable.txt") == "portable");
     assert(read_text(install / "assets/updates/install.json") == receipt);
@@ -236,9 +276,18 @@ int main(int argc, char** argv) {
     authorize_updated_launch(install, token, data, "1.0.7");
     assert(updated_launch_authorized(install, token));
     assert(!finalize_healthy_update(install));
+    put(install / "Classic/personal/keep.txt", "personal");
+    put(install / "backup/keep.txt", "existing");
+    retire_classic_folder(install);
+    assert(!std::filesystem::exists(install / "Classic"));
+    assert(read_text(install / "backup-1/personal/keep.txt") == "personal");
+    assert(read_text(install / "backup/keep.txt") == "existing");
+    assert(!std::filesystem::exists(install / "backup-1/libexec"));
+    std::filesystem::create_directories(install / "Classic/libexec/dkr-r");
     put(data / "updates" / ("health-" + token + ".json"),
         Json{{"id", token}, {"version", "1.0.7"}, {"ready", true}}.dump());
     assert(finalize_healthy_update(install));
+    assert(!std::filesystem::exists(install / "Classic"));
     assert(!pending_files(install));
     assert(read_text(install / "DKR-R.exe") == "new-exe");
     std::cout << "PASS: versions, signatures, paths, ownership, save protection and idempotent "

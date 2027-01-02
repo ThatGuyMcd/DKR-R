@@ -20,21 +20,19 @@
   <a href="runtime-recomp/README.md#source-map">Source map</a>
 </p>
 
-<h2 align="center">v1.0.29 · Online Adventure and Track Lab</h2>
+<h2 align="center">v1.0.30 · The Lab</h2>
 
-**Choose your own ride.** Talk to Taj while the rest of your group keeps driving. You can leave the hub in different vehicles. If a guest disconnects during a player-hosted Adventure race, a CPU can keep their racer moving while they reconnect.
+**Create a course.** Open **Installed Mods → The Lab → Track Lab** to build a road, add shortcuts or import an OBJ scene. [Track Lab guide](docs/TRACK_LAB.md)
 
-**Build the scenery.** Open **Installed Mods → Track Lab → Objects → Scenery** on desktop. Place a palm by the start line, build an arch from a freeform profile or paint a sign that turns towards each player's camera. [Create your first prop](docs/TRACK_LAB.md)
+**Write a Magic Code.** Open CMC Lab to wire up a graph or edit SDK 2.2 source. Both editors offer [optional local Agent Mode](docs/LAB_AGENT.md). You control access and review changes before running code.
 
-**Manage your mods.** Open **Downloads → Needs attention** and choose **Dismiss** to clear a failed attempt. The installed version and saved files stay in place. Texture filters now take up less room above the list.
+**Make the launcher fit.** Set automatic or manual scaling in Graphics. Choose what to track and share in [Player Stats → Privacy](docs/ONLINE_PROFILES.md#player-stats).
 
-**Find your playtime.** Go to **Play → My Game → Player Stats** for offline, hosted and public playtime. Guest activity stays local. Account sync, contributing to community totals and sharing your platform are separate choices.
-
-[What's new in v1.0.29](docs/releases/1.0.29/RELEASE-NOTES.txt) · [Previous update · v1.0.28](docs/releases/1.0.28/RELEASE-NOTES.txt) · [Downloads](#downloads)
+[What's new in v1.0.30](docs/releases/1.0.30/RELEASE-NOTES.txt) · [Previous update · v1.0.29](docs/releases/1.0.29/RELEASE-NOTES.txt) · [Downloads](#downloads)
 
 <h2 align="center">Playing online</h2>
 
-**Check versions before joining.** Expanded play in v1.0.29 requires a matching game build and the same supported US ROM revision. Check the host and browser versions before inviting players. Older expanded rooms use different game rules.
+**Check versions before joining.** Expanded play in v1.0.30 requires a matching game build and the same supported US ROM revision. Check the host and browser versions before inviting players. Older expanded rooms use different game rules.
 
 **Join a public lobby.** Lobby 1 uses stock karts. In Lobbies 2 and 3, review the 13 custom karts before downloading them. Select **Join** and ready up once inside the lobby.
 
@@ -62,19 +60,19 @@
 
 <h2 align="center"><a name="downloads"></a>Downloads</h2>
 
-**[Get the latest published build](https://github.com/ThatGuyMcd/DKR-R/releases/latest)**. Choose the file for your platform and check the version on the release page. The desktop links below match v1.0.29 for Windows, Linux and Steam Deck. Apple silicon has a separate v1.0.22 download. Use matching builds for expanded online play.
+**[Get the latest published build](https://github.com/ThatGuyMcd/DKR-R/releases/latest)**. Choose the file for your platform and check the version on the release page. Use the latest release page for Windows, Linux and Steam Deck. Apple silicon has a separate v1.0.22 download. Use matching builds for expanded online play.
 
 | Platform | Download | Getting started |
 | --- | :---: | --- |
-| Windows x64 | [ZIP v1.0.29](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-1.0.29-Windows-x64.zip) | Extract the entire ZIP and open **DKR-R.exe**. |
+| Windows x64 | [ZIP](https://github.com/ThatGuyMcd/DKR-R/releases/latest) | Extract the entire ZIP and open **DKR-R.exe**. |
 | macOS 12+ · Apple silicon | [Mac ZIP v1.0.22](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/DKR-R-1.0.22-macOS-arm64-notarized.zip) | Unzip the download and drag **DKR-R.app** to **Applications**. |
-| Linux x64 | [AppImage v1.0.29](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-Version1.0.29-Linux-x86_64.AppImage) | Make the AppImage executable and run it. |
-| Linux ARM64 | [AppImage v1.0.29](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-Version1.0.29-Linux-aarch64.AppImage) | For 64-bit ARM Linux. Make the AppImage executable and run it. |
-| Steam Deck | [AppImage v1.0.29](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-Version1.0.29-SteamDeck-x86_64.AppImage) | In Desktop Mode, make it executable and add it to Steam as a non-Steam game. |
+| Linux x64 | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/latest) | Make the AppImage executable and run it. |
+| Linux ARM64 | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/latest) | For 64-bit ARM Linux. Make the AppImage executable and run it. |
+| Steam Deck | [AppImage](https://github.com/ThatGuyMcd/DKR-R/releases/latest) | In Desktop Mode, make it executable and add it to Steam as a non-Steam game. |
 
 **Already playing?** On Windows, Linux and Steam Deck, choose **Play → Check for updates**. If you installed through Quiver Launcher, update through Quiver. On Mac, use the **Mac ZIP v1.0.22** above for manual installs and download future releases from GitHub. The separate Mac `-updater.zip` is for the in-game updater.
 
-[v1.0.29 checksums](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/SHA256SUMS.txt) · [Mac checksums (v1.0.22)](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md)
+[Latest checksums](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/SHA256SUMS.txt) · [Mac checksums (v1.0.22)](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.22/SHA256SUMS.txt) · [Platform requirements](docs/PLATFORMS.md) · [Updating DKR-R](docs/UPDATES.md) · [Earlier validation records](https://github.com/ThatGuyMcd/DKR-R/blob/6df51d9d1924533e95fa8092358ed4fd001afb5d/RELEASE-VALIDATION.md)
 
 <h2 align="center">Getting Started</h2>
 
@@ -154,12 +152,12 @@ Browse the **[Mod Library](https://positron-portal.com/dkr-r/#library)** for com
 
 - **Custom Soundtracks** lets you pick your own music for courses, Adventure hubs and boss races.
 - **Custom Magic Codes** can be adjusted in-game under **Options → Magic Codes → View Codes**.
-- **Built-in Track Lab** is under **Installed Mods** on Windows and Linux. Use **Model Studio** to shape objects, map textures and paint vertices. Each camera sees its own side of a billboard in local split screen. Save your project before exporting a race ZIP. [Track Lab creator guide](docs/TRACK_LAB.md)
+- **Built-in Track Lab** is under **Installed Mods → The Lab** on Windows and Linux. Use **Model Studio** to shape objects, map textures and paint vertices. Each camera sees its own side of a billboard in local split screen. Save your project before exporting a race ZIP. [Track Lab creator guide](docs/TRACK_LAB.md)
 - **Custom Magic Codes** can be configured while disabled. In **Installed Mods**, open **Settings** on an approved code. Use **Changed only** and **Review** to check your edits, then choose **Save settings**. Press **Esc** to return to the list and **Enter** on Settings to resume at the same field.
 
-- **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
-- **[Modding SDK 2.2](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-Modding-SDK-2.2.zip)** adds support for PNG textures and rigid GLB meshes.
-- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/download/Version1.0.29/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
+- **[Download Track Lab 0.2.1](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/track_lab.zip)** for Blender 4.2 or later. Choose **Edit → Preferences → Add-ons → Install from Disk**, select `track_lab.zip` without extracting it and enable **Track Lab**. Build a course, check for invisible walls and export a `.dkrmap` for DKR-R.
+- **[Modding SDK 2.2](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/DKR-R-Modding-SDK-2.2.zip)** adds support for PNG textures and rigid GLB meshes.
+- **[Modding SDK 2.1](https://github.com/ThatGuyMcd/DKR-R/releases/latest/download/DKR-R-Modding-SDK-2.1.zip)** supports API 1 and API 2. Share only assets you have permission to distribute and keep original game texture dumps private.
 
 [Modding Bible](modding/MODDERS-GUIDE.txt) · [Track Lab for Blender](tools/blender/README.md) · [Custom Soundtracks](docs/SOUND.md#custom-soundtracks) · [Texture packs](docs/TEXTURE_PACKS.md) · [Vehicles](docs/VEHICLES.md) · [Mod Library](docs/MOD_LIBRARY.md)
 

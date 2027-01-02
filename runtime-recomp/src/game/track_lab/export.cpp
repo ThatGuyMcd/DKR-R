@@ -1,4 +1,5 @@
 #include "export.hpp"
+#include "included_export.hpp"
 #include "props.hpp"
 #include "race_billboard.hpp"
 #include "arena.hpp"
@@ -790,20 +791,99 @@ Loop add_loop(ObjectMap& structure, const Project& project) {
     return loop;
 }
 
-void add_gates(ObjectMap& structure, const Project& project) {
-    const auto& line = project.samples;
+void add_gates(ObjectMap& structure, const Project& project, Json& manifest) {
     const auto manual = objects_of(project, "checkpoint");
     const auto loop = add_loop(structure, project);
+    // Alternate nodes share their main checkpoint index and do not add lap progress.
+    std::vector<std::pair<int, Point>> alternatives;
+    auto line = project.samples;
+    size_t cursor = 0;
+    for (size_t root = 0; root < project.route.size();) {
+        const auto& branch = project.route[root++];
+        if (!branch.forkSide)
+            continue;
+        while (root < project.route.size() && project.route[root].forkSide == branch.forkSide)
+            ++root;
+        while (cursor < line.size() && !line[cursor].forkSide)
+            ++cursor;
+        size_t start = cursor;
+        while (cursor < line.size() && line[cursor].forkSide == branch.forkSide)
+            ++cursor;
+        if (branch.bends.empty() || (!branch.branchAI && !branch.dynamicAI))
+            continue;
+        require(cursor > start && manual.empty() && !loop.enabled && !project.customMesh,
+                "Shortcut AI needs automatic gates on a generated road without a loop.");
+        if (branch.dynamicAI) {
+            require(start > 0 && cursor < line.size(), "Keep the finish outside the shortcut.");
+            // Insert extra main gates only when the branch needs more paired stations.
+            while (cursor - start - 1 < branch.bends.size()) {
+                size_t best = start;
+                for (size_t k = start + 1; k < cursor; ++k)
+                    if (length(sub(line[k + 1].pos, line[k].pos)) > length(sub(line[best + 1].pos, line[best].pos)))
+                        best = k;
+                auto mid = line[best];
+                mid.pos = scale(add(mid.pos, line[best + 1].pos), .5f);
+                line.insert(line.begin() + best + 1, mid);
+                ++cursor;
+            }
+            float mainLength = 0, altLength = 0;
+            auto previous = line[start].pos;
+            auto station = [&](size_t i) {
+                if (i == 0 || i > branch.bends.size())
+                    return line[i ? cursor : start];
+                const auto& b = branch.bends[i - 1];
+                return Point{b.pos, b.width, b.bank, b.surface, b.laneOffset};
+            };
+            for (size_t k = start + 1; k <= cursor; ++k) {
+                mainLength += length(sub(line[k].pos, line[k - 1].pos));
+                float f = float(k - start) * (branch.bends.size() + 1) / (cursor - start);
+                size_t j = size_t(f);
+                auto p = station(j), q = station(j + 1);
+                float u = f - j;
+                p.pos = add(p.pos, scale(sub(q.pos, p.pos), u));
+                p.width = std::lerp(p.width, q.width, u);
+                p.bank = std::lerp(p.bank, q.bank, u);
+                p.laneOffset = std::lerp(p.laneOffset, q.laneOffset, u);
+                altLength += length(sub(p.pos, previous));
+                previous = p.pos;
+                if (k < cursor)
+                    alternatives.emplace_back(int(k), p);
+            }
+            int advantage = int(std::clamp((mainLength - altLength) * 50 / std::max(1.f, mainLength), -20.f, 20.f));
+            manifest["aiRoutes"].push_back(
+                Json::array({start + 1, cursor, branch.preference, branch.difficulty, branch.aiVehicles, advantage}));
+            continue;
+        }
+        line.erase(line.begin() + start + 1, line.begin() + cursor);
+        cursor = start + 1;
+        for (const auto& b : branch.bends) {
+            line.insert(line.begin() + cursor, Point{b.pos, b.width, b.bank, b.surface, b.laneOffset});
+            ++cursor;
+        }
+    }
     const auto count = manual.empty() ? line.size() : manual.size();
     require(count >= 4 && count <= 127, "Use 4 to 127 checkpoints in driving order.");
+    require(count + alternatives.size() <= 127,
+            "Main and shortcut gates exceed 127. Reduce road samples or shortcut bends.");
     int index = 0;
-    for (std::size_t i = 0; i < count; ++i) {
+    for (std::size_t row = 0; row < count + alternatives.size(); ++row) {
+        const bool alt = row >= count;
+        const auto i = alt ? size_t(alternatives[row - count].first) : row;
         if (loop.enabled && manual.empty() && i >= loop.entry && i <= loop.exit)
             continue;
-        const auto& point = line[i * line.size() / count];
+        const auto& point = alt ? alternatives[row - count].second : line[i * line.size() / count];
         const auto n = line.size();
         auto pos = point.pos;
         double yaw = heading(line[(i + n - 1) % n].pos, line[(i + 1) % n].pos);
+        if (alt) {
+            size_t j = row - count;
+            auto before =
+                j && alternatives[j - 1].first == int(i) - 1 ? alternatives[j - 1].second.pos : line[i - 1].pos;
+            auto after = j + 1 < alternatives.size() && alternatives[j + 1].first == int(i) + 1
+                             ? alternatives[j + 1].second.pos
+                             : line[i + 1].pos;
+            yaw = heading(before, after);
+        }
         const auto width = std::clamp(point.width, 120.f, 2200.f);
         const auto lane = std::clamp(point.laneOffset, -width * .25f, width * .25f);
         if (manual.empty())
@@ -815,7 +895,8 @@ void add_gates(ObjectMap& structure, const Project& project) {
         const auto at = structure.add(24, 28, pos);
         const int scale = std::clamp(static_cast<int>(std::lround(width / 8)), 48, 180);
         structure.data[at + 8] = scale;
-        structure.data[at + 9] = index++;
+        structure.data[at + 9] = alt ? int(i) : index++;
+        structure.data[at + 23] = alt ? 1 : 0;
         structure.data[at + 10] = angle_byte(yaw);
         for (int k = 0; k < 4; ++k) {
             const auto lateral = (k - 1.5) * std::min(.155f * width, (width * .45f - std::abs(lane)) * .6f);
@@ -917,7 +998,7 @@ void object_payloads(Package& pack, const Project& project) {
     ObjectMap structure, collectables;
     add_starts(structure, project);
     if (uses_gates(project))
-        add_gates(structure, project);
+        add_gates(structure, project, pack.manifest);
     else if (arena_nodes(project))
         add_arena_graph(structure, project);
     else if (project.mode == "eggs")
@@ -1183,7 +1264,9 @@ void pair_hd(Package& pack, const Project& project) {
                 texture[at] ^= 2;
         }
         require(used.emplace(id, i).second, "Two tiles need different artwork. Change one base tile.");
-        auto png = hd_image(source.load(project.tiles[i]), texture, mods::utf8_path(path).extension() == ".zip");
+        // Imported OBJ UVs address the whole image even when its game proxy is square.
+        const bool imported = !project.tiles[i].objMaterial.empty() || mods::utf8_path(path).extension() == ".zip";
+        auto png = hd_image(source.load(project.tiles[i]), texture, imported);
         total += png.size();
         require(total <= 64 * mods::MiB, "Reduce the combined HD artwork to 64 MiB or less.");
         auto member = "Diddy Kong Racing#" + id + "_all.png";
@@ -1227,7 +1310,8 @@ void write_file(const fs::path& path, const void* data, std::size_t size) {
 // A unique export folder keeps running tests and requests pinned to their
 // exact versions. The watched folder sees the .dkrmap only after the ZIP and
 // every entry are complete. Existing user packages are never overwritten.
-void publish_pair(const Package& pack, const fs::path& root, const std::string& id) {
+void publish_pair(const Package& pack, const fs::path& root, const std::string& id,
+                  const included::ExportContext* codes) {
     require(!root.empty(), "Choose an export folder.");
     fs::create_directories(root);
     const auto folder = root / (id + ".dkrmap"), archive = root / (id + ".zip"),
@@ -1242,14 +1326,16 @@ void publish_pair(const Package& pack, const fs::path& root, const std::string& 
         Archive writer;
         require(mz_zip_writer_init_heap(&writer.zip, 0, 0), "Could not start the ZIP.");
         for (const auto& [name, data] : pack.files) {
-            write_file(stage / "course" / name, data.data(), data.size());
+            if (!codes)
+                write_file(stage / "course" / name, data.data(), data.size());
             const auto member = id + ".dkrmap/" + name;
             require(
                 mz_zip_writer_add_mem(&writer.zip, member.c_str(), data.data(), data.size(), MZ_DEFAULT_COMPRESSION),
                 "Could not add " + name + " to the ZIP.");
         }
         if (!pack.hd.empty()) {
-            write_file(stage / "hd", pack.hd.data(), pack.hd.size());
+            if (!codes)
+                write_file(stage / "hd", pack.hd.data(), pack.hd.size());
             require(
                 mz_zip_writer_add_mem(&writer.zip, hd_name.c_str(), pack.hd.data(), pack.hd.size(), MZ_NO_COMPRESSION),
                 "Could not include the matching HD pack.");
@@ -1258,6 +1344,16 @@ void publish_pair(const Package& pack, const fs::path& root, const std::string& 
         std::size_t length = 0;
         require(mz_zip_writer_finalize_heap_archive(&writer.zip, &output, &length), "Could not finish the ZIP.");
         std::unique_ptr<void, decltype(&mz_free)> owned(output, mz_free);
+        if (codes) {
+            const mods::View zipBytes(static_cast<const std::uint8_t*>(output), length);
+            auto review =
+                runtime::custom_tracks::inspect_included_archive(zipBytes, codes->version, "us.v80", codes->modules);
+            require(review.id == id && review.requires_review(), "Code inventory readback failed.");
+            write_file(stage / "package", output, length);
+            fs::rename(stage / "package", archive);
+            fs::remove(stage);
+            return;
+        }
         write_file(stage / "package", output, length);
         if (!pack.hd.empty()) {
             fs::rename(stage / "hd", hd_path);
@@ -1280,7 +1376,8 @@ void publish_pair(const Package& pack, const fs::path& root, const std::string& 
 }
 } // namespace
 
-bool export_track(const Project& input, const std::filesystem::path& folder, std::string& error) {
+bool export_track(const Project& input, const std::filesystem::path& folder, std::string& error,
+                  const included::ExportContext* codes) {
     error.clear();
     try {
         std::vector<int> sprites, signs;
@@ -1336,9 +1433,13 @@ bool export_track(const Project& input, const std::filesystem::path& folder, std
         pair_hd(pack, project);
         object_payloads(pack, project);
         add_music(pack, project, song);
+        require(bool(codes) == !project.includedCodes.empty(),
+                "Use the private Included Magic Codes export for this project.");
+        if (codes)
+            included::embed(project, *codes, pack.manifest, pack.files);
         const auto text = pack.manifest.dump(2);
         pack.files.emplace("manifest.json", Bytes(text.begin(), text.end()));
-        publish_pair(pack, folder, id);
+        publish_pair(pack, folder, id, codes);
         return true;
     } catch (const std::exception& ex) {
         error = ex.what();

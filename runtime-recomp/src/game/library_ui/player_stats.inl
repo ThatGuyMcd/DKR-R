@@ -95,6 +95,50 @@ inline void chart(const Data& days, float width) {
     ImGui::Dummy({width, 165.F});
     text(duration(total) + "  /  Last seven periods (UTC)", width, 0x7DF0D9);
 }
+inline bool privacy_requested = false;
+inline Choices choice;
+inline void draw_choices(const dkr::play_stats::Screen& p, float width) {
+    const auto& prefs = p.local.at("prefs");
+    const auto rev = prefs.value("rev", std::int64_t{});
+    if (choice.account != p.account || choice.revision != rev)
+        choice = {p.local.value("track", false) && p.local.value("trackChosen", false),
+                  prefs.value("sync", false),
+                  prefs.value("share", false),
+                  prefs.value("platform", false),
+                  p.account,
+                  rev};
+    text("What would you like to track and share?", width, 0xFFF0C6, 19.F);
+    const auto note = [&](const char* msg) { text(msg, width, 0xC9DDE4, 15.F); };
+    ImGui::BeginDisabled(p.busy);
+    ImGui::Checkbox("Track on this device", &choice.track);
+    note(
+        "Builds your personal history on this device. Counts active time by day and mode (offline, hosted or public), finishes and wins. Excludes pauses, replays and spectating.");
+    ImGui::Checkbox("Sync privately across devices", &choice.sync);
+    note(
+        "Combines stats across devices. DKR-R links play start and end times, mode, when races ended and whether you won to your account ID. Turning sync off keeps past history.");
+    if (!choice.sync)
+        choice.share = false;
+    ImGui::BeginDisabled(!choice.sync);
+    ImGui::Checkbox("Include my time in community totals", &choice.share);
+    ImGui::EndDisabled();
+    note(
+        "Shows the community how much people play. Only combined playtime for groups of at least five is shown, never your individual history.");
+    ImGui::Checkbox("Share my platform", &choice.platform);
+    note(
+        "Helps show which platforms people play on. DKR-R uses device type, operating system and client for platform charts. Your latest setup counts for 30 days.");
+    note(
+        "Only tracking is device-specific. Sharing choices apply across your account. Player Stats does not collect your real name, email address or Discord messages.");
+    text("Change these later in Play > My Game > Player Stats > Privacy.", width, 0xFFCF68, 15.F);
+    if (!p.status.empty())
+        text(p.status, width, 0xFFB6AD);
+    if (PaddockButton("Save choices", PaddockButtonKind::Primary, width))
+        panel.review(p, choice);
+    if (PaddockButton("No tracking or sharing", PaddockButtonKind::Plain, width)) {
+        choice.track = choice.sync = choice.share = choice.platform = false;
+        panel.review(p, choice);
+    }
+    ImGui::EndDisabled();
+}
 inline void draw(float width, bool can_focus) {
     const auto current = panel.view();
     const auto& p = *current;
@@ -155,22 +199,37 @@ inline void draw(float width, bool can_focus) {
     const auto& totals = data.at("totals");
     if (section == 0) {
         const auto start = ImGui::GetCursorScreenPos();
-        const float span = (width - 36.F) / 4;
+        constexpr float gap = 12.F, inset = 14.F;
+        const int columns = width >= 716.F ? 4 : width >= 352.F ? 2 : 1;
+        const float span = (width - gap * (columns - 1)) / columns;
+        const float inner = std::max(1.F, span - 2 * inset);
         const std::string figures[] = {duration(sum(totals)), std::to_string(seconds(totals, "finishes")),
                                        std::to_string(seconds(totals, "wins")),
                                        connected ? std::to_string(p.remote.at("records").size()) : "-"};
         constexpr const char* titles[] = {"Total playtime", "Races finished", "Wins", "Personal bests"};
-        for (int i = 0; i < 4; i++) {
-            const ImVec2 a{start.x + (span + 12.F) * i, start.y};
-            ImGui::GetWindowDrawList()->AddRectFilled(a, {a.x + span, a.y + 84.F}, PaddockCol(i ? 0x0E3042 : 0x0B393F),
-                                                      12.F);
-            ImGui::SetCursorScreenPos({a.x + 14.F, a.y + 10.F});
-            text(figures[i], span - 22.F, 0x69E6D0, 25.F);
-            PaddockGap(5.F);
-            text(titles[i], span - 22.F, 0xFFF0C6, 15.F);
+        // ImGui advances to the body margin after each text item. Keep
+        // both lines anchored to their own card, including wrapped values.
+        float row_y = start.y;
+        for (int first = 0; first < 4; first += columns) {
+            float height = 84.F;
+            for (int i = first; i < first + columns; ++i) {
+                const float value_h = PaddockTextHeight(PaddockReading(25.F, true), figures[i], inner);
+                const float title_h = PaddockTextHeight(PaddockReading(15.F, true), titles[i], inner);
+                height = std::max(height, 25.F + value_h + title_h);
+            }
+            for (int i = first; i < first + columns; ++i) {
+                const ImVec2 a{start.x + (span + gap) * (i - first), row_y};
+                ImGui::GetWindowDrawList()->AddRectFilled(a, {a.x + span, a.y + height},
+                                                          PaddockCol(i ? 0x0E3042 : 0x0B393F), 12.F);
+                ImGui::SetCursorScreenPos({a.x + inset, a.y + 10.F});
+                const float used = PaddockText(PaddockReading(25.F, true), PaddockRgb(0x69E6D0), figures[i], inner);
+                ImGui::SetCursorScreenPos({a.x + inset, a.y + 15.F + used});
+                text(titles[i], inner, 0xFFF0C6, 15.F);
+            }
+            row_y += height + gap;
         }
         ImGui::SetCursorScreenPos(start);
-        ImGui::Dummy({width, 103.F});
+        ImGui::Dummy({width, row_y - start.y + 7.F});
         const float left = width > 720.F ? width * .56F : width;
         ImGui::BeginGroup();
         PaddockHeading("Playtime", 24.F, 0xFFF0C6, left);
@@ -235,6 +294,14 @@ inline void draw(float width, bool can_focus) {
                 PaddockGap(12.F);
                 text(device_name(d.value("label", "")) + "  /  " + duration(seconds(d, "seconds")), width);
             }
+    } else if (needs_review(p)) {
+        if (connected)
+            draw_choices(p, width);
+        else {
+            text("Tracking is paused until your sharing preferences load.", width);
+            if (!p.busy && button("Retry", std::min(240.F, width)))
+                panel.request(p, Change::refresh);
+        }
     } else {
         const auto& prefs = p.local.at("prefs");
         auto toggle = [&](Change command, const char* label, const char* hint, bool value, bool allow = true) {
@@ -261,5 +328,53 @@ inline void draw(float width, bool can_focus) {
         text("Sync preferences apply across your account. Turning sync off keeps earlier history.", width, 0xFFCF68);
     }
     ImGui::EndChild();
+}
+// A guest never inherits the last signed-in account's choices.
+inline void sharing_prompt() {
+    constexpr auto title = "Player Stats";
+    static std::string deferred, prompted_account;
+    const auto current = panel.view();
+    const auto& p = *current;
+    if (p.account.empty()) {
+        deferred.clear();
+        choice = {};
+    }
+    const bool visible = ImGui::IsPopupOpen(title);
+    const bool review = needs_review(p) && p.account != deferred;
+    if (!visible) {
+        if (!review || p.busy || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) ||
+            dkr::crash_reports::view().consent.choice == -1 || !p.remote.contains("activity"))
+            return;
+        prompted_account = p.account;
+        ImGui::OpenPopup(title);
+    }
+    const auto screen = ImGui::GetIO().DisplaySize;
+    const float panel_width = std::min(660.F, screen.x - 32.F);
+    ImGui::SetNextWindowSizeConstraints({panel_width, 0.F}, {panel_width, screen.y - 32.F});
+    if (!BeginPaddockModalWindow(title, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+        return;
+    if (!review || p.account != prompted_account) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    const float width = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8.F, 6.F});
+    draw_choices(p, width);
+    ImGui::BeginDisabled(p.busy);
+    if (PaddockButton("Open Player Stats > Privacy", PaddockButtonKind::Plain, width)) {
+        deferred = p.account;
+        privacy_requested = true;
+        g_page_navigation_request = kPagePlay;
+        ImGui::CloseCurrentPopup();
+    }
+    if (PaddockButton("Ask next time", PaddockButtonKind::Plain, width) ||
+        (!p.busy && (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight)))) {
+        deferred = p.account;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
+    ImGui::EndPopup();
 }
 } // namespace player_page

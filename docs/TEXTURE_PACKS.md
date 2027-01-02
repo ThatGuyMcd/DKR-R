@@ -1,5 +1,9 @@
 # CRT filters and texture packs
 
+Installed packs stay visible in Accurate mode. To see their textures in game,
+switch to Modern from the warning when enabling a pack, or open Graphics.
+A warning on Play reminds you if a pack is enabled while Accurate is selected.
+
 ## Installing a pack
 
 In **Installed Mods → Textures**, import the original pack, enable it and

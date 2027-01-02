@@ -619,7 +619,12 @@ INPUT_NATIVE_HASH = {
     # is active. No owned/probe hooks or native bindings are added.
     # Road Shadows reads the current floor candidates and replaces only the
     # last vehicle's draw span. No input, physics, save or camera writes.
-    "runtime-recomp/src/game/custom_tracks_hooks.cpp": "6a27395efe574f5f86b5cb925c6bfd3be33d6448b6214470ac6ba3b75c53b7fd",
+    # The one-course offline child reads GameMode, level and player count only after explicit arming.
+    # It terminates before the next load. Ordinary sessions return before guest access. No stores,
+    # new guest entry points, controller mapping, network or checkpoint changes.
+    # Offline Track Lab only: a paired, reciprocal gate may set the CPU alternate-route byte.
+    # Called from the funcs frame hook. No owned/probe binding, input, lap or save writes.
+    "runtime-recomp/src/game/custom_tracks_hooks.cpp": "b70b53b0740852e1cb1e14985fdcb42bbbe168fa149f360e3f2c6b8e126901a9",
     "runtime-recomp/src/game/road_shadow.inl": "acadac7183c9e699add059ec6afcc7eb4612436938708b9497d53a4f7b892ea7",
     "runtime-recomp/src/game/road_receiver.hpp": "5feecb2585664a6380cc55380a00cf87b82e7500af207341062f0a51ee25b80f",
     # Online mod owner: same no-session returns, explicit TLS namespace and

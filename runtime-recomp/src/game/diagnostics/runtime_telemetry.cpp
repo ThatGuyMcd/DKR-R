@@ -35,8 +35,7 @@ Counters g_counters;
 
 Snapshot ReadSnapshot() {
     Snapshot result;
-    result.simulation_ticks = g_counters.simulation_ticks.load(std::memory_order_relaxed) +
-                              dkr::runtime::online_presentation::forward_ticks.load(std::memory_order_relaxed);
+    result.simulation_ticks = dkr::runtime::telemetry::simulation_ticks();
     result.audio_frames = g_counters.audio_frames.load(std::memory_order_relaxed);
     result.graphics_tasks = g_counters.graphics_tasks.load(std::memory_order_relaxed);
     result.vi_presents = g_counters.vi_presents.load(std::memory_order_relaxed);
@@ -54,6 +53,11 @@ double Rate(std::uint64_t count, double seconds) {
 }
 
 } // namespace
+
+std::uint64_t dkr::runtime::telemetry::simulation_ticks() {
+    return g_counters.simulation_ticks.load(std::memory_order_relaxed) +
+           dkr::runtime::online_presentation::forward_ticks.load(std::memory_order_relaxed);
+}
 
 void dkr::runtime::telemetry::record_simulation_tick() {
     const auto tick = g_counters.simulation_ticks.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -84,7 +88,12 @@ void dkr::runtime::telemetry::record_interpolated_presents(std::uint64_t count) 
 }
 
 void dkr::runtime::telemetry::record_presented_frames(std::uint64_t count) {
-    g_counters.presented_frames.fetch_add(count, std::memory_order_relaxed);
+    const auto total = g_counters.presented_frames.fetch_add(count, std::memory_order_relaxed) + count;
+    if (count && dkr::runtime::performance_trace::audio_clock_trace()) {
+        std::fprintf(stderr, "[present-clock] ns=%lld total=%llu delta=%llu\n",
+                     static_cast<long long>(dkr::runtime::performance_capture::now_ns()),
+                     static_cast<unsigned long long>(total), static_cast<unsigned long long>(count));
+    }
 }
 
 dkr::runtime::telemetry::Metrics dkr::runtime::telemetry::metrics() {

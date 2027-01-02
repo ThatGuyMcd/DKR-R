@@ -31,7 +31,8 @@ bool runtime_save_writes_allowed();
 std::filesystem::path runtime_save_path();
 std::filesystem::path runtime_pak_directory();
 bool load_runtime_save(const std::filesystem::path&, std::vector<char>&);
-bool commit_runtime_save(const std::filesystem::path&, const std::vector<char>&);
+enum class CommitOutcome { Rejected, Deferred, Suppressed, Written };
+bool commit_runtime_save(const std::filesystem::path&, const std::vector<char>&, CommitOutcome* outcome = nullptr);
 std::string runtime_save_failure();
 struct RuntimeSaveSelection {
     bool online = false, host = false;

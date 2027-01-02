@@ -160,6 +160,7 @@ Work ObserverPlayback::advance(Clock::time_point now, std::string& error, bool r
         view_.status = "Catching up";
         next_tick_ = now;
         next_preview_ = now;
+        rankings_until_.reset();
         return Work::Ready;
     }
     if (view_.phase == PlaybackPhase::SceneBoundary) {
@@ -198,7 +199,15 @@ Work ObserverPlayback::advance(Clock::time_point now, std::string& error, bool r
     // full presentation cadence. Keep one tick per pulse for network service.
     const auto threshold = returning ? 1U : (buffer_frames_ ? buffer_frames_ + CatchupMargin : 8U);
     const bool catchup = queue_.size() > threshold;
-    if (!catchup && now < next_tick_)
+    // A complete Trophy table can be queued behind its checkpoint. An
+    // unrestricted drain can replace it with the next grid in one draw.
+    // Give the tally up to two seconds at double speed, only for a passive
+    // viewer. Never delay a seat proof, the host or a newer baseline.
+    const bool tally = catchup && buffer_frames_ && !returning && (!rankings_until_ || now < *rankings_until_) &&
+                       world_.trophy_rankings();
+    if (tally && !rankings_until_)
+        rankings_until_ = now + std::chrono::seconds(2);
+    if ((!catchup || tally) && now < next_tick_)
         return Work::Pending;
     const auto& frame = queue_.front();
     if (frame.cursor != view_.next)
@@ -239,9 +248,11 @@ Work ObserverPlayback::advance(Clock::time_point now, std::string& error, bool r
     if (show) {
         if (!world_.publish(completed, error))
             return fail(error.empty() ? "Spectator presentation failed." : error, error);
-        next_preview_ = now + std::chrono::milliseconds(100);
+        next_preview_ = now + (tally ? Tick : std::chrono::milliseconds(100));
     }
     next_tick_ = catchup ? now : std::max(next_tick_ + Tick, now - Tick);
+    if (tally)
+        next_tick_ += Tick / 2;
     return Work::Ready;
 } catch (const std::exception& e) {
     return fail(std::string("Spectator playback stopped: ") + e.what(), error);

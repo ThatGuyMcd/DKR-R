@@ -13,7 +13,12 @@ struct StoreTrackArchive {
     StoreTrackFile file{nullptr, &std::fclose};
     mz_zip_archive zip{};
     bool opened = false;
-    explicit StoreTrackArchive(const std::filesystem::path& path) : file(StoreTrackOpen(path, false)) {
+    explicit StoreTrackArchive(const std::filesystem::path& path, std::span<const std::uint8_t> reviewed) {
+        if (!reviewed.empty()) {
+            opened = mz_zip_reader_init_mem(&zip, reviewed.data(), reviewed.size(), 0) != MZ_FALSE;
+            return;
+        }
+        file = StoreTrackOpen(path, false);
         std::error_code error;
         const auto size = std::filesystem::file_size(dkr::store::store_io_path(path), error);
         if (file && !error && size <= 2ULL * 1024 * 1024 * 1024)
@@ -71,7 +76,7 @@ bool StoreTrackZipPath(std::string name, bool directory, std::filesystem::path& 
     return true;
 }
 bool StoreReadTrackZipEntry(const std::filesystem::path& path, const char* name, std::vector<std::uint8_t>& bytes) {
-    StoreTrackArchive archive(path);
+    StoreTrackArchive archive(path, {});
     if (!archive.opened)
         return false;
     const int index = mz_zip_reader_locate_file(&archive.zip, name, nullptr, 0);
@@ -89,8 +94,8 @@ bool StoreReadTrackZipEntry(const std::filesystem::path& path, const char* name,
     return true;
 }
 bool StoreExtractTrackZip(const std::filesystem::path& path, const std::filesystem::path& destination,
-                          std::string& error, std::stop_token stop) {
-    StoreTrackArchive archive(path);
+                          std::string& error, std::stop_token stop, std::span<const std::uint8_t> reviewed = {}) {
+    StoreTrackArchive archive(path, reviewed);
     if (!archive.opened) {
         error = "The track ZIP could not be opened: " + archive.reason();
         return false;
@@ -101,6 +106,29 @@ bool StoreExtractTrackZip(const std::filesystem::path& path, const std::filesyst
     if (!count || count > 100000) {
         error = "The track ZIP has an invalid number of entries.";
         return false;
+    }
+    // Refuse embedded programs before the first write, even when a legacy
+    // manifest omits the declaration or the ZIP has an extra wrapper folder.
+    for (mz_uint i = 0; i < count; ++i) {
+        const auto length = mz_zip_reader_get_filename(&archive.zip, i, nullptr, 0);
+        if (stop.stop_requested() || !length || length > 4097) {
+            error = "Track ZIP inspection cancelled or invalid filename.";
+            return false;
+        }
+        std::string name(length, '\0');
+        if (mz_zip_reader_get_filename(&archive.zip, i, name.data(), length) != length ||
+            name.find('\0') != length - 1) {
+            error = "Invalid track ZIP filename.";
+            return false;
+        }
+        name.pop_back();
+        for (char& c : name)
+            c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
+        if (reviewed.empty() &&
+            (name.ends_with(".nrm") || name.starts_with("codes/") || name.find("/codes/") != name.npos)) {
+            error = "Included Magic Codes require separate review before installation.";
+            return false;
+        }
     }
     std::uint64_t total = 0;
     for (mz_uint index = 0; index < count; ++index) {
@@ -121,6 +149,9 @@ bool StoreExtractTrackZip(const std::filesystem::path& path, const std::filesyst
             return false;
         }
         const std::string name(encoded.data());
+        // Code stays in the frozen library, never in the extracted track.
+        if (!reviewed.empty() && name.ends_with(".nrm"))
+            continue;
         const bool directory = mz_zip_reader_is_file_a_directory(&archive.zip, index) != MZ_FALSE;
         const auto unix_type = (stat.m_external_attr >> 16) & 0170000;
         std::filesystem::path relative;

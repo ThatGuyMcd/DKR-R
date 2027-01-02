@@ -1,6 +1,6 @@
 # DKR-R documentation
 
-[Get DKR-R](../README.md#downloads) · [Latest changes](releases/1.0.29/RELEASE-NOTES.txt) · [Previous release](releases/1.0.28/RELEASE-NOTES.txt) · [History](#historical-records)
+[Get DKR-R](../README.md#downloads) · [Latest changes](releases/1.0.30/RELEASE-NOTES.txt) · [Previous release](releases/1.0.29/RELEASE-NOTES.txt) · [History](#historical-records)
 
 ## Playing and settings
 

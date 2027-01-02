@@ -7,6 +7,18 @@ struct TextureRectangle {
     int ulx, uly, lrx, lry;
     std::int16_t dsdx, dtdy;
 };
+// Transform the authored 320-wide HUD into a rectangle spanning the entire
+// display. The edge offset is already in t. Scale it around the centre along
+// with the position, leaving height and vertical sampling independent.
+inline Transform full_surface_rectangle(Transform t, float aspect) {
+    if (!(aspect > 4.F / 3.F))
+        return t;
+    const float ratio = (4.F / 3.F) / aspect;
+    t.scale_y = t.y_scale();
+    t.scale *= ratio;
+    t.x = 160.F + (t.x - 160.F) * ratio;
+    return t;
+}
 inline TextureRectangle transform_rectangle(const Transform& t, int ulx, int uly, int lrx, int lry, std::int16_t dsdx,
                                             std::int16_t dtdy, unsigned bias_axes) {
     const auto x = [&](int v) { return int(std::lround((v - ((bias_axes & 1) ? 1024 : 0)) * t.scale + t.x * 4)); };

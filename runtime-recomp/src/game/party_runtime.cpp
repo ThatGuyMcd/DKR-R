@@ -322,6 +322,11 @@ class WatchingWorld final : public ObserverWorld {
     bool publish(Cursor c, std::string& e) override {
         return !ready_ || w_.publish_current(c.epoch, c.frame, e);
     }
+    bool trophy_rankings() const override {
+        constexpr auto TrophyRaceRankings = 21U;
+        const auto scene = w_.scene_view();
+        return scene.menu && scene.menu_id == TrophyRaceRankings;
+    }
     // Watchers do not vote or load ahead of the host's agreed new scene. A new
     // host checkpoint admits the fully constructed scene transaction instead.
     Work prepare_scene(Cursor, std::string&) override {
@@ -455,7 +460,7 @@ struct PartyRuntime::Impl {
         std::uint32_t actions = 0;
         bool offered = false, accepted = false, admitted = false;
         Cursor sent{}, queued{};
-        Clock::time_point progress{}, frames_at{}, repair_at{};
+        Clock::time_point began{}, progress{}, frames_at{}, repair_at{};
     };
     MemberId delivery_turn = 0;
     Clock::time_point spectator_report_at{};
@@ -896,6 +901,39 @@ struct PartyRuntime::Impl {
         activate(at);
         update_hub();
     }
+    bool occupied_exchange(const PartySnapshot& state, Cursor at) const {
+        if (!swap || swap->first >= launch.player_count || vote || vacancy_mask(neutral) || state.handover)
+            return false;
+        const auto [p, incoming] = *swap;
+        auto expected = roster.snapshot();
+        auto& lease = expected.controls[p];
+        const auto* old = roster.find(lease.member);
+        const auto* next = roster.find(incoming);
+        // The periodic roster advertisement may already contain the proposal.
+        // In that case only transfer() is outstanding, and the advertised
+        // proposal must match this exact locally frozen world.
+        const auto& proposal = expected.handover;
+        if (proposal &&
+            (!held || proposal->boundary != at || proposal->port != p || proposal->outgoing != lease.member ||
+             proposal->incoming != incoming || proposal->world_digest != held->digest))
+            return false;
+        const auto remaining = proposal ? 1U : 2U;
+        if (!old || !old->connected || old->role != Role::Racer || old->port != p || !next || !next->connected ||
+            next->role != Role::Spectator || next->port || expected.generation > UINT64_MAX - remaining ||
+            state.generation != expected.generation + remaining || lease.generation == UINT64_MAX)
+            return false;
+        for (auto& m : expected.members) {
+            if (m.id == lease.member) {
+                m.role = Role::Spectator;
+                m.port.reset();
+            } else if (m.id == incoming) {
+                m.role = Role::Racer;
+                m.port = std::uint8_t(p);
+            }
+        }
+        lease = {incoming, lease.generation + 1, at};
+        return state.controls == expected.controls && state.members == expected.members;
+    }
     bool can_follow_return(Cursor at, std::uint64_t generation, const PartySnapshot& state) const {
         if (!private_adventure() || !watching() || driver || phase != Phase::Freeze || !swap || swap->second == local ||
             !at.frame || at != Cursor{cursor.epoch, freeze} || generation <= controls || generation - controls != 1 ||
@@ -909,6 +947,18 @@ struct PartyRuntime::Impl {
         const auto expected = returned_roster(roster, swap->first, swap->second, at);
         return expected && !state.handover && expected->controls == state.controls &&
                expected->members == state.members && expected->generation == state.generation;
+    }
+    bool can_drain_previous_scene() const {
+        const auto& tail = playback.view();
+        if (!tail.next.epoch || tail.next.epoch >= cursor.epoch || !tail.queued)
+            return false;
+        if (tail.phase == PlaybackPhase::Watching)
+            return tail.queued <= 120;
+        // The same epoch can hold both the points table and the next course
+        // preview. Allow one confirmed eight-second intermission, stopping
+        // at the menu transition or a new baseline, whichever happens first.
+        return tail.phase == PlaybackPhase::CatchingUp && tail.next.epoch + 1 == cursor.epoch && tail.queued <= 240 &&
+               watch_world.trophy_rankings();
     }
     void activate(Cursor at, bool keep_playback = false) {
         stop_providing();
@@ -951,18 +1001,17 @@ struct PartyRuntime::Impl {
         } else {
             // Release travels ahead of the delayed picture. Do not discard
             // the final confirmed lap just because the next scene is loading.
-            const auto& previous = playback.view();
-            draining_previous_scene = !at.frame && previous.next.epoch && previous.next.epoch < at.epoch &&
-                                      previous.phase == PlaybackPhase::Watching && previous.queued &&
-                                      previous.queued <= 120;
+            draining_previous_scene = !at.frame && can_drain_previous_scene();
             if (!draining_previous_scene)
                 playback.request_resync("Loading the confirmed race");
             held.reset();
             admitted_at.reset();
             const bool matching = (receiving || decoding.valid()) && last_offer && last_offer->next == at &&
                                   last_offer->control_generation == controls;
-            if (!server() && !matching)
+            if (!server() && !matching) {
                 send(host, Msg::Need);
+                hello_at = Clock::now() + std::chrono::seconds(2);
+            }
         }
         if (prepared_at != Clock::time_point{}) {
             std::fprintf(
@@ -1044,7 +1093,7 @@ struct PartyRuntime::Impl {
             return;
         auto& d = deliveries[id];
         d = {};
-        d.progress = Clock::now();
+        d.began = d.progress = Clock::now();
         d.sent = d.queued = wire.next;
         d.raw_digest = held->digest;
         d.actions = held->magic_actions;
@@ -1054,6 +1103,22 @@ struct PartyRuntime::Impl {
         std::fprintf(stderr, "[party][checkpoint-send] peer=%llu transfer=%llu epoch=%llu frame=%u bytes=%zu\n",
                      static_cast<unsigned long long>(id), static_cast<unsigned long long>(transfer_serial),
                      static_cast<unsigned long long>(wire.next.epoch), wire.next.frame, wire.state->size());
+    }
+    bool delivering_scene(MemberId source, Clock::time_point now) const {
+        // Go and the proactive offer can cross the viewer's Need. Replacing
+        // the stream then discards already queued chunks of this same scene.
+        const auto it = deliveries.find(source);
+        if (phase != Phase::Running || it == deliveries.end())
+            return false;
+        const auto& d = it->second;
+        const auto& offer = d.sender.offer();
+        if (!d.offered || d.admitted || d.ready_for_frames() || offer.next.epoch != cursor.epoch ||
+            offer.control_generation != controls || !feed.covers(offer.next))
+            return false;
+        // An unacknowledged offer is only fresh for one request interval.
+        // Retransmitting it is not evidence of forward progress.
+        using namespace std::chrono;
+        return now >= d.began && now - d.began < seconds(d.accepted ? 30 : 2) && now - d.progress < seconds(2);
     }
     bool current_checkpoint() const {
         if (!encoded || !feed.covers(encoded->next))
@@ -1558,6 +1623,8 @@ struct PartyRuntime::Impl {
             if (server()) {
                 if (type == Msg::Need && required().contains(source) && phase != Phase::Admission)
                     return;
+                if (type == Msg::Need && delivering_scene(source, now))
+                    return;
                 auto& previous = requested_at[source];
                 if (!previous.time_since_epoch().count() || now - previous >= std::chrono::seconds(2)) {
                     if (type == Msg::Need)
@@ -1733,8 +1800,10 @@ struct PartyRuntime::Impl {
                 private_adventure() && watching() &&
                 std::any_of(state.members.begin(), state.members.end(),
                             [&](const Member& m) { return m.id == local && m.role == Role::Racer; });
-            const bool reclaim = private_adventure() && at.frame && (simulating() || joining_adventure) &&
-                                 state.controls != roster.snapshot().controls;
+            const bool adventure_transfer = private_adventure() && at.frame && (simulating() || joining_adventure) &&
+                                            state.controls != roster.snapshot().controls;
+            const bool voluntary = adventure_transfer && !retired && occupied_exchange(state, at);
+            const bool reclaim = adventure_transfer && !voluntary;
             if (reclaim) {
                 if (!swap || phase != Phase::Freeze || vote || swap->first >= launch.player_count ||
                     (!joining_adventure && !neutral[swap->first]) || (joining_adventure && swap->second != local) ||
@@ -1746,7 +1815,7 @@ struct PartyRuntime::Impl {
                     expected->members != state.members || expected->generation != state.generation)
                     throw std::runtime_error("Adventure controller return has an unexpected roster.");
             }
-            if (local_admission || taking_seat || reclaim) {
+            if (local_admission || taking_seat || adventure_transfer) {
                 for (unsigned p = 0; p < launch.player_count; ++p) {
                     const auto& prior = roster.snapshot().controls[p];
                     const auto& incoming = state.controls[p];
@@ -2985,9 +3054,8 @@ struct PartyRuntime::Impl {
                 // or controller actions can attach to the retiring epoch.
                 const auto& tail = playback.view();
                 std::string reason;
-                if (tail.next.epoch < cursor.epoch && tail.queued && tail.phase == PlaybackPhase::Watching &&
-                    playback.pulse(now, reason) != Work::Failed && tail.queued &&
-                    tail.phase == PlaybackPhase::Watching) {
+                if (can_drain_previous_scene() && playback.pulse(now, reason) != Work::Failed &&
+                    can_drain_previous_scene()) {
                     text = "Watching the finish";
                     return true;
                 }

@@ -124,7 +124,7 @@ For a race without mods, choose Public Lobby 1.
 Driver voice is opt-in for expanded races. See the
 [voice and vehicle options](ONLINE_MULTIPLAYER.md#race-voice).
 
-The bundled four-player runtime is based on v1.0.21 with the Library vehicle
-resolver from the release/v1.0.22-classic branch. For a release build,
-replace only the runtime in each platform's original `Classic` tree, record
-the binary and tree digests and verify both checks before signing.
+The launcher starts an isolated four-player engine for compatible Classic rooms.
+The release stores this engine in `tracks.dkrpack` and verifies the packaged
+files before use. Keep the package intact. A four-seat expanded room still uses
+the expanded rules and cannot join a Classic session.

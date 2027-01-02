@@ -17,6 +17,9 @@ class ObserverWorld {
     virtual bool tick_and_commit(const ConfirmedFrame& frame, std::string& error) = 0;
     virtual bool publish(Cursor completed, std::string& error) = 0;
     virtual Work prepare_scene(Cursor completed, std::string& error) = 0;
+    virtual bool trophy_rankings() const {
+        return false;
+    }
 };
 enum class PlaybackPhase { WaitingForBaseline, Retiring, CatchingUp, Watching, SceneBoundary, Failed, Stopped };
 struct PlaybackView {
@@ -72,6 +75,7 @@ class ObserverPlayback final {
     std::deque<ConfirmedFrame> recent_;
     std::size_t queued_bytes_ = 0;
     Clock::time_point next_tick_{}, last_poll_{}, next_preview_{};
+    std::optional<Clock::time_point> rankings_until_;
     bool clock_started_ = false, prepared_ = false, scene_prepared_ = false;
     unsigned buffer_frames_ = 0;
     bool buffering_ = true;

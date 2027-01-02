@@ -14,7 +14,41 @@ using dkr::runtime::interpolation::kSurfaceScopeMode;
 using dkr::runtime::interpolation::kVehiclePartScopeMode;
 using dkr::runtime::interpolation::scope_identity_uses_selected_matrix;
 
+static void check_camera_shadow_history() {
+    using Owners = dkr::runtime::interpolation::CameraShadowOwners;
+    Owners owners;
+    auto allocate = []() -> std::uint64_t {
+        static std::uint64_t next = 1;
+        return next++;
+    };
+    const auto id = [&](unsigned view, unsigned object, unsigned eye) {
+        return owners.history({object, 2, 3, 4, view}, eye, allocate);
+    };
+    const auto other = id(1, 1, 0);
+    std::uint64_t last = 0;
+    // More cuts than the whole table can hold. A different viewport stays live.
+    for (unsigned frame = 0; frame < 600; ++frame) {
+        owners.cut(0);
+        const auto centre = id(0, 1, 0), left = id(0, 1, 1), right = id(0, 1, 2);
+        assert(centre && left && right && centre != last && centre != other);
+        assert(left != right && left != centre && right != centre);
+        assert(id(0, 1, 1) == left && id(0, 1, 2) == right);
+        assert(id(1, 1, 0) == other);
+        last = centre;
+    }
+    // A real full table fails closed. A cut only releases the specified view.
+    for (unsigned object = 2; object <= 511; ++object)
+        assert(id(0, object, 0));
+    assert(!id(0, 512, 0));
+    assert(id(0, 1, 0) == last);
+    owners.cut(1);
+    assert(id(0, 512, 0) && id(0, 1, 0) == last);
+    owners.clear();
+    assert(id(0, 1, 0) != last);
+}
+
 int main() {
+    check_camera_shadow_history();
     assert(!effective_tile_interpolation(true, 0U));
     assert(effective_tile_interpolation(true, 1U));
     assert(effective_tile_interpolation(true, 7U));

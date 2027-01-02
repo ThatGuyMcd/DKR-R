@@ -360,7 +360,8 @@ void join(const Notice& n) {
         g_online_page.section = OlSection::Lobbies;
         if (n.mode == "compatibility" && entry.classic_waiting && entry.classic_can_join &&
             (entry.classic_revision.empty() || entry.classic_revision == n.rom))
-            return OpenClassicLobby(1);
+            return OpenClassicLobby({1, entry.id, n.rom, snapshot->connection_generation, snapshot->account_generation},
+                                    n.rom);
         if (n.mode == "expanded" && !entry.classic_waiting && entry.can_join && entry.phase == "waiting" &&
             (entry.revision.empty() || entry.revision == n.rom))
             return dkr::online::request_join(entry.id, {}, false, {}, n.rom);

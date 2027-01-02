@@ -1719,7 +1719,9 @@ extern "C" void dkr_full_game_tracks_menu(std::uint8_t* rdram, unsigned revision
     MEM_H(0, guest(symbols::for_revision(revision).future_fun_land)) = 0;
 }
 
+extern "C" void dkr_track_ai_routes(std::uint8_t*, unsigned);
 extern "C" int dkr_time_trial_frame_begin(std::uint8_t* rdram, unsigned revision) {
+    dkr_track_ai_routes(rdram, revision);
     if (podium_exit_at.time_since_epoch().count() && std::chrono::steady_clock::now() >= podium_exit_at) {
         podium_exit_at = {};
         exit_run();

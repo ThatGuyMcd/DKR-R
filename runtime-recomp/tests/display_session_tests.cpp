@@ -11,6 +11,12 @@
 int main() {
     namespace display = dkr::display;
     using display::Aspect;
+    static_assert(display::native_car_loop(6, 4, 0));
+    static_assert(!display::native_car_loop(7, 4, 0)); // Finish camera.
+    static_assert(!display::native_car_loop(5, 4, 0)); // Challenge results.
+    static_assert(!display::native_car_loop(6, 4, 2)); // Plane.
+    static_assert(!display::native_car_loop(6, 0, 0)); // Incomplete transition.
+    static_assert(!display::native_car_loop(6, 5, 0)); // Boss.
     // Explicit supersampling is independent of the physical monitor.
     auto four_k = display::resolve({Aspect::Wide, 2160, 1}, 1920, 1080);
     assert((four_k.render == display::Size{3840, 2160}));

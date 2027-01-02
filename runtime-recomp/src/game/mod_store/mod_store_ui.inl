@@ -354,7 +354,8 @@ void StoreInstall(const dkr::store::Download& job, bool locked) {
 void StorePumpInstall() {
     StoreManagerPump();
 }
-void PumpModStoreLauncher() {
+void StoreStartQueuedInstall(bool locked);
+void PumpModStoreLauncher(bool launching) {
     StoreSyncIdentity(*dkr::store::service().view());
     ++g_mod_store.image_frame;
     g_mod_store.frame_images.clear();
@@ -367,6 +368,11 @@ void PumpModStoreLauncher() {
         SDL_DestroyTexture(texture);
     g_mod_store.retired_textures.clear();
     StorePumpInstall();
+    // Installation belongs to the launcher, even after the player leaves Browse.
+    const bool locked =
+        dkr::library_ui::writes_locked(g_store_in_game, dkr::runtime::netplay::session().active(),
+                                       g_mod_launch.snapshot().modal, OnlineModSelectionLocked(), StoreVehiclesBusy());
+    StoreStartQueuedInstall(launching || locked || dkr::store::service().view()->writing);
     StoreManagerModals();
     StorePolishModals();
     const auto url = dkr::store::service().take_browser_url();
@@ -438,14 +444,17 @@ void StoreDownloadButton(const StoreJson& row, const StoreJson& release, float w
     const bool retry = found && (found->state == "Failed" || found->state == "Paused");
     const bool ready = found && (found->state == "Ready to install" || found->state == "Install failed" ||
                                  found->state == "Installed");
+    const bool queued =
+        found && found->state == "Ready to install" && g_mod_store.install_after_download.contains(found->key);
     const bool installed = false; // Native receipts, never download history, establish installation.
     const auto label = installed ? "Manage mod"
+                       : queued  ? "Install queued"
                        : ready   ? "Install mod"
                        : retry   ? "Retry download"
                        : found   ? "View download"
                        : compact ? "Install"
                                  : "Download & install";
-    ImGui::BeginDisabled(version.empty());
+    ImGui::BeginDisabled(version.empty() || queued);
     bool pressed = false;
     if (compact && !found && !ready && width >= 104.F) {
         const auto press = PaddockBeginPress("##download", {width, 44.F});
@@ -476,11 +485,8 @@ void StoreDownloadButton(const StoreJson& row, const StoreJson& release, float w
                                    : category == "characters"                       ? 1
                                    : category == "legacy" || category == "vehicles" ? 3
                                                                                     : 0;
-        } else if (ready) {
+        } else if (ready || !found || retry) {
             StoreQueueRelease(row, release);
-        } else if (!found || retry) {
-            g_mod_store.install_after_download.insert(id + "_" + version);
-            dkr::store::service().download(row, release);
         } else
             g_mod_store.page = 2;
     }

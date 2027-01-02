@@ -316,8 +316,8 @@
       "reason": "Public eight-racer recovery reserves only private speculative images on a long gap. Confirmed simulation, input admission, wire, save and proof formats are unchanged. Local camera undo reuses a validated RAM mirror stamp with full-copy fallback."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.cpp": {
-      "sha256": "0ef77afff330e08d4a46d291ee2d7d9ddfb79f002a4e115967bf5ded1e0ff6af",
-      "reason": "Correct the zero-based island number used only by the optional P2 controller in scripted local launcher tests. No simulation, packet or live input change."
+      "sha256": "a499033e2f28fcbc30d2eab7917a940a61b226145cc080112bb14da504abc68e",
+      "reason": "Only opt-in Cup test input pacing in menu 21 changes. Peers use identical normal input encoding, simulation and replay timing."
     },
     "runtime-recomp/src/game/netplay/experimental_runtime.hpp": {
       "sha256": "4a57977f2bee04c4530fc8abf660d62fefc1d0418092e761f503068c622dbba5",
@@ -384,20 +384,20 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/src/game/party_runtime.cpp": {
-      "sha256": "872a42bbd4fe1780d8f9901af96f222c69e20884229e725e829da4794cad7e7b",
-      "reason": "Only line wrapping and spacing changed in the v1.0.29 launcher and gameplay files. The format proof found identical C++ tokens. Both US contracts, message layouts and simulation inputs are unchanged."
+      "sha256": "aefa2588e214fa1e5875a71fa201f1b42e73ffced70c3e81a1edd3213b4f50d5",
+      "reason": "Accept either verified proposal delivery order at an occupied Adventure cutover. Retain a bounded confirmed Trophy intermission only for passive catch-up. No protocol, simulation or input changes. Final whitespace formatting preserves all non-whitespace bytes."
     },
     "runtime-recomp/src/game/party_runtime.hpp": {
       "sha256": "05ffd380b22f227a8d6d1e7cd9a36c426cd0c5ecba3432d1fbe12a3c7933ace6",
       "reason": "Only skip the native sleep after a completed forward tick whose next wall-clock deadline is already due. Existing wire, input, simulation, confirmation and history rules are unchanged."
     },
     "runtime-recomp/src/game/runtime_save_routing.cpp": {
-      "sha256": "5ff3de1c1cec5b401b5a83348845621690e839922617a44681fc4323c9e0a297",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "d79b5c6f49e1d95f56d41b05e5dd5ffb05b9659a643aa0e5a846d7102ff0f2e3",
+      "reason": "Only alignment of the local trace argument changed after the reviewed optional save outcome. Storage decisions, simulation, packets and peer compatibility are unchanged."
     },
     "runtime-recomp/src/game/runtime_save_routing.hpp": {
-      "sha256": "ede6f9dbaaefa85a66b795434290d996563380b3292612e33680fe891ff956ea",
-      "reason": "online identity changed to cfc1d8e0d92c"
+      "sha256": "877cbd46a07e220a5fdbcca625e537a0f7afdb8d4e999b4f45b5d786e6ac5717",
+      "reason": "Optional local save trace labels record the existing branch result without changing write decisions, state, simulation or protocol."
     },
     "runtime-recomp/src/game/save_manager.cpp": {
       "sha256": "9af980d5557d99790244ebb373871e9079ce6e1b2001ee78430c965111371b3f",
@@ -588,8 +588,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.cpp": {
-      "sha256": "d08b2c69fd9a8af8a1a5f6f42d8b1d77056005758e16a13ef122611047bd5b48",
-      "reason": "C++ layout only via clang-format 18.1.8. Identical tokens to the v1.0.29 Adventure sources, with unchanged guest hooks, wire format and simulation."
+      "sha256": "c2d9608f9a940722be4a554818e59cea86773f08e3873e5f10aa69389e7765b6",
+      "reason": "Only the launcher-side display mailbox changes. A replacement already identified by Adventure's accepted handoff can retain the game's minimap dot and trophy portrait coordinate. No new guest writes, gameplay decisions, controller inputs, checkpoints, simulation timing, packets or shared avatars. Old and new peers consume the same game state."
     },
     "runtime-recomp/tests/replay_probe/probe_driver.hpp": {
       "sha256": "630fb96603ea6f9d3abc2a6554c63d1acbaa43b5dc741e767df06a2d154660f6",
@@ -628,8 +628,8 @@
       "reason": "online identity changed to d2cf94350d8a"
     },
     "runtime-recomp/tests/replay_probe/probe_jointventure.cpp": {
-      "sha256": "181d0ca1754effd9e80e6fc06d468f3ace6efb48aaed95981369651ee85198fb",
-      "reason": "C++ layout only via clang-format 18.1.8. Identical tokens to the v1.0.29 Adventure sources, with unchanged guest hooks, wire format and simulation."
+      "sha256": "0358b14fc82f3689407d7310140a48027b2c44dd55afe4578638a0df554720e5",
+      "reason": "Only the local Joint Venture door self-test observes contacts before the guest clears them and limits timing to Dino Domain. No changes to normal guest inputs, rollback state, hooks or network protocol."
     },
     "runtime-recomp/tests/replay_probe/probe_link_canary.c": {
       "sha256": "4b901f1455f3fb3c1a32a8e1ed153f3b2db777dcc56fb7e14a246e7021a78287",
@@ -704,8 +704,8 @@
       "reason": "Presentation only. Apply the chosen HUD projection to each personal camera and place map pictures on the corresponding physical driver. No simulation or protocol change."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.c": {
-      "sha256": "c766de0994c6341a282eb0a52c96330e24b7bf234a1020bbb983711d161e7540",
-      "reason": "online identity changed to d8034fabf767"
+      "sha256": "9fec68de669660d04ec5dd61f6ff38895fc407e7c087892c00d6aee00cc705ae",
+      "reason": "Only the launcher-side display mailbox changes. A replacement already identified by Adventure's accepted handoff can retain the game's minimap dot and trophy portrait coordinate. No new guest writes, gameplay decisions, controller inputs, checkpoints, simulation timing, packets or shared avatars. Old and new peers consume the same game state."
     },
     "runtime-recomp/tests/replay_probe/probe_presentation.h": {
       "sha256": "9674bba2c935ed53e52102f38ecd57317f0059ddb5344628506efa63d13d9dd5",
@@ -768,8 +768,8 @@
       "reason": "Recorded before per-input reasons existed; earlier reasons are in the git history of this file."
     },
     "scripts/generate_replay_probe.py": {
-      "sha256": "5c188aa3134af1d1252b7927e53a0e35179ea3291be2e3eb156b22ef68713777",
-      "reason": "online identity changed to 24890eb8b9fa"
+      "sha256": "5bb8af853b45017a85e24845690837eff84b0beb3dc760bb3eeb4151ff29d35c",
+      "reason": "Only the reviewed native input digest changed in generate_replay_probe.py. The alternate-route write runs from the offline funcs frame hook only, with owned bootstrap and frozen online resources excluded. No new probe binding, owned guest code or wire change. Final whitespace formatting preserves all non-whitespace bytes."
     },
     "scripts/generate_revision_policy.py": {
       "sha256": "bafbefad41542e00b6c5ec13b02acde69dda7f48e34025f46d92d028da6427b9",

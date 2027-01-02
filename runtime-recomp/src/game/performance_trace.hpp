@@ -91,6 +91,11 @@ inline bool power_profile() {
     }();
     return active;
 }
+inline bool audio_clock_trace() {
+    static const bool active = std::getenv("DKR_TRACE_AUDIO_CLOCK") != nullptr;
+    return active;
+}
+
 inline bool enabled() {
     return power_profile() || performance_capture::active();
 }
@@ -138,15 +143,22 @@ class Scope {
     Counter* counter_;
     Clock::time_point start_{};
     std::uint64_t bytes_;
+    const char* save_outcome_ = "unknown";
 
   public:
     explicit Scope(Region region, std::uint64_t bytes = 0)
-        : counter_(enabled() ? &counters[static_cast<std::size_t>(region)] : nullptr), bytes_(bytes) {
+        : counter_((enabled() || (region == Region::LocalSaveCommit && audio_clock_trace()))
+                       ? &counters[static_cast<std::size_t>(region)]
+                       : nullptr),
+          bytes_(bytes) {
         if (counter_) {
             if (region == Region::FullSync && DecodeTimings::current)
                 ++DecodeTimings::current->sync_depth;
             start_ = Clock::now();
         }
+    }
+    void set_save_outcome(const char* outcome) {
+        save_outcome_ = outcome;
     }
     void set_bytes(std::uint64_t bytes) {
         bytes_ = bytes;
@@ -159,6 +171,13 @@ class Scope {
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start_).count();
         if (auto* task = DecodeTimings::current)
             task->finish(static_cast<Region>(counter_ - counters.data()), static_cast<std::uint64_t>(elapsed));
+        if (counter_ == &counters[static_cast<std::size_t>(Region::LocalSaveCommit)] && audio_clock_trace()) {
+            const auto start_ns =
+                std::chrono::duration_cast<std::chrono::nanoseconds>(start_.time_since_epoch()).count();
+            std::fprintf(stderr, "[save-clock] begin_ns=%lld end_ns=%lld bytes=%llu outcome=%s\n",
+                         static_cast<long long>(start_ns), static_cast<long long>(start_ns + elapsed),
+                         static_cast<unsigned long long>(bytes_), save_outcome_);
+        }
         counter_->nanoseconds.fetch_add(static_cast<std::uint64_t>(elapsed), std::memory_order_relaxed);
         counter_->bytes.fetch_add(bytes_, std::memory_order_relaxed);
         counter_->calls.fetch_add(1, std::memory_order_relaxed);
@@ -307,6 +326,8 @@ inline void record_present() {
             std::sort(sorted.begin(), sorted.end());
             std::fprintf(stderr, "[perf][present-interval] n=300 ms(p50/p95/p99/max)=%.3f/%.3f/%.3f/%.3f\n",
                          sorted[149], sorted[284], sorted[296], sorted[299]);
+            if (const auto low = performance_capture::one_percent_low_fps(sorted))
+                std::fprintf(stderr, "[perf][present-low] n=300 worst=3 fps=%.3f\n", *low);
             std::fprintf(stderr, "[perf][present-budget] over-16.667ms=%td over-33.333ms=%td\n",
                          std::count_if(sorted.begin(), sorted.end(), [](double ms) { return ms > 16.667; }),
                          std::count_if(sorted.begin(), sorted.end(), [](double ms) { return ms > 33.333; }));

@@ -1,5 +1,15 @@
 # CMC Lab — Custom Magic Code Lab portable release source
 
+### Inside the desktop launcher
+
+Open **Installed Mods → The Lab → CMC Lab**. Start a graph, connect compatible
+pins and use Arrange to tidy the layout. Open an SDK 2.2 source project for
+the **Code editor** and edit `main.c`. Keep your original 2.1 project by
+upgrading a copy. Save and run Checks before testing. Local compilation needs
+the packaged tools on supported x64 builds. Review the code and exact build
+before approving an offline test. [Agent Mode](../../docs/LAB_AGENT.md) is
+optional. The standalone tools below have their own setup.
+
 Windows authoring environment and locally runnable fallback for Diddy Kong Racing Recompiled Modding SDK 2.2.
 
 **CMC Lab 0.3 preview** defaults to the SDK 2.2 preview. Existing 2.1 projects retain their original build target. The Windows portable build uses the WPF editor. The Linux x86-64 AppImage starts the local browser editor and accepts `--cli` to run the shared command line. The browser editor downloads individual project files. Use the native editor or the CLI with a project file on disk for companion asset folders.

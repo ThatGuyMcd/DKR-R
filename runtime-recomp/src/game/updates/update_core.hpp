@@ -48,8 +48,25 @@ void durable_write(const std::filesystem::path&, std::string_view);
 void replace_file(const std::filesystem::path& from, const std::filesystem::path& to);
 void copy_file_durable(const std::filesystem::path& from, const std::filesystem::path& to);
 void require_private_tree(const std::filesystem::path&);
-void extract_verified(const std::filesystem::path& package, const Artifact&,
-                      const std::filesystem::path& fresh_directory);
+// Own only the fresh paths of this preparation, until the helper may use them.
+class UpdatePreparation {
+    std::filesystem::path root;
+    std::vector<std::filesystem::path> outputs;
+    void reserve(const std::filesystem::path&);
+
+  public:
+    explicit UpdatePreparation(const std::filesystem::path& path) : root(std::filesystem::absolute(path)) {}
+    UpdatePreparation(const UpdatePreparation&) = delete;
+    UpdatePreparation& operator=(const UpdatePreparation&) = delete;
+    ~UpdatePreparation();
+    void create();
+    void extract_verified(const std::filesystem::path& package, const Artifact&);
+    void copy(const std::filesystem::path& source, const std::filesystem::path& name = {});
+    void write(const std::filesystem::path& name, std::string_view);
+    void release() noexcept {
+        outputs.clear();
+    }
+};
 // This receipt lists package-owned paths, never user data. It is also included
 // in the signed package's file table. Old receipt paths are independently bounded.
 std::vector<std::string> installed_files(const std::filesystem::path& install);
@@ -60,6 +77,7 @@ void recover_files(const std::filesystem::path& install);
 void commit_files(const std::filesystem::path& install);
 bool pending_files(const std::filesystem::path& install);
 std::string transaction_state(const std::filesystem::path& install);
+void retire_classic_folder(const std::filesystem::path& install) noexcept;
 void archive_transaction(const std::filesystem::path& install);
 void authorize_updated_launch(const std::filesystem::path&, std::string_view token, const std::filesystem::path& data,
                               std::string_view version);

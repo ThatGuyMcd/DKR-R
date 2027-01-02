@@ -72,7 +72,12 @@ jobs="$(dkr_apple_build_jobs "$jobs")"
 export CMAKE_BUILD_PARALLEL_LEVEL="$jobs"
 dkr_require_macos
 
-if [[ -z "${DKR_MAC_GENERATED_SOURCE:-}" || -z "${DKR_MAC_V80_GENERATED_SOURCE:-}" ]]; then
+if [[ -n "${DKR_MAC_GENERATED_SOURCE:-}" || -n "${DKR_MAC_V80_GENERATED_SOURCE:-}" ]]; then
+  if [[ -z "${DKR_MAC_GENERATED_SOURCE:-}" || -z "${DKR_MAC_V80_GENERATED_SOURCE:-}" ]]; then
+    echo 'Set both DKR_MAC_GENERATED_SOURCE and DKR_MAC_V80_GENERATED_SOURCE, or unset both to prepare the two revisions.' >&2
+    exit 1
+  fi
+else
   # Apple's Bash 3.2 treats an empty array as unset under nounset.
   if [[ ${#prepare_args[@]} -gt 0 ]]; then
     "${project_root}/scripts/Prepare-DKR-Runtime-macOS.sh" "${prepare_args[@]}"
@@ -95,10 +100,6 @@ done
 
 generated_source="${DKR_MAC_GENERATED_SOURCE}"
 [[ "$generated_source" == /* ]] || generated_source="$PWD/$generated_source"
-[[ -d "${generated_source}" ]] || {
-  echo "US v1.0/v77 Patch Pipeline output is missing: ${generated_source}" >&2
-  exit 1
-}
 
 version="${DKR_RELEASE_VERSION:-$(tr -d '\r\n' <"${project_root}/VERSION")}"
 [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || {
@@ -132,18 +133,26 @@ build_dir="${DKR_MAC_BUILD_DIR:-${project_root}/build/dkr-runtime-macos}"
 revision_80_generated="${DKR_MAC_V80_GENERATED_SOURCE}"
 [[ "$revision_80_generated" == /* ]] || revision_80_generated="$PWD/$revision_80_generated"
 
-[[ -d "${revision_80_generated}" ]] || {
-  echo 'Set DKR_MAC_V80_GENERATED_SOURCE to Patch Pipeline output generated from the matching US Rev A/v1.1 ELF.' >&2
-  exit 1
-}
-
 # prepare_payloads.py names its configs v<rev>.toml; N64Recomp's sit beside
 # RecompiledFuncs as dkr.us.v<rev>.toml.
 code_policy() {
   local parent
   parent="$(dirname "$1")"
-  if [[ -f "${parent}/v$2.toml" ]]; then echo "${parent}/v$2.toml"; else echo "${parent}/dkr.us.v$2.toml"; fi
+  if [[ ! -s "$1/funcs.h" ]]; then
+    echo "Missing or empty US v$2 Patch Pipeline output: $1/funcs.h. Run scripts/Prepare-DKR-Runtime-macOS.sh --force." >&2
+    return 1
+  fi
+  if [[ -s "${parent}/v$2.toml" ]]; then
+    echo "${parent}/v$2.toml"
+  elif [[ -s "${parent}/dkr.us.v$2.toml" ]]; then
+    echo "${parent}/dkr.us.v$2.toml"
+  else
+    echo "Missing US v$2 code policy in ${parent}. Expected v$2.toml or dkr.us.v$2.toml." >&2
+    return 1
+  fi
 }
+policy_77="$(code_policy "${generated_source}" 77)"
+policy_80="$(code_policy "${revision_80_generated}" 80)"
 
 cmake -S "${project_root}/runtime-recomp" -B "${build_dir}" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
@@ -156,8 +165,8 @@ cmake -S "${project_root}/runtime-recomp" -B "${build_dir}" -G Ninja \
   -DDKR_EXPERIMENTAL_RACE_TEST=ON \
   -DDKR_GENERATED_SOURCE_V77="${generated_source}" \
   -DDKR_GENERATED_SOURCE_V80="${revision_80_generated}" \
-  -DDKR_CODE_POLICY_V77="$(code_policy "${generated_source}" 77)" \
-  -DDKR_CODE_POLICY_V80="$(code_policy "${revision_80_generated}" 80)"
+  -DDKR_CODE_POLICY_V77="${policy_77}" \
+  -DDKR_CODE_POLICY_V80="${policy_80}"
 cmake --build "${build_dir}" --parallel "${jobs}"
 ctest --test-dir "${build_dir}" --output-on-failure --no-tests=error -R '^DKR'
 

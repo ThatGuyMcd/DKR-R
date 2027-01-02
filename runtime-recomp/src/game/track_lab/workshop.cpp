@@ -137,6 +137,26 @@ void arena(Project& p) {
     }
 }
 } // namespace
+Vec3 Point::forkShift(int k, int rings) const {
+    int from = rings / 5;
+    if (k <= from || k >= rings - from)
+        return {};
+    Vec3 start{};
+    for (int j = 0; j <= 5; ++j) {
+        if (j < 5 && !(forkPins & (1u << j)))
+            continue;
+        const int to = forkRing(j, rings);
+        const Vec3 end = j == 5 ? Vec3{} : forkDelta[j];
+        if (k <= to) {
+            const float u = float(k - from) / float(to - from);
+            return add(start, scale(sub(end, start), u * u * (3 - 2 * u)));
+        }
+        start = end;
+        from = to;
+    }
+    return {};
+}
+
 void regenerate(Project& p) {
     const int count = int(p.route.size()), n = count * p.steps;
     if (count < 3 || n < 3 || n > 512 || p.across < 1 || p.across > 10)
@@ -178,6 +198,12 @@ void regenerate(Project& p) {
             auto pos = curve(p.route[(i + count - 1) % count].pos, b.pos, c.pos, p.route[(i + 2) % count].pos, t);
             p.samples.push_back({pos, std::lerp(b.width, c.width, t), std::lerp(b.bank, c.bank, t), b.surface,
                                  std::lerp(b.laneOffset, c.laneOffset, t)});
+            auto& ring = p.samples.back();
+            ring.forkSide = b.forkSide;
+            const auto& end = b.forkSide == c.forkSide ? c : b;
+            ring.forkWidth = std::lerp(b.forkWidth, end.forkWidth, t);
+            ring.forkGap = std::lerp(b.forkGap, end.forkGap, t);
+            ring.forkRise = std::lerp(b.forkRise, end.forkRise, t);
         }
     }
     if (!uses_gates(p)) {
@@ -229,10 +255,143 @@ void regenerate(Project& p) {
             if (wall && !p.rails)
                 continue;
             const auto& start = p.samples[i - 1];
+            if (wall && start.forkSide == (j == 0 ? -1 : 1))
+                continue;
             int k = (i - 1) * stride + j;
             int material = wall ? 1 : i == 1 ? 4 : start.surface == 3 ? 5 : p.roadMaterial;
             quad(m, k, k + 1, k + 1 + stride, k + stride, material, wall ? 0 : start.surface);
         }
+    }
+    // Keep the original checkpoint planes, start grid and AI line. Build the two
+    // approach aprons from the exact banked edge vertices so their seams agree.
+    // The viewport reads consecutive pairs of road vertices. Append the barriers
+    // after every branch deck so a second branch keeps its original offsets.
+    struct Barrier {
+        Vec3 bottom, top;
+        float v;
+        int side;
+    };
+    std::vector<std::pair<Barrier, Barrier>> barriers;
+    int anchor = 0, anchorRing = 0;
+    for (int first = 0; first < n;) {
+        while (anchor + 1 < count && anchorRing + divisions[anchor] <= first)
+            anchorRing += divisions[anchor++];
+        const int side = p.samples[first].forkSide;
+        int end = first + 1;
+        while (end < n && p.samples[end].forkSide == side)
+            ++end;
+        if (side) {
+            const int edge = side < 0 ? 1 : stride - 2;
+            const int segments = end - first;
+            const int parts = std::max(1, (8 + segments - 1) / segments);
+            const auto& branch = p.route[anchor];
+            const int original = parts * segments;
+            const int rings = branch.branchRings(original);
+            const int apron = original / 5;
+            const auto& bends = branch.bends;
+            auto mouth = [&](int sample) {
+                int i = first + sample / parts;
+                auto at = [&](int index) {
+                    auto lip = m.vertices[index * stride + edge].pos;
+                    auto dir = unit(sub(lip, m.vertices[index * stride + edge - side].pos));
+                    return add(lip, scale(dir, p.samples[index].forkWidth * .5f));
+                };
+                Vec3 start = at(i);
+                return add(start, scale(sub(at(i + 1), start), float(sample % parts) / parts));
+            };
+            const auto entry = mouth(apron), exit = mouth(original - apron);
+            std::array<Barrier, 3> prior{};
+            int last = -1;
+            float distance = 0;
+            Vec3 previous{};
+            for (int k = 0; k <= rings; ++k) {
+                const float sample = k <= apron ? float(k)
+                                     : k >= rings - apron
+                                         ? float(original - (rings - k))
+                                         : apron + float(k - apron) * (original - 2 * apron) / (rings - 2 * apron);
+                const int i = first + std::min(int(sample) / parts, segments - 1);
+                const float t = (sample - (i - first) * parts) / parts;
+                auto between = [&](int j) {
+                    const auto a = m.vertices[i * stride + j].pos;
+                    return add(a, scale(sub(m.vertices[(i + 1) * stride + j].pos, a), t));
+                };
+                const auto& a = p.samples[i];
+                const auto& b = i + 1 < end ? p.samples[i + 1] : a;
+                const int join = std::min(k, rings - k);
+                const float split = std::clamp(float(join - apron) / (rings * .5f - apron), 0.f, 1.f);
+                const float blend = split * split * (3 - 2 * split);
+                const auto lip = between(edge);
+                const auto outward = unit(sub(lip, between(edge - side)));
+                auto up = unit(sub(between(edge + side), lip));
+                auto inner = add(lip, scale(outward, blend * std::lerp(a.forkGap, b.forkGap, t)));
+                inner = add(inner, scale(up, blend * std::lerp(a.forkRise, b.forkRise, t)));
+                inner = add(inner, p.route[anchor].forkShift(k, rings));
+                const float width = std::lerp(a.forkWidth, b.forkWidth, t);
+                auto outer = add(inner, scale(outward, width * std::min(1.f, float(join) / apron)));
+                int tile = p.roadMaterial, surface = a.surface;
+                if (!bends.empty()) {
+                    int countB = int(bends.size());
+                    int segment = std::clamp((k - apron - 1) / branch.branchSteps, 0, countB);
+                    auto& left = bends[std::max(0, segment - 1)];
+                    auto& rightB = bends[std::min(segment, countB - 1)];
+                    tile = left.tile;
+                    surface = left.surface;
+                    if (join > apron) {
+                        auto at = [&](int j) { return j < 0 ? entry : j >= countB ? exit : bends[j].pos; };
+                        auto path = [&](float u) {
+                            return curve(at(segment - 2), at(segment - 1), at(segment), at(segment + 1), u);
+                        };
+                        float u = float(k - apron - segment * branch.branchSteps) / branch.branchSteps;
+                        auto dir = unit(sub(path(u + .001f), path(u - .001f)));
+                        auto lateral = unit(cross(dir, {0, 1, 0}));
+                        if (length(lateral) < .5f)
+                            lateral = scale(outward, float(side));
+                        float angle =
+                            std::lerp(segment ? left.bank : 0.f, segment < countB ? rightB.bank : 0.f, u) * pi / 180;
+                        lateral = add(scale(lateral, std::cos(angle)), scale(cross(dir, lateral), std::sin(angle)));
+                        up = unit(cross(lateral, dir));
+                        float w = std::lerp(segment ? left.width : branch.forkWidth,
+                                            segment < countB ? rightB.width : p.route[anchor].forkWidth, u);
+                        auto offset = scale(lateral, side * w * .5f);
+                        inner = sub(path(u), offset);
+                        outer = add(path(u), offset);
+                    }
+                }
+                if (k)
+                    distance += length(sub(inner, previous));
+                previous = inner;
+                if (p.rails || (!bends.empty() && branch.branchRails)) {
+                    auto wall = [&](int lane, Vec3 base, int facing, bool enabled) {
+                        Barrier current{base, add(base, scale(up, 125)), distance / 260, facing};
+                        if (k && enabled)
+                            barriers.emplace_back(prior[lane], current);
+                        prior[lane] = current;
+                    };
+                    // Only the outer edge needs a wall while the roads share a seam.
+                    const bool separated = k > apron && k <= rings - apron;
+                    wall(0, outer, side, branch.branchRails);
+                    wall(1, inner, -side, separated && branch.branchRails);
+                    wall(2, lip, side, separated && p.rails);
+                }
+                int v = vert(m, side < 0 ? outer : inner, 0, distance / 260, 0xffe3adff);
+                vert(m, side < 0 ? inner : outer, 1, distance / 260, 0xffe3adff);
+                if (k > 1)
+                    m.faces.push_back({last, last + 1, v + 1, tile, surface});
+                if (k && k < rings)
+                    m.faces.push_back({last, v + 1, v, tile, surface});
+                last = v;
+            }
+        }
+        first = end;
+    }
+    for (const auto& [a, b] : barriers) {
+        // Match the winding, height and material of the main road walls.
+        const bool left = a.side < 0;
+        const int base = vert(m, left ? a.top : a.bottom, 0, a.v);
+        vert(m, left ? a.bottom : a.top, 1, a.v);
+        vert(m, left ? b.bottom : b.top, 1, b.v);
+        vert(m, left ? b.top : b.bottom, 0, b.v);
+        quad(m, base, base + 1, base + 2, base + 3, 1, 0);
     }
     if (p.scenery)
         p.scenery = add_scenery(p, p.theme);
@@ -903,12 +1062,39 @@ Json encode(const Project& p) {
                  {"vertices", Json::array()},
                  {"faces", Json::array()},
                  {"tiles", Json::array()}};
+    if (std::any_of(p.tiles.begin(), p.tiles.end(), [](const Tile& t) { return !t.objMaterial.empty(); }))
+        for (const auto& tile : p.tiles)
+            data["objMaterials"].push_back(tile.objMaterial);
     data["adaptive"] = p.adaptive;
     data["palette"] = p.palette;
     auto points = [&](const char* key, const std::vector<Point>& pts) {
-        for (auto& v : pts)
-            data[key].push_back(Json::array({v.pos.x, v.pos.y, v.pos.z, v.width, v.bank, v.surface, v.laneOffset}));
+        for (auto& v : pts) {
+            Json row = Json::array({v.pos.x, v.pos.y, v.pos.z, v.width, v.bank, v.surface, v.laneOffset});
+            if (v.forkSide)
+                row = Json::array({v.pos.x, v.pos.y, v.pos.z, v.width, v.bank, v.surface, v.laneOffset, v.forkSide,
+                                   v.forkWidth, v.forkGap, v.forkRise});
+            if (v.forkSide && v.forkPins) {
+                Json pins = Json::array();
+                for (unsigned slot = 0; slot < 5; ++slot) {
+                    const auto d = v.forkDelta[slot];
+                    if (v.forkPins & (1u << slot))
+                        pins.push_back(Json::array({slot, d.x, d.y, d.z}));
+                }
+                row.push_back(std::move(pins));
+            }
+            data[key].push_back(std::move(row));
+        }
     };
+    for (size_t i = 0; i < p.route.size(); ++i) {
+        const auto& b = p.route[i];
+        if (!b.forkSide || b.bends.empty())
+            continue;
+        Json bends = Json::array();
+        for (const auto& v : b.bends)
+            bends.push_back(Json::array({v.pos.x, v.pos.y, v.pos.z, v.width, v.bank, v.surface, v.laneOffset, v.tile}));
+        data["branches"].push_back(Json::array({i, b.branchAI, b.branchRails, b.branchSteps, bends, b.dynamicAI,
+                                                b.preference, b.difficulty, b.aiVehicles}));
+    }
     points("route", p.route);
     points("samples", p.samples);
     for (auto& v : p.mesh.vertices)
@@ -970,6 +1156,8 @@ Json encode(const Project& p) {
         data["hd"].push_back(t.hdPath);
         data["baseTextures"].push_back(t.sourceTexture);
     }
+    for (const auto& code : p.includedCodes)
+        data["includedCodes"].push_back({{"digest", code.digest}, {"settings", Json::parse(code.settings)}});
     return data;
 }
 void require(bool valid) {
@@ -979,6 +1167,20 @@ void require(bool valid) {
 Project decode(const Json& j) {
     require(j.at("schema") == 1 || j.at("schema") == 2 || j.at("schema") == 3);
     Project p;
+    if (j.contains("includedCodes")) {
+        const auto& codes = j.at("includedCodes");
+        require(codes.is_array() && codes.size() <= 8);
+        for (const auto& entry : codes) {
+            const auto digest = entry.at("digest").get<std::string>();
+            const auto& settings = entry.at("settings");
+            require(entry.size() == 2 && digest.size() == 64 &&
+                    digest.find_first_not_of("0123456789abcdef") == digest.npos && settings.is_object() &&
+                    settings.dump().size() <= 65536);
+            require(std::none_of(p.includedCodes.begin(), p.includedCodes.end(),
+                                 [&](const auto& row) { return row.digest == digest; }));
+            p.includedCodes.push_back({digest, settings.dump()});
+        }
+    }
     j.at("id").get_to(p.id);
     j.at("name").get_to(p.name);
     j.at("author").get_to(p.author);
@@ -1039,6 +1241,27 @@ Project decode(const Json& j) {
     auto points = [&](const char* key, std::vector<Point>& out) {
         for (auto& a : j.at(key)) {
             Point v{pos(a), a.at(3), a.at(4), a.at(5), a.at(6)};
+            if (a.size() > 7) {
+                require((a.size() == 11 || a.size() == 12) && a.at(7).is_number_integer() &&
+                        (a.at(7) == 1 || a.at(7) == -1));
+                if (a.size() == 12) {
+                    require(a.at(11).is_array() && a.at(11).size() <= 5);
+                    for (const auto& pin : a.at(11)) {
+                        require(pin.is_array() && pin.size() == 4 && pin.at(0).is_number_integer() && pin.at(0) >= 0 &&
+                                pin.at(0) < 5);
+                        const unsigned slot = pin.at(0);
+                        require(!(v.forkPins & (1u << slot)));
+                        v.forkDelta[slot] = pos(pin, 1);
+                        v.forkPins |= 1u << slot;
+                    }
+                }
+                v.forkSide = a.at(7);
+                v.forkWidth = a.at(8);
+                v.forkGap = a.at(9);
+                v.forkRise = a.at(10);
+                require(v.forkWidth >= 250 && v.forkWidth <= 900 && v.forkGap >= 50 && v.forkGap <= 800 &&
+                        v.forkRise >= -350 && v.forkRise <= 350);
+            }
             require(std::isfinite(v.width) && std::isfinite(v.bank) && std::isfinite(v.laneOffset));
             out.push_back(v);
         }
@@ -1049,6 +1272,44 @@ Project decode(const Json& j) {
     for (auto& a : j.at("tiles")) {
         require(a.size() == 1024);
         p.tiles.push_back({a.get<decltype(Tile::pixels)>()});
+    }
+    if (j.contains("branches")) {
+        const auto& branches = j.at("branches");
+        require(branches.is_array() && branches.size() <= p.route.size());
+        for (const auto& row : branches) {
+            require(row.is_array() && (row.size() == 5 || row.size() == 9) && row.at(0).is_number_unsigned());
+            auto& b = p.route.at(row.at(0).get<size_t>());
+            require(b.forkSide && b.bends.empty());
+            b.branchAI = row.at(1);
+            b.branchRails = row.at(2);
+            b.branchSteps = row.at(3);
+            if (row.size() == 9) {
+                b.dynamicAI = row.at(5);
+                b.preference = row.at(6);
+                b.difficulty = row.at(7);
+                b.aiVehicles = row.at(8);
+                require(!(b.branchAI && b.dynamicAI) && b.preference >= 0 && b.preference <= 100 && b.difficulty >= 0 &&
+                        b.difficulty <= 3 && b.aiVehicles >= 0 && b.aiVehicles <= 7);
+            }
+            require(b.branchSteps >= 1 && b.branchSteps <= 16);
+            require(row.at(4).is_array() && !row.at(4).empty() && row.at(4).size() <= 127);
+            for (const auto& r : row.at(4)) {
+                require(r.is_array() && r.size() == 8);
+                BranchBend v{pos(r), r.at(3), r.at(4), r.at(5), r.at(6), r.at(7)};
+                require(v.width >= 250 && v.width <= 2250 && std::abs(v.bank) <= 180 && v.surface >= 0 &&
+                        v.surface <= 255 && std::abs(v.laneOffset) <= v.width * .25f &&
+                        unsigned(v.tile) < p.tiles.size());
+                b.bends.push_back(v);
+            }
+        }
+    }
+    if (j.contains("objMaterials")) {
+        const auto& names = j.at("objMaterials");
+        require(names.is_array() && names.size() == p.tiles.size());
+        for (size_t i = 0; i < p.tiles.size(); ++i) {
+            names.at(i).get_to(p.tiles[i].objMaterial);
+            require(p.tiles[i].objMaterial.size() <= 256);
+        }
     }
     if (j.contains("tileSides")) {
         const auto& overrides = j.at("tileSides");

@@ -27,7 +27,20 @@ struct Layout {
     bool personal = false, grouped = false;
     Clock::time_point at{};
     unsigned leader = Slots;
+    unsigned replacements = 0; // Physical ports with a visible computer substitute in this picture only.
 };
+// A vacant connection is not proof of a substitute. Only Adventure's accepted
+// handoff can retain a marker, and only where the game drew a dot or result.
+inline void apply_seats(Layout& layout, unsigned vacant, unsigned replacements) {
+    layout.replacements = 0;
+    for (unsigned port = 0; port < Slots; ++port) {
+        const unsigned bit = 1U << port;
+        if ((replacements & bit) && layout.dots[port].valid)
+            layout.replacements |= bit;
+        else if (vacant & bit)
+            layout.dots[port] = {};
+    }
+}
 // These draw observations never enter a checkpoint, packet or guest asset.
 struct PortraitDraws {
     std::array<Dot, Slots> trophies{};
@@ -39,6 +52,14 @@ struct View {
     std::array<Image, Slots> faces{};
     unsigned mask = 0, local = Slots, revision = 0;
 };
+enum class Badge { None, Portrait, Disconnected };
+inline Badge badge(const Layout& layout, const View& view, unsigned port, bool leader) {
+    if (port >= Slots || (!leader && !layout.dots[port].valid))
+        return Badge::None;
+    if (layout.replacements & (1U << port))
+        return leader ? Badge::None : Badge::Disconnected;
+    return (view.mask & (1U << port)) ? Badge::Portrait : Badge::None;
+}
 constexpr std::uint16_t pixel(unsigned r, unsigned g, unsigned b) {
     return std::uint16_t((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
 }
@@ -214,6 +235,8 @@ inline Layout sample_map(const Layout& before, Layout after, Clock::time_point n
         return after;
     const float t = duration<float>(now - after.at).count() / duration<float>(dt).count();
     for (unsigned i = 0; i < Slots; ++i) {
+        if ((before.replacements ^ after.replacements) & (1U << i))
+            continue;
         const auto& a = before.dots[i];
         auto& b = after.dots[i];
         const auto dx = b.x - a.x, dy = b.y - a.y;

@@ -15,6 +15,7 @@ struct Metrics {
     double audio_frames_per_second = 0.0;
 };
 
+std::uint64_t simulation_ticks();
 void record_simulation_tick();
 void record_audio_buffer(std::size_t interleaved_sample_count);
 void record_graphics_task();

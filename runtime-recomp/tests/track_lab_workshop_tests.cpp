@@ -1,3 +1,4 @@
+#include "track_lab/obj_scene.hpp"
 #include "track_lab/workshop.hpp"
 #include "track_lab/props.hpp"
 #include "track_lab/prop_shapes.hpp"
@@ -64,11 +65,124 @@ int main() {
     auto dir = fs::temp_directory_path() /
                ("tl-workshop-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     {
+        const auto base = dir / "scene";
+        fs::create_directories(base / "art");
+        std::ofstream(base / "test.obj")
+            << "mtllib course.mtl\n"
+               "o Road\nv -10 0 -10\nv -10 0 10\nv 10 0 10\nv 10 0 -10\n"
+               "vt 0 0\nvt 0 1\nvt 1 1\nvt 1 0\nvn 0 1 0\nusemtl Sand\n"
+               "f 1/1/1 2/2/1 3/3/1 4/4/1\ng Wall\nv 10 2 -10\nusemtl Rock\nf -1/1 -2/2 -3/3\n";
+        std::ofstream(base / "course.mtl") << "newmtl Sand\nmap_Kd art/sand tile.png\nnewmtl Rock\nKd 1 0.5 0\n";
+        std::ofstream(base / "art/sand tile.png") << "fixture";
+        auto paint = [](obj_scene::Source& src, const obj_scene::Material& mat, Tile& tile, obj_scene::Bytes&) {
+            if (!mat.diffuse.empty())
+                obj_scene::check(src.read(mat.diffuse, 32).size() == 7, "Unexpected texture reference.");
+            tile.pixels.fill(mat.diffuse.empty() ? 0xff007fff : 0xffffffff);
+        };
+        auto scene = obj_scene::load(base / "test.obj", "obj-course", 0, false, paint);
+        auto& track = scene.project;
+        CHECK(scene.groups == 2 && track.customMesh && track.mesh.faces.size() == 3 && track.tiles.size() == 2);
+        CHECK(track.mesh.vertices[0].v == 1 && track.mesh.vertices[1].v == 0 && track.mesh.faces[2].material == 1);
+        CHECK(save_project(track, dir / "scene.tracklab", err));
+        Project readBack;
+        CHECK(open_project(dir / "scene.tracklab", readBack, err));
+        CHECK(readBack.tiles.at(0).objMaterial == "Sand" && readBack.tiles.at(1).objMaterial == "Rock");
+        CHECK(export_track(readBack, dir / "scene-export", err));
+        for (auto invalid : {"missing.png", "../outside.png", "C:/external.png"}) {
+            std::ofstream(base / "course.mtl") << "newmtl Rock\nnewmtl Sand\nmap_Kd " << invalid << "\n";
+            bool refused = false;
+            try {
+                obj_scene::load(base / "test.obj", "blocked", 0, false, paint);
+            } catch (const std::exception&) {
+                refused = true;
+            }
+            CHECK(refused);
+        }
+    }
+    {
+        auto route = starter(0, "forked");
+        const auto original = route.mesh.faces.size();
+        const auto gates = route.samples.size();
+        route.route[1].forkSide = route.route[2].forkSide = -1;
+        route.route[2].forkRise = 64;
+        route.route[1].forkPins = 4;
+        route.route[1].forkDelta[2] = {20, 50, 0};
+        CHECK(route.route[1].forkShift(4, 8).y == 50);
+        CHECK(route.route[1].forkShift(1, 8).y == 0);
+        route.route[5].forkSide = 1;
+        regenerate(route);
+        CHECK(route.samples.size() == gates && route.mesh.faces.size() > original);
+        const auto wallFaces = [](const Project& project) {
+            return std::count_if(project.mesh.faces.begin(), project.mesh.faces.end(),
+                                 [](const Face& f) { return f.material == 1; });
+        };
+        // Twelve main wall segments replaced by two eight-segment bypasses.
+        // Each has eight outside walls and six paired dividers, leaving both aprons open.
+        CHECK(wallFaces(route) == 2 * (2 * int(gates) - 12 + 2 * (8 + 2 * 6)));
+        route.rails = false;
+        regenerate(route);
+        CHECK(wallFaces(route) == 0);
+        route.rails = true;
+        regenerate(route);
+        CHECK(save_project(route, dir / "forked.tracklab", err));
+        Project copy;
+        CHECK(open_project(dir / "forked.tracklab", copy, err));
+        CHECK(copy.route[1].forkSide == -1 && copy.route[2].forkRise == 64 && copy.route[5].forkSide == 1);
+        CHECK(wallFaces(copy) == wallFaces(route));
+        CHECK(copy.route[1].forkPins == 4 && copy.route[1].forkDelta[2].y == 50);
+        CHECK(export_track(copy, dir / "forked", err));
+        auto& branch = copy.route[1];
+        branch.forkPins = 0;
+        branch.branchAI = true;
+        for (int i = 1; i <= 7; ++i) {
+            float t = i / 8.f;
+            auto pos = add(scale(branch.pos, 1 - t), scale(copy.route[3].pos, t));
+            branch.bends.push_back({pos, 350.f + i * 35.f, 3.f * i, 0, 10.f, 2});
+        }
+        regenerate(copy);
+        auto walls = wallFaces(copy);
+        branch.branchRails = false;
+        regenerate(copy);
+        CHECK(wallFaces(copy) < walls);
+        CHECK(save_project(copy, dir / "shortcut.tracklab", err));
+        Project restored;
+        CHECK(open_project(dir / "shortcut.tracklab", restored, err));
+        CHECK(restored.route[1].bends.size() == 7 && restored.route[1].branchAI && !restored.route[1].branchRails);
+        CHECK(restored.route[1].bends[6].width == 595 && restored.route[1].bends[6].bank == 21);
+        CHECK(export_track(restored, dir / "shortcut", err));
+        restored.route[1].branchAI = false;
+        restored.route[1].dynamicAI = true;
+        restored.route[1].preference = 64;
+        restored.route[1].aiVehicles = 5;
+        CHECK(save_project(restored, dir / "dynamic.tracklab", err));
+        Project dynamic;
+        CHECK(open_project(dir / "dynamic.tracklab", dynamic, err));
+        CHECK(dynamic.route[1].dynamicAI && dynamic.route[1].preference == 64 && dynamic.route[1].aiVehicles == 5);
+        CHECK(export_track(dynamic, dir / "dynamic", err));
+        std::ifstream manifest(dir / "dynamic" / (dynamic.id + ".dkrmap") / "manifest.json");
+        auto routes = nlohmann::json::parse(manifest).at("aiRoutes");
+        CHECK(routes.size() == 1 && routes[0][2] == 64 && routes[0][4] == 5);
+        for (auto& point : copy.route)
+            point.forkSide = 0;
+        regenerate(copy);
+        CHECK(copy.mesh.faces.size() == original);
+    }
+    {
         auto scene = starter(0, "beach");
         const auto file = dir / "beach.tracklab";
         CHECK(save_project(scene, file, err));
-        for (int i = 0; i < 6; ++i)
-            CHECK(!starter_mesh(i).faces.empty());
+        for (int i = 0; i < int(starter_names.size()); ++i) {
+            const auto mesh = starter_mesh(i);
+            CHECK(prop_edit::valid_mesh(mesh));
+            if (i >= 6) // The new shoreline set has a tighter draw budget than the original palm.
+                CHECK(mesh.faces.size() <= 128);
+        }
+        RecentProps recent;
+        for (int i = 0; i < 12; ++i)
+            recent.placed(std::to_string(i));
+        recent.placed("7");
+        CHECK(recent.ids.size() == 8 && recent.ids.front() == "7" && recent.ids.back() == "4");
+        CHECK(std::count(recent.ids.begin(), recent.ids.end(), "7") == 1);
         for (int type = 0; type < 5; ++type) {
             for (int parts : {3, 16, 63, 64}) {
                 auto built = build_shape(type, 440, 340, 96, parts);
@@ -226,6 +340,28 @@ int main() {
         CHECK(beach.instances.front().pos.x == before.x && beach.instances.front().pos.z == before.z);
         auto row = prop_row(beach, beach.instances.front(), 500, 200, 30);
         auto again = prop_row(beach, beach.instances.front(), 500, 200, 30);
+        // The centre of a sign can miss the road even when the sign clips it.
+        Project vergeCheck;
+        vergeCheck.route = {{{-500, 0, 0}, 200}, {{500, 0, 0}, 200}};
+        PropModel board{"gate", "Gate", billboard_mesh(240, 300)};
+        PropInstance atVerge{"gate", {0, 0, 210}};
+        const auto radius = scenery_radius(board, atVerge);
+        CHECK(radius == 120 && prop_clear(vergeCheck, atVerge.pos, 64));
+        CHECK(!prop_clear(vergeCheck, atVerge.pos, radius));
+        CHECK(prop_row(vergeCheck, atVerge, 300, 90, 0, 1, radius).empty());
+        atVerge.scale.x = -2;
+        CHECK(scenery_radius(board, atVerge) == 240);
+        atVerge.rotation.x = 90;
+        CHECK(scenery_radius(board, atVerge) > 300);
+        Vec3 vergeSpot{0, 0, 310};
+        CHECK(prop_clear(vergeCheck, vergeSpot, 120));
+        for (auto type : {"start", "checkpoint", "node", "loop_in", "loop_out"}) {
+            vergeCheck.objects = {{type, {0, 0, 500}}};
+            CHECK(!prop_clear(vergeCheck, vergeSpot, 120));
+        }
+        vergeCheck.objects = {{"node", {-500, 0, 530}}, {"node", {-500, 0, 1130}}, {"node", {500, 0, 530}}};
+        CHECK(!prop_clear(vergeCheck, vergeSpot, 120)); // Closing AI edge, not just its endpoints.
+        CHECK(prop_clear(vergeCheck, vergeSpot, 64));
         CHECK(!row.empty() && row.size() == again.size() && row.front().pos.z == again.front().pos.z);
         CHECK(!prop_clear(beach, beach.samples.front().pos, 30));
         auto broken = loaded;
@@ -245,6 +381,64 @@ int main() {
         auto arch = extrude_profile({{-5, 0}, {-5, 6}, {5, 6}, {5, 0}, {3, 0}, {3, 4}, {-3, 4}, {-3, 0}}, 2);
         CHECK(!arch.faces.empty());
         CHECK(extrude_profile({{0, 0}, {1, 1}, {0, 1}, {1, 0}}, 1).faces.empty());
+        // Interleaved GLB with independent uint16 indices, UVs and buffer padding.
+        using Glb = nlohmann::json;
+        const auto binaryPath = dir / "fixture.GLB";
+        const Glb manifest = Glb::parse(R"({
+          "asset":{"version":"2.0"},"buffers":[{"byteLength":66}],
+          "bufferViews":[{"buffer":0,"byteLength":60,"byteStride":20},{"buffer":0,"byteOffset":60,"byteLength":6}],
+          "accessors":[{"componentType":5126,"count":3,"type":"VEC3","bufferView":0},
+          {"componentType":5126,"count":3,"type":"VEC2","bufferView":0,"byteOffset":12},
+          {"componentType":5123,"count":3,"type":"SCALAR","bufferView":1}],
+          "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2}]}]
+        })");
+        auto binaryModel = [&](Glb doc, unsigned index = 2) {
+            auto json = doc.dump();
+            while (json.size() % 4)
+                json += ' ';
+            std::string bytes;
+            auto put = [&](uint32_t n) {
+                for (unsigned i = 0; i < 4; ++i)
+                    bytes.push_back(char(n >> (8 * i)));
+            };
+            put(0x46546c67);
+            put(2);
+            put(unsigned(json.size()) + 96);
+            put(unsigned(json.size()));
+            put(0x4e4f534a);
+            bytes += json;
+            put(68);
+            put(0x004e4942);
+            for (float x : {0.f, 0.f, 0.f, 0.f, .25f, 5.f, 0.f, 0.f, 1.f, 0.f, 0.f, 7.f, 0.f, 0.f, 1.f})
+                put(std::bit_cast<uint32_t>(x));
+            put(65536);
+            put(index);
+            return bytes;
+        };
+        auto binary = binaryModel(manifest);
+        std::ofstream(binaryPath, std::ios::binary).write(binary.data(), binary.size());
+        auto signMesh = import_prop(binaryPath);
+        CHECK(signMesh.vertices.size() == 3 && signMesh.faces.size() == 1 && signMesh.vertices[1].pos.x == 5);
+        CHECK(signMesh.vertices[0].v == .25f && signMesh.faces[0].c == 2);
+        auto refuses = [](std::string_view input) {
+            try {
+                static_glb::decode(input);
+            } catch (const std::exception&) {
+                return true;
+            }
+            return false;
+        };
+        CHECK(refuses(binaryModel(manifest, 3)));
+        CHECK(refuses(binary.substr(0, binary.size() - 1)));
+        auto unsafe = manifest;
+        unsafe["buffers"][0]["uri"] = "missing.bin";
+        CHECK(refuses(binaryModel(unsafe)));
+        unsafe = manifest;
+        unsafe["bufferViews"][0]["byteLength"] = 59;
+        CHECK(refuses(binaryModel(unsafe)));
+        unsafe = manifest;
+        unsafe["nodes"][0]["translation"] = {1, 2, 3};
+        CHECK(refuses(binaryModel(unsafe)));
         auto obj = dir / "sample.obj";
         std::ofstream(obj) << "v -0.25 0 0\nv 0 1.5e1 0\nv 1 0 0\nf 1 2 3\n";
         const auto imported = import_prop(obj);

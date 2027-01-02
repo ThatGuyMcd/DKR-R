@@ -3,12 +3,32 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 
 namespace dkr::runtime::performance_capture {
+// Successful swapchain intervals in ascending order. The slowest 1% mean
+// and the p99 threshold answer different questions when a frame stalls.
+// Also included by the C++17 presentation backend.
+template <std::size_t N>
+inline std::optional<double> one_percent_low_fps(const std::array<double, N>& sorted_ms, std::size_t used = N) {
+    if (used < 100 || used > N)
+        return {};
+    const auto tail = (used + 99) / 100;
+    double total = 0;
+    for (auto i = used - tail; i < used; ++i) {
+        const auto interval = sorted_ms[i];
+        if (!std::isfinite(interval) || interval <= 0)
+            return {};
+        total += interval;
+    }
+    return 1000.0 * tail / total;
+}
+
 using Clock = std::chrono::steady_clock;
 inline std::int64_t now_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
@@ -59,6 +79,8 @@ inline std::string finish() {
         const auto percentile = [](std::size_t p) { return intervals[(count * p + 99) / 100 - 1]; };
         out << "Interval ms p50/p95/p99/max: " << percentile(50) << "/" << percentile(95) << "/" << percentile(99)
             << "/" << intervals[count - 1] << "\n";
+        if (const auto low = one_percent_low_fps(intervals, count))
+            out << "1% low FPS (swapchain returns): " << *low << "\n";
         for (const double threshold : {33.333, 50.0, 100.0})
             out << "Intervals over " << threshold << " ms: "
                 << std::count_if(intervals.begin(), intervals.begin() + count,

@@ -723,7 +723,7 @@ class RepositoryContractTests(unittest.TestCase):
             prepare.write_text('#!/bin/sh\necho "prepare called"\nexit 42\n')
             prepare.chmod(0o755)
             uname = root / "bin" / "uname"
-            uname.write_text("#!/bin/sh\necho Darwin\n")
+            uname.write_text('#!/bin/sh\nif [ "$1" = -m ]; then echo arm64; else echo Darwin; fi\n')
             uname.chmod(0o755)
             env = dict(
                 os.environ, PATH=str(root / "bin") + os.pathsep + os.environ["PATH"], CMAKE_BUILD_PARALLEL_LEVEL="1"
@@ -733,6 +733,38 @@ class RepositoryContractTests(unittest.TestCase):
             result = subprocess.run(["/bin/bash", str(build)], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 42, result.stdout + result.stderr)
             self.assertIn("prepare called", result.stdout)
+
+            # A partial override must never silently start a new preparation.
+            for key in ("DKR_MAC_GENERATED_SOURCE", "DKR_MAC_V80_GENERATED_SOURCE"):
+                result = subprocess.run(
+                    ["/bin/bash", str(build)], env={**env, key: str(root)}, capture_output=True, text=True
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Set both", result.stderr)
+
+            for name in ("rt64", "n64-modern-runtime"):
+                (root / "extern" / name).mkdir(parents=True)
+            for tool in ("cmake", "ninja"):
+                stub = root / "bin" / tool
+                stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 43\n')
+                stub.chmod(0o755)
+            v77, v80 = root / "US 77", root / "US 80"
+            v77.mkdir()
+            v80.mkdir()
+            env.update(
+                DKR_MAC_GENERATED_SOURCE=str(v77), DKR_MAC_V80_GENERATED_SOURCE=str(v80), DKR_RELEASE_VERSION="1.0.0"
+            )
+            for revision, folder, policy in ((77, v77, "v77.toml"), (80, v80, "dkr.us.v80.toml")):
+                result = subprocess.run(["/bin/bash", str(build)], env=env, capture_output=True, text=True)
+                self.assertIn(str(folder / "funcs.h"), result.stderr)
+                (folder / "funcs.h").write_text("// fixture")
+                result = subprocess.run(["/bin/bash", str(build)], env=env, capture_output=True, text=True)
+                self.assertIn(f"Missing US v{revision} code policy", result.stderr)
+                (root / policy).write_text("# fixture")
+            result = subprocess.run(["/bin/bash", str(build)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 43, result.stderr)
+            self.assertIn(f"-DDKR_CODE_POLICY_V77={root}/v77.toml", result.stdout.splitlines())
+            self.assertIn(f"-DDKR_CODE_POLICY_V80={root}/dkr.us.v80.toml", result.stdout.splitlines())
 
     @unittest.skipIf(os.name == "nt", "macOS shell scripts; Windows has no guaranteed bash")
     def test_macos_option_errors_are_actionable(self):

@@ -254,6 +254,21 @@ live in `modding/`. Start with the [Modders Guide](../modding/MODDERS-GUIDE.txt)
 and [compact API reference](../modding/SDK.txt). Do not edit the protected
 generated CPU trees or dependencies to build a mod.
 
+The desktop packager includes the built-in CMC Lab project templates, registry,
+adapter and both verified SDKs. Project editing works without a compiler.
+For a build with local compilation, pass `--cmc-tools <kit-root>` together with
+`--cmc-tools-sha256 <digest>` to `scripts/release/package_release.py`. Use the
+reviewed SHA-256 of `<kit-root>/tools/toolchain.json` for the target platform.
+The manifest lists the three compiler tools and every support file, including
+the isolated Python runtime and notices under `tools/licenses/`. Only those
+files are included. Keep kit inputs outside the checkout. Never use a player's
+project directory as a tool source.
+
+Check the [CMC Lab build requirements](../modding/cmc-lab/README.md) and run
+the installed adapter against a disposable project on each target. Windows
+requires Windows PowerShell for the pinned packaging utility. Linux requires
+`zip`. Inspection alone does not establish that a mod runs correctly in game.
+
 Normal CPU wrapping is staged by `cmake/CustomMagicCodes.cmake` into new outputs.
 Supply the complete `DKR_CODE_POLICY_V77` / `DKR_CODE_POLICY_V80` TOML inputs that
 produced the normal payloads; defaults are their sibling `v77.toml` / `v80.toml`.

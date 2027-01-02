@@ -1,5 +1,10 @@
 # Launcher and overlay
 
+**Play → Home** is the starting page. **Graphics → Launcher Scaling Adjustment**
+changes launcher size independently of game resolution. The [Player Stats
+prompt](ONLINE_PROFILES.md#player-stats) lets you choose what to count and
+share after signing in. Change it later in **Play → My Game → Player Stats → Privacy**.
+
 **Play** shows the selected ROM, save and graphics readiness. For a quick
 multiplayer race, choose **DKR-R Online → Open lobbies → Public**. Use
 **Host / Quick Join** for a player-hosted game. Your signed-in Friends list
@@ -86,10 +91,12 @@ read or post comments using your existing account. Downloads started in-game
 queue for the launcher so installed mods stay fixed while playing.
 
 **Installed Mods** has tracks, characters, Vehicles, Custom Magic Codes,
-Track Lab and import/help tools. Cars can be imported as `.dkrkart` or ZIPs and
+The Lab and import/help tools. Cars can be imported as `.dkrkart` or ZIPs and
 chosen in the native Track Select picker. Character cards now show portraits like vehicle cards. Cards stay compact; Details contains
 longer help and settings. See [Mods](MOD_LIBRARY.md), [Vehicles](VEHICLES.md)
 and [Magic Codes](MAGIC_CODES.md).
+
+**Installed Mods → The Lab** opens the creator hub. Choose **Open Track Lab** to create a course or **Open CMC Lab** to build a custom Magic Code. Character Lab is a placeholder marked TBC.
 
 The Installed Mods categories, including Textures, share compact Search,
 Status and Sort controls. Use **Filters** for extra options, including the
@@ -195,7 +202,7 @@ have been removed. Search, Keyboard and Sort by share one aligned control row.
 Sort moves underneath on narrow screens. Cards still open full mod details,
 comments and download options. Old saved view choices no longer change the grid.
 
-Textures is now inside Installed Mods, between Magic Codes and Track Lab.
+Textures is now inside Installed Mods, between Magic Codes and The Lab.
 Texture Packs and Texture Dumping are always expanded, so their controls are
 visible when you open Textures. Export and Capture still start only when asked.
 Texture packs and dumping are still there; CRT controls stay in Graphics.

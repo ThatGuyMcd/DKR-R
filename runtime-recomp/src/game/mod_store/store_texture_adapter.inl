@@ -58,6 +58,9 @@ void publish_store_texture(const Json& output, const Json& previous) {
                                        text(output, "fingerprint", 128)};
             g_enabled_ids.insert(id);
         }
+        // A new install can reuse the path of a previously removed hidden pack.
+        if (!previous.is_object() || !previous.contains("hidden"))
+            g_hidden_ids.erase(id);
         if (previous.is_object() && previous.contains("enabled")) {
             if (previous.value("enabled", false))
                 g_enabled_ids.insert(id);

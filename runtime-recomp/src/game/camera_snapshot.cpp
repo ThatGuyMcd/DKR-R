@@ -2,6 +2,7 @@
 #include "revision_addresses.hpp"
 #include "camera_symbols.hpp"
 #include "camera_clearance_metadata.h"
+#include "display_settings/stereo.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -50,7 +51,9 @@ float wrap(float value) {
 }
 } // namespace
 std::optional<DkrViewSnapshot> SnapshotReader::capture(std::span<const std::uint8_t> ram, rom::Revision revision,
-                                                       unsigned view, const FrameStamp& frame) {
+                                                       unsigned view, const FrameStamp& frame, bool* native_car_loop) {
+    if (native_car_loop)
+        *native_car_loop = false;
     if (view >= 4 || ram.size() < 0x800000U || ram.size() % 4 ||
         (revision != rom::Revision::UsV77 && revision != rom::Revision::UsV80) || !std::isfinite(frame.dt) ||
         frame.dt < 0 || frame.dt > 0.1F || !std::isfinite(frame.time) || !std::isfinite(frame.aspect) ||
@@ -131,9 +134,9 @@ std::optional<DkrViewSnapshot> SnapshotReader::capture(std::span<const std::uint
         const bool scripted = r.byte(table.CutsceneCameraActive) || r.half(dialogue);
         if (scripted)
             out.flags |= DKR_VIEW_SCRIPTED;
-        if (!scripted &&
-            dkr_world_projection_eligible(std::int32_t(r.word(table.GameMode)), r.byte(header + 0x4C), layout, 1) &&
-            (mode == 0 || mode == 1 || mode == 4) && out.vehicle <= 2)
+        const bool world = !scripted && dkr_world_projection_eligible(std::int32_t(r.word(table.GameMode)),
+                                                                      r.byte(header + 0x4C), layout, 1);
+        if (world && (mode == 0 || mode == 1 || mode == 4) && out.vehicle <= 2)
             out.flags |= DKR_VIEW_DRIVING;
         if (std::int8_t(r.byte(racer + 0x1E2)) > 0 || std::int8_t(r.byte(racer + 0x1E5)) > 0 || out.vehicle == 2)
             out.flags |= DKR_VIEW_GROUNDED;
@@ -154,6 +157,10 @@ std::optional<DkrViewSnapshot> SnapshotReader::capture(std::span<const std::uint
         binding.scene = frame.scene;
         binding.epoch = frame.epoch;
         binding.frame = frame.frame;
+        // Only the eye renderer requests this. A loop still belongs to the game,
+        // so camera mods and input consumers must not see DKR_VIEW_DRIVING.
+        if (native_car_loop && world && !frame.online && !view && !layout)
+            *native_car_loop = display::native_car_loop(mode, out.vehicle, r.byte(racer + 0x1D7));
         return out;
     } catch (const std::exception&) {
         return {};

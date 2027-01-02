@@ -1,6 +1,24 @@
 # Create scenery in Track Lab
 
-Open **Installed Mods → Track Lab** in the Windows or Linux launcher. Open a course and choose **Objects → Scenery**.
+### Roads, shortcuts and imported scenes
+
+In **Installed Mods → The Lab → Track Lab**, select a road section to add
+bends. Select a shortcut to edit its intermediate points, widths and walls.
+Keep its entrance and exit connected to the main road. On eligible generated
+roads, choose per-lap AI routing to let racers take different paths offline.
+Custom meshes, loops and manual racing lines restrict automatic routing.
+
+For a complete scene choose **How to import a scene**. Keep one Wavefront
+OBJ with its MTL files and relative diffuse texture folders, either on disk
+or in one ZIP. Check the preview for missing materials, scale and collision.
+Keep the artwork with the project. Complex shader graphs do not transfer.
+
+Use **Included Magic Codes** to review packages and settings before export.
+Share the complete ZIP. The recipient can review the code and approve one
+offline race. Approval does not enable codes in unrelated races. Never
+approve code you do not trust. See also [local Agent Mode](LAB_AGENT.md).
+
+Open **Installed Mods → The Lab → Open Track Lab** in the Windows or Linux launcher. Open a course and choose **Objects → Scenery**.
 
 ## Place your first prop
 

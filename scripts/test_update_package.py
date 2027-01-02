@@ -77,6 +77,11 @@ def main():
         value = json.loads(receipt.read_text())
         value["version"] = args.previous_version
         receipt.write_text(json.dumps(value), encoding="utf-8")
+        retire_classic = "Classic/DKR-R.exe" in value["files"] and not any(
+            f["path"].startswith("Classic/") for f in artifact["files"]
+        )
+        if retire_classic and args.case == "migrate-layout":
+            (root / "Classic/personal.txt").write_text("keep me")
         data = root / "dkr-runtime-data"
         (data / "saves").mkdir(parents=True)
         saved = data / "saves/offline.eep"
@@ -206,6 +211,12 @@ def main():
             # Let its bounded ROM-free test retire before deleting test files.
             time.sleep(3)
             return 0
+        if retire_classic:
+            assert not (root / "Classic").exists()
+            if args.case == "migrate-layout":
+                assert (root / "backup/personal.txt").read_text() == "keep me"
+            else:
+                assert not (root / "backup").exists()
         assert (root / ".dkr-update-backups").is_dir()
         if args.case == "migrate-layout":
             assert (root / runtime_relative).is_file()

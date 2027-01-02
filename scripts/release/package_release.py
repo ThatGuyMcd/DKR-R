@@ -31,6 +31,7 @@ from typing import Any
 import zipfile
 
 sys.dont_write_bytecode = True
+from cmc_resources import cmc_lab, install_tools, sdk_manual  # noqa: E402
 from release_common import ROOT, WATER_LICENSE, contracts, linux_appimage, release_docs, sha, version  # noqa: E402
 
 DENIED = frozenset(
@@ -158,7 +159,7 @@ def scan(root: Path) -> dict[str, Any]:
             raise ValueError("Only the pinned runtime trophy updater belongs here")
         if parts & {".git", "saves", "logs", "online-profile", "optional-mods", "__pycache__"}:
             raise ValueError("Private/authoring data in game package: " + name)
-        if "player guide" in name.lower() or path.suffix.lower() in (".html", ".pdf"):
+        if "player guide" in name.lower() or (path.suffix.lower() in (".html", ".pdf") and not sdk_manual(name, path)):
             raise ValueError("Offline guide must not ship")
         with path.open("rb") as stream:
             if stream.read(4).hex() in ("80371240", "37804012", "40123780"):
@@ -226,22 +227,43 @@ CLASSIC_TREES = {
 
 
 def classic(source: Path, target: Path, platform: str) -> None:
-    def verify(root: Path) -> None:
-        rows = {}
-        for path in root.rglob("*"):
-            key = path.relative_to(root).as_posix()
-            if path.is_symlink():
-                rows[key] = "link:" + path.readlink().as_posix()
-            elif path.is_file():
-                rows[key] = sha(path)
-        encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
-        if hashlib.sha256(encoded).hexdigest() != CLASSIC_TREES[platform]:
-            raise ValueError("Use the pinned v1.0.22 Classic companion tree for this architecture")
+    """Store the pinned tree as a single resource. The outer ZIP/AppImage compresses it."""
+    scan(source)
+    rows: dict[str, str] = {}
+    for path in source.rglob("*"):
+        key = path.relative_to(source).as_posix()
+        if path.is_symlink():
+            if platform == "windows":
+                raise ValueError("Engine links are not supported on Windows")
+            rows[key] = "link:" + path.readlink().as_posix()
+        elif path.is_file():
+            rows[key] = sha(path)
+    encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != CLASSIC_TREES[platform]:
+        raise ValueError("Use the pinned v1.0.22 compatibility engine tree for this architecture")
 
-    verify(source)
     target.parent.mkdir(exist_ok=True, parents=True)
-    tree(source, target)
-    verify(target)
+    with target.open("xb") as stream:
+        stream.write(b"DKRPACK1" + struct.pack("<I", len(encoded)) + encoded)
+        for key, digest in sorted(rows.items()):
+            if digest.startswith("link:"):
+                continue
+            data = (source / key).read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("Compatibility input changed during packing")
+            stream.write(struct.pack("<I", len(data)))
+            stream.write(data)
+
+
+def creator_assets(a: argparse.Namespace, assets: Path) -> None:
+    cmc_lab(assets)
+    if a.cmc_tools is None:
+        return
+    windows_host = a.platform == "windows"
+    for exe in install_tools(a.cmc_tools, a.cmc_tools_sha256, assets / "cmc-lab", windows_host):
+        image(exe, "windows" if windows_host else a.arch)
+        if not windows_host:
+            exe.chmod(0o755)
 
 
 def windows(a: argparse.Namespace) -> Package:
@@ -249,6 +271,7 @@ def windows(a: argparse.Namespace) -> Package:
     root.mkdir(parents=True)
     # No blanket template copy: only runtime art and required legal material.
     tree(a.compiled / "assets", root / "assets")
+    creator_assets(a, root / "assets")
     tree(a.template / "ThirdPartyLicenses", root / "ThirdPartyLicenses")
     copy(NOTO_SANS_LICENSE, root / "ThirdPartyLicenses/NotoSans-LICENSE.txt")
     for name, source in legal():
@@ -275,7 +298,7 @@ def windows(a: argparse.Namespace) -> Package:
     ids = features((root / "libexec/dkr-r/DKR-R-Runtime.exe").read_bytes())
     trophy(a.trophy, root)
     notes(root)
-    classic(a.classic, root / "Classic", "windows")
+    classic(a.classic, root / "libexec/dkr-r/engines/tracks.dkrpack", "windows")
     ownership(root, "windows-x64")
     records = scan(root)
     archive = a.output / (root.name + ".zip")
@@ -330,6 +353,7 @@ def linux(a: argparse.Namespace) -> Package:
     for path in a.template.glob("*.desktop"):
         (root / path.name).write_text(stamp_version(path.read_text()))
     tree(a.compiled / "assets", root / "usr/bin/assets")
+    creator_assets(a, root / "usr/bin/assets")
     pairs = [(a.compiled / "DKR-R", root / "usr/bin/DKR-R")]
     for name in ("DKR-R-ModWorker", "DKR-R-Updater", "DKR-R-InputHost", "DKR-R-FilePicker", "libSDL3.so.0"):
         pairs.append((a.compiled / "libexec/dkr-r" / name, root / "usr/libexec/dkr-r" / name))
@@ -347,7 +371,7 @@ def linux(a: argparse.Namespace) -> Package:
     ids = features((root / "usr/bin/DKR-R").read_bytes())
     notes(root)
     trophy(a.trophy, root / "usr/bin")
-    classic(a.classic, root / "usr/lib/dkr-r/classic", a.arch)
+    classic(a.classic, root / "usr/lib/dkr-r/engines/tracks.dkrpack", a.arch)
     ownership(root, "linux-aarch64" if a.arch == "aarch64" else "linux-x86_64")
     records = scan(root)
     original = image(a.runtime_image, a.arch)
@@ -414,7 +438,13 @@ def main(argv: list[str] | None = None) -> int:
         "--classic", type=Path, required=True, help="Pinned v1.0.22 Classic companion tree for this platform"
     )
     p.add_argument("--trophy", type=Path, required=True)
+    p.add_argument("--cmc-tools", type=Path, help="Reviewed creator kit root containing tools/toolchain.json")
+    p.add_argument("--cmc-tools-sha256", help="Independently verified SHA-256 of tools/toolchain.json")
     a = p.parse_args(argv)
+    if (a.cmc_tools is None) != (a.cmc_tools_sha256 is None):
+        p.error("--cmc-tools and --cmc-tools-sha256 must be supplied together")
+    if a.cmc_tools_sha256 is not None and not re.fullmatch("[a-f0-9]{64}", a.cmc_tools_sha256):
+        p.error("Expected a lowercase SHA-256 for the CMC Lab tools")
     if a.platform == "windows" and a.arch != "x86_64":
         p.error("the Windows release is x64")
     if a.platform == "linux" and a.runtime_image is None:

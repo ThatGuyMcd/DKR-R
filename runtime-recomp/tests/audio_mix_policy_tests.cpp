@@ -1,5 +1,6 @@
 #include "audio/audio_mix_policy.hpp"
 #include "audio/online_audio_clock.hpp"
+#include "audio/device_rate.hpp"
 #include "audio/voice_ducking.hpp"
 
 #include <cassert>
@@ -55,7 +56,84 @@ static void check_clock(unsigned rate, unsigned speed, bool changing = false) {
             assert(std::abs(double(correction) - double(expected) / 3000.0) < rate * 0.08);
     }
 }
+static void check_device_rate(unsigned device) {
+    using dkr::runtime::audio::DeviceRate;
+    DeviceRate stream;
+    stream.configure(22050, device);
+    std::vector<std::int16_t> input(2 * 736);
+    for (unsigned i = 0; i < input.size(); i += 2) {
+        input[i] = 12345;
+        input[i + 1] = -9000;
+    }
+    std::uint64_t source = 0, output = 0;
+    for (unsigned tick = 1; tick <= 30 * 20; ++tick) {
+        const auto end = tick * 22050U / 480 * 16;
+        const auto frames = end - source;
+        const auto block = stream.convert(std::span(input).first(2 * frames));
+        source = end;
+        output += block.size() / 2;
+        assert(output == source * device / 22050);
+        assert(stream.source_frames(output) == source);
+        for (std::size_t i = tick == 1 ? 2U * (16U * device / 22050U + 1U) : 0U; i < block.size(); i += 2) {
+            assert(block[i] == 12345);
+            assert(block[i + 1] == -9000);
+        }
+    }
+    stream.reset();
+    std::fill(input.begin(), input.end(), 0);
+    const auto silence = stream.convert(input);
+    assert(silence.size() == 2 * (736U * device / 22050U));
+    assert(std::all_of(silence.begin(), silence.end(), [](auto sample) { return sample == 0; }));
+    stream.configure(device, device);
+    assert(stream.convert(input).data() == input.data());
+}
+
+// Pause without a clear must retain phase. A stall, seek or reopen must
+// discard the old tail, including a half-finished restart ramp.
+static void check_audio_lifecycle() {
+    using namespace dkr::runtime::audio;
+    DeviceRate running, reference;
+    auto render = [](DeviceRate& stream, std::span<const std::int16_t> input) {
+        auto out = stream.convert(input);
+        return std::vector<std::int16_t>(out.begin(), out.end());
+    };
+    std::vector<std::int16_t> signal(2 * 737);
+    for (unsigned i = 0; i < signal.size(); i += 2) {
+        signal[i] = std::int16_t((i * 73) % 23456);
+        signal[i + 1] = -signal[i];
+    }
+    running.configure(22050, 48000);
+    reference.configure(22050, 48000);
+    auto first = render(running, std::span(signal).first(74));
+    assert(running.convert({}).empty());
+    auto rest = render(running, std::span(signal).subspan(74));
+    first.insert(first.end(), rest.begin(), rest.end());
+    assert(first == render(reference, signal));
+    for (unsigned hz : {44100U, 48000U, 96000U, 22050U}) {
+        running.configure(22050, hz);
+        reference.configure(22050, hz);
+        assert(render(running, signal) == render(reference, signal));
+        running.reset();
+        reference.configure(22050, hz);
+        assert(render(running, signal) == render(reference, signal));
+    }
+    AudioRestart gain;
+    gain.recover(48000);
+    for (unsigned frame = 0; frame < 80; ++frame)
+        gain.next();
+    gain.recover(22050);
+    const float initial = gain.next();
+    assert(initial > 0.F && initial < .02F);
+    for (unsigned frame = 1; frame < 22050 / 250; ++frame)
+        gain.next();
+    assert(gain.next() == 1.F);
+}
+
 int main() {
+    check_audio_lifecycle();
+    for (unsigned rate : {22050U, 44100U, 48000U, 96000U, 192000U})
+        check_device_rate(rate);
+
     for (unsigned rate : {22050U, 32000U, 48000U})
         for (unsigned speed : {98U, 100U, 102U})
             check_clock(rate, speed);
@@ -63,12 +141,43 @@ int main() {
         check_clock(rate, 100, true);
     using namespace dkr::runtime::audio;
     {
+        DeviceRate device;
+        device.configure(22050, 48000);
+        OnlineAudioClock clock;
+        AudioRestart fade;
+        std::vector<std::int16_t> pulse(1472, 16000);
+        (void)device.convert(pulse);
+        for (int i = 0; i < 89; ++i)
+            assert(clock.settle(5, 22050, 735) == 5);
+        rejected_submit(device, clock, fade, 22050);
+        assert(clock.settle(5, 22050, 735) == 5);
+        assert(fade.next() < 0.02F);
+        std::fill(pulse.begin(), pulse.end(), 0);
+        const auto silence = device.convert(pulse);
+        assert(silence.size() > pulse.size());
+        assert(std::all_of(silence.begin(), silence.end(), [](auto sample) { return sample == 0; }));
+    }
+    {
         OnlineAudioClock clock;
         unsigned blocks = 5;
         for (unsigned frame = 1; frame <= 270; ++frame) {
             blocks = clock.settle(blocks, 48000, 1600);
             assert(blocks == (frame < 90 ? 5U : frame < 180 ? 4U : 3U));
         }
+    }
+    {
+        PlaybackCounters counters;
+        counters.source = 736;
+        counters.submitted = 720;
+        assert(counters.dequeued(720) == 0);
+        assert(counters.dequeued(208) == 512);
+        counters.discard(208);
+        counters.submitted += 752;
+        assert(counters.dequeued(752) == 512);
+        assert(counters.dequeued(0) == 1264);
+        assert(counters.resyncs == 1);
+        counters = {};
+        assert(counters.dequeued(0) == 0 && counters.discarded == 0);
     }
     static_assert(online_prime_frames(32000, 3, 512) == 3200);
     static_assert(online_prime_frames(48000, 9, 512) == 8000);

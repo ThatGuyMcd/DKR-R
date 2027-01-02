@@ -168,13 +168,12 @@ void prepare_install(const Configuration& config, const Manifest& manifest, cons
         throw std::runtime_error(kQuiverUpdateMessage);
     auto id = unique_id();
     auto job = config.data / "updates" / ("handoff-" + id);
-    std::filesystem::create_directory(job);
-    require_private_tree(job);
     auto stage = root / (".dkr-update-stage-" + id);
+    UpdatePreparation staged(stage), handoff(job);
     if (artifact->kind == "zip")
-        extract_verified(package, *artifact, stage);
+        staged.extract_verified(package, *artifact);
     else {
-        copy_file_durable(package, stage);
+        staged.copy(package);
         if (hash_file(stage) != artifact->sha256)
             throw std::runtime_error("Could not verify the staged AppImage.");
 #ifndef _WIN32
@@ -188,8 +187,9 @@ void prepare_install(const Configuration& config, const Manifest& manifest, cons
     if (stop.stop_requested())
         throw std::runtime_error(
             "Update installation preparation cancelled. The working application was not modified.");
+    handoff.create();
     auto helper = job / config.helper.filename();
-    copy_file_durable(config.helper, helper);
+    handoff.copy(config.helper, helper.filename());
 #ifndef _WIN32
     std::filesystem::permissions(helper, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
 #endif
@@ -198,8 +198,8 @@ void prepare_install(const Configuration& config, const Manifest& manifest, cons
     auto verified = verify_manifest(manifest_bytes, signature, kUpdatePublicKey);
     if (verified.version != manifest.version)
         throw std::runtime_error("Update metadata changed during staging.");
-    durable_write(job / "manifest.json", manifest_bytes);
-    durable_write(job / "manifest.sig", signature);
+    handoff.write("manifest.json", manifest_bytes);
+    handoff.write("manifest.sig", signature);
     auto executable = kind() == "zip" ? target / "DKR-R.exe" : application_executable();
     auto request = Json{{"schema", 1},
                         {"id", id},
@@ -211,9 +211,12 @@ void prepare_install(const Configuration& config, const Manifest& manifest, cons
                         {"data", path_utf8(config.data)},
                         {"executable", path_utf8(executable)},
                         {"arguments", config.arguments}};
-    durable_write(job / "request.json", request.dump());
+    handoff.write("request.json", request.dump());
     durable_write(config.data / "updates/last-install.json", Json{{"id", id}}.dump());
     Child child(helper, {"--apply", path_utf8(job / "request.json")}, job);
+    // From this point a helper may be running even if acknowledgement times out.
+    staged.release();
+    handoff.release();
     auto end = std::chrono::steady_clock::now() + std::chrono::seconds(8);
     while (std::chrono::steady_clock::now() < end) {
         if (std::filesystem::exists(job / "ready"))
@@ -236,6 +239,11 @@ void acknowledge_updated_launcher(const Configuration& config) {
             throw std::runtime_error("The updated launcher selected a different data folder.");
         auto id = std::string(token);
         unhex(id, 16);
+#ifdef _WIN32
+        const auto root = application_directory();
+        if (updated_launch_authorized(root, id))
+            retire_classic_folder(root);
+#endif
         durable_write(health(config.data, id),
                       Json{{"schema", 1}, {"id", id}, {"version", config.version}, {"ready", true}}.dump());
         set_health_environment({}, {});

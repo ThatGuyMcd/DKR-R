@@ -67,13 +67,42 @@ void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::r
             return std::string(save);
         return dkr::localisation::format(live ? "save.using" : "save.next", {{"save", save}});
     }();
+    namespace textures = dkr::runtime::texture_packs;
+    static std::uint64_t seen_generation = 0;
+    static bool enabled_pack = false;
+    const auto generation = textures::generation();
+    if (seen_generation != generation) {
+        const auto packs = textures::snapshot();
+        enabled_pack = std::any_of(packs.begin(), packs.end(), [](const auto& pack) {
+            return pack.enabled && pack.origin == textures::Origin::User;
+        });
+        seen_generation = generation;
+    }
+    const bool warn = enabled_pack && !dkr::runtime::enhancements::modern_presentation_enabled();
+    const auto warning = dkr::localisation::source("Texture packs inactive in Accurate mode");
+    const auto warning_type = PaddockReading(14.F, true, 1.3F);
+    const float warning_height = warn ? PaddockTextHeight(warning_type, warning, width - 28.F) + 14.F : 0.F;
+    const auto draw_warning = [&](ImVec2 start) {
+        const ImVec2 end{start.x + width, start.y + warning_height};
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(start, end, PaddockCol(0x481D27), 9.F);
+        draw->AddRect(start, end, PaddockCol(0xD54944), 9.F);
+        ImGui::SetCursorScreenPos({start.x + 14.F, start.y + 7.F});
+        PaddockText(warning_type, PaddockRgb(0xFF9991), warning, width - 28.F);
+        ImGui::SetCursorScreenPos(start);
+        ImGui::Dummy({width, warning_height});
+    };
     if (compact_height > 0.F) {
         const auto origin = ImGui::GetCursorScreenPos();
         if (!regional)
             DrawPlayCloudSaves(width, cloud_locked, width >= 320.F);
         const auto type = PaddockReading(15.F, true, 1.3F);
         const float height = std::max(41.F, PaddockTextHeight(type, label, width - 28.F) + 16.F);
-        const ImVec2 start{origin.x, std::max(ImGui::GetCursorScreenPos().y + 6.F, origin.y + compact_height - height)};
+        const float extra = warn ? warning_height + 6.F : 0.F;
+        const float top = std::max(ImGui::GetCursorScreenPos().y + 6.F, origin.y + compact_height - height - extra);
+        if (warn)
+            draw_warning({origin.x, top});
+        const ImVec2 start{origin.x, top + extra};
         const ImVec2 end{start.x + width, start.y + height};
         auto* draw = ImGui::GetWindowDrawList();
         draw->AddRectFilled(start, end, PaddockCol(0x0B2934), 9.F);
@@ -102,6 +131,10 @@ void DrawPlaySaveSummary(float width, bool live, bool launching, dkr::runtime::r
         DrawPlayCloudSaves(width, cloud_locked);
     }
     PaddockGap(6.F);
+    if (warn) {
+        draw_warning(ImGui::GetCursorScreenPos());
+        PaddockGap(6.F);
+    }
     const auto at = ImGui::GetCursorScreenPos();
     auto* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(at, {at.x + 62.F, at.y + 22.F}, PaddockCol(0x041B26), 11.F);

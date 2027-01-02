@@ -237,8 +237,12 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
     const bool paired = cups && analogue && width >= 660.F;
     const float rows = !links ? 0.F : (cups && analogue && !paired ? 2.F : 1.F);
     const float footer = 64.F + 64.F * rows;
+    const bool editors_busy = codes->busy || DialogJobRunning() || g_code_details_request ||
+                              g_cup_editor.save_pending || g_code_settings_pending || soundtrack_ui::busy();
     ImGui::BeginChild(sections[page], {0, std::max(40.F, ImGui::GetContentRegionAvail().y - footer)}, false,
                       ImGuiWindowFlags_NavFlattened);
+    if (links && editors_busy)
+        ImGui::TextWrapped("Wait for the current task to finish before opening another editor.");
     if (page == 0) {
         for (unsigned i = 0; i < draft.watches.size();) {
             ImGui::PushID(int(i));
@@ -366,24 +370,43 @@ void DrawSdk2Workspace(const dkr::sdk2::Panel& panel, const dkr::sdk2::Snapshot&
     // inspect cups but cannot edit them. Bindings stay local to this device.
     const bool locked = dkr::runtime::legacy::frozen_online_resources() || dkr::runtime::time_trial::active() ||
                         dkr::runtime::netplay::session().active();
+    // A child editor can keep saving after it closes. Restore the originating
+    // shortcut once it accepts input again, even if the footer has reflowed.
+    auto* state = ImGui::GetStateStorage();
+    const auto return_key = ImGui::GetID("##workspace-return");
+    if (ImGui::IsWindowAppearing())
+        state->SetInt(return_key, 0);
+    const int pending = state->GetInt(return_key);
+    const bool returned = pending && CupTopmost() && !ImGui::IsPopupOpen("###code-mod-details") &&
+                          g_text_entry_target == TextEntryTarget::None;
+    // A deliberate move during a pending save takes priority over restoration.
+    const bool restore = returned && !editors_busy && !ImGui::IsAnyItemActive();
+    if (returned && (!editors_busy || ImGui::IsAnyItemActive()))
+        state->SetInt(return_key, 0);
     bool requested = false;
     if (links) {
-        const auto shortcut = [&](const auto* item, const char* title) {
-            if (!item || !PaddockButton(title, PaddockButtonKind::Settings, paired ? (width - 12.F) * .5F : width))
+        const auto shortcut = [&](const auto* item, const char* title, int slot) {
+            if (!item)
                 return;
+            if (restore && pending == slot)
+                ImGui::SetKeyboardFocusHere();
+            if (!PaddockButton(title, PaddockButtonKind::Settings, paired ? (width - 12.F) * .5F : width))
+                return;
+            state->SetInt(return_key, slot);
             g_code_details = item->digest;
             g_code_scroll_to_settings = false;
             g_code_details_request = true;
             requested = true;
         };
-        ImGui::BeginDisabled(codes->busy || DialogJobRunning() || g_code_details_request || g_cup_editor.save_pending ||
-                             g_code_settings_pending || soundtrack_ui::busy());
-        shortcut(cups, "Custom Trophy Races");
+        ImGui::BeginDisabled(editors_busy);
+        shortcut(cups, locked ? "View trophy races###cup-editor" : "Edit trophy races###cup-editor", 1);
         if (paired)
             ImGui::SameLine(0.F, 12.F);
-        shortcut(analogue, "Analogue driving controls");
+        shortcut(analogue, "Analogue driving controls", 2);
         ImGui::EndDisabled();
     }
+    if (restore && (!links || (pending == 1 ? !cups : !analogue)))
+        ImGui::SetKeyboardFocusHere();
     if (PaddockButton("Done", PaddockButtonKind::Confirm) || CodeEditorBack())
         ImGui::CloseCurrentPopup();
     if (requested || ImGui::IsPopupOpen("###code-mod-details"))

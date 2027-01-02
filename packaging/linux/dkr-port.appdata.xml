@@ -16,6 +16,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.30" date="2027-01-02" type="stable">
+      <description>
+        <p>Import OBJ scenes, shape shortcuts and configure AI routes in Track Lab. Edit graphs and SDK source in CMC Lab.</p>
+        <p>Copy project-specific Agent Mode instructions and review edits in either Lab. Adjust launcher scaling in Graphics.</p>
+      </description>
+    </release>
     <release version="1.0.29" date="2026-12-31" type="stable">
       <description>
         <p>Change vehicles independently in Online Adventure, reconnect to private races and follow racers as a spectator.</p>

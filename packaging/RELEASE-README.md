@@ -1,4 +1,4 @@
-# DKR-R v1.0.29
+# DKR-R v1.0.30
 
 On Windows, extract the full ZIP and open **DKR-R.exe**. On Linux and Steam
 Deck, make the AppImage executable and launch it. Keep the Windows launcher,
@@ -15,14 +15,13 @@ chooses **Adventure** or **Tracks** in expanded play.
 When two or more racers are ready and nobody is waiting to ready up, the
 countdown starts automatically. Official games use a completed save. Host
 your own lobby to continue an Online Adventure or choose a custom mod set.
-For expanded online play, use matching v1.0.29 clients with the same US ROM
+For expanded online play, use matching v1.0.30 clients with the same US ROM
 revision. Expanded Adventure and Tracks support two to eight racers.
 Minigames use four active seats. Public lobbies support eight spectators.
-If your download includes Classic, keep it with the launcher. Classic is a
-separate four-player mode.
+Classic is a separate four-player mode. Keep the bundled engine resources with the launcher.
 
 In **Play > My Game > Player Stats**, you can check your playtime and choose
-whether to sync it. In **Installed Mods > Track Lab**, open a course and
+whether to sync it. In **Installed Mods > The Lab > Open Track Lab**, open a course and
 choose **Objects > Scenery** to build or place props.
 
 Public Lobby 1 stays stock. In Lobbies 2 and 3, review the custom karts

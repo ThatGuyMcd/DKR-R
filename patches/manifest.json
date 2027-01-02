@@ -546,6 +546,10 @@
       "sha256": "3d1413df16d70c6ddada26da38f1aa0e798707a3c8597386de3a05addbc4738a"
     },
     {
+      "path": "patches/android/vulkan-pipeline-binding.patch",
+      "sha256": "df0fa21572860f8ec47280bc4be6dd8b450997eb767fcae12be168cdf822d0fa"
+    },
+    {
       "path": "patches/android/vulkan-resource-failures.patch",
       "sha256": "1d742c35f46fc24d2a14748f3ac383891991e5a24a54a35b8d09053f01fb1896"
     },

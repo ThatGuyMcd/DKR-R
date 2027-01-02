@@ -13,11 +13,30 @@ struct Screen {
     Data local = Data::object(), remote = Data::object();
     bool busy = false;
 };
-enum class Change { none, refresh, track, sync, share, platform };
+enum class Change { none, refresh, track, sync, share, platform, review };
+struct Choices {
+    bool track = false, sync = false, share = false, platform = false;
+    std::string account;
+    std::int64_t revision = 0;
+};
+inline bool needs_review(const Screen& page) {
+    return !page.account.empty() && page.local.contains("prefs") && !page.local.value("reviewedSharing", false);
+}
 struct Panel {
     std::mutex mutex;
     std::shared_ptr<const Screen> screen = std::make_shared<Screen>();
     Change requested = Change::none;
+    Choices choices;
+    bool review(const Screen& from, const Choices& value) {
+        std::lock_guard lock(mutex);
+        if (screen->busy || &from != screen.get() || value.account != from.account || !needs_review(from) ||
+            value.revision != from.local.at("prefs").value("rev", std::int64_t{}) ||
+            !from.remote.contains("activity") || requested != Change::none)
+            return false;
+        choices = value;
+        requested = Change::review;
+        return true;
+    }
     std::shared_ptr<const Screen> view() {
         std::lock_guard lock(mutex);
         return screen;
@@ -29,11 +48,14 @@ struct Panel {
     }
     void request(const Screen& from, Change action) {
         std::lock_guard lock(mutex);
-        if (!screen->busy && &from == screen.get())
+        if (!screen->busy && &from == screen.get() && requested != Change::review)
             requested = action;
     }
-    Change take() {
+    Change take(Choices* out = nullptr) {
         std::lock_guard lock(mutex);
+        if (out)
+            *out = choices;
+        choices = {};
         return std::exchange(requested, Change::none);
     }
 };

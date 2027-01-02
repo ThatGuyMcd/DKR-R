@@ -595,6 +595,10 @@ void DrawPlayPage(float available_width, const PlayPageContext& play, bool live 
         ImGui::GetCurrentContext()->OpenPopupStack.empty() && (live || dkr::crash_reports::view().consent.choice != -1);
 
     float width = std::max(available_width, 1.0F);
+    if (!live && std::exchange(player_page::privacy_requested, false)) {
+        player_page::open = true;
+        player_page::section = 3;
+    }
     if (player_page::open) {
         player_page::draw(width, can_focus);
         return;

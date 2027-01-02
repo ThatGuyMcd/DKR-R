@@ -16,7 +16,7 @@ struct FrameStamp {
 class SnapshotReader final {
   public:
     std::optional<DkrViewSnapshot> capture(std::span<const std::uint8_t> retained, rom::Revision, unsigned view,
-                                           const FrameStamp&);
+                                           const FrameStamp&, bool* native_car_loop = nullptr);
 
   private:
     struct Binding {

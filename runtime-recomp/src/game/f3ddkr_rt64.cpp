@@ -513,6 +513,7 @@ struct dkr::runtime::F3DDKRRT64Bridge::StateData {
     struct HudWidgetScope {
         hud::groups::Transform transform;
         std::uint32_t motion_identity = presentation::kIgnoredIdentity;
+        bool shared_challenge_strip = false;
     };
     std::array<HudWidgetScope, 4> hud_widgets{};
     std::size_t hud_widget_depth = 0;
@@ -2248,6 +2249,7 @@ void dkr::runtime::F3DDKRRT64Bridge::ApplyPresentationMarkers(RT64::State* state
                     continue;
                 }
                 auto& scope = data.hud_widgets[data.hud_widget_depth++];
+                scope.shared_challenge_strip = marker.variant == hud::reference::kSharedChallengeStrip;
                 scope.transform = data.online_view && data.online_view->focused_hud() ? hud::groups::Transform{}
                                                                                       : marker.hud_transform;
                 scope.motion_identity =
@@ -2798,17 +2800,13 @@ void dkr::runtime::F3DDKRRT64Bridge::HudTextureRect(RT64::State* state, RT64::Di
     // positions may be negative, and RT64 accepts signed rectangle bounds.
     auto t =
         online_widget ? data.online_view->widget_transform() : data.hud_widgets[data.hud_widget_depth - 1].transform;
-    // A personal view fills the whole surface. Translate the anchored RDP
-    // bounds and horizontal UV step into the same space as its HUD sprites.
-    // Keep the vertical step and the user's layout scale independent.
-    const bool personal = !online_widget && data.online_view && data.online_view->personal() &&
-                          data.world_window_aspect > 4.F / 3.F && data.hud_alignment_depth;
-    if (personal) {
-        const float ratio = (4.F / 3.F) / data.world_window_aspect;
-        t.scale_y = t.y_scale();
-        t.scale *= ratio;
-        t.x = 160.F + (t.x - 160.F) * ratio;
-    }
+    // The shared challenge strip spans both halves. Its right anchor
+    // already includes the widescreen gutter, just like a personal HUD.
+    const bool full_surface =
+        !online_widget && data.online_view && data.hud_alignment_depth && data.world_window_aspect > 4.F / 3.F &&
+        (data.online_view->personal() || data.hud_widgets[data.hud_widget_depth - 1].shared_challenge_strip);
+    if (full_surface)
+        t = hud::groups::full_surface_rectangle(t, data.world_window_aspect);
     auto* command = *display_list;
     const int ulx = command->p1(12, 12), uly = command->p1(0, 12);
     const int lrx = command->p0(12, 12), lry = command->p0(0, 12);
@@ -2839,10 +2837,10 @@ void dkr::runtime::F3DDKRRT64Bridge::HudTextureRect(RT64::State* state, RT64::Di
         rdp.extended.scissorRightOriginStack[stack] = G_EX_ORIGIN_NONE;
         state->updateDrawStatusAttribute(RT64::DrawAttribute::Scissor);
     }
-    if (personal)
+    if (full_surface)
         rdp.setRectAspect(G_EX_ASPECT_STRETCH);
     rdp.drawTexRect(rect.ulx, rect.uly, rect.lrx, rect.lry, tile, s, uv, rect.dsdx, rect.dtdy, flip);
-    if (personal)
+    if (full_surface)
         rdp.setRectAspect(data.rect_aspect_mode);
     if (expand_clip) {
         rdp.popScissor();

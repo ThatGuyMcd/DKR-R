@@ -123,21 +123,13 @@ void DrawOlDirectoryVisibility(float width, bool disabled, bool compact = false)
 }
 // The old and new simulations must never share a socket. Only launch a
 // companion from the local release. Pass only a validated official number.
-static unsigned g_classic_lobby = 0;
-static std::uint64_t g_classic_generation = 0;
+static std::optional<dkr::runtime::classic::TracksRequest> g_classic_retry;
 static bool StartClassicCompanion(unsigned lobby) {
     if (lobby < 1 || lobby > 3)
         return false;
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
     try {
-#ifdef _WIN32
-        const auto root = dkr::runtime::portable::application_directory() / "Classic";
-#else
-        // Derive the private runtime from the actual mapped executable. Never
-        // search next to a downloaded AppImage or use a path sent by a peer.
-        const auto self = std::filesystem::read_symlink("/proc/self/exe");
-        const auto root = self.parent_path().parent_path() / "lib/dkr-r/classic";
-#endif
+        const auto root = dkr::runtime::classic::verified_resource_root(g_config_directory);
         if (!root.is_absolute())
             return false;
         dkr::updates::require_private_tree(root);
@@ -186,13 +178,17 @@ static bool StartClassicCompanion(unsigned lobby) {
 #endif
 }
 
-static void OpenClassicLobby(unsigned lobby) {
-    if (StartClassicCompanion(lobby)) {
-        g_classic_lobby = 0;
+static void OpenClassicLobby(dkr::runtime::classic::TracksRequest request, std::string_view selected) {
+    const auto live = dkr::online::view();
+    g_classic_retry.reset();
+    if (!request.available(*live, selected, dkr::online::compatibility())) {
+        OlNotify("The Classic lobby, account or ROM changed. Choose the race again.");
+        return;
+    }
+    if (StartClassicCompanion(request.lobby)) {
         ultramodern::quit();
     } else {
-        g_classic_lobby = lobby;
-        g_classic_generation = dkr::online::view()->connection_generation;
+        g_classic_retry = std::move(request);
     }
 }
 
@@ -310,9 +306,15 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                    !snapshot->signed_in || snapshot->joining || review->channel != snapshot->connection_generation ||
                    review->account != snapshot->account_generation))
         review.reset();
-    if (frame.active || !frame.launcher || !snapshot->connected || !snapshot->signed_in ||
-        g_classic_generation != snapshot->connection_generation)
-        g_classic_lobby = 0;
+    std::string classic_rom;
+    if (frame.rom_ready && !g_online_mod_selected_rom.empty()) {
+        const auto id = dkr::runtime::rom::revision_id(g_online_mod_identity.revision);
+        if (id == "dkr.us.v77" || id == "dkr.us.v80")
+            classic_rom = id.substr(4);
+    }
+    if (g_classic_retry && (frame.active || !frame.launcher ||
+                            !g_classic_retry->available(*snapshot, classic_rom, dkr::online::compatibility())))
+        g_classic_retry.reset();
     if (!OlDirectoryPreview() && frame.launcher && !frame.active && !frame.busy && snapshot->connected &&
         !snapshot->joining) {
         using Clock = dkr::online::Clock;
@@ -322,29 +324,36 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
             dkr::online::refresh_official_rooms();
         }
     }
-    if (g_classic_lobby && !snapshot->joining) {
+    if (g_classic_retry) {
         DrawOlFeature(width, "Compatibility Mode", "4 racers with v1.0.20 and v1.0.21", [&](float inner) {
-            OlParagraph("Could not open Compatibility Mode for Public Lobby " + std::to_string(g_classic_lobby) +
+            OlParagraph("Could not open Compatibility Mode for Public Lobby " + std::to_string(g_classic_retry->lobby) +
                             ". Reinstall DKR-R or choose the same lobby in the Web Launcher.",
                         15.F, kOlSoft, inner);
             if (OlButton("Retry Compatibility Mode", OlTone::Go, inner))
-                OpenClassicLobby(g_classic_lobby);
+                OpenClassicLobby(*g_classic_retry, classic_rom);
             if (OlButton("Open Web Launcher", OlTone::Plain, inner)) {
                 if (SDL_OpenURL("https://positron-portal.com/dkr-r/play/#online") != 0)
                     OlNotify("Could not open the Web Launcher.");
             }
             if (OlButton("Back to public lobbies", OlTone::Plain, inner))
-                g_classic_lobby = 0;
+                g_classic_retry.reset();
         });
         return;
     }
     if (snapshot->joining && snapshot->official_grid) {
         const auto& grid = *snapshot->official_grid;
-        if (grid.classic_available && frame.launcher && !frame.active && !frame.busy && frame.rom_ready) {
+        if (!classic_rom.empty() && grid.classic_available && frame.launcher && !frame.active && !frame.busy &&
+            frame.rom_ready) {
             for (unsigned number = 1; number <= 3; ++number) {
                 if (snapshot->official_room == "official-" + std::to_string(number) &&
                     dkr::online::take_classic_handoff(*snapshot, number)) {
-                    OpenClassicLobby(number);
+                    // The directory validated and retired this grid under lock. Its consumed
+                    // offer cannot be submitted again as a waiting-room join.
+                    g_classic_retry.reset();
+                    if (StartClassicCompanion(number))
+                        ultramodern::quit();
+                    else
+                        OlNotify("Could not start Compatibility Mode. Choose the race again.");
                     return;
                 }
             }
@@ -485,12 +494,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
         }
         const auto& entries = snapshot->rooms;
         const bool official = !entries.empty() && entries.front().official;
-        std::string revision;
-        if (official && frame.rom_ready && !g_online_mod_selected_rom.empty()) {
-            const auto id = dkr::runtime::rom::revision_id(g_online_mod_identity.revision);
-            if (id == "dkr.us.v77" || id == "dkr.us.v80")
-                revision = id.substr(4);
-        }
+        const std::string revision = official ? classic_rom : std::string{};
         if (g_watch_start && official && !frame.active && !frame.busy && !snapshot->joining) {
             const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& entry) {
                 return entry.id == g_watch_start->room && entry.official && entry.max_racers == 8;
@@ -597,7 +601,9 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 best) {
                 AnnounceQuickRace(revision, best->classic_waiting);
                 if (best->classic_waiting)
-                    OpenClassicLobby(best->official);
+                    OpenClassicLobby({best->official, best->id, revision, snapshot->connection_generation,
+                                      snapshot->account_generation},
+                                     revision);
                 else
                     dkr::online::request_join(best->id, {}, false, {}, revision);
             }
@@ -738,12 +744,17 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                 continue;
             if (can_choose_classic && can_join && classic != classic_primary)
                 storage->SetBool(classic_key, classic);
-            if (classic_primary && pressed == OlRoomPress::Action) {
+            // A Classic action must never fall through to modern join or spectate.
+            if (classic_primary) {
+                if (pressed != OlRoomPress::Action || room.action_disabled || frame.busy)
+                    continue;
                 storage->SetBool(classic_key, false);
-                OpenClassicLobby(lobby.official);
+                OpenClassicLobby(
+                    {lobby.official, lobby.id, revision, snapshot->connection_generation, snapshot->account_generation},
+                    revision);
+                return;
             } else if (pressed == OlRoomPress::Action || pressed == OlRoomPress::Secondary) {
-                const bool spectate =
-                    (!lobby.official && watch) || (!classic_primary && pressed == OlRoomPress::Secondary);
+                const bool spectate = (!lobby.official && watch) || pressed == OlRoomPress::Secondary;
                 if (lobby.official && spectate && lobby.phase == "waiting") {
                     WatchWhenRunning(lobby.id, snapshot->account_generation);
                     return;
@@ -755,7 +766,7 @@ void DrawOlPublicLobbies(float width, const OnlineFrame& frame) {
                     ImGui::SetScrollHereY(0.5F);
                 } else {
                     dkr::online::request_join(lobby.id, {}, spectate, {}, lobby.official ? revision : std::string{}, {},
-                                              classic_primary ? std::nullopt : lobby.selection);
+                                              lobby.selection);
                 }
             }
         }

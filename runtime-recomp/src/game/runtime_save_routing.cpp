@@ -7,6 +7,7 @@
 
 #include "ultramodern/ultramodern.hpp"
 
+#include <atomic>
 #include <mutex>
 #include <string_view>
 #include <vector>
@@ -14,6 +15,11 @@
 namespace {
 
 std::mutex g_runtime_save_mutex;
+// The emulation thread checks this before taking the EEPROM buffer lock. The
+// background writer holds the route mutex through backup, flush and replace.
+// Publish only the permission bit. The worker still validates the frozen
+// lease, path and complete image under the mutex on every commit.
+std::atomic_bool g_writes_allowed{false};
 dkr::runtime::saves::RuntimeOnlineSaveStatus g_runtime_save_status;
 struct SaveContext {
     std::filesystem::path path, paks;
@@ -161,6 +167,7 @@ bool dkr::runtime::saves::prepare_time_trial_save_context(std::string& error, Re
 
 void dkr::runtime::saves::retire_runtime_save_context() {
     std::scoped_lock lock(g_runtime_save_mutex);
+    g_writes_allowed.store(false, std::memory_order_release);
     g_context = {};
     g_runtime_save_status = {};
     // Called only after both legacy and owned save producers have joined.
@@ -182,8 +189,7 @@ bool dkr::runtime::saves::runtime_save_context_ready() {
     return true;
 }
 bool dkr::runtime::saves::runtime_save_writes_allowed() {
-    std::scoped_lock lock(g_runtime_save_mutex);
-    return g_context.lease && g_context.loaded;
+    return g_writes_allowed.load(std::memory_order_acquire);
 }
 std::filesystem::path dkr::runtime::saves::runtime_save_path() {
     std::scoped_lock lock(g_runtime_save_mutex);
@@ -248,9 +254,13 @@ bool dkr::runtime::saves::load_runtime_save(const std::filesystem::path& path, s
     }
     buffer.assign(bytes.begin(), bytes.end());
     g_context.loaded = true;
+    g_writes_allowed.store(true, std::memory_order_release);
     return true;
 }
-bool dkr::runtime::saves::commit_runtime_save(const std::filesystem::path& path, const std::vector<char>& buffer) {
+bool dkr::runtime::saves::commit_runtime_save(const std::filesystem::path& path, const std::vector<char>& buffer,
+                                              CommitOutcome* outcome) {
+    if (outcome)
+        *outcome = CommitOutcome::Rejected;
     std::scoped_lock lock(g_runtime_save_mutex);
     if (g_context.time_trial)
         return false;
@@ -264,6 +274,8 @@ bool dkr::runtime::saves::commit_runtime_save(const std::filesystem::path& path,
         if (!g_context.incomplete)
             std::fprintf(stderr, "[save][commit] deferred incomplete EEPROM transaction\n");
         g_context.incomplete = true;
+        if (outcome)
+            *outcome = CommitOutcome::Deferred;
         return false;
     }
     // Online development starts from the authenticated seed, but never writes
@@ -271,6 +283,8 @@ bool dkr::runtime::saves::commit_runtime_save(const std::filesystem::path& path,
     // follows the same policy and returns the original seed to the lobby.
     if (g_context.development && g_context.online) {
         g_context.incomplete = false;
+        if (outcome)
+            *outcome = CommitOutcome::Suppressed;
         return true;
     }
     std::string error;
@@ -281,5 +295,7 @@ bool dkr::runtime::saves::commit_runtime_save(const std::filesystem::path& path,
     }
     g_context.incomplete = false;
     g_context.failure.clear();
+    if (outcome)
+        *outcome = CommitOutcome::Written;
     return true;
 }

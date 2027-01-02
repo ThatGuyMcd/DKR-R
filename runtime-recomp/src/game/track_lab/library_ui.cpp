@@ -1,3 +1,4 @@
+#include "../lab_ui.hpp"
 #include "track_lab/library_ui.hpp"
 #include "track_lab/project.hpp"
 #include "mod_store/mod_store.hpp"
@@ -81,7 +82,11 @@ template <size_t N> void field(const char* name, std::array<char, N>& buf, bool 
         form.keyboard = buf.data();
         ui::OpenPopup("letters");
     }
-    if (ui::BeginPopup("letters")) {
+    if (ui::IsPopupOpen("letters")) {
+        const auto size = ui::GetMainViewport()->WorkSize;
+        ui::SetNextWindowSize({std::min(size.x * .92F, 590.F), std::min(size.y * .88F, 440.F)}, ImGuiCond_Appearing);
+    }
+    if (dkr::lab_ui::begin_modal("letters", ImGuiWindowFlags_NoSavedSettings, "Keyboard")) {
         ui::TextUnformatted(name);
         ui::PushTextWrapPos(ui::GetCursorPosX() + ui::GetFontSize() * 21);
         ui::TextUnformatted(form.keyboard.c_str());
@@ -112,7 +117,8 @@ template <size_t N> void field(const char* name, std::array<char, N>& buf, bool 
         if (ui::Button("Clear"))
             form.keyboard.clear();
         ui::SameLine();
-        if (ui::Button("Cancel"))
+        if (ui::Button("Cancel") || ui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
             ui::CloseCurrentPopup();
         ui::SameLine();
         if (ui::Button("Done")) {
@@ -459,7 +465,7 @@ void inbox(const Project& p, const Snapshot& s, const std::function<void(const s
         ui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {.5F, .5F});
         ui::SetNextWindowSize({std::min(640.F, vp->WorkSize.x - 32.F), 0.F});
     }
-    if (ui::BeginPopupModal(withdraw, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+    if (dkr::lab_ui::begin_modal(withdraw, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
         ui::TextWrapped("Remove this revision from review? Your local copy will be kept.");
         ui::Spacing();
         const bool keep =

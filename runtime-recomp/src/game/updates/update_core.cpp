@@ -549,15 +549,58 @@ void durable_write(const std::filesystem::path& path, std::string_view bytes) {
         fail("Could not write durable update metadata.");
     replace_file(temp, path);
 }
-void extract_verified(const std::filesystem::path& package, const Artifact& artifact,
-                      const std::filesystem::path& fresh) {
+UpdatePreparation::~UpdatePreparation() {
+    // Never enumerate a staging tree. Keep unknown siblings and skip changed parents.
+    for (auto i = outputs.rbegin(); i != outputs.rend(); ++i) {
+        try {
+            auto parent = root.parent_path();
+            require_private_tree(parent);
+            for (const auto& part : i->parent_path()) {
+                parent /= part;
+                require_private_tree(parent);
+            }
+            std::error_code ignored;
+            std::filesystem::remove(root.parent_path() / *i, ignored);
+        } catch (const std::exception&) {
+            // Preserve the original failure if cleanup is no longer safe.
+        }
+    }
+}
+void UpdatePreparation::create() {
+    if (!std::filesystem::create_directory(root))
+        fail("Update preparation requires a fresh directory.");
+    outputs.push_back(root.filename());
+    require_private_tree(root);
+}
+void UpdatePreparation::reserve(const std::filesystem::path& name) {
+    auto relative = root.filename();
+    if (!name.empty()) {
+        const auto utf8 = name.generic_u8string();
+        if (!safe_relative(std::string_view(reinterpret_cast<const char*>(utf8.data()), utf8.size())))
+            fail("Invalid update preparation path.");
+        relative /= name;
+    }
+    if (path_exists(root.parent_path() / relative))
+        fail("Update preparation destination already exists.");
+    outputs.push_back(relative);
+}
+void UpdatePreparation::copy(const std::filesystem::path& source, const std::filesystem::path& name) {
+    reserve(name);
+    copy_file_durable(source, name.empty() ? root : root / name);
+}
+void UpdatePreparation::write(const std::filesystem::path& name, std::string_view bytes) {
+    auto temp = name;
+    temp += ".new";
+    reserve(temp);
+    reserve(name);
+    durable_write(root / name, bytes);
+}
+void UpdatePreparation::extract_verified(const std::filesystem::path& package, const Artifact& artifact) {
+    const auto& fresh = root;
     if (std::filesystem::file_size(package) != artifact.bytes ||
         hash_file(package, kMaxPackageBytes) != artifact.sha256)
         fail("Update package checksum or size does not match.");
-    if (path_exists(fresh))
-        fail("Update extraction requires a fresh directory.");
-    std::filesystem::create_directory(fresh);
-    require_private_tree(fresh);
+    create();
     mz_zip_archive zip{};
     // Keep filesystem paths native. miniz's char* fopen entrypoints cannot
     // open Unicode Windows profile/install paths reliably.
@@ -617,7 +660,15 @@ void extract_verified(const std::filesystem::path& package, const Artifact& arti
             (((stat.m_external_attr >> 16) & 0170000) == 0120000) != !f.link.empty())
             fail("Update archive entry does not match its manifest.");
         auto destination = fresh / std::filesystem::u8path(name);
-        parent_safe(fresh, std::filesystem::u8path(name));
+        auto parent = fresh;
+        const auto relative = std::filesystem::u8path(name);
+        for (const auto& part : relative.parent_path()) {
+            parent /= part;
+            if (std::filesystem::create_directory(parent))
+                outputs.push_back(parent.lexically_relative(root.parent_path()));
+            require_private_tree(parent);
+        }
+        reserve(relative);
         if (!f.link.empty()) {
             if (f.bytes > 1024 || f.bytes != f.link.size())
                 fail("Update link is too large or has an inconsistent length.");
@@ -642,7 +693,9 @@ void extract_verified(const std::filesystem::path& package, const Artifact& arti
         };
         const bool extracted = output.stream && mz_zip_reader_extract_to_callback(&zip, i, write, &output, 0);
         output.stream.close();
-        if (!extracted || !output.stream || hash_file(destination) != f.sha256)
+        if (!output.stream)
+            fail("Could not write the extracted update. Check available disk space and write access.");
+        if (!extracted || hash_file(destination) != f.sha256)
             fail("Extracted update file did not verify.");
         sync_file(destination); // Durable before the installed application can be replaced.
 #ifndef _WIN32
@@ -823,10 +876,67 @@ void commit_files(const std::filesystem::path& root) {
 std::string transaction_state(const std::filesystem::path& root) {
     return journal(root).at("state").get<std::string>();
 }
+// The outgoing Windows helper owns the transaction. Older helpers remove
+// tracked files but leave their directories to the incoming application.
+void retire_classic_folder(const std::filesystem::path& root) noexcept {
+    try {
+        const auto classic = root / "Classic";
+        if (!path_exists(classic))
+            return;
+        require_private_tree(root);
+        require_private_tree(classic);
+        const auto record = journal(root);
+        if (record.at("state") != "installed" && record.at("state") != "committed")
+            return;
+        std::set<std::filesystem::path> parents;
+        for (const auto& entry : record.at("files")) {
+            const auto path = entry.at("path").get<std::string>();
+            if (!lower(path).starts_with("classic/"))
+                continue;
+            if (entry.at("new").get<bool>())
+                return;
+            if (!entry.at("old").get<bool>())
+                continue;
+            auto dir = root;
+            const auto relative = std::filesystem::u8path(path).parent_path();
+            for (const auto& component : relative) {
+                dir /= component;
+                if (!path_exists(dir))
+                    break;
+                require_private_tree(dir);
+                parents.insert(dir);
+            }
+        }
+        if (parents.empty())
+            return;
+        // Only remove known, empty directories, deepest first. Never walk
+        // user content or place it in the updater's rotating backup set.
+        for (auto it = parents.rbegin(); it != parents.rend(); ++it) {
+            require_private_tree(*it);
+            if (std::filesystem::is_empty(*it))
+                std::filesystem::remove(*it);
+        }
+        if (!path_exists(classic))
+            return;
+        require_private_tree(classic);
+        for (unsigned i = 0; i < 10000; ++i) {
+            const auto backup = root / (i ? "backup-" + std::to_string(i) : "backup");
+            if (path_exists(backup))
+                continue;
+            std::filesystem::rename(classic, backup);
+            sync_directory(root);
+            return;
+        }
+    } catch (const std::exception&) {
+        // A busy directory or a reparse point must not block update recovery.
+    }
+}
 void archive_transaction(const std::filesystem::path& root) {
     auto state = transaction_state(root);
     if (state != "committed" && state != "recovered")
         fail("Only a completed or recovered update may be archived.");
+    if (state == "committed")
+        retire_classic_folder(root);
     auto directory = root / ".dkr-update-backups";
     if (!path_exists(directory))
         std::filesystem::create_directory(directory);

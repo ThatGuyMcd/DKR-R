@@ -68,6 +68,8 @@
 #include "online_presentation/test_receive_delay.hpp"
 #include "online_stability/qualification_delivery.hpp"
 #include "runtime_ui.hpp"
+#include "netplay/classic_resource.hpp"
+#include "netplay/classic_session.hpp"
 #include "rendering/graphics_launch.hpp"
 #include "software_renderer.hpp"
 #include "achievements.hpp"
@@ -196,6 +198,9 @@
 #include "render/rt64_shader_library.h"
 #include "render/rt64_generated_mip_config.h"
 #include "imgui/imgui.h"
+#include "cmc_lab/editor.hpp"
+#include "cmc_lab/test_runner.hpp"
+#include "track_lab/included_drive.hpp"
 #include "track_lab/editor.hpp"
 #include "imgui/imgui_internal.h"
 #include "display_settings/stereo_hud.hpp"
@@ -210,6 +215,9 @@ bool DkrReviewInputText(const char*, char*, size_t, const ImVec2&);
 #include "soundtrack/library.hpp"
 #include <SDL.h>
 #include "launcher/launcher_gpu.hpp"
+#ifdef _WIN32
+#include <SDL_syswm.h>
+#endif
 #if defined(__APPLE__)
 #include <SDL_syswm.h>
 extern "C" bool dkr_show_metal_layer(void* ns_window_ptr, void* layer_ptr);
@@ -569,6 +577,10 @@ RefreshRate g_modern_refresh_mode = RefreshRate::Manual;
 RefreshRate g_modern_refresh_mode = RefreshRate::Display;
 #endif
 int g_modern_refresh_target = 60;
+bool g_launcher_auto_scale = true;
+int g_launcher_scale_percent = 100;
+float g_launcher_scale = 1.F;
+bool g_launcher_scale_dirty = false;
 #if defined(DKR_IOS)
 Resolution g_modern_resolution = Resolution::Original2x;
 #elif defined(__ANDROID__)
@@ -1346,7 +1358,25 @@ void ApplyStyle() {
     style.Colors[ImGuiCol_NavHighlight] = {1.0F, 0.82F, 0.12F, 1.0F};
 }
 
-void LoadLauncherFonts() {
+constexpr int kLauncherMaxPercent = 300;
+float LauncherDpiScale(SDL_Window* window) {
+#ifdef _WIN32
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    if (window && SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_WINDOWS) {
+        using QueryDpi = UINT(WINAPI*)(HWND);
+        static const auto query =
+            reinterpret_cast<QueryDpi>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+        if (query)
+            return std::max(1.F, static_cast<float>(query(info.info.win.window)) / 96.F);
+    }
+#else
+    (void)window;
+#endif
+    return 1.F;
+}
+
+void LoadLauncherFonts(SDL_Window* launcher = nullptr) {
     const auto localisation_started = std::chrono::steady_clock::now();
     ++g_font_generation;
     ImGuiIO& io = ImGui::GetIO();
@@ -1471,6 +1501,17 @@ void LoadLauncherFonts() {
     if (g_font_fps == nullptr) {
         g_font_fps = g_font_controls != nullptr ? g_font_controls : body_font;
     }
+#ifdef _WIN32
+    // Extra glyph resolution without changing logical advances, HUD sizes or pointer coordinates.
+    if (launcher && LauncherDpiScale(launcher) > 1.F) {
+        for (auto& face : io.Fonts->ConfigData) {
+            face.RasterizerDensity = 2.F;
+            face.OversampleH = face.OversampleV = 1;
+        }
+    }
+#else
+    (void)launcher;
+#endif
     MergeLocalisationFonts(io.Fonts);
     LoadBrandLogoIntoAtlas();
     std::fprintf(
@@ -1929,6 +1970,8 @@ void SaveSettings() {
         output << "refresh_rate_target=" << dkr::runtime::enhancements::clamp_presentation_rate(config.rr_manual_value)
                << '\n';
         output << "modern_refresh_rate=" << static_cast<int>(g_modern_refresh_mode) << '\n';
+        output << "launcher_auto_scale=" << int(g_launcher_auto_scale) << '\n';
+        output << "launcher_scale_percent=" << g_launcher_scale_percent << '\n';
         output << "modern_refresh_target="
                << dkr::runtime::enhancements::clamp_presentation_rate(g_modern_refresh_target) << '\n';
         dkr::display::save(output);
@@ -2138,7 +2181,7 @@ void SaveSettings() {
 // live rather than sending the player to the Graphics page, and leaves a note
 // saying what changed and how to undo it. Opening Track Lab changes nothing;
 // only these actions do. Returns true when it actually switched.
-bool EnsureModernForTracks() {
+bool SwitchToModernGraphics() {
     using dkr::runtime::enhancements::PresentationProfile;
     if (dkr::runtime::software_renderer::accurate_required())
         return false;
@@ -2150,6 +2193,12 @@ bool EnsureModernForTracks() {
     ApplyProfileGraphics(config, PresentationProfile::Modern);
     ultramodern::renderer::set_graphics_config(config);
     SaveSettings();
+    return true;
+}
+
+bool EnsureModernForTracks() {
+    if (!SwitchToModernGraphics())
+        return false;
     g_track_lab_modern_notice = "Switched to Modern - custom tracks and their HD textures need it. "
                                 "Change back in Graphics.";
     std::fprintf(stderr, "[track-lab] presentation switched to Modern for custom "
@@ -2579,6 +2628,10 @@ void LoadSettings() {
             } else if (key == "modern_refresh_rate" && number >= static_cast<int>(RefreshRate::Display) &&
                        number <= static_cast<int>(RefreshRate::Manual)) {
                 g_modern_refresh_mode = static_cast<RefreshRate>(number);
+            } else if (key == "launcher_auto_scale") {
+                g_launcher_auto_scale = number != 0;
+            } else if (key == "launcher_scale_percent") {
+                g_launcher_scale_percent = std::clamp(number, 75, kLauncherMaxPercent);
             } else if (key == "modern_refresh_target") {
                 g_modern_refresh_target = dkr::runtime::enhancements::clamp_presentation_rate(number);
             } else if (key == "modern_resolution" && number >= 0 && number < 3) {
@@ -6757,6 +6810,73 @@ std::string FormatManagedTexturePackSize(std::uintmax_t bytes) {
     return result;
 }
 
+std::string g_texture_modern_request;
+bool RequestTexturePackToggle(const dkr::runtime::texture_packs::PackInfo& pack) {
+    if (!pack.enabled && !dkr::runtime::enhancements::modern_presentation_enabled()) {
+        g_texture_modern_request = pack.id;
+        return true;
+    }
+    dkr::runtime::texture_packs::set_enabled(pack.id, !pack.enabled);
+    return false;
+}
+
+void DrawTextureGraphicsPrompt() {
+    constexpr auto popup = "Texture pack warning";
+    if (g_texture_modern_request.empty())
+        return;
+    if (!ImGui::IsPopupOpen(popup))
+        ImGui::OpenPopup(popup);
+    const auto screen = ImGui::GetMainViewport()->WorkSize;
+    const float panel = std::min(540.F, screen.x - 24.F);
+    ImGui::SetNextWindowSizeConstraints({panel, 0.F}, {panel, screen.y - 32.F});
+    if (!BeginPaddockModalWindow(popup, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+        return;
+    const auto packs = dkr::runtime::texture_packs::snapshot();
+    const auto pack = std::find_if(packs.begin(), packs.end(), [](const auto& p) {
+        return p.id == g_texture_modern_request && p.compatible && !p.hidden;
+    });
+    const float width = ImGui::GetContentRegionAvail().x;
+    const bool allowed = !dkr::runtime::software_renderer::accurate_required();
+    if (pack != packs.end()) {
+        PaddockText(PaddockReading(18.F, true), PaddockRgb(0xFFF6DA), pack->name, width);
+        PaddockGap(8.F);
+        PaddockText(
+            PaddockReading(16.F, false), PaddockRgb(0xFFB6AD),
+            allowed
+                ? "Accurate mode uses the original textures. Switch to Modern to see this pack in-game."
+                : "This renderer requires Accurate mode. Choose a renderer that supports Modern in Graphics to use texture packs.",
+            width);
+    } else {
+        PaddockText(PaddockReading(16.F, false), PaddockRgb(0xFFB6AD), "This pack is no longer available.", width);
+    }
+    PaddockGap(14.F);
+    bool close = PaddockButton("Cancel", PaddockButtonKind::Plain, width);
+    ImGui::SetItemDefaultFocus();
+    if (pack != packs.end() && !close) {
+        if (allowed) {
+            PaddockGap(6.F);
+            if (PaddockButton("Switch to Modern & enable", PaddockButtonKind::Primary, width)) {
+                SwitchToModernGraphics();
+                if (dkr::runtime::enhancements::modern_presentation_enabled())
+                    dkr::runtime::texture_packs::set_enabled(pack->id, true);
+                close = true;
+            }
+        }
+        if (!close) {
+            PaddockGap(6.F);
+            if (PaddockButton("Enable for later", PaddockButtonKind::Plain, width)) {
+                dkr::runtime::texture_packs::set_enabled(pack->id, true);
+                close = true;
+            }
+        }
+    }
+    if (close || ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight)) {
+        g_texture_modern_request.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 bool DrawTexturePackManagementModal(const std::vector<dkr::runtime::texture_packs::PackInfo>& packs) {
     constexpr const char* kPopupName = "Manage texture pack";
     const float display_width = std::max(ImGui::GetIO().DisplaySize.x, 1.0F);
@@ -6828,7 +6948,8 @@ bool DrawTexturePackManagementModal(const std::vector<dkr::runtime::texture_pack
 
     ImGui::BeginDisabled(pack.hidden || !pack.compatible);
     if (ImGui::Button(pack.enabled ? "DEACTIVATE PACK" : "ACTIVATE PACK", {action_width, 42.0F})) {
-        dkr::runtime::texture_packs::set_enabled(pack.id, !pack.enabled);
+        if (RequestTexturePackToggle(pack))
+            ImGui::CloseCurrentPopup();
     }
     ImGui::EndDisabled();
     if (!compact)
@@ -7530,6 +7651,33 @@ void DrawTrackLabTrack(const dkr::runtime::custom_tracks::Track& track, float wi
     ImGui::PopID();
 }
 
+enum class LabEntry { None, Track, Code };
+bool g_cmc_lab_open = false;
+LabEntry g_lab_focus = LabEntry::None;
+
+void ReturnToLab(LabEntry entry) {
+    g_mods_page.section = kModsSectionTrackLab;
+    g_mods_page.last_frame = ImGui::GetFrameCount();
+    g_lab_focus = entry;
+}
+
+bool DrawLabCard(float width, const char* name, const char* description, const char* action, LabEntry entry,
+                 bool locked) {
+    bool pressed = false;
+    DrawTaskCard(width, false, [&](float inner) {
+        DrawTaskHeading(name, inner);
+        DrawTaskParagraph(description, inner);
+        ImGui::BeginDisabled(locked);
+        if (entry != LabEntry::None && g_lab_focus == entry && !locked) {
+            ImGui::SetKeyboardFocusHere();
+            g_lab_focus = LabEntry::None;
+        }
+        pressed = PaddockButton(action, locked ? PaddockButtonKind::Plain : PaddockButtonKind::Confirm, inner);
+        ImGui::EndDisabled();
+    });
+    return pressed && !locked;
+}
+
 // Track Lab: author tools for .dkrmap tracks read in place from a working
 // folder. Arming a track sends every race the player starts to it.
 void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtime::custom_tracks::Track>& tracks,
@@ -7543,33 +7691,52 @@ void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtim
     if (launcher && !in_game) {
         auto& service = dkr::store::service();
         service.refresh_track_lab_access();
-        {
-            PaddockGap(14.0F);
-            DrawTaskCard(width, false, [&](float inner) {
-                DrawTaskHeading("Workspace", inner);
-                DrawTaskParagraph("Create and test tracks offline. Sign in with Discord to send a private mod request.",
-                                  inner);
-                ImGui::BeginDisabled(lab_locked);
-                const bool side = inner >= 420.F;
-                const float action = side ? (inner - 10.F) * .5F : inner;
-                const bool tour = PaddockButton("Guided first lap", PaddockButtonKind::Plain, action);
-                if (side)
-                    ImGui::SameLine(0.F, 10.F);
-                const bool open = PaddockButton("OPEN STUDIO", PaddockButtonKind::Confirm, action);
-                const bool local = dkr::store::track_lab_access(*service.view()) &&
-                                   PaddockButton("Open local projects", PaddockButtonKind::Plain, inner);
-                ImGui::EndDisabled();
-                if ((open || tour) && !lab_locked) {
-                    const auto fresh = service.view();
-                    if (dkr::store::track_lab_access(*fresh))
-                        dkr::track_lab::enter(g_config_directory, fresh->lab.account, fresh->lab.session, tour);
-                    else
-                        dkr::track_lab::enter(g_config_directory, "@local", 0, tour);
-                }
-                if (local && !lab_locked)
-                    dkr::track_lab::enter(g_config_directory, "@local", 0, false);
-            });
-        }
+        const bool row = width >= 780.F;
+        const float card = row ? std::floor((width - 2 * kModsCardGap) / 3.F) : width;
+        const auto next = [row] {
+            if (row)
+                ImGui::SameLine(0.F, kModsCardGap);
+            else
+                PaddockGap(kModsCardGap);
+        };
+        const bool open = DrawLabCard(card, "Track Lab", "Build and test race tracks.", "Open Track Lab",
+                                      LabEntry::Track, lab_locked);
+        next();
+        if (DrawLabCard(card, "CMC Lab", "Create custom Magic Codes.", "Open CMC Lab", LabEntry::Code,
+                        lab_locked || g_code_library.view()->busy))
+            g_cmc_lab_open = true;
+        next();
+        DrawLabCard(card, "Character Lab", "Details to be confirmed.", "TBC", LabEntry::None, true);
+
+        PaddockGap(kModsCardGap);
+        DrawTaskCard(width, false, [&](float inner) {
+            DrawTaskHeading("Track projects", inner);
+            DrawTaskParagraph("Create and test tracks offline. Sign in with Discord to send a private mod request.",
+                              inner);
+            ImGui::BeginDisabled(lab_locked);
+            const bool local_available = dkr::store::track_lab_access(*service.view());
+            const bool side = local_available && inner >= 420.F;
+            const float action = side ? (inner - 10.F) * .5F : inner;
+            const bool tour = PaddockButton("Guided first lap", PaddockButtonKind::Plain, action);
+            if (side)
+                ImGui::SameLine(0.F, 10.F);
+            const bool local =
+                local_available && PaddockButton("Open local projects", PaddockButtonKind::Plain, action);
+            const bool bundled =
+                PaddockButton("Review and race a track ZIP with Magic Codes", PaddockButtonKind::Plain, inner);
+            ImGui::EndDisabled();
+            if ((open || tour || local || bundled) && !lab_locked) {
+                const auto fresh = service.view();
+                if (!local && dkr::store::track_lab_access(*fresh))
+                    dkr::track_lab::enter(g_config_directory, fresh->lab.account, fresh->lab.session, tour);
+                else
+                    dkr::track_lab::enter(g_config_directory, "@local", 0, tour);
+                if (bundled)
+                    dkr::track_lab::browse_included_course();
+            }
+        });
+    } else {
+        DrawTaskParagraph("Return to the launcher to open Track Lab or CMC Lab.", width);
     }
     std::vector<const tracks_ns::Track*> watched;
     for (const auto& track : tracks) {
@@ -7700,6 +7867,7 @@ void DrawTrackLabSection(float width, bool locked, const std::vector<dkr::runtim
 void DrawSharedTexturePackModal() {
     if (dkr::store::installations().view()->busy)
         return;
+    DrawTextureGraphicsPrompt();
     if (!g_texture_pack_manage_request && !ImGui::IsPopupOpen("Manage texture pack") &&
         !ImGui::IsPopupOpen("Remove texture pack?")) {
         return;
@@ -8029,6 +8197,7 @@ void RefreshModBrowserCards(const dkr::mods::ModLibraryView& mods) {
 
 void DrawModLibraryPage(float, bool);
 void DrawTexturesPage(float, bool);
+
 void DrawModsHacks(float available_width, bool game_running = false) {
     namespace tracks_ns = dkr::runtime::custom_tracks;
     // Always open a usable section. Explicit links still take precedence.
@@ -8100,20 +8269,22 @@ void DrawModsHacks(float available_width, bool game_running = false) {
         const float extra = std::max(0.F, std::floor((width - required) / labels.size()));
         float x = at.x;
         float y = at.y;
-        for (int visual = 0; visual < static_cast<int>(labels.size()); ++visual) {
-            const int index = dkr::library_ui::ModsSectionOrder[visual];
-            const float tab = PaddockSectionTabWidth(labels[visual]) + extra;
+        const auto draw_tab = [&](const char* label, bool open) {
+            const float tab = PaddockSectionTabWidth(label) + extra;
             if (x > at.x && x + tab > at.x + width) {
                 x = at.x;
                 y += tab_height + 10.0F;
             }
             ImGui::SetCursorScreenPos({x, y});
-            const bool open = g_mods_page.section == index;
-            if (PaddockSectionTab(labels[visual], open, tab)) {
+            x += tab + 10.0F;
+            return PaddockSectionTab(label, open, tab);
+        };
+        for (int visual = 0; visual < static_cast<int>(labels.size()); ++visual) {
+            const int index = dkr::library_ui::ModsSectionOrder[visual];
+            if (draw_tab(labels[visual], g_mods_page.section == index)) {
                 g_mods_page.section = index;
                 g_mods_page.entered_at = PaddockClock();
             }
-            x += tab + 10.0F;
         }
         const float bottom = y + tab_height + 10.F;
         ImGui::GetWindowDrawList()->AddRectFilled({at.x, bottom}, {at.x + width, bottom + 2.0F}, PaddockCol(0x24495B));
@@ -8326,7 +8497,7 @@ void DrawModsHacks(float available_width, bool game_running = false) {
             constexpr std::array<std::array<const char*, 2>, 4> titles{{
                 {{"", ""}},
                 {{"Magic Codes", "Choose a race modifier. Enabled codes apply on your next launch."}},
-                {{"Track Lab", "Create and test your own .dkrmap tracks. These tools are for track creators."}},
+                {{"The Lab", "Choose a workspace to start a project or continue where you left off."}},
                 {{"Help & imports", "Manage your library, review imports and prepare mods for a different ROM."}},
             }};
             const auto& [title, description] = titles[static_cast<std::size_t>(g_mods_page.section)];
@@ -8850,6 +9021,27 @@ void DrawOverlayContent(float content_width) {
 
 } // namespace
 
+void dkr::runtime::ui::request_text_keyboard(const char* heading, const std::string& value, std::size_t capacity,
+                                             std::function<void(const std::string&)> accept, bool allow_empty,
+                                             std::function<void()> cancel) {
+    if (text_keyboard_open())
+        return;
+    RequestCustomTextKeyboard(heading, value, capacity, std::move(accept), allow_empty, false,
+                              [cancel = std::move(cancel)](const std::string&) {
+                                  if (cancel)
+                                      cancel();
+                              });
+}
+
+void dkr::runtime::ui::draw_text_keyboard() {
+    DrawTextEntryKeyboard();
+}
+
+bool dkr::runtime::ui::text_keyboard_open() {
+    // Keep the closing press from also navigating Back in the underlying editor.
+    return g_text_entry_target != TextEntryTarget::None || g_text_entry_frame == ImGui::GetFrameCount();
+}
+
 void dkr::runtime::ui::shutdown_dialog_jobs() {
     g_dialog_jobs.close();
     if (g_texture_import_worker.joinable()) {
@@ -8858,7 +9050,7 @@ void dkr::runtime::ui::shutdown_dialog_jobs() {
     }
 }
 
-void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) {
+void dkr::runtime::ui::configure(const std::filesystem::path& config_directory, bool lab_test) {
     g_dialog_jobs.reopen();
     LibraryNavigationCheckLauncherInit(config_directory);
     g_config_directory = config_directory;
@@ -8911,13 +9103,17 @@ void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) 
 #else
     constexpr const char* update_helper_name = "DKR-R-Updater";
 #endif
-    dkr::updates::configure(config_directory, dkr::runtime::portable::application_directory(),
-                            mod_worker.parent_path() / update_helper_name, DKR_RELEASE_VERSION);
+    if (!lab_test)
+        dkr::updates::configure(config_directory, dkr::runtime::portable::application_directory(),
+                                mod_worker.parent_path() / update_helper_name, DKR_RELEASE_VERSION);
     shutdown_online_mods();
-    g_online_mod_settings = {config_directory / "online-mods", mod_worker, {}};
-    g_online_mod_link = std::make_unique<dkr::runtime::netplay::DirectModSyncLink>(dkr::runtime::netplay::session());
-    g_online_mod_sync = std::make_unique<dkr::mods::online::ModSync>(*g_online_mod_link);
-    dkr::online_stability::bind_mod_sync(g_online_mod_link.get(), &dkr::runtime::netplay::session());
+    if (!lab_test) {
+        g_online_mod_settings = {config_directory / "online-mods", mod_worker, {}};
+        g_online_mod_link =
+            std::make_unique<dkr::runtime::netplay::DirectModSyncLink>(dkr::runtime::netplay::session());
+        g_online_mod_sync = std::make_unique<dkr::mods::online::ModSync>(*g_online_mod_link);
+        dkr::online_stability::bind_mod_sync(g_online_mod_link.get(), &dkr::runtime::netplay::session());
+    }
     dkr::runtime::hud::configure(config_directory);
     // Checksum repair is explicit; never bless unknown payload damage at startup.
     dkr::runtime::magic_codes::configure(config_directory);
@@ -8941,6 +9137,10 @@ void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) 
     }
     if (!g_shared_online_policy_loaded)
         g_online_save_seed_mode = int(dkr::runtime::saves::OnlineSaveSeedMode::ContinuePreviousSession);
+    if (lab_test) {
+        LoadCameraTuning();
+        return;
+    }
     dkr::store::installations().configure(g_config_directory, DKR_RELEASE_VERSION, mod_worker);
     dkr::store::service().configure(g_config_directory, DKR_RELEASE_VERSION);
     dkr::online::configure(g_config_directory);
@@ -9147,7 +9347,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     ImGui::CreateContext();
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     const auto launcher_assets_started_at = dkr::runtime::startup_performance::Clock::now();
-    LoadLauncherFonts();
+    LoadLauncherFonts(window);
     LibraryInstallNavigationHook(false);
     ApplyStyle();
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
@@ -9225,6 +9425,27 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     std::uint64_t launcher_recovery_reported_frames = 0U;
     std::uint64_t launcher_recovery_reported_present_us = 0U;
 
+    dkr::cmc_lab::TestRunner cmc_test;
+    dkr::lab_ui::modal_renderer = BeginPaddockModalWindow;
+    dkr::lab_ui::draw_tab = [](const char* label, bool active, float width, float height) {
+        const auto press = PaddockBeginPress(label, {width, height});
+        auto* draw = ImGui::GetWindowDrawList();
+        PaddockTabPanel(draw, press, active ? 1.F : 0.F);
+        const auto* end = PaddockLabelEnd(label);
+        auto type = PaddockSign(height * .49F, 1.F);
+        const float natural = std::max(1.F, PaddockMeasure(type, label, end));
+        if (natural > width - 10.F)
+            type = PaddockSign(std::max(10.F, height * .49F * (width - 10.F) / natural), 1.F);
+        const float x = std::round(press.min.x + (width - PaddockMeasure(type, label, end)) * .5F);
+        const float y = std::round(press.min.y + (height - type.line) * .5F);
+        draw->PushClipRect(press.min, press.max, true);
+        PaddockDrawRun(draw, type, {x, y + 2.F}, PaddockCol(0x031623), label, end);
+        PaddockDrawRun(draw, type, {x, y}, PaddockCol(0xFFF2C8), label, end);
+        draw->PopClipRect();
+        PaddockEndPress(press, 12.F);
+        return press.pressed;
+    };
+    dkr::runtime::custom_tracks::IncludedDrive included_drive;
     std::filesystem::path selected_rom;
     auto selected_revision = dkr::runtime::rom::Revision::Unsupported;
     g_mod_browser_revision = 0;
@@ -9281,7 +9502,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         page = dkr::library_ui::LeaderboardsPage;
     if (returning_to_lab) {
         page = kPageModsHacks;
-        g_mods_page.section = kModsSectionTrackLab;
+        g_mods_page.entry_section = kModsSectionTrackLab;
         dkr::store::service().refresh_track_lab_access(true);
     }
     int last_rendered_page = -1;
@@ -9621,9 +9842,10 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             if (HandleInputCaptureEvent(&event)) {
                 return;
             }
-            if (dkr::track_lab::editing() && !automatic_start.active() && !online_start_pending) {
-                if (event.type == SDL_CONTROLLERDEVICEREMOVED ||
-                    (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST))
+            if ((dkr::track_lab::editing() || g_cmc_lab_open) && !automatic_start.active() && !online_start_pending) {
+                if (dkr::track_lab::editing() &&
+                    (event.type == SDL_CONTROLLERDEVICEREMOVED ||
+                     (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)))
                     dkr::track_lab::interrupt();
                 if (event.type == SDL_QUIT ||
                     (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
@@ -9889,15 +10111,52 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         else
             ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
         ImGui_ImplSDL2_NewFrame();
+        auto& launcher_io = ImGui::GetIO();
+        const ImVec2 window_points = launcher_io.DisplaySize;
+        const ImVec2 device_scale = launcher_io.DisplayFramebufferScale;
+#if !defined(__ANDROID__) && !defined(DKR_IOS)
+        // Keep the slider stationary until release. Leave at least 1024 x 640 layout units where possible.
+        if (!launcher_io.MouseDown[0] && window_points.x > 0 && window_points.y > 0) {
+            const float fit = std::min(window_points.x / 1280.F, window_points.y / 800.F);
+            // Per-monitor Windows returns physical pixels. Apply the larger of the
+            // available-space scale and Windows preference once, never multiply them.
+            const float dpi = LauncherDpiScale(window);
+            const float automatic = dpi > 1.F ? std::max(fit, dpi) : fit;
+            const float preferred = g_launcher_auto_scale ? automatic : g_launcher_scale_percent / 100.F;
+            g_launcher_scale = std::clamp(preferred, .5F, std::clamp(fit * 1.25F, .5F, kLauncherMaxPercent / 100.F));
+            if (g_launcher_scale_dirty) {
+                SaveSettings();
+                g_launcher_scale_dirty = false;
+            }
+        }
+#endif
+        const float zoom = g_launcher_scale;
+        launcher_io.DisplaySize = {window_points.x / zoom, window_points.y / zoom};
+        launcher_io.DisplayFramebufferScale = {device_scale.x * zoom, device_scale.y * zoom};
+        // SDL motion and cursor polling both enqueue window coordinates.
+        const auto scale_pointer = [](float factor) {
+            if (factor == 1.F)
+                return;
+            for (auto& e : ImGui::GetCurrentContext()->InputEventsQueue) {
+                if (e.Type == ImGuiInputEventType_MousePos && e.MousePos.PosX > -FLT_MAX &&
+                    e.MousePos.PosY > -FLT_MAX) {
+                    e.MousePos.PosX *= factor;
+                    e.MousePos.PosY *= factor;
+                }
+            }
+        };
+        scale_pointer(1.F / zoom);
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
         dkr::runtime::platform::update_ui_gamepad_navigation(camera_input);
         if (camera_input && !launcher_window_focused)
             dkr::library_ui::navigation_connected.store(0, std::memory_order_relaxed);
-        g_library_navigation[0].editor_owns_input = dkr::track_lab::editing();
+        const bool editing = dkr::track_lab::editing() || g_cmc_lab_open;
+        g_library_navigation[0].editor_owns_input = editing;
         if (dkr::track_lab::canvas_input())
             ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
         ImGui::NewFrame();
-        if (const int step = LibraryTakeSidebarStep(false); step && !dkr::track_lab::editing()) {
+        scale_pointer(zoom); // Deferred events must remain in window coordinates.
+        if (const int step = LibraryTakeSidebarStep(false); step && !editing) {
             sidebar_selection = StepSidebarSelection(sidebar_selection, step);
             if (sidebar_selection < launcher_page_count) {
                 page = sidebar_selection;
@@ -9907,7 +10166,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 ImGui::SetWindowFocus(nullptr);
             }
         }
-        if (LibraryTakeContentMotion(false) && !dkr::track_lab::editing())
+        if (LibraryTakeContentMotion(false) && !editing)
             sidebar_selection = dkr::library_ui::sidebar_parent(page);
         int hud_viewport_width = 0;
         int hud_viewport_height = 0;
@@ -9949,6 +10208,32 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
             BeginMainWindow("Track Lab return");
             ImGui::TextUnformatted("Checking Mod Library access...");
             ImGui::End();
+        } else if (g_cmc_lab_open) {
+            dkr::lab_ui::title_font = g_font_title;
+            BeginMainWindow("DKR-R CMC Lab", ImGuiWindowFlags_NoBackground);
+            DrawLauncherBackdrop(launcher_background, renderer, launcher_background_scroll, bounded_software_return);
+            ImGui::PushFont(PaddockReading(16.F, true).font);
+            if (auto report = cmc_test.poll())
+                dkr::cmc_lab::report_test(*report);
+            // A test starts only from this frame's explicit offline confirmation.
+            const bool can_test = rom_ready && selected_rom.is_absolute() && graphics_ready &&
+                                  g_config_directory.is_absolute() && !cmc_test.busy() && !DialogJobRunning() &&
+                                  !g_mod_launch.snapshot().modal && !g_legacy_imports.snapshot().busy &&
+                                  !g_code_library.view()->busy && g_lab_test_file.empty() && !g_time_trial_request &&
+                                  !automatic_start.active() && !online_start_pending && !OnlineModSelectionLocked() &&
+                                  !dkr::runtime::netplay::session().active();
+            dkr::cmc_lab::set_test_available(can_test);
+            const bool closed = dkr::cmc_lab::draw_editor(renderer, g_config_directory);
+            if (auto request = dkr::cmc_lab::take_test_request(); request && !closed && can_test)
+                cmc_test.start(g_config_directory, selected_rom, std::move(*request));
+            dkr::cmc_lab::set_test_available(false);
+            DrawTextEntryKeyboard();
+            ImGui::PopFont();
+            ImGui::End();
+            if (closed) {
+                g_cmc_lab_open = false;
+                ReturnToLab(LabEntry::Code);
+            }
         } else if (dkr::track_lab::editing() && lab_verified()) {
             BeginMainWindow("DKR-R Track Lab", ImGuiWindowFlags_NoBackground);
             DrawLauncherBackdrop(launcher_background, renderer, launcher_background_scroll, bounded_software_return);
@@ -9958,10 +10243,20 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
                 dkr::store::installations().view()->ready && !dkr::store::installations().view()->busy &&
                 !OnlineModSelectionLocked() && !dkr::runtime::netplay::session().active();
             ImGui::PushFont(PaddockReading(16.F, true).font);
-            auto [file, vehicle] = dkr::track_lab::draw_editor(renderer, playable, PaddockSign(22.F).font, g_font_title,
-                                                               rom_ready ? selected_rom : std::filesystem::path{});
+            auto [file, vehicle, bundled] =
+                dkr::track_lab::draw_editor(renderer, playable && !included_drive.busy(), PaddockSign(22.F).font,
+                                            g_font_title, rom_ready ? selected_rom : std::filesystem::path{});
+            included_drive.draw(bundled ? file : std::filesystem::path{},
+                                playable && dkr::track_lab::editing() && !cmc_test.busy() && !g_time_trial_request &&
+                                    !automatic_start.active() && !online_start_pending,
+                                graphics_ready, g_config_directory, selected_rom,
+                                dkr::mods::online::asset_revision(selected_revision), DKR_RELEASE_VERSION);
+            if (bundled || included_drive.busy())
+                file.clear();
             ImGui::PopFont();
             ImGui::End();
+            if (!dkr::track_lab::editing())
+                ReturnToLab(LabEntry::Track);
             if (!file.empty() && playable && lab_verified()) {
                 std::string error;
                 const auto scratch = g_config_directory / "track-lab" / "sessions" /
@@ -10164,7 +10459,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         if (!launch_requested && !automatic_start.active() && !online_start_pending && !OnlineModSelectionLocked() &&
             !dkr::runtime::netplay::session().active())
             request_cloud_sync(false);
-        PumpModStoreLauncher();
+        PumpModStoreLauncher(launch_requested || automatic_start.active() || online_start_pending || !running);
         DrawTexturePackImportModal();
         DrawPaddockLegacyModImportModal();
         LibraryManualHandoffRequest(rom_ready && !g_legacy_imports.snapshot().busy && !g_code_library.view()->busy &&
@@ -10220,6 +10515,8 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         DrawCrashReportingConsent();
         DrawGraphicsLaunchError();
         DrawLauncherSignIn();
+        if (!launch_requested && !online_start_pending && !automatic_start.active())
+            player_page::sharing_prompt();
 #if defined(__ANDROID__) || defined(DKR_IOS)
         if (dkr::runtime::mobile::editing()) {
             dkr::runtime::mobile::draw_controls(false);
@@ -10284,6 +10581,18 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
         ImGui::Render();
         const auto launcher_ui_build_finished = std::chrono::steady_clock::now();
         ImDrawData* launcher_draw_data = ImGui::GetDrawData();
+        if (launcher_draw_data && zoom != 1.F) {
+            // Return to SDL points, retaining the backend DPI factor for the renderer.
+            launcher_draw_data->DisplaySize = window_points;
+            launcher_draw_data->FramebufferScale = device_scale;
+            launcher_draw_data->ScaleClipRects({zoom, zoom});
+            for (auto* list : launcher_draw_data->CmdLists) {
+                for (auto& vertex : list->VtxBuffer) {
+                    vertex.pos.x *= zoom;
+                    vertex.pos.y *= zoom;
+                }
+            }
+        }
         if (launcher_draw_data != nullptr) {
             launcher_total_vertices += static_cast<std::uint64_t>(std::max(launcher_draw_data->TotalVtxCount, 0));
             launcher_total_indices += static_cast<std::uint64_t>(std::max(launcher_draw_data->TotalIdxCount, 0));
@@ -10474,30 +10783,27 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     return result;
 }
 
-void dkr::runtime::ui::attach(RT64::Application& application) {
-    if (application.presentQueue == nullptr || application.device == nullptr || application.swapChain == nullptr) {
-        return;
-    }
-    std::scoped_lock guard(g_inspector_guard);
-    std::scoped_lock present_lock(application.presentQueue->inspectorMutex);
-    application.presentQueue->inspector = std::make_unique<RT64::Inspector>(
-        application.device.get(), application.swapChain.get(), application.chosenGraphicsAPI,
-        static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()));
-    application.presentQueue->inspector->setIniPath(g_config_directory / "dkr-port-ui.ini");
-    g_inspector = application.presentQueue->inspector.get();
-#if defined(DKR_IOS)
-    g_ios_ui_events.clear();
-#endif
+namespace {
+// Owned by the active renderer, including while its queue has no overlay.
+// Never leave last frame's draw lists in the present queue while hidden.
+std::unique_ptr<RT64::Inspector> g_idle_inspector;
+RT64::Application* g_inspector_owner = nullptr;
+
+std::unique_ptr<RT64::Inspector> CreateGameInspector(RT64::Application& application) {
+    auto inspector = std::make_unique<RT64::Inspector>(application.device.get(), application.swapChain.get(),
+                                                       application.chosenGraphicsAPI,
+                                                       static_cast<SDL_Window*>(dkr::runtime::platform::sdl_window()));
+    inspector->setIniPath(g_config_directory / "dkr-port-ui.ini");
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     LoadLauncherFonts();
     LibraryInstallNavigationHook(true);
-    dkr::store::service().gameplay(true);
-    dkr::store::installations().safe_to_write(false);
-    std::fprintf(stderr, "[boot][ui] in-game overlay attached (F1/Escape/Back)\n");
+    return inspector;
 }
 
-void dkr::runtime::ui::detach(RT64::Application& application) {
+void HideGameInspector(RT64::Application& application, bool retiring) {
     std::scoped_lock guard(g_inspector_guard);
+    if (g_inspector_owner != &application)
+        return;
     g_inspector = nullptr;
 #if defined(DKR_IOS)
     g_ios_ui_events.clear();
@@ -10507,8 +10813,69 @@ void dkr::runtime::ui::detach(RT64::Application& application) {
         dkr::store::overlay::release();
         dkr::runtime::crt::release();
         dkr::runtime::hud::editor::cancel();
-        application.presentQueue->inspector.reset();
+        auto& visible = application.presentQueue->inspector;
+        if (!retiring && visible) {
+            // Event delivery and presentation are excluded by the two locks.
+            // A release during gameplay will never be delivered to this UI.
+            ImGuiIO& io = ImGui::GetIO();
+            io.ClearEventsQueue();
+            io.ClearInputKeys();
+            ImGui::ClearActiveID();
+            // Keep the installed hook, but forget its repeat and confirmation state.
+            g_library_navigation[1] = {};
+            g_library_navigation[1].context = ImGui::GetCurrentContext();
+            if (!ImGui::GetCurrentContext()->OpenPopupStack.empty())
+                ImGui::ClosePopupToLevel(0, false);
+            if (auto* data = ImGui::GetDrawData())
+                data->Clear();
+            g_idle_inspector = std::move(visible);
+            return;
+        }
+        visible.reset();
     }
+    g_idle_inspector.reset();
+    g_inspector_owner = nullptr;
+}
+} // namespace
+
+void dkr::runtime::ui::prepare_overlay(RT64::Application& application) {
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    if (!application.presentQueue || !application.device || !application.swapChain)
+        return;
+    // The renderer is still private. Build its atlas before gameplay, without
+    // publishing an event target or holding the presentation lock.
+    std::scoped_lock guard(g_inspector_guard);
+    if (g_inspector_owner)
+        return;
+    g_idle_inspector = CreateGameInspector(application);
+    g_inspector_owner = &application;
+#else
+    (void)application;
+#endif
+}
+
+void dkr::runtime::ui::attach(RT64::Application& application) {
+    if (!application.presentQueue || !application.device || !application.swapChain)
+        return;
+    std::scoped_lock guard(g_inspector_guard);
+    if (g_inspector || (g_inspector_owner && g_inspector_owner != &application))
+        return;
+    if (!g_idle_inspector)
+        g_idle_inspector = CreateGameInspector(application);
+    std::scoped_lock present_lock(application.presentQueue->inspectorMutex);
+    g_inspector_owner = &application;
+    application.presentQueue->inspector = std::move(g_idle_inspector);
+    g_inspector = application.presentQueue->inspector.get();
+#if defined(DKR_IOS)
+    g_ios_ui_events.clear();
+#endif
+    dkr::store::service().gameplay(true);
+    dkr::store::installations().safe_to_write(false);
+    std::fprintf(stderr, "[boot][ui] in-game overlay attached (F1/Escape/Back)\n");
+}
+
+void dkr::runtime::ui::detach(RT64::Application& application) {
+    HideGameInspector(application, true);
 }
 
 bool dkr::runtime::ui::draw_replay_video_inputs(RT64::Application& application) {
@@ -10595,7 +10962,11 @@ void dkr::runtime::ui::draw(RT64::Application& application, float packed_hud_asp
         !show_session_chat && !show_time_trial && !keep_owned_ui && !magic_code && !dkr::sdk2::tools_open.load() &&
         !dkr::sdk2::debug_available()) {
         if (application.presentQueue->inspector != nullptr) {
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+            HideGameInspector(application, false);
+#else
             detach(application);
+#endif
         }
         return;
     }
@@ -10931,6 +11302,22 @@ void dkr::runtime::ui::update_camera_mouse() {
     UpdateCameraMouseOrbit();
 }
 
+static bool ForwardInspectorEvent(SDL_Event* event) {
+#if defined(DKR_IOS)
+    // UIKit presentation may wait for the main thread while the renderer holds
+    // frameMutex. Keep the main event pump free to service that presentation.
+    return g_ios_ui_events.push(*event);
+#else
+    std::scoped_lock guard(g_inspector_guard);
+    if (!g_inspector)
+        return false;
+    std::scoped_lock frame_lock(g_inspector->frameMutex);
+    // RT64's ImGui backend owns normal pointer, keyboard and gamepad event
+    // delivery. Keep the current content item selected during navigation.
+    return g_inspector->handleSdlEvent(event);
+#endif
+}
+
 bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
     if (event == nullptr) {
         return false;
@@ -11024,7 +11411,9 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
     }
     if (dkr::sdk2::tools_open.load() && g_text_entry_target == TextEntryTarget::None && event->type == SDL_KEYDOWN &&
         !event->key.repeat && event->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
-        dkr::sdk2::tools_open = false;
+        // Let the focused tools dialog consume Back before the parent window.
+        // The normal overlay shortcut below would otherwise take this key.
+        ForwardInspectorEvent(event);
         return true;
     }
     if (HandleInputCaptureEvent(event)) {
@@ -11084,11 +11473,7 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
             // carry NoNav and therefore cannot steal this focus.
         }
     }
-#if defined(DKR_IOS)
-    // UIKit presentation may wait for the main thread while the renderer holds
-    // frameMutex. Keep the main event pump free to service that presentation.
-    return g_ios_ui_events.push(*event);
-#else
+#if !defined(DKR_IOS)
     // The SDL ImGui backend polls controller axes itself. During a race the
     // inspector stays attached even with the overlay hidden. Don't block the
     // next physical input poll on its frame lock for unused axis events.
@@ -11096,17 +11481,8 @@ bool dkr::runtime::ui::handle_runtime_event(SDL_Event* event) {
         dkr::runtime::netplay::experimental::owned_runtime_active() && !input_capture_active() &&
         !dkr::sdk2::tools_open.load() && !CameraTuningVisible())
         return false;
-    std::scoped_lock guard(g_inspector_guard);
-    if (g_inspector == nullptr) {
-        return false;
-    }
-    std::scoped_lock frame_lock(g_inspector->frameMutex);
-    // RT64's ImGui backend owns normal pointer, keyboard and gamepad event
-    // delivery. Do not turn those events into page-focus requests: ImGui must
-    // be allowed to retain the item selected by the previous event so the
-    // player can move from the sidebar into sliders, combos and buttons.
-    return g_inspector->handleSdlEvent(event);
 #endif
+    return ForwardInspectorEvent(event);
 }
 
 bool dkr::runtime::ui::input_capture_active() {

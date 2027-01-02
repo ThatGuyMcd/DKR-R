@@ -6,9 +6,11 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 #include "water/enhanced_water_policy.hpp"
+#include "track_lab/route_ai.hpp"
 
 struct recomp_context;
 
@@ -329,7 +331,8 @@ struct Track {
     bool hd_pack_sibling_mismatch = false;          // sibling present, digest differs
     std::optional<MusicInfo> music;                 // manifest.music (schema 2)
     std::optional<water::enhanced::Metadata> water; // Renderer-only appearance.
-    std::vector<LevelLink> level_links;             // manifest.levelLinks
+    std::vector<dkr::track_lab::RouteRule> ai_routes{};
+    std::vector<LevelLink> level_links; // manifest.levelLinks
 };
 
 // Scans `directory` for *.dkrmap archives and parses their manifests. Invalid
@@ -388,6 +391,8 @@ void discard_install_temp(const std::filesystem::path& temp_root);
 [[nodiscard]] std::vector<Track> tracks();
 // Independent package validation for the isolated online import worker.
 // Does not change the installed library, activation, auto-boot or working path.
+// Playable packages only. For an inactive schema-3 catalogue preview use
+// inspect_included_archive in track_lab/included_archive.hpp with the SDK linked.
 bool inspect_package(const std::filesystem::path& directory, Track& track, std::string& error);
 struct ReplayTrack {
     std::string id, name;
@@ -466,6 +471,7 @@ enum class Preparation { Online, Catalogue };
 [[nodiscard]] std::int32_t level_model_batches(std::int32_t level_id);
 // The race type (LevelHeader byte 0x4C) of the .dkrmap track at `level_id`, or
 // -1 when the level is not one of them.
+std::vector<dkr::track_lab::RouteRule> routes_for_level(std::int32_t level);
 [[nodiscard]] std::int32_t level_race_type(std::int32_t level_id);
 // LevelHeader race types the runtime treats specially.
 inline constexpr std::int32_t kRaceTypeBoss = 8;
@@ -558,6 +564,10 @@ inline constexpr std::int32_t kNoTrackOverride = -1;
 // track list on disk, the watched folder, or the persisted tester preferences.
 bool begin_lab_preview(const std::filesystem::path& zip, const std::filesystem::path& scratch, std::string& error,
                        int vehicle = -1);
+// Child process only, after matching the reviewed archive and frozen library.
+bool begin_included_preview(std::span<const std::uint8_t> bytes, const std::filesystem::path& scratch,
+                            std::string& error);
+void arm_included_race();
 bool end_lab_preview();
 bool lab_preview_active();
 void arm_track_override(std::string track_id); // empty string disarms
