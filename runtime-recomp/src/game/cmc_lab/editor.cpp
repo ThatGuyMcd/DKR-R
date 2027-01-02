@@ -49,7 +49,7 @@ struct Panel {
     std::string test_details;
     std::string digest;
 
-    explicit Panel(const files::path& home) : lab(home, resource_directory()) {}
+    explicit Panel(const files::path& home) : lab(home, resource_directory(home)) {}
     void announce(std::string note, ImVec4 color = sea) {
         message = std::move(note);
         tone = color;

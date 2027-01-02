@@ -26,6 +26,7 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
 import sys
 from typing import Any
 import zipfile
@@ -242,6 +243,10 @@ def classic(source: Path, target: Path, platform: str) -> None:
     if hashlib.sha256(encoded).hexdigest() != CLASSIC_TREES[platform]:
         raise ValueError("Use the pinned v1.0.22 compatibility engine tree for this architecture")
 
+    write_pack(source, target, rows, encoded)
+
+
+def write_pack(source: Path, target: Path, rows: dict[str, str], encoded: bytes) -> None:
     target.parent.mkdir(exist_ok=True, parents=True)
     with target.open("xb") as stream:
         stream.write(b"DKRPACK1" + struct.pack("<I", len(encoded)) + encoded)
@@ -266,12 +271,38 @@ def creator_assets(a: argparse.Namespace, assets: Path) -> None:
             exe.chmod(0o755)
 
 
+def check_windows_staging(records: dict[str, Any]) -> None:
+    """Reserve room for a 148-unit installation root and the legacy updater staging directory."""
+    for name in records:
+        if len(name.encode("utf-16-le")) // 2 + 148 + len("/.dkr-update-stage-") + 32 + 1 >= 260:
+            raise ValueError(f"Windows updater staging path too long: {name}")
+
+
+def pack_creator(assets: Path, target: Path) -> None:
+    # The 1.0.29 updater adds 52 characters to every install path before extraction.
+    # Scan the full loose tree first, including the SDK manual and license checks.
+    scan(assets.parent)
+    source = assets / "cmc-lab"
+    rows = {p.relative_to(source).as_posix(): sha(p) for p in source.rglob("*") if p.is_file()}
+    encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != "dfca5c6ecaae912aafe5ba73677400da5336ec90116c04b72be2e115d22ea00f":
+        raise ValueError("Creator tree differs from the approved Windows CMC Lab resource digest")
+    write_pack(source, target, rows, encoded)
+
+
 def windows(a: argparse.Namespace) -> Package:
     root = a.output / f"DKR-R-{version()}-Windows-x64"
     root.mkdir(parents=True)
     # No blanket template copy: only runtime art and required legal material.
     tree(a.compiled / "assets", root / "assets")
-    creator_assets(a, root / "assets")
+    if a.cmc_tools is None:
+        creator_assets(a, root / "assets")
+    else:
+        with tempfile.TemporaryDirectory(dir=a.output) as work:
+            assets = Path(work) / "assets"
+            assets.mkdir()
+            creator_assets(a, assets)
+            pack_creator(assets, root / "assets/cmc.dkrpack")
     tree(a.template / "ThirdPartyLicenses", root / "ThirdPartyLicenses")
     copy(NOTO_SANS_LICENSE, root / "ThirdPartyLicenses/NotoSans-LICENSE.txt")
     for name, source in legal():
@@ -301,6 +332,7 @@ def windows(a: argparse.Namespace) -> Package:
     classic(a.classic, root / "libexec/dkr-r/engines/tracks.dkrpack", "windows")
     ownership(root, "windows-x64")
     records = scan(root)
+    check_windows_staging(records)
     archive = a.output / (root.name + ".zip")
     with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for path in sorted(root.rglob("*")):

@@ -13,6 +13,13 @@ import package_release as package  # noqa: E402
 
 
 class LabResources(unittest.TestCase):
+    def test_legacy_update_path_budget(self):
+        package.check_windows_staging({"assets/cmc.dkrpack": {}, "a" * 59: {}})
+        for name in ("a" * 60, "a" * 58 + "\U0001f3c1", "assets/cmc-lab/tools/llvm/lib/clang/18/include/"
+                     "openmp_wrappers/__clang_openmp_device_functions.h"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "staging path"):
+                package.check_windows_staging({name: {}})
+
     def test_desktop_layouts(self):
         for prefix in ("", "usr/bin/"):
             with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as tmp:
