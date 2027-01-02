@@ -26,8 +26,8 @@ import re
 import shutil
 import struct
 import subprocess
-import tempfile
 import sys
+import tempfile
 from typing import Any
 import zipfile
 
